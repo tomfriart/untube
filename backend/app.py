@@ -15,7 +15,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from helpers import (
     is_permanent_error, make_match_filter, normalize_channel_url, retry_delay,
     safe_filename, subtitle_glob_pattern, subtitle_lang, header_value,
-    evaluate_rules,
+    evaluate_rules, effective_max_duration, duration_limit_raised,
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
@@ -135,7 +135,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '1.5.0'
+APP_VERSION = '1.5.1'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
@@ -158,7 +158,8 @@ CREATE TABLE IF NOT EXISTS channels (
     error_count INTEGER NOT NULL DEFAULT 0,
     rate_limit_kbps INTEGER NOT NULL DEFAULT 0,
     keep_last_n INTEGER NOT NULL DEFAULT 0,
-    max_storage_gb REAL NOT NULL DEFAULT 0
+    max_storage_gb REAL NOT NULL DEFAULT 0,
+    max_video_duration INTEGER DEFAULT NULL
 );
 CREATE TABLE IF NOT EXISTS videos (
     id TEXT PRIMARY KEY,
@@ -749,6 +750,8 @@ def init_db():
         ('rate_limit_kbps', 'INTEGER NOT NULL DEFAULT 0'),
         ('keep_last_n', 'INTEGER NOT NULL DEFAULT 0'),
         ('max_storage_gb', 'REAL NOT NULL DEFAULT 0'),
+        # Minutes; NULL follows the global max_video_duration, 0 means no limit.
+        ('max_video_duration', 'INTEGER DEFAULT NULL'),
     ]:
         _ensure_column(conn, 'channels', col, defn)
     for col, defn in [
@@ -891,6 +894,7 @@ def _row_to_channel(row):
         'rate_limit_kbps': row['rate_limit_kbps'] if 'rate_limit_kbps' in keys else 0,
         'keep_last_n': row['keep_last_n'] if 'keep_last_n' in keys else 0,
         'max_storage_gb': row['max_storage_gb'] if 'max_storage_gb' in keys else 0,
+        'max_video_duration': row['max_video_duration'] if 'max_video_duration' in keys else None,
     }
 
 
@@ -1039,6 +1043,10 @@ def update_channel(cid, updates):
     if 'max_storage_gb' in updates:
         sets.append('max_storage_gb = ?')
         vals.append(max(0.0, min(100000.0, float(updates['max_storage_gb'] or 0))))
+    if 'max_video_duration' in updates:
+        sets.append('max_video_duration = ?')
+        v = updates['max_video_duration']
+        vals.append(None if v is None or v == '' else max(0, min(100000, int(v))))
     if not sets:
         return
     vals.append(cid)
@@ -1438,6 +1446,24 @@ def unskip_reason(prefix):
     conn = _get_conn()
     with conn:
         return conn.execute('DELETE FROM skipped_ids WHERE reason LIKE ?', (prefix + '%',)).rowcount
+
+
+def unskip_too_long(channel_id=None):
+    """Re-allow videos skipped for their length, so the next check judges them again.
+
+    With a channel, only that channel's videos. Without one (the global limit
+    changed), every channel's except those with their own limit, which did not change.
+    """
+    conn = _get_conn()
+    with conn:
+        if channel_id is not None:
+            return conn.execute(
+                "DELETE FROM skipped_ids WHERE reason LIKE 'longer than%' AND channel_id = ?",
+                (channel_id,)).rowcount
+        return conn.execute(
+            "DELETE FROM skipped_ids WHERE reason LIKE 'longer than%' AND (channel_id IS NULL "
+            "OR channel_id NOT IN (SELECT id FROM channels WHERE max_video_duration IS NOT NULL))"
+        ).rowcount
 
 
 # ─── Failed-download retry queue ─────────────────────────────────────
@@ -2273,7 +2299,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         return None
 
     stub_dur = stub.get('duration') or 0
-    max_dur_mins = s.get('max_video_duration', 60)
+    max_dur_mins = effective_max_duration(channel, s)
     if max_dur_mins > 0 and stub_dur > max_dur_mins * 60:
         logger.info(f"  SKIP (>{max_dur_mins}min): '{stub.get('title','')}' ({stub_dur//60}min)")
         log_activity('info', 'download',
@@ -2944,8 +2970,19 @@ def r_upd(cid):
             if norm is None:
                 return jsonify({'error': 'That is a video URL; enter the channel URL instead'}), 400
             updates['url'] = norm or raw
-    update_channel(cid, updates)
-    return jsonify(get_channel(cid))
+    try:
+        update_channel(cid, updates)
+    except (TypeError, ValueError) as e:
+        return jsonify({'error': f'Invalid channel setting: {e}'}), 400
+    updated = get_channel(cid)
+    if 'max_video_duration' in updates:
+        s = get_settings()
+        if duration_limit_raised(effective_max_duration(ch, s), effective_max_duration(updated, s)):
+            removed = unskip_too_long(cid)
+            if removed:
+                logger.info(f"Raised the duration limit of '{updated['name']}'; "
+                            f"re-queued {removed} previously skipped videos")
+    return jsonify(updated)
 
 
 @app.route('/api/channels/<cid>', methods=['DELETE'])
@@ -3552,12 +3589,12 @@ def _apply_settings(d, s):
         s['max_concurrent'] = max(1, min(10, int(d['max_concurrent']))); rebuild_executor(s['max_concurrent'])
     if 'max_video_duration' in d:
         new_dur = max(0, int(d['max_video_duration']))
-        old_dur = int(s.get('max_video_duration') or 0)
+        old_dur = int(s.get('max_video_duration', 60) or 0)
         s['max_video_duration'] = new_dur
-        if new_dur > old_dur:
-            # A higher limit should re-allow videos that were only skipped for
-            # being too long; they will be picked up on the next check.
-            removed = unskip_reason('longer than')
+        if duration_limit_raised(old_dur, new_dur):
+            # A higher limit (or none) should re-allow videos that were only
+            # skipped for being too long; the next check picks them up.
+            removed = unskip_too_long()
             if removed:
                 logger.info(f"Raised duration limit; re-queued {removed} previously skipped videos")
     if 'volume' in d:

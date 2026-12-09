@@ -47,7 +47,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertTrue({'reason', 'channel_id', 'created_at'} <= skipped)
         self.assertTrue({'state', 'started_at', 'priority'} <= retries)
         self.assertTrue({'last_checked', 'last_error', 'error_count', 'rate_limit_kbps',
-                         'keep_last_n', 'max_storage_gb'} <= channels)
+                         'keep_last_n', 'max_storage_gb', 'max_video_duration'} <= channels)
 
     def test_skipped_reason_roundtrip(self):
         backend.add_skipped_id('skip-test-1', 'longer than 90 min', 'test-channel')
@@ -55,6 +55,116 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(row['reason'], 'longer than 90 min')
         backend.unskip_id('skip-test-1')
         self.assertNotIn('skip-test-1', backend.get_skipped_ids())
+
+    def test_channel_max_duration_roundtrip(self):
+        try:
+            for value, stored in ((30, 30), (0, 0), (-5, 0), (None, None), ('', None)):
+                backend.update_channel('test-channel', {'max_video_duration': value})
+                self.assertEqual(backend.get_channel('test-channel')['max_video_duration'], stored)
+        finally:
+            backend.update_channel('test-channel', {'max_video_duration': None})
+
+    @staticmethod
+    def _long_stub(vid, minutes):
+        return {'id': vid, 'title': 'Long video', 'duration': minutes * 60,
+                'url': f'https://www.youtube.com/watch?v={vid}'}
+
+    def test_worker_skips_videos_longer_than_the_channel_limit(self):
+        saved = backend.get_settings()
+        backend.save_settings(dict(saved, max_video_duration=60, min_free_gb=0))
+        backend.update_channel('test-channel', {'max_video_duration': 30})
+        try:
+            result = backend._worker(self._long_stub('durlimit001', 45),
+                                     backend.get_channel('test-channel'), '720', False, 0)
+            self.assertIsNone(result)
+            row = next(r for r in backend.get_skipped() if r['video_id'] == 'durlimit001')
+            self.assertEqual(row['reason'], 'longer than 30 min (45 min)')
+            self.assertEqual(row['channel_id'], 'test-channel')
+        finally:
+            backend.update_channel('test-channel', {'max_video_duration': None})
+            backend.unskip_id('durlimit001')
+            backend.save_settings(saved)
+
+    def test_worker_allows_any_length_when_the_channel_has_no_limit(self):
+        class Stop(Exception):
+            pass
+
+        limits = []
+
+        def capture(skip_shorts, max_dur_mins):
+            limits.append(max_dur_mins)
+            raise Stop()  # stop before yt-dlp would download anything
+
+        saved = backend.get_settings()
+        backend.save_settings(dict(saved, max_video_duration=10, min_free_gb=0))
+        backend.update_channel('test-channel', {'max_video_duration': 0})
+        try:
+            with mock.patch.object(backend, '_rate_limit'), \
+                    mock.patch.object(backend, '_make_match_filter', side_effect=capture):
+                with self.assertRaises(Stop):
+                    backend._worker(self._long_stub('durlimit002', 45),
+                                    backend.get_channel('test-channel'), '720', False, 0)
+            self.assertEqual(limits, [0])
+            self.assertNotIn('durlimit002', backend.get_skipped_ids())
+        finally:
+            backend.update_channel('test-channel', {'max_video_duration': None})
+            backend.clear_download_retry('durlimit002')
+            backend.remove_dl('durlimit002')
+            backend.save_settings(saved)
+
+    def test_raising_a_channel_limit_unskips_only_that_channels_long_videos(self):
+        backend.add_channel({'id': 'dur-other', 'name': 'Other',
+                             'url': 'https://www.youtube.com/@durother'})
+        client = backend.app.test_client()
+        key = {'X-API-Key': 'testkey'}
+        try:
+            r = client.put('/api/channels/test-channel', headers=key, json={'max_video_duration': 30})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.get_json()['max_video_duration'], 30)
+            backend.add_skipped_id('durskip0001', 'longer than 30 min (45 min)', 'test-channel')
+            backend.add_skipped_id('durskip0002', 'longer than 60 min (90 min)', 'dur-other')
+            backend.add_skipped_id('durskip0003', 'members-only', 'test-channel')
+            # A lower limit keeps the skips.
+            client.put('/api/channels/test-channel', headers=key, json={'max_video_duration': 20})
+            self.assertIn('durskip0001', backend.get_skipped_ids())
+            # No limit for this channel re-allows its long videos, and only those.
+            client.put('/api/channels/test-channel', headers=key, json={'max_video_duration': 0})
+            skipped = backend.get_skipped_ids()
+            self.assertNotIn('durskip0001', skipped)
+            self.assertIn('durskip0002', skipped)
+            self.assertIn('durskip0003', skipped)
+        finally:
+            client.put('/api/channels/test-channel', headers=key, json={'max_video_duration': None})
+            for vid in ('durskip0001', 'durskip0002', 'durskip0003'):
+                backend.unskip_id(vid)
+            backend.delete_channel('dur-other')
+
+    def test_invalid_channel_duration_is_rejected(self):
+        r = backend.app.test_client().put('/api/channels/test-channel', headers={'X-API-Key': 'testkey'},
+                                          json={'max_video_duration': 'long'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIsNone(backend.get_channel('test-channel').get('max_video_duration'))
+
+    def test_removing_the_global_limit_unskips_channels_without_their_own_limit(self):
+        backend.add_channel({'id': 'dur-own', 'name': 'Own limit',
+                             'url': 'https://www.youtube.com/@durown'})
+        backend.update_channel('dur-own', {'max_video_duration': 30})
+        client = backend.app.test_client()
+        key = {'X-API-Key': 'testkey'}
+        saved = backend.get_settings().get('max_video_duration', 60)
+        try:
+            client.put('/api/settings', headers=key, json={'max_video_duration': 60})
+            backend.add_skipped_id('durskip0004', 'longer than 60 min (90 min)', 'test-channel')
+            backend.add_skipped_id('durskip0005', 'longer than 30 min (45 min)', 'dur-own')
+            client.put('/api/settings', headers=key, json={'max_video_duration': 0})
+            skipped = backend.get_skipped_ids()
+            self.assertNotIn('durskip0004', skipped)  # 0 = no limit, so the global limit was raised
+            self.assertIn('durskip0005', skipped)     # this channel's own limit did not change
+        finally:
+            client.put('/api/settings', headers=key, json={'max_video_duration': saved})
+            for vid in ('durskip0004', 'durskip0005'):
+                backend.unskip_id(vid)
+            backend.delete_channel('dur-own')
 
     def test_claim_and_requeue_queue_job(self):
         channel = backend.get_channel('test-channel')

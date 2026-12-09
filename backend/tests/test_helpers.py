@@ -5,6 +5,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import (  # noqa: E402
+    duration_limit_raised,
+    effective_max_duration,
     is_permanent_error,
     make_match_filter,
     normalize_channel_url,
@@ -94,6 +96,30 @@ class FilterTests(unittest.TestCase):
     def test_incomplete_is_ignored(self):
         f = make_match_filter(True, 10)
         self.assertIsNone(f({}, incomplete=True))
+
+
+class DurationLimitTests(unittest.TestCase):
+    def test_channel_without_its_own_limit_uses_the_global_one(self):
+        self.assertEqual(effective_max_duration({'max_video_duration': None}, {'max_video_duration': 45}), 45)
+        self.assertEqual(effective_max_duration({}, {'max_video_duration': 0}), 0)
+
+    def test_global_default_is_60_minutes(self):
+        self.assertEqual(effective_max_duration({}, {}), 60)
+
+    def test_channel_limit_wins_over_the_global_one(self):
+        self.assertEqual(effective_max_duration({'max_video_duration': 20}, {'max_video_duration': 45}), 20)
+        self.assertEqual(effective_max_duration({'max_video_duration': 120}, {'max_video_duration': 45}), 120)
+
+    def test_channel_zero_means_no_limit_even_with_a_global_limit(self):
+        self.assertEqual(effective_max_duration({'max_video_duration': 0}, {'max_video_duration': 45}), 0)
+
+    def test_limit_is_raised_when_longer_videos_get_through(self):
+        self.assertTrue(duration_limit_raised(30, 60))
+        self.assertTrue(duration_limit_raised(30, 0))   # 0 = no limit
+        self.assertFalse(duration_limit_raised(60, 30))
+        self.assertFalse(duration_limit_raised(30, 30))
+        self.assertFalse(duration_limit_raised(0, 30))
+        self.assertFalse(duration_limit_raised(0, 0))
 
 
 class SubtitleTests(unittest.TestCase):

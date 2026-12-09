@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { I } from '../../icons'
 import { Av } from '../Avatar'
 import { API, daysLabel, apiFetch, getApiKey } from '../../utils'
@@ -34,6 +34,28 @@ export function AppAddressField({ value, onChange }) {
       <div className="form-hint">
         Notifications link here, so tapping one opens the video in UnTube. Use an address your phone can reach. Leave empty for notifications without links.
       </div>
+    </div>
+  )
+}
+
+/** A channel's own length limit in minutes: null follows the global setting, 0 means no limit. */
+export function ChannelDurationField({ value, globalMinutes, onChange }) {
+  const id = useId()
+  return (
+    <div className="form-group">
+      <label className="form-label" htmlFor={id}>Max video duration (minutes)</label>
+      <input
+        id={id}
+        className="form-input"
+        type="number" min="0" max="1440"
+        placeholder={`Global (${globalMinutes > 0 ? `${globalMinutes} min` : 'no limit'})`}
+        value={value ?? ''}
+        onChange={e => {
+          const val = e.target.value
+          onChange(val === '' ? null : Math.max(0, parseInt(val) || 0))
+        }}
+      />
+      <div className="form-hint">Leave empty to use the global limit. 0 means no limit for this channel.</div>
     </div>
   )
 }
@@ -225,7 +247,7 @@ export function PageDownloads({ settings, updS, checkNow, checking }) {
               value={settings.max_video_duration ?? 60}
               onChange={e => updS({ max_video_duration: parseInt(e.target.value) || 0 })}
             />
-            <div className="form-hint">Videos longer than this will be skipped during download.</div>
+            <div className="form-hint">Videos longer than this will be skipped during download. Channels can set their own limit in the Channels tab.</div>
           </div>
 
           <div className="form-group">
@@ -747,6 +769,7 @@ export function PageChannels({ channels, sortedChannels, storage, updCh, rmCh, o
                       {ch.rate_limit_kbps > 0 && ` · ${ch.rate_limit_kbps} KB/s`}
                       {ch.keep_last_n > 0 && ` · keep ${ch.keep_last_n}`}
                       {ch.max_storage_gb > 0 && ` · ${ch.max_storage_gb} GB max`}
+                      {ch.max_video_duration != null && ` · ${ch.max_video_duration > 0 ? `max ${ch.max_video_duration} min` : 'any length'}`}
                     </span>
                     {ch.last_error && (
                       <span className="settings-channel-meta" style={{ color: 'var(--red, #f44336)' }} title={ch.last_error}>
@@ -858,6 +881,11 @@ export function PageChannels({ channels, sortedChannels, storage, updCh, rmCh, o
                           onChange={e => updCh(ch.id, { max_storage_gb: Math.max(0, parseFloat(e.target.value) || 0) })} />
                       </div>
                     </div>
+                    <ChannelDurationField
+                      value={ch.max_video_duration}
+                      globalMinutes={settings?.max_video_duration ?? 60}
+                      onChange={v => updCh(ch.id, { max_video_duration: v })}
+                    />
                     {(ch.download_mode || 'all') === 'all' && (
                       <div className="form-group">
                         <label className="form-label">Max video age (days, 0 = no limit)</label>

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-09
+
+### Added
+- Per-channel maximum video duration in Settings → Channels. Empty follows the global limit, 0 means no limit for that channel. Raising or removing a channel's limit re-allows the videos it skipped as too long.
+
+### Fixed
+- Setting the global maximum duration to 0 (no limit) now re-allows videos skipped as too long; changing the global limit leaves channels with their own limit alone
+- An invalid value in a channel setting returns a 400 error instead of a server error
+
 ## [1.5.0] - 2026-12-09
 
 Everything since 1.3.0.

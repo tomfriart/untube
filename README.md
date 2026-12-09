@@ -34,7 +34,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 
 - **Channel subscriptions**: UnTube checks your channels on a schedule and
   downloads new uploads. Per channel you choose latest uploads or the whole
-  channel, a maximum age, quality, speed limit and notifications.
+  channel, a maximum age and video length, quality, speed limit and
+  notifications.
 - **Feed and dashboard**: Continue Watching, new since your last visit, filters
   (New, Today, This week, Unwatched, In progress), grid or list layout and
   three thumbnail sizes. The dashboard shows the queue, disk and channel health
@@ -195,6 +196,8 @@ is deliberately exempt so container health checks keep working.
 
 - Pause or resume new downloads from Settings → Downloads or the queue panel.
 - Set a global speed limit and per-channel overrides; schedule quiet hours.
+- Videos longer than the global maximum duration are skipped; a channel can set
+  its own limit (or none) in Settings → Channels.
 - Queue jobs can be given Normal/High/Urgent priority or run immediately.
 - “Check now” is available per channel from Settings → Channels.
 - Import a YouTube video, playlist, or channel URL with preview and selection.

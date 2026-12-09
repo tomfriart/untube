@@ -52,6 +52,7 @@ export const SETTINGS_INDEX = [
   { tab: 'downloads', label: 'Verify downloads', keywords: 'verify integrity ffprobe corrupt' },
   { tab: 'downloads', label: 'Notifications', keywords: 'notifications ntfy webhook discord link address url' },
   { tab: 'channels', label: 'Per-channel speed limit', keywords: 'channel speed limit rate' },
+  { tab: 'channels', label: 'Per-channel max duration', keywords: 'channel duration length limit minutes long' },
   { tab: 'system', label: 'Restore database', keywords: 'backup restore upload sqlite' },
   { tab: 'system', label: 'Version and metrics', keywords: 'version schema metrics prometheus' },
   { tab: 'downloads', label: 'Library health', keywords: 'missing untracked duplicate reconcile scan' },

@@ -137,6 +137,24 @@ def make_match_filter(skip_shorts, max_dur_mins, log=None):
     return _match
 
 
+def effective_max_duration(channel, settings):
+    """Longest video to download for a channel, in minutes; 0 means no limit.
+
+    A channel's own limit (0 included) wins; without one (None) the channel
+    follows the global setting, which defaults to 60.
+    """
+    own = (channel or {}).get('max_video_duration')
+    limit = settings.get('max_video_duration', 60) if own is None else own
+    return max(0, int(limit or 0))
+
+
+def duration_limit_raised(old, new):
+    """True when changing a duration limit (minutes, 0 = no limit) lets longer videos through."""
+    if not old:
+        return False
+    return not new or new > old
+
+
 # ── Subtitles ────────────────────────────────────────────────────────
 
 def subtitle_glob_pattern(base_path):
