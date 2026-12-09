@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Everything since 1.2.0. The app reports version 1.5.0.
+Everything since 1.3.0, the last GitHub release. The app reports version 1.5.0.
 
 ### Added
 - Prebuilt image for linux/amd64 and linux/arm64 at `ghcr.io/tomfriart/untube`, published by GitHub Actions once the tests pass; `docker-compose.yml` and the Unraid template use it
@@ -34,6 +34,16 @@ Everything since 1.2.0. The app reports version 1.5.0.
 
 ### Removed
 - Unused code: the `sidebar_order` setting, the hidden "hide video" action, and unused backend helpers
+
+## [1.3.0] - 2026-08-04
+### Added
+- Playlists, Continue Watching, tags and auto-rules
+- SponsorBlock, DeArrow, video comments and storyboard previews on the seek bar
+- Subscription import from OPML and Google Takeout
+- Per-channel playback speed
+
+### Fixed
+- Transcoding
 
 ## [1.2.0] - 2026-05-10
 ### Added

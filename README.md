@@ -126,7 +126,7 @@ docker compose up -d
 matching image tags (`1.5.0` and `1.5`), and every build is tagged
 `sha-<commit>`.
 
-**Coming from 1.2 or earlier?** Take the new `docker-compose.yml` from this
+**Coming from 1.3 or earlier?** Take the new `docker-compose.yml` from this
 repository: it uses the prebuilt image. The `data` and `downloads` folders and
 the port stay the same. On first start the database is upgraded in place, after
 a backup is written to `data/backups/`. With `PUID`/`PGID` set, files written
