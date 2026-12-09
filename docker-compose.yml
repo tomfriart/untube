@@ -1,7 +1,9 @@
 services:
   untube:
+    # Prebuilt image for linux/amd64 and linux/arm64, rebuilt from main.
+    # `docker compose up -d --build` builds it from this folder instead.
+    image: ghcr.io/tomfriart/untube:latest
     build: .
-    image: untube
     container_name: untube
     ports:
       - "3987:80"
@@ -9,9 +11,15 @@ services:
       - ./data:/app/data
       - ./downloads:/app/downloads
     environment:
-      - FLASK_ENV=production
-      - DATA_DIR=/app/data
-      - DOWNLOADS_DIR=/app/downloads
+      # Local time for quiet hours, the 03:30 backup and daily watch stats.
+      - TZ=Etc/UTC
+      # Owner of new files in ./data and ./downloads (Unraid: 99 and 100).
+      - PUID=1000
+      - PGID=1000
+      - UMASK=0022
+      # Optional protection; see "Environment Variables" in the README.
       - UNTube_API_KEY=
-      - UNTube_MAX_UPLOAD_MB=50
+      - UNTube_WEB_USER=
+      - UNTube_WEB_PASSWORD=
     restart: unless-stopped
+    stop_grace_period: 30s

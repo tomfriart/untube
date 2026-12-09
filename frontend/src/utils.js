@@ -12,6 +12,26 @@ export const apiFetch = (url, opts = {}) => {
   return fetch(url, { ...opts, headers })
 }
 
+export const DEFAULT_SPONSOR_CATEGORIES = ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'music_offtopic']
+
+export const sponsorSettings = settings => {
+  const enabled = settings.sponsorblock_enabled !== undefined
+    ? !!settings.sponsorblock_enabled
+    : settings.skip_sponsors !== undefined
+      ? !!settings.skip_sponsors
+      : false
+  const raw = settings.sponsorblock_categories ?? settings.sponsor_categories
+  const categories = []
+  for (const value of (Array.isArray(raw) ? raw : String(raw ?? '').split(','))) {
+    const category = String(value).trim()
+    if (category && !categories.includes(category)) categories.push(category)
+  }
+  return {
+    enabled,
+    categories: categories.length > 0 ? categories : DEFAULT_SPONSOR_CATEGORIES,
+  }
+}
+
 export const fmtDur = s => {
   if (!s) return ''
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60)
@@ -102,6 +122,12 @@ export const thumbUrl = url => {
       return `${API}/api/thumb?url=${encodeURIComponent(url)}`
   } catch (e) {}
   return url
+}
+
+/** The video id in a "#watch/<id>" link (notifications use these), or ''. */
+export const watchIdFromHash = hash => {
+  const m = /^#watch\/(.+)$/.exec(hash || '')
+  return m ? m[1] : ''
 }
 
 export function parseTimestamps(text) {

@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import Hls from 'hls.js'
-import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, authHeaders } from './utils'
+import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash } from './utils'
 import { I } from './icons'
 import css from './styles'
 import { Av } from './components/Avatar'
@@ -11,11 +10,25 @@ import { SettingsPanel } from './components/SettingsPanel'
 import { BrowseView } from './components/BrowseView'
 import { AddChannelModal } from './components/AddChannelModal'
 import { CustomPlayer } from './components/CustomPlayer'
+import { SkipNotice } from './player/SkipNotice'
+import { useFullscreen } from './player/fullscreen'
+import { langLabel, pickSubtitleTrack } from './player/playerUtils'
+import {
+  isOriginalQuality, saveProgress, useChapterTracking, usePlayerAssets,
+  useSponsorBlock, useVideoSource, useWatchTracking,
+} from './player/usePlayerMedia'
+import { useMediaSession } from './player/useMediaSession'
 import { FilterBar } from './components/FilterBar'
 import { PlaylistView, PlaylistModal } from './components/PlaylistView'
+import { Dashboard } from './components/Dashboard'
+import { CommandPalette } from './components/CommandPalette'
+import { useConfirm, useToast } from './components/ui'
 
 export default function App() {
+  const confirm = useConfirm()
+  const { toast } = useToast()
   const [view, setView] = useState('feed')
+  const [showCommand, setShowCommand] = useState(false)
   const [channels, setCh] = useState([])
   const [videos, setVids] = useState([])
   const [sortVids, setSortVids] = useState([])
@@ -47,7 +60,6 @@ export default function App() {
   const [feedFilter, setFeedFilter] = useState('All')
   const [feedSort, setFeedSort] = useState('date')
   const [feedSearch, setFeedSearch] = useState('')
-  const [hiddenVids, setHiddenVids] = useState(new Set())
   const [confirmMarkAll, setConfirmMarkAll] = useState(false)
   const confirmMarkAllRef = useRef(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('sb_collapsed') === 'true')
@@ -59,13 +71,10 @@ export default function App() {
   }
   const [mobileMenu, setMobileMenu] = useState(false)
   const [showChapters, setShowChapters] = useState(false)
-  const [activeChapterIdx, setActiveChapterIdx] = useState(-1)
-  const activeChapterIdxRef = useRef(-1)
   const [showDesc, setShowDesc] = useState(false)
   const [searchMode, setSearchMode] = useState(false)
   const [searchQ, setSearchQ] = useState('')
   const [searchResults, setSearchResults] = useState([])
-  const [sponsorSegs, setSponsorSegs] = useState([])
   const [showSegs, setShowSegs] = useState(false)
   const [scrolledDown, setScrolledDown] = useState(false)
   const [seenVids, setSeenVids] = useState(() => new Set(JSON.parse(localStorage.getItem('seenVids') || '[]')))
@@ -77,11 +86,6 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const pullStartY = useRef(null)
   const [playbackQ, setPlaybackQ] = useState('original')
-  const [subtitleSrc, setSubtitleSrc] = useState(null)
-  const [isBuffering, setIsBuffering] = useState(false)
-  const [pipSupported, setPipSupported] = useState(false)
-  const [origHeight, setOrigHeight] = useState(0)
-  const [storyboard, setStoryboard] = useState(null)
   const [continueVids, setContinueVids] = useState([])
   const [playlists, setPlaylists] = useState([])
   const [activePlaylist, setActivePlaylist] = useState(null)
@@ -100,58 +104,32 @@ export default function App() {
   const [feedQueue, setFeedQueue] = useState([])
   const [feedQueueIdx, setFeedQueueIdx] = useState(-1)
   const useCustomPlayer = settings.player_mode === 'custom'
+  const sponsor = useMemo(() => sponsorSettings(settings), [settings])
+  // The <video> element is kept both in a ref (for imperative calls) and in
+  // state, so the player hooks re-run when the element is replaced: another
+  // video, a player-mode switch, or crossing the mobile/desktop breakpoint.
   const vRef = useRef(null)
-  const saveT = useRef(null)
-  useEffect(() => { if (vRef.current && settings.volume !== undefined) vRef.current.volume = settings.volume }, [settings.volume])
-  const volTimer = useRef(null)
+  const [videoEl, setVideoEl] = useState(null)
+  const attachVideo = useCallback(el => { vRef.current = el; setVideoEl(el) }, [])
+  useEffect(() => { if (videoEl && settings.volume !== undefined) videoEl.volume = settings.volume }, [videoEl, settings.volume])
   const contentRef = useRef(null)
   const watchScrollRef = useRef(null)
   const sidebarNavRef = useRef(null)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768)
 
-  // Native player: landscape → fullscreen; exit fullscreen → lock portrait
   useEffect(() => {
-    if (useCustomPlayer) return
-    const v = vRef.current
-    if (!v || !isMobile) return
-
-    const goLandscape = () => {
-      const vid = vRef.current
-      if (!vid || vid.paused) return
-      if (document.fullscreenElement || document.webkitFullscreenElement) return
-      if (!window.matchMedia('(orientation: landscape)').matches) return
-      if (vid.requestFullscreen) vid.requestFullscreen().catch(() => {})
-      else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen()
-    }
-
-    const onOrientation = () => setTimeout(goLandscape, 300)
-    const onPlay = () => setTimeout(goLandscape, 300)
-
-    window.addEventListener('orientationchange', onOrientation)
-    window.addEventListener('resize', onOrientation)
-    v.addEventListener('play', onPlay)
-    return () => {
-      window.removeEventListener('orientationchange', onOrientation)
-      window.removeEventListener('resize', onOrientation)
-      v.removeEventListener('play', onPlay)
-    }
-  }, [useCustomPlayer, isMobile, cur?.id])
-
-  // Native player: exiting fullscreen → lock portrait
-  useEffect(() => {
-    if (useCustomPlayer) return
-    const onChange = () => {
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        if (screen.orientation?.lock) screen.orientation.lock('portrait').catch(() => {})
+    const onKey = e => {
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') {
+        e.preventDefault()
+        setShowCommand(v => !v)
       }
     }
-    document.addEventListener('fullscreenchange', onChange)
-    document.addEventListener('webkitfullscreenchange', onChange)
-    return () => {
-      document.removeEventListener('fullscreenchange', onChange)
-      document.removeEventListener('webkitfullscreenchange', onChange)
-    }
-  }, [useCustomPlayer])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Native player: rotate to landscape → fullscreen (the custom player has its own).
+  useFullscreen(useCustomPlayer ? null : videoEl, videoEl, { autoRotate: !useCustomPlayer })
 
   const chFilterRef = useRef(chFilter)
   useEffect(() => { chFilterRef.current = chFilter }, [chFilter])
@@ -159,12 +137,10 @@ export default function App() {
   useEffect(() => { feedPageRef.current = feedPage }, [feedPage])
   const wpRef = useRef(wp)
   useEffect(() => { wpRef.current = wp }, [wp])
-  const lastWatchTimeRef = useRef(0)
-  const pendingWatchSecondsRef = useRef(0)
 
   const smartSet = setter => d => setter(prev => jsonEq(prev, d) ? prev : d)
   const fCh = useCallback(async () => { try { const r = await fetch(`${API}/api/channels`); if (r.ok) smartSet(setCh)(await r.json()) } catch (e) { console.error('Failed to fetch channels:', e) } }, [])
-  const fV = useCallback(async (c, pg = 1, append = false, perPage = 100) => {
+  const fV = useCallback(async (c, pg = 1, append = false, perPage = 100, keepTail = false) => {
     try {
       const params = new URLSearchParams({ per_page: String(perPage), page: String(pg), status: 'active', ...(c ? { channel_id: c } : {}) })
       const r = await fetch(`${API}/api/videos?${params}`)
@@ -173,35 +149,63 @@ export default function App() {
         const vlist = d.videos || []
         const meta = { total: d.total, pages: d.pages, page: d.page }
         if (append) { setVids(prev => [...prev, ...vlist.filter(v => !prev.find(p => p.id === v.id))]) }
+        else if (keepTail) {
+          // Background refresh: the first `perPage` videos are fresh; keep
+          // anything further down that the user already scrolled to (a
+          // single request is capped server-side).
+          setVids(prev => {
+            const ids = new Set(vlist.map(v => v.id))
+            const next = [...vlist, ...prev.slice(vlist.length).filter(v => !ids.has(v.id))]
+            return jsonEq(prev, next) ? prev : next
+          })
+        }
         else { smartSet(setVids)(vlist) }
-        setVidMeta(meta)
+        if (!keepTail) setVidMeta(meta)
+        else setVidMeta(m => ({ ...meta, page: m.page, pages: m.pages }))
       }
     } catch (e) { console.error('Failed to fetch videos:', e) }
   }, [])
   const fPool = useCallback(async () => { try { const r = await fetch(`${API}/api/videos?per_page=500&page=1`); if (r.ok) { const d = await r.json(); smartSet(setSortVids)(d.videos || []) } } catch (e) { console.error('Failed to fetch video pool:', e) } }, [])
   const fD = useCallback(async c => { try { const r = await fetch(`${API}/api/downloads${c ? `?channel_id=${c}` : ''}`); if (r.ok) smartSet(setDls)(await r.json()) } catch (e) { console.error('Failed to fetch downloads:', e) } }, [])
-  const fS = useCallback(async () => { try { const r = await fetch(`${API}/api/settings`); if (r.ok) smartSet(setS)(await r.json()) } catch (e) { console.error('Failed to fetch settings:', e) } }, [])
+  const fS = useCallback(async () => { try { const r = await apiFetch(`${API}/api/settings`); if (r.ok) smartSet(setS)(await r.json()) } catch (e) { console.error('Failed to fetch settings:', e) } }, [])
   const fWp = useCallback(async () => { try { const r = await fetch(`${API}/api/progress`); if (r.ok) smartSet(setWp)(await r.json()) } catch (e) { console.error('Failed to fetch watch progress:', e) } }, [])
   const fNewCounts = useCallback(async () => {
     try { const r = await fetch(`${API}/api/new-counts`); if (r.ok) smartSet(setNewCounts)(await r.json()) } catch (e) { console.error('Failed to fetch new counts:', e) }
+  }, [])
+  // Seen ids not yet confirmed by the server. Only these are pushed on sync:
+  // pushing everything kept in localStorage re-added ids the server had
+  // pruned, so the list only ever grew.
+  const readPendingSeen = () => { try { return JSON.parse(localStorage.getItem('seenPending') || '[]') } catch { return [] } }
+  const writePendingSeen = ids => { try { localStorage.setItem('seenPending', JSON.stringify(ids)) } catch {} }
+  const pushSeen = useCallback(ids => {
+    if (!ids.length) return Promise.resolve()
+    return apiFetch(`${API}/api/seen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ids) })
+      .then(r => { if (r.ok) writePendingSeen(readPendingSeen().filter(id => !ids.includes(id))) })
+      .catch(() => {})
   }, [])
   const fSeen = useCallback(async () => {
     try {
       const r = await fetch(`${API}/api/seen`)
       if (r.ok) {
         const serverIds = await r.json()
-        setSeenVids(prev => {
-          const localOnly = [...prev].filter(id => !serverIds.includes(id))
-          if (localOnly.length > 0) {
-            apiFetch(`${API}/api/seen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(localOnly) }).catch(() => {})
-          }
-          const merged = new Set([...prev, ...serverIds])
-          localStorage.setItem('seenVids', JSON.stringify([...merged]))
-          return merged
-        })
+        const pending = readPendingSeen()
+        await pushSeen(pending)
+        const merged = new Set([...serverIds, ...pending])
+        try { localStorage.setItem('seenVids', JSON.stringify([...merged])) } catch {}
+        setSeenVids(prev => jsonEq([...prev], [...merged]) ? prev : merged)
       }
     } catch (e) { console.error('Failed to fetch seen videos:', e) }
-  }, [])
+  }, [pushSeen])
+  const markSeen = id => {
+    setSeenVids(prev => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev); next.add(id)
+      try { localStorage.setItem('seenVids', JSON.stringify([...next])) } catch {}
+      return next
+    })
+    writePendingSeen([...new Set([...readPendingSeen(), id])])
+    pushSeen([id]).then(() => fNewCounts())
+  }
   const fRejected = useCallback(async () => {
     try { const r = await fetch(`${API}/api/videos/rejected?per_page=1`); if (r.ok) { const d = await r.json(); setRejectedCount(d.total || 0) } } catch (e) {}
   }, [])
@@ -219,7 +223,11 @@ export default function App() {
 
   useEffect(() => {
     fCh(); fV(null, 1); fPool(); fD(); fS(); fWp(); fSeen(); fNewCounts(); fContinue(); fPlaylists()
-    const s = setInterval(() => { fV(chFilterRef.current, 1, false, feedPageRef.current * 100); fCh(); fWp(); fNewCounts(); fRejected(); fWatchLater() }, 15e3)
+    let tick = 0
+    const s = setInterval(() => {
+      fV(chFilterRef.current, 1, false, Math.min(feedPageRef.current * 100, 1000), true); fCh(); fWp(); fNewCounts(); fRejected(); fWatchLater()
+      if (++tick % 4 === 0) fPool()  // channel ordering + "up next" pool, once a minute
+    }, 15e3)
     const f = setInterval(() => fD(chFilterRef.current), 2e3)
     return () => { clearInterval(s); clearInterval(f) }
   }, [])
@@ -264,7 +272,8 @@ export default function App() {
       setPullY(0)
       if (!triggered) return
       setRefreshing(true)
-      await Promise.all([fV(chFilter), fCh(), fWp(), fSeen()])
+      setFeedPage(1)
+      await Promise.all([fV(chFilter), fCh(), fWp(), fSeen(), fPool()])
       setRefreshing(false)
     }
     el.addEventListener('touchstart', onStart, { passive: true })
@@ -275,7 +284,7 @@ export default function App() {
       el.removeEventListener('touchmove', onMove)
       el.removeEventListener('touchend', onEnd)
     }
-  }, [view, pullY, chFilter, fV, fCh, fWp])
+  }, [view, pullY, chFilter, fV, fCh, fWp, fSeen, fPool])
 
   useEffect(() => {
     const hash = window.location.hash.slice(1)
@@ -311,6 +320,9 @@ export default function App() {
       setView('watch-later')
       fetch(`${API}/api/watch-later`).then(r => r.ok ? r.json() : { videos: [] }).then(d => setWatchLaterVids(d.videos || [])).catch(() => {})
       history.replaceState({ view: 'watch-later' }, '', '#watch-later')
+    } else if (hash === 'dashboard') {
+      setView('dashboard')
+      history.replaceState({ view: 'dashboard' }, '', '#dashboard')
     } else if (hash.startsWith('feed/')) {
       const cid = hash.slice(5)
       if (cid) { setView('feed'); setChF(cid) }
@@ -338,6 +350,12 @@ export default function App() {
           setActivePlaylist(st.playlistId)
         }
         setMobileMenu(false); setSearchMode(false)
+      } else if (watchIdFromHash(window.location.hash)) {
+        // A link to #watch/<id> (from a notification) opened in this window.
+        const videoId = watchIdFromHash(window.location.hash)
+        setView('watch'); setMobileMenu(false); setSearchMode(false)
+        fetch(`${API}/api/videos/${videoId}`).then(r => r.ok ? r.json() : null).then(v => { if (v) setCur(v) }).catch(() => {})
+        history.replaceState({ view: 'watch', videoId }, '', `#watch/${videoId}`)
       } else {
         setView('feed'); setChF(null); setCur(null); setMobileMenu(false); setSearchMode(false)
       }
@@ -346,167 +364,9 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const saveProg = useCallback((vid, t) => {
-    if (!vid || t === undefined || t === null || t < 0) return
-    const url = `${API}/api/progress/${vid}`
-    const body = JSON.stringify({ time: t })
-    const headers = { 'Content-Type': 'application/json', ...authHeaders() }
-    if (document.visibilityState === 'hidden' || !document.hasFocus()) {
-      navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))
-    } else {
-      apiFetch(url, { method: 'PUT', headers, body }).catch(() => {})
-    }
-  }, [])
-
-  useEffect(() => {
-    const v = vRef.current
-    if (!v || !cur) return
-    lastWatchTimeRef.current = v.currentTime
-    pendingWatchSecondsRef.current = 0
-    const isStandalone = window.navigator.standalone === true
-    const standardPip = !!(document.pictureInPictureEnabled && !v.disablePictureInPicture)
-    const webkitPip = typeof v.webkitSetPresentationMode === 'function'
-    setPipSupported(!isStandalone && (standardPip || webkitPip))
-
-    const flushWatch = () => {
-      const secs = Math.round(pendingWatchSecondsRef.current)
-      if (secs <= 0) return
-      pendingWatchSecondsRef.current = 0
-      const url = `${API}/api/watch-stats`
-      const body = JSON.stringify({ seconds: secs })
-      const headers = { 'Content-Type': 'application/json', ...authHeaders() }
-      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
-        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))
-      } else {
-        apiFetch(url, { method: 'POST', headers, body }).catch(() => {})
-      }
-    }
-
-    const onT = () => {
-      const now = v.currentTime
-      const chs = chaptersRef.current
-      if (chs.length > 0) {
-        let idx = -1
-        for (let i = chs.length - 1; i >= 0; i--) { if (now >= chs[i].time) { idx = i; break } }
-        if (idx !== activeChapterIdxRef.current) { activeChapterIdxRef.current = idx; setActiveChapterIdx(idx) }
-      }
-      const delta = now - lastWatchTimeRef.current
-      lastWatchTimeRef.current = now
-      if (delta > 0 && delta <= 3) {
-        pendingWatchSecondsRef.current += delta
-        if (pendingWatchSecondsRef.current >= 10) flushWatch()
-      }
-      clearTimeout(saveT.current)
-      saveT.current = setTimeout(() => { saveProg(cur.id, v.currentTime); setWp(p => ({ ...p, [cur.id]: v.currentTime })) }, 3e3)
-    }
-    const onP = () => { saveProg(cur.id, v.currentTime); setWp(p => ({ ...p, [cur.id]: v.currentTime })); flushWatch() }
-    const onE = () => {
-      const d = cur.duration || v.duration; saveProg(cur.id, d)
-      flushWatch()
-      setWp(p => {
-        const next = { ...p, [cur.id]: d }
-        const keys = Object.keys(next)
-        if (keys.length > 500) {
-          const keep = new Set(keys.slice(keys.length - 250))
-          return Object.fromEntries(Object.entries(next).filter(([k]) => keep.has(k)))
-        }
-        return next
-      })
-    }
-    const onVol = () => { clearTimeout(volTimer.current); volTimer.current = setTimeout(() => updS({ volume: v.volume }), 500) }
-    const onWait = () => setIsBuffering(true)
-    const onPlay = () => setIsBuffering(false)
-    const onCanPlay = () => setIsBuffering(false)
-    v.addEventListener('timeupdate', onT); v.addEventListener('pause', onP)
-    v.addEventListener('ended', onE); v.addEventListener('volumechange', onVol)
-    v.addEventListener('waiting', onWait); v.addEventListener('playing', onPlay)
-    v.addEventListener('canplay', onCanPlay)
-    return () => {
-      v.removeEventListener('timeupdate', onT); v.removeEventListener('pause', onP)
-      v.removeEventListener('ended', onE); v.removeEventListener('volumechange', onVol)
-      v.removeEventListener('waiting', onWait); v.removeEventListener('playing', onPlay)
-      v.removeEventListener('canplay', onCanPlay)
-      clearTimeout(saveT.current); clearTimeout(volTimer.current)
-      if (v.currentTime > 2) saveProg(cur.id, v.currentTime)
-      flushWatch()
-    }
-  }, [cur, saveProg])
-
-  useEffect(() => {
-    const onUnload = () => {
-      if (cur && playbackQ && playbackQ !== 'original')
-        fetch(`${API}/api/hls/${cur.id}/${playbackQ}/stop`, { method: 'POST', headers: authHeaders() }).catch(() => {})
-    }
-    window.addEventListener('beforeunload', onUnload)
-    return () => window.removeEventListener('beforeunload', onUnload)
-  }, [cur, playbackQ])
-
-  const pendingSeekRef = useRef(null)
-  const hlsRef = useRef(null)
-
-  const changeQuality = q => {
-    const v = vRef.current
-    if (v) pendingSeekRef.current = v.currentTime
-    setPlaybackQ(q); updS({ playback_quality: q })
-  }
-
-  useEffect(() => {
-    const v = vRef.current
-    if (!v || !cur) return
-    if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; v.pause() }
-    if (!playbackQ || playbackQ === 'original') {
-      v.src = `/media/${cur.file_path}`; v.load()
-    } else {
-      const hlsUrl = `${API}/api/hls/${cur.id}/${playbackQ}/index.m3u8`
-      if (Hls.isSupported()) {
-        const pending = pendingSeekRef.current
-        const saved = wpRef.current[cur.id] || 0
-        const dur = v.duration || cur.duration || 0
-        const seekTarget = (pending && pending > 2) ? pending : (saved > 2 && dur > 0 && saved / dur < 0.95 ? saved : 0)
-        const hls = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60, enableWorker: true, startPosition: seekTarget > 0 ? seekTarget : -1, maxBufferHole: 2, maxFragLookUpTolerance: 0.5 })
-        hls.loadSource(hlsUrl); hls.startLoad(-1); hls.attachMedia(v)
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          if (seekTarget > 0) {
-            const doSeek = () => { v.currentTime = seekTarget; pendingSeekRef.current = null }
-            if (v.readyState >= 2) doSeek()
-            else v.addEventListener('canplay', doSeek, { once: true })
-          }
-          if (settings.autoplay !== false) v.play().catch(() => {})
-        })
-        hls.on(Hls.Events.ERROR, (evt, data) => {
-          if (data.fatal) {
-            switch (data.type) {
-              case Hls.ErrorTypes.NETWORK_ERROR: hls.startLoad(); break
-              case Hls.ErrorTypes.MEDIA_ERROR: hls.recoverMediaError(); break
-              default: hls.destroy(); break
-            }
-          }
-        })
-        hlsRef.current = hls
-      } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-        v.src = hlsUrl; v.load()
-        if (settings.autoplay !== false) v.addEventListener('loadedmetadata', () => v.play().catch(() => {}), { once: true })
-      }
-    }
-    return () => {
-      if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null }
-      if (playbackQ && playbackQ !== 'original' && cur)
-        apiFetch(`${API}/api/hls/${cur.id}/${playbackQ}/stop`, { method: 'POST' }).catch(() => {})
-    }
-  }, [cur?.id, playbackQ])
-
-  const onLoaded = useCallback(() => {
-    if (!vRef.current || !cur) return
-    const v = vRef.current
-    let didSeek = false
-    if (!playbackQ || playbackQ === 'original') {
-      const p = pendingSeekRef.current
-      if (p && p > 2) { v.currentTime = p; pendingSeekRef.current = null; didSeek = true }
-      else { const s = wp[cur.id] || 0, d = v.duration || cur.duration || 0; if (s > 2 && d > 0 && s / d < .95) { v.currentTime = s; didSeek = true } }
-    }
-    const sv = settings.volume; if (sv !== undefined && sv !== null) v.volume = sv
-    if (didSeek && settings.autoplay !== false) v.play().catch(() => {})
-  }, [cur, wp, settings.volume, settings.autoplay, playbackQ])
+  // Progress saving, watch tracking, source/HLS setup and resume live in
+  // ./player/usePlayerMedia.js; the hooks are called next to `chapters` below.
+  const saveProg = saveProgress
 
   const addChannel = async () => {
     if (!addUrl.trim()) return
@@ -518,7 +378,26 @@ export default function App() {
       setAddUrl(''); setAddMode('all'); setAddMaxDays(0); setShowAdd(false); fCh(); setTimeout(() => fV(chFilter), 3e3)
     } catch (e) { setAddErr('Network error') } finally { setAddLoading(false) }
   }
-  const rmCh = async id => { if (!confirm('Remove channel and videos?')) return; try { await apiFetch(`${API}/api/channels/${id}`, { method: 'DELETE' }); fCh(); fV(chFilter) } catch (e) { console.error('Failed to delete channel:', e) } }
+  const rmCh = async id => {
+    const answer = await confirm({
+      title: 'Remove channel?',
+      message: 'This removes the channel from UnTube and deletes its downloaded videos from disk.',
+      checkbox: 'Keep the video files on disk',
+      confirmLabel: 'Remove channel',
+      danger: true,
+    })
+    if (!answer) return
+    try {
+      const keep = answer.checked ? '?keep_files=1' : ''
+      const r = await apiFetch(`${API}/api/channels/${id}${keep}`, { method: 'DELETE' })
+      if (!r.ok) throw new Error('Request failed')
+      toast('Channel removed', { type: 'success' })
+      fCh(); fV(chFilter)
+    } catch (e) {
+      toast('Could not remove channel', { type: 'error' })
+      console.error('Failed to delete channel:', e)
+    }
+  }
   const updCh = async (cid, p) => { try { await apiFetch(`${API}/api/channels/${cid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }); fCh() } catch (e) { console.error('Failed to update channel:', e) } }
   const pendingSettingsRef = useRef(null)
   const saveTimerRef = useRef(null)
@@ -539,7 +418,18 @@ export default function App() {
       return next
     })
   }, [])
-  const checkNow = async () => { setChecking(true); try { await apiFetch(`${API}/api/check-now`, { method: 'POST' }) } catch (e) { console.error('Failed to trigger check:', e) } setTimeout(() => { fV(chFilter); setChecking(false) }, 5e3) }
+  const checkNow = async () => {
+    setChecking(true)
+    try {
+      const r = await apiFetch(`${API}/api/check-now`, { method: 'POST' })
+      if (!r.ok) throw new Error('Request failed')
+      toast('Channel check started', { type: 'info' })
+    } catch (e) {
+      toast('Could not start channel check', { type: 'error' })
+      console.error('Failed to trigger check:', e)
+    }
+    setTimeout(() => { fV(chFilter); setChecking(false) }, 5e3)
+  }
   const cancelDl = async vid => { try { await apiFetch(`${API}/api/downloads/${vid}/cancel`, { method: 'POST' }); fD(chFilter) } catch (e) { console.error('Failed to cancel download:', e) } }
   const cancelAll = async () => { try { await apiFetch(`${API}/api/downloads/cancel-all`, { method: 'POST' }); fD(chFilter) } catch (e) { console.error('Failed to cancel all downloads:', e) } }
 
@@ -560,11 +450,11 @@ export default function App() {
     if (vids.length > 0) watch(vids[startIdx], 'queue')
   }
   const playNext = () => {
-    if (playlistQueueIdx < playlistQueue.length - 1) {
+    if (playlistQueueIdx >= 0 && playlistQueueIdx < playlistQueue.length - 1) {
       const next = playlistQueueIdx + 1
       setPlaylistQueueIdx(next)
       watch(playlistQueue[next], 'queue')
-    } else if (feedQueueIdx < feedQueue.length - 1) {
+    } else if (feedQueueIdx >= 0 && feedQueueIdx < feedQueue.length - 1) {
       const next = feedQueueIdx + 1
       setFeedQueueIdx(next)
       watch(feedQueue[next], 'feed-queue')
@@ -581,25 +471,27 @@ export default function App() {
       watch(feedQueue[prev], 'feed-queue')
     }
   }
+  // Prev/next are playlist-only; feed playback should behave like a single video.
+  const canPlayNext = playlistQueueIdx >= 0 && playlistQueueIdx < playlistQueue.length - 1
+  const canPlayPrev = playlistQueueIdx > 0
   const watch = (v, ctx) => {
-    if (ctx !== 'queue' && ctx !== 'feed-queue') {
+    if (ctx === 'queue') {
+      setFeedQueue([])
+      setFeedQueueIdx(-1)
+    } else if (ctx === 'feed-queue') {
+      setPlaylistQueue([])
+      setPlaylistQueueIdx(-1)
+    } else {
       setPlaylistQueue([])
       setPlaylistQueueIdx(-1)
       setFeedQueue([])
       setFeedQueueIdx(-1)
     }
-    setIsBuffering(false)
     setComments([]); setShowComments(false); setCommentsLoading(false)
-    if (!v.ghost && !settings.incognito) {
-      setSeenVids(prev => {
-        if (prev.has(v.id)) return prev
-        const next = new Set(prev); next.add(v.id)
-        localStorage.setItem('seenVids', JSON.stringify([...next]))
-        fetch(`${API}/api/seen`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify([v.id]) })
-          .then(() => fNewCounts())
-          .catch(() => {})
-        return next
-      })
+    if (!v.ghost) {
+      // Incognito only skips history (seen, progress, watch time); the video
+      // still plays. It used to block opening videos altogether.
+      if (!settings.incognito) markSeen(v.id)
       setCur(v); setView('watch'); setMobileMenu(false); setSearchMode(false)
       setShowChapters(false); setShowDesc(false); setShowSegs(false); setScrolledDown(false)
       history.pushState({ view: 'watch', videoId: v.id }, '', '#watch/' + v.id)
@@ -616,10 +508,6 @@ export default function App() {
           setCommentsLoading(false)
         }).catch(() => { setCommentsLoading(false) })
       }
-      const ch = channels.find(c => c.id === v.channel_id)
-      if (ch?.playback_speed && ch.playback_speed !== 1 && vRef.current) {
-        vRef.current.playbackRate = ch.playback_speed
-      }
     }
   }
   const seekTo = t => { if (vRef.current) { vRef.current.currentTime = t; vRef.current.play() } }
@@ -635,17 +523,53 @@ export default function App() {
       const d = await r.json()
       if (r.ok) {
         setOneOffStatus('Download queued!')
+        toast('Download queued', { type: 'success' })
         setOneOffUrl('')
         fD(chFilter); fCh()
         setTimeout(() => { setShowOneOff(false); setOneOffStatus('') }, 1500)
       } else {
         setOneOffStatus(d.error || 'Error')
+        toast(d.error || 'Could not queue download', { type: 'error' })
       }
-    } catch { setOneOffStatus('Error') }
+    } catch {
+      setOneOffStatus('Error')
+      toast('Could not queue download', { type: 'error' })
+    }
   }
 
-  const deleteVideo = async (e, vid) => { e.stopPropagation(); if (!confirm('Delete this video?')) return; try { await apiFetch(`${API}/api/videos/${vid}`, { method: 'DELETE' }); fV(chFilter) } catch (e) { console.error('Failed to delete video:', e) } }
-  const redownloadVideo = async v => { setConfirmRedownload(null); try { await apiFetch(`${API}/api/videos/${v.id}/restore`, { method: 'POST' }); fV(chFilter); fD(chFilter) } catch (e) { console.error('Failed to restore video:', e) } }
+  const deleteVideo = async (e, vid) => {
+    e.stopPropagation()
+    const ok = await confirm({
+      title: 'Delete video?',
+      message: 'The video file and its database entry will be removed.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      const r = await apiFetch(`${API}/api/videos/${vid}`, { method: 'DELETE' })
+      if (!r.ok) throw new Error('Request failed')
+      toast('Video deleted', { type: 'success' })
+      fV(chFilter)
+    } catch (err) {
+      toast('Could not delete video', { type: 'error' })
+      console.error('Failed to delete video:', err)
+    }
+  }
+  const redownloadVideo = async v => {
+    setConfirmRedownload(null)
+    try {
+      const r = await apiFetch(`${API}/api/videos/${v.id}/restore`, { method: 'POST' })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || 'Request failed')
+      toast(d.already_downloaded ? 'This video is already in your library'
+        : d.already_queued ? 'Already downloading' : 'Re-download queued', { type: 'success' })
+      fV(chFilter); fD(chFilter)
+    } catch (e) {
+      toast(e.message === 'Channel not found' ? 'Its channel was removed, so it cannot be re-downloaded' : 'Could not queue re-download', { type: 'error' })
+      console.error('Failed to restore video:', e)
+    }
+  }
 
   const openBrowse = async ch => {
     setBrowseCh(ch); setBrowseVids([]); setBrowseSelected(new Set()); setBrowseLoading(true)
@@ -703,7 +627,7 @@ export default function App() {
 
   const filteredAndSortedFeed = useMemo(() => {
     const currentWp = wpRef.current
-    let list = feedVideos.filter(v => !hiddenVids.has(v.id) && v.status !== 'rejected')
+    let list = feedVideos.filter(v => v.status !== 'rejected')
     if (feedSearch.trim()) {
       const q = feedSearch.toLowerCase()
       list = list.filter(v => v.title?.toLowerCase().includes(q) || v.channel_name?.toLowerCase().includes(q))
@@ -728,7 +652,7 @@ export default function App() {
       list = [...list].sort((a, b) => (b.downloaded_at || '').localeCompare(a.downloaded_at || ''))
     }
     return list
-  }, [feedVideos, feedFilter, feedSort, feedSearch, hiddenVids, seenVids, settings.new_badge_days])
+  }, [feedVideos, feedFilter, feedSort, feedSearch, seenVids, settings.new_badge_days])
 
   const visibleContinueVids = useMemo(() => {
     return continueVids.filter(v => {
@@ -743,8 +667,10 @@ export default function App() {
     if (idx >= 0) {
       setFeedQueue(filteredAndSortedFeed)
       setFeedQueueIdx(idx)
+      watch(v, 'feed-queue')
+    } else {
+      watch(v)
     }
-    watch(v)
   }, [filteredAndSortedFeed])
 
   const markVideoWatched = useCallback(v => {
@@ -778,9 +704,6 @@ export default function App() {
     fContinue()
   }, [filteredAndSortedFeed, saveProg, fContinue])
 
-  const hideVideo = useCallback(id => {
-    setHiddenVids(s => { const n = new Set(s); n.add(id); return n })
-  }, [])
   const archiveVideo = useCallback(async (v) => {
     try {
       await apiFetch(`${API}/api/videos/${v.id}/archive`, { method: 'POST' })
@@ -794,6 +717,13 @@ export default function App() {
       setWatchLaterCount(prev => prev + 1)
     } catch (e) { console.error('Failed to add to watch later:', e) }
   }, [])
+  const removeFromWatchLater = useCallback(async (v) => {
+    try {
+      await apiFetch(`${API}/api/watch-later/${v.id}`, { method: 'DELETE' })
+      setWatchLaterVids(prev => prev.filter(x => x.id !== v.id))
+      setWatchLaterCount(prev => Math.max(0, prev - 1))
+    } catch (e) { console.error('Failed to remove from watch later:', e) }
+  }, [])
   const loadMore = useCallback(async () => {
     if (loadingMore || feedPage >= vidMeta.pages) return
     const next = feedPage + 1; setLoadingMore(true)
@@ -801,13 +731,79 @@ export default function App() {
   }, [loadingMore, feedPage, vidMeta.pages, fV, chFilter])
   const filteredDls = useMemo(() => chFilter ? dls.filter(d => d.channel_id === chFilter) : dls, [dls, chFilter])
   const chapters = useMemo(() => cur ? parseTimestamps(cur.description) : [], [cur])
-  const chaptersRef = useRef(chapters)
-  useEffect(() => { chaptersRef.current = chapters; activeChapterIdxRef.current = -1; setActiveChapterIdx(-1) }, [chapters])
+
+  // ── Player media (shared by the custom and the native player) ─────────
+  const { storyboard, subtitleTracks, origHeight } = usePlayerAssets(cur)
+  const { onLoaded, rememberPosition } = useVideoSource({
+    video: videoEl, cur, quality: playbackQ, autoplay: settings.autoplay,
+    volume: settings.volume, wpRef,
+  })
+  const onVolumePersist = useCallback(volume => updS({ volume }), [updS])
+  const { isBuffering, pipSupported } = useWatchTracking({ video: videoEl, cur, setWp, onVolumeChange: onVolumePersist, incognito: !!settings.incognito })
+  useMediaSession({ video: videoEl, cur, onNext: canPlayNext ? playNext : null, onPrev: canPlayPrev ? playPrev : null })
+  // A channel's own speed wins over the global playback speed.
+  const channelSpeed = cur ? Number(channels.find(c => c.id === cur.channel_id)?.playback_speed) || 1 : 1
+  const playerSettings = useMemo(
+    () => (channelSpeed !== 1 ? { ...settings, playback_rate: channelSpeed } : settings),
+    [settings, channelSpeed])
+  useEffect(() => {
+    // The custom player applies playerSettings.playback_rate itself.
+    if (!videoEl || useCustomPlayer) return
+    const rate = Number(playerSettings.playback_rate) || 1
+    const apply = () => { videoEl.playbackRate = rate }
+    apply()
+    videoEl.addEventListener('loadedmetadata', apply)
+    return () => videoEl.removeEventListener('loadedmetadata', apply)
+  }, [videoEl, useCustomPlayer, playerSettings.playback_rate, cur?.id])
+  const activeChapterIdx = useChapterTracking({ video: videoEl, chapters, duration: cur?.duration || 0 })
+  const { segments: sponsorSegs, lastSkip, undoSkip, dismissSkip } = useSponsorBlock({ video: videoEl, cur, sponsor })
+  const nativeSubtitle = settings.show_subtitles ? pickSubtitleTrack(subtitleTracks, settings.subtitle_lang) : null
+  const changeQuality = q => {
+    rememberPosition()
+    setPlaybackQ(q); updS({ playback_quality: q })
+  }
+  const requestPip = () => {
+    const v = vRef.current
+    if (!v) return
+    if (v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {})
+    else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture')
+  }
+
   const qualityOpts = useMemo(() => {
     const all = [{ v: 'original', l: 'Original' }, { v: '1080', l: '1080p' }, { v: '720', l: '720p' }, { v: '480', l: '480p' }, { v: '360', l: '360p' }]
     if (!origHeight || origHeight <= 0) return all
     return all.filter(o => o.v === 'original' || parseInt(o.v) < origHeight)
   }, [origHeight])
+  // One player element for both the mobile and the desktop watch layout.
+  const playerEl = !cur ? null : useCustomPlayer
+    ? <CustomPlayer key={cur.id} video={videoEl} videoRef={attachVideo} cur={cur}
+        chapters={chapters} sponsorSegs={sponsorSegs}
+        settings={playerSettings} playbackQ={playbackQ} qualityOpts={qualityOpts} changeQuality={changeQuality}
+        isBuffering={isBuffering} pipSupported={pipSupported} onPip={requestPip} onLoaded={onLoaded}
+        subtitleTracks={subtitleTracks}
+        onSubsToggle={v => updS({ show_subtitles: v })}
+        onSubtitleLang={lang => updS({ subtitle_lang: lang })}
+        onRateChange={r => updS({ playback_rate: r })}
+        storyboard={storyboard}
+        onPlayNext={canPlayNext ? playNext : null}
+        onPlayPrev={canPlayPrev ? playPrev : null}
+        skipNotice={lastSkip} onUndoSkip={undoSkip} onDismissSkip={dismissSkip} />
+    : <>
+        <video ref={attachVideo} key={cur.id} controls loop={settings.loop_video === true} playsInline webkit-playsinline="true" x-webkit-airplay="allow"
+          autoPlay={settings.autoplay !== false && isOriginalQuality(playbackQ)}
+          onLoadedMetadata={onLoaded}
+          onEnded={() => { if (canPlayNext) playNext() }}
+          style={isMobile ? { width: '100%', display: 'block', maxHeight: '100%' } : undefined}>
+          {subtitleTracks.map(t => (
+            <track key={t.lang} kind="subtitles" src={t.url} srcLang={t.lang} label={langLabel(t.lang)}
+              default={nativeSubtitle?.lang === t.lang} />
+          ))}
+        </video>
+        {isBuffering && <div className="player-buffering-overlay"><I.Buffering /></div>}
+        <SkipNotice skip={lastSkip} onUndo={undoSkip} onDismiss={dismissSkip} />
+        {!isMobile && pipSupported && <button className="pip-btn" title="Picture in Picture" onClick={requestPip}><I.Pip /></button>}
+      </>
+
   const sortedChannels = useMemo(() => {
     const latestMap = {}
     for (const v of sortVids) {
@@ -818,77 +814,8 @@ export default function App() {
     return [...channels].sort((a, b) => (latestMap[b.id] || '').localeCompare(latestMap[a.id] || ''))
   }, [channels, sortVids])
 
-  useEffect(() => {
-    setSponsorSegs([]); setOrigHeight(0)
-    if (!cur) return
-    fetch(`${API}/api/sponsorblock/${cur.id}`).then(r => r.ok ? r.json() : []).then(d => { if (Array.isArray(d)) setSponsorSegs(d) }).catch(() => {})
-    fetch(`${API}/api/videos/${cur.id}/resolution`).then(r => r.ok ? r.json() : {}).then(d => setOrigHeight(d.height || 0)).catch(() => {})
-  }, [cur])
-
-  useEffect(() => {
-    setSubtitleSrc(null)
-    if (!cur) return
-    fetch(`${API}/api/videos/${cur.id}/subtitle`, { method: 'HEAD' })
-      .then(r => { if (r.ok) setSubtitleSrc(`${API}/api/videos/${cur.id}/subtitle`) })
-      .catch(() => {})
-  }, [cur?.id])
-
-  // Seek-preview storyboard: 202 = still generating, poll a few times
-  useEffect(() => {
-    setStoryboard(null)
-    if (!cur) return
-    let cancelled = false, tries = 0
-    const load = async () => {
-      try {
-        const r = await fetch(`${API}/api/videos/${cur.id}/storyboard`)
-        if (cancelled) return
-        if (r.status === 200) {
-          const meta = await r.json()
-          if (!cancelled && meta.url) setStoryboard(meta)
-        } else if (r.status === 202 && tries++ < 10) {
-          setTimeout(load, 5000)
-        }
-      } catch (e) {}
-    }
-    load()
-    return () => { cancelled = true }
-  }, [cur?.id])
-
   // Refresh continue-watching when returning to the feed
   useEffect(() => { if (view === 'feed') fContinue() }, [view, fContinue])
-
-  useEffect(() => {
-    const v = vRef.current
-    if (!v || !chapters.length) return
-    const dur = cur?.duration || 0
-    if (!dur) return
-    const fmt = t => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = Math.floor(t % 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.000` }
-    const vtt = 'WEBVTT\n\n' + chapters.map((c, i) => `${fmt(c.time)} --> ${fmt(chapters[i + 1]?.time ?? dur)}\n${c.label}`).join('\n\n')
-    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
-    const track = Object.assign(document.createElement('track'), { kind: 'chapters', src: url, default: true })
-    v.appendChild(track)
-    return () => { try { v.removeChild(track) } catch (_) {}; URL.revokeObjectURL(url) }
-  }, [chapters, cur?.id, cur?.duration])
-
-  useEffect(() => {
-    const v = vRef.current
-    if (!v || !cur || settings.skip_sponsors === false || sponsorSegs.length === 0) return
-    const cats = settings.sponsor_categories || ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'music_offtopic']
-    const activeSegs = sponsorSegs.filter(s => cats.includes(s.category))
-    if (activeSegs.length === 0) return
-    const skippedRef = { last: -1 }
-    const onTime = () => {
-      const t = v.currentTime
-      for (const seg of activeSegs) {
-        const [start, end] = seg.segment || []
-        if (start !== undefined && end !== undefined && t >= start && t < end - 0.5 && skippedRef.last !== start) {
-          skippedRef.last = start; v.currentTime = end; break
-        }
-      }
-    }
-    v.addEventListener('timeupdate', onTime)
-    return () => v.removeEventListener('timeupdate', onTime)
-  }, [cur, sponsorSegs, settings.skip_sponsors, settings.sponsor_categories])
 
   const sidebarProps = {
     view, chFilter, sidebarCollapsed, setSidebarCollapsed: toggleSidebar,
@@ -994,7 +921,7 @@ export default function App() {
           <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="sponsor-badge">SB</span> Skip sponsors ({sponsorSegs.length} segments)
           </span>
-          <button className={`toggle ${settings.skip_sponsors !== false ? 'on' : ''}`} onClick={e => { e.stopPropagation(); updS({ skip_sponsors: settings.skip_sponsors === false }) }}>
+          <button className={`toggle ${sponsor.enabled ? 'on' : ''}`} onClick={e => { e.stopPropagation(); updS({ sponsorblock_enabled: !sponsor.enabled }) }}>
             <div className="toggle-knob" />
           </button>
           <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-muted)' }}>{showSegs ? '▲' : '▼'}</span>
@@ -1003,7 +930,7 @@ export default function App() {
       {sponsorSegs.length > 0 && showSegs && (
         <div className="seg-list">
           {sponsorSegs.map((s, i) => {
-            const cats = settings.sponsor_categories || ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'music_offtopic']
+            const cats = sponsor.categories
             const active = cats.includes(s.category)
             return (
               <div key={i} className="seg-item" style={active ? {} : { opacity: .35 }}>
@@ -1045,7 +972,7 @@ export default function App() {
 
   return (
     <><style>{css}</style>
-    <div className={`app density-${settings.card_density || 'comfortable'} watched-${settings.watched_style || 'dim'}`}>
+    <div className={`app density-${settings.card_density || 'comfortable'} watched-${settings.watched_style || 'dim'} view-${settings.view_mode || 'grid'} thumb-${settings.thumbnail_size || 'medium'} sub-${settings.subtitle_size || 'medium'} sub-bg-${settings.subtitle_bg || 'semi'}`}>
       <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`}>
         <SidebarContent {...sidebarProps} isMobileMenu={false} />
       </aside>
@@ -1093,7 +1020,8 @@ export default function App() {
             )}
             <span className="topbar-title-text">
               {searchMode ? 'Search'
-                : view === 'settings' ? ({ downloads: 'Downloads', playback: 'Playback', channels: 'Channels', system: 'System' }[settingsPage] || 'Settings')
+                : view === 'dashboard' ? 'Dashboard'
+                : view === 'settings' ? ({ downloads: 'Downloads', playback: 'Playback', channels: 'Channels', tags: 'Tags', rules: 'Rules', appearance: 'Appearance', system: 'System' }[settingsPage] || 'Settings')
                 : view === 'watch' ? (cur?.channel_name || 'Watch')
                 : view === 'browse' ? `Browse: ${browseCh?.name || ''}`
                 : view === 'playlist' ? 'Playlist'
@@ -1102,6 +1030,9 @@ export default function App() {
             </span>
           </div>
           <div className="topbar-actions">
+            <button className="topbar-command" onClick={() => setShowCommand(true)} title="Search or jump to (Ctrl+K)">
+              <I.Search /><span>Search</span><kbd>⌘K</kbd>
+            </button>
             {view === 'feed' && !searchMode && (
               <>
                 <span className="video-count">{filteredAndSortedFeed.filter(v => !v.ghost).length} videos</span>
@@ -1171,6 +1102,10 @@ export default function App() {
             setSort={s => { setFeedSort(s); updS({ feed_sort: s }) }}
             searchQ={feedSearch}
             setSearchQ={setFeedSearch}
+            viewMode={settings.view_mode || 'grid'}
+            setViewMode={v => updS({ view_mode: v })}
+            thumbSize={settings.thumbnail_size || 'medium'}
+            setThumbSize={v => updS({ thumbnail_size: v })}
           />
         )}
 
@@ -1184,7 +1119,7 @@ export default function App() {
                 {searchQ && <button className="btn-icon btn-ghost" style={{ padding: 4 }} onClick={() => { setSearchQ(''); setSearchResults([]) }}><I.X /></button>}
               </div>
               {searchResults.length > 0
-                ? <div className="video-grid">{searchResults.map(v => <VideoCard key={v.id} v={v} wp={wp} seenVids={seenVids} newBadgeDays={settings.new_badge_days ?? 2} onWatch={watch} onDelete={deleteVideo} onRedownload={setConfirmRedownload} onMarkWatched={markVideoWatched} onHide={hideVideo} onAddToPlaylist={setShowPlaylistModal} watchedStyle={settings.watched_style} />)}</div>
+                ? <div className="video-grid">{searchResults.map(v => <VideoCard key={v.id} v={v} wp={wp} seenVids={seenVids} newBadgeDays={settings.new_badge_days ?? 2} onWatch={watch} onDelete={deleteVideo} onRedownload={setConfirmRedownload} onMarkWatched={markVideoWatched} onAddToPlaylist={setShowPlaylistModal} watchedStyle={settings.watched_style} />)}</div>
                 : searchQ ? <div className="empty-state" style={{ padding: 60 }}>
                     <div className="empty-icon"><I.Search /></div>
                     <div className="empty-title">No results found</div>
@@ -1199,6 +1134,29 @@ export default function App() {
             <div className={`pull-indicator${(pullY >= 65 || refreshing) ? ' visible' : ''}`}>
               <div className="spinner" />
             </div>
+          )}
+
+          {/* Dashboard */}
+          {!searchMode && view === 'dashboard' && (
+            <Dashboard
+              videos={videos}
+              channels={channels}
+              continueVids={continueVids}
+              wp={wp}
+              seenVids={seenVids}
+              settings={settings}
+              onWatch={watch}
+              navTo={navTo}
+              checkNow={checkNow}
+              checking={checking}
+              onAddChannel={() => setShowAdd(true)}
+              onOneOff={() => setShowOneOff(true)}
+              onDelete={deleteVideo}
+              onMarkWatched={markVideoWatched}
+              onAddToPlaylist={setShowPlaylistModal}
+              onArchive={archiveVideo}
+              onWatchLater={watchLaterVideo}
+            />
           )}
 
           {/* Feed */}
@@ -1230,7 +1188,6 @@ export default function App() {
                               newBadgeDays={settings.new_badge_days ?? 2}
                               onWatch={watch} onDelete={deleteVideo}
                               onRedownload={setConfirmRedownload}
-                              onHide={hideVideo}
                               onAddToPlaylist={setShowPlaylistModal}
                               onMarkWatched={markVideoWatched}
                               watchedStyle={settings.watched_style}
@@ -1271,7 +1228,6 @@ export default function App() {
                         onDelete={deleteVideo}
                         onRedownload={setConfirmRedownload}
                         onMarkWatched={markVideoWatched}
-                        onHide={hideVideo}
                         onAddToPlaylist={setShowPlaylistModal}
                         onArchive={archiveVideo}
                         onWatchLater={watchLaterVideo}
@@ -1314,10 +1270,10 @@ export default function App() {
                       onWatch={watch} onDelete={deleteVideo}
                       onRedownload={setConfirmRedownload}
                       onMarkWatched={markVideoWatched}
-                      onHide={hideVideo}
                       onAddToPlaylist={setShowPlaylistModal}
                       onRestore={() => {
-                        apiFetch(`${API}/api/videos/${v.id}/restore`, { method: 'POST' }).then(() => {
+                        apiFetch(`${API}/api/videos/${v.id}/restore`, { method: 'POST' }).then(r => {
+                          if (!r.ok) { toast('Could not restore video', { type: 'error' }); return }
                           setRejectedVids(prev => prev.filter(x => x.id !== v.id))
                           setRejectedCount(prev => Math.max(0, prev - 1))
                           fV(chFilter)
@@ -1353,8 +1309,8 @@ export default function App() {
                       onWatch={watch} onDelete={deleteVideo}
                       onRedownload={setConfirmRedownload}
                       onMarkWatched={markVideoWatched}
-                      onHide={hideVideo}
                       onAddToPlaylist={setShowPlaylistModal}
+                      onRemoveFromWatchLater={removeFromWatchLater}
                       watchedStyle={settings.watched_style}
                     />
                   ))}
@@ -1367,31 +1323,7 @@ export default function App() {
           {!searchMode && view === 'watch' && cur && (isMobile ? (
             <>
               <div className="mobile-watch-player" style={{ position: 'relative' }}>
-                    {useCustomPlayer
-                      ? <CustomPlayer key={cur.id} vRef={vRef} cur={cur} chapters={chapters} sponsorSegs={sponsorSegs}
-                          settings={settings} playbackQ={playbackQ} qualityOpts={qualityOpts} changeQuality={changeQuality}
-                          isBuffering={isBuffering} pipSupported={pipSupported} subtitleSrc={subtitleSrc}
-                          onSubsToggle={v => updS({ show_subtitles: v })}
-                          onRateChange={r => updS({ playback_rate: r })}
-                          storyboard={storyboard}
-                          onPip={() => {
-                          const v = vRef.current
-                          if (!v) return
-                          if (v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {})
-                          else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture')
-                        }}
-                          onLoaded={onLoaded}
-                          onPlayNext={playlistQueue.length > 0 ? playNext : null}
-                          onPlayPrev={playlistQueue.length > 0 ? playPrev : null} />
-                  : <>
-                      <video ref={vRef} key={cur.id} controls playsInline webkitPlaysInline="true" x-webkit-airplay="allow"
-                        autoPlay={settings.autoplay !== false && (!playbackQ || playbackQ === 'original')}
-                        onLoadedMetadata={onLoaded}
-                        onEnded={() => { if (playlistQueue.length > 0) playNext() }}
-                        style={{ width: '100%', display: 'block', maxHeight: '100%' }} />
-                      {isBuffering && <div className="player-buffering-overlay"><I.Buffering /></div>}
-                    </>
-                }
+                {playerEl}
               </div>
               <div className="watch-scroll-body" ref={watchScrollRef}>
                 <div className="watch-info" style={{ paddingTop: 14 }}>
@@ -1425,36 +1357,7 @@ export default function App() {
               <div className="watch-main">
                 <div className="player-wrap">
                   <div className="player-container" style={{ position: 'relative' }}>
-                    {useCustomPlayer
-                      ? <CustomPlayer key={cur.id} vRef={vRef} cur={cur} chapters={chapters} sponsorSegs={sponsorSegs}
-                          settings={settings} playbackQ={playbackQ} qualityOpts={qualityOpts} changeQuality={changeQuality}
-                          isBuffering={isBuffering} pipSupported={pipSupported} subtitleSrc={subtitleSrc}
-                          onSubsToggle={v => updS({ show_subtitles: v })}
-                          onRateChange={r => updS({ playback_rate: r })}
-                          storyboard={storyboard}
-                          onPip={() => {
-                      const v = vRef.current
-                      if (!v) return
-                      if (v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {})
-                      else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture')
-                    }}
-                          onLoaded={onLoaded}
-                          onPlayNext={playlistQueue.length > 0 ? playNext : null}
-                          onPlayPrev={playlistQueue.length > 0 ? playPrev : null} />
-                      : <>
-                          <video ref={vRef} key={cur.id} controls playsInline webkitPlaysInline="true" x-webkit-airplay="allow"
-                            autoPlay={settings.autoplay !== false && (!playbackQ || playbackQ === 'original')}
-                            onLoadedMetadata={onLoaded}
-                            onEnded={() => { if (playlistQueue.length > 0) playNext() }} />
-                          {isBuffering && <div className="player-buffering-overlay"><I.Buffering /></div>}
-                          {pipSupported && <button className="pip-btn" title="Picture in Picture" onClick={() => {
-                              const v = vRef.current
-                              if (!v) return
-                              if (v.requestPictureInPicture) v.requestPictureInPicture().catch(() => {})
-                              else if (v.webkitSetPresentationMode) v.webkitSetPresentationMode('picture-in-picture')
-                            }}><I.Pip /></button>}
-                        </>
-                    }
+                    {playerEl}
                   </div>
                 </div>
                 {watchInfo}
@@ -1511,7 +1414,6 @@ export default function App() {
                 newBadgeDays={settings.new_badge_days ?? 2}
                 onRedownload={setConfirmRedownload}
                 onMarkWatched={markVideoWatched}
-                onHide={hideVideo}
                 onAddToPlaylist={setShowPlaylistModal}
                 onRefresh={fPlaylists}
                 onPlayAll={playAll}
@@ -1542,6 +1444,17 @@ export default function App() {
           )}
         </div>
       </div>
+
+      <CommandPalette
+        open={showCommand}
+        onClose={() => setShowCommand(false)}
+        channels={channels}
+        onNavigate={navTo}
+        onWatch={watch}
+        onAddChannel={() => { setShowCommand(false); setShowAdd(true) }}
+        onOneOff={() => { setShowCommand(false); setShowOneOff(true) }}
+        onCheckNow={checkNow}
+      />
 
       {showAdd && (
         <AddChannelModal

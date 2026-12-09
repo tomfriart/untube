@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- UnTube app icon (same artwork as the favicon in index.html). -->
+  <rect width="32" height="32" rx="7" fill="#E23D4C"/>
+  <polygon points="10,8 10,24 26,16" fill="#FFFFFF"/>
+</svg>

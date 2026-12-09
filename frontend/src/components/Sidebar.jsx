@@ -61,6 +61,12 @@ export function SidebarContent({
             {/* Primary nav */}
             <div className="sb-section">Menu</div>
             <button
+              className={`sb-nav-item ${view === 'dashboard' ? 'active' : ''}`}
+              onClick={() => navTo('dashboard', null)}
+            >
+              <I.Grid /><span className="sb-nav-label">Dashboard</span>
+            </button>
+            <button
               className={`sb-nav-item ${view === 'feed' && !chFilter && !isPlaylistView ? 'active' : ''}`}
               onClick={() => navTo('feed', null)}
             >

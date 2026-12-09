@@ -3,7 +3,10 @@ import { I } from '../icons'
 
 const FILTERS = ['All', 'New', 'Today', 'This week', 'Unwatched', 'In progress']
 
-export const FilterBar = memo(function FilterBar({ filter, setFilter, sort, setSort, searchQ, setSearchQ }) {
+export const FilterBar = memo(function FilterBar({
+  filter, setFilter, sort, setSort, searchQ, setSearchQ,
+  viewMode = 'grid', setViewMode, thumbSize = 'medium', setThumbSize,
+}) {
   return (
     <div className="filter-bar">
       <div className="filter-pills">
@@ -18,6 +21,32 @@ export const FilterBar = memo(function FilterBar({ filter, setFilter, sort, setS
         ))}
       </div>
       <div className="filter-right">
+        {setViewMode && (
+          <div className="filter-view-toggle" role="group" aria-label="View mode">
+            <button
+              className={`filter-view-btn${viewMode === 'grid' ? ' active' : ''}`}
+              onClick={() => setViewMode('grid')}
+              title="Grid view"
+            ><I.Grid /></button>
+            <button
+              className={`filter-view-btn${viewMode === 'list' ? ' active' : ''}`}
+              onClick={() => setViewMode('list')}
+              title="List view"
+            ><I.List /></button>
+          </div>
+        )}
+        {setThumbSize && (
+          <select
+            className="filter-sort filter-thumb-size"
+            value={thumbSize}
+            onChange={e => setThumbSize(e.target.value)}
+            title="Thumbnail size"
+          >
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
+        )}
         <div className="filter-search-wrap">
           <I.Search />
           <input

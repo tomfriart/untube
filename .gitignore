@@ -1,7 +1,10 @@
+# Dependencies and build output
 node_modules/
 dist/
 __pycache__/
 *.pyc
+
+# Runtime data (docker-compose.yml mounts ./data and ./downloads)
 data/
 downloads/
 backups/
@@ -13,3 +16,6 @@ thumbcache/
 storyboards/
 hls/
 .env
+
+# OS files
+.DS_Store

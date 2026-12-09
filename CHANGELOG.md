@@ -1,0 +1,74 @@
+# Changelog
+
+## [Unreleased]
+
+Everything since 1.2.0. The app reports version 1.5.0.
+
+### Added
+- Prebuilt image for linux/amd64 and linux/arm64 at `ghcr.io/tomfriart/untube`, published by GitHub Actions once the tests pass; `docker-compose.yml` and the Unraid template use it
+- Dashboard with queue, disk and channel health, recent activity, Continue Watching and new downloads
+- Command palette (Ctrl/Cmd+K) and a search box in Settings
+- Download control: pause and resume, quiet hours, queue priorities, per-channel speed limits, video/playlist/channel URL import with preview, and an `ffprobe` check of finished files
+- Reliability: persistent retry queue with backoff, skip reasons, latest-mode recovery window, subtitle backfill, channel health with auto-pause, disk guard, yt-dlp update panel, Prometheus metrics
+- Library: per-channel retention, Library health scan, subtitle upload (SRT or VTT), daily database backups with restore
+- Optional HTTP Basic Auth, cookies for age-restricted and members-only videos, `PUID`/`PGID`/`UMASK` runtime user, `TZ`, Unraid template
+- Lock-screen and notification-shade controls while a video plays: title, channel, thumbnail, play/pause, seeking, and next/previous in playlists
+- 192 and 512 px app icons, including maskable icons for Android home screens
+- "UnTube address" setting: new-video notifications link to the video (ntfy click action, Discord embed link, `url` in generic webhook JSON); the test notification links to UnTube
+- Removing a channel can keep the video files on disk
+
+### Changed
+- Custom player rebuilt: pointer-based seek bar with keyboard seeking and touch preview, subtitle language menu, an undo notice for SponsorBlock skips, fullscreen on iOS
+- Discord notifications use the video or event title as the embed title, with the channel or message below it
+
+### Fixed
+- Downloading a video that was already in the library removed it from its playlists, tags and Watch Later
+- ntfy notifications failed for channel names with non-ASCII characters
+- A caught-up "all"-mode channel with an age limit crashed the channel check, so later channels went unchecked
+- Members-only and private uploads were looked up again on every check and could hide a public upload from latest-mode recovery; they are now recorded as skipped
+- Removing a channel left its downloaded files on disk and its retries in the queue
+- Auto-delete left extra subtitle languages and storyboards behind; per-channel retention erased videos from their playlists. Every deletion now works the same way
+- Discord failure notifications left out the error message
+- Every restart ran ffprobe on every downloaded file; files already in the library are now skipped
+- The "New" feed filter was not remembered
+
+### Removed
+- Unused code: the `sidebar_order` setting, the hidden "hide video" action, and unused backend helpers
+
+## [1.2.0] - 2026-05-10
+### Added
+- One-off download — download any YouTube URL without adding a channel, pinned as "Uncategorized" in the sidebar
+- Export / import backup from System settings (downloads the SQLite database as a `.db` file)
+- Real uploader name and avatar fetched for Uncategorized / one-off downloads
+- Video recommendations panel ("Videos you may like") shown in the player sidebar
+- "More from [channel]" section in the player sidebar when more videos are available
+
+### Changed
+- Sidebar always shows "Uncategorized" pinned at the bottom when one-off downloads exist
+- Player sidebar hides "More from" when the channel has no other videos and falls back to recommendations
+
+## [1.1.0] - 2026-05-07
+### Added
+- Per-channel quality overrides
+- Per-channel auto-delete overrides
+- Subtitle / CC toggle in the video player
+- Push notifications via Apprise
+- HLS transcode stream support
+- Pull-to-refresh on mobile
+- New badge for unread/unwatched videos
+- Mobile-friendly settings navigation
+
+### Changed
+- Default check interval increased to 180 minutes
+
+## [1.0.0] - Initial release
+### Added
+- Channel management (add/remove by URL or @handle)
+- Automatic video downloads via yt-dlp
+- Quality selection (360p to 4K or best)
+- Skip Shorts option
+- Auto-delete videos after X days
+- Built-in HTML5 video player
+- Feed view filterable by channel
+- Settings panel
+- Docker Compose setup

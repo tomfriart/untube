@@ -2,8 +2,11 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { I } from '../icons'
 import { API, thumbUrl, fmtDur, fmtViews, timeAgo, apiFetch } from '../utils'
 import { VideoCard } from './VideoCard'
+import { useConfirm, useToast } from './ui'
 
-export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newBadgeDays, onRedownload, onMarkWatched, onHide, onBack, onAddToPlaylist, onRefresh, onPlayAll }) {
+export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newBadgeDays, onRedownload, onMarkWatched, onBack, onAddToPlaylist, onRefresh, onPlayAll }) {
+  const confirm = useConfirm()
+  const { toast } = useToast()
   const [playlist, setPlaylist] = useState(null)
   const [videos, setVideos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -48,23 +51,29 @@ export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newB
   }
 
   const deletePlaylist = async () => {
-    if (!confirm('Delete this playlist?')) return
+    const ok = await confirm({ title: 'Delete playlist?', message: 'The videos stay in your library.', confirmLabel: 'Delete', danger: true })
+    if (!ok) return
     try {
       await apiFetch(`${API}/api/playlists/${playlistId}`, { method: 'DELETE' })
+      toast('Playlist deleted', { type: 'success' })
       onRefresh?.()
       onBack()
     } catch (e) {
+      toast('Could not delete playlist', { type: 'error' })
       console.error('Failed to delete playlist:', e)
     }
   }
 
   const removeFromPlaylist = async (videoId) => {
-    if (!confirm('Remove this video from the playlist?')) return
+    const ok = await confirm({ title: 'Remove from playlist?', message: 'The video stays in your library.', confirmLabel: 'Remove' })
+    if (!ok) return
     try {
       await apiFetch(`${API}/api/playlists/${playlistId}/videos/${videoId}`, { method: 'DELETE' })
       setVideos(prev => prev.filter(v => v.id !== videoId))
+      toast('Removed from playlist', { type: 'success' })
       onRefresh?.()
     } catch (e) {
+      toast('Could not remove video', { type: 'error' })
       console.error('Failed to remove video:', e)
     }
   }
@@ -168,7 +177,6 @@ export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newB
                 onDelete={onDelete}
                 onRedownload={onRedownload}
                 onMarkWatched={onMarkWatched}
-                onHide={onHide}
                 onAddToPlaylist={onAddToPlaylist}
               />
               <button

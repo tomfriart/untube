@@ -1,21 +1,24 @@
-# Stage 1: Build React frontend
-FROM node:20-alpine AS frontend-build
+# Stage 1: Build React frontend. The output is static files, so it is built once
+# on the build machine's own platform, even for a multi-platform image.
+FROM --platform=$BUILDPLATFORM node:22.18-alpine AS frontend-build
 WORKDIR /app
-COPY frontend/package.json .
-RUN npm install
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY frontend/ .
 RUN npm run build
 
 # Stage 2: Combined runtime
-FROM python:3.11-slim
+FROM python:3.11.17-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ffmpeg curl unzip nginx supervisor \
+    ffmpeg curl unzip nginx supervisor openssl util-linux \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Deno (required by yt-dlp for YouTube JS challenge solving)
-RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh
-ENV DENO_DIR=/tmp/deno
+# Install a pinned Deno (required by yt-dlp for YouTube JS challenge solving).
+ARG DENO_VERSION=v2.9.8
+RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s "${DENO_VERSION}"
+ENV DENO_DIR=/tmp/deno \
+    DENO_NO_UPDATE_CHECK=1
 
 WORKDIR /app
 
@@ -24,15 +27,23 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .
 
-RUN mkdir -p /app/data /app/downloads
+RUN mkdir -p /app/data /app/downloads /app/data/backups
 
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
 
-RUN rm -f /etc/nginx/sites-enabled/default
+RUN rm -f /etc/nginx/sites-enabled/default \
+    && printf "client_max_body_size 50m;\n" > /etc/nginx/upload.conf \
+    && : > /etc/nginx/auth.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
 EXPOSE 80
 
-CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD curl -fsS http://127.0.0.1/healthz >/dev/null || exit 1
+
+CMD ["/usr/local/bin/docker-entrypoint.sh"]

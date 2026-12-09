@@ -1,17 +1,24 @@
 {
+  "id": "/",
   "name": "UnTube",
   "short_name": "UnTube",
   "description": "Your personal YouTube downloader",
-  "start_url": "/",
+  "start_url": "/#feed",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#0f0f0f",
   "theme_color": "#E23D4C",
+  "categories": ["entertainment", "video"],
   "icons": [
-    {
-      "src": "/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "/#dashboard" },
+    { "name": "Feed", "url": "/#feed" },
+    { "name": "Settings", "url": "/#settings/downloads" }
   ]
 }

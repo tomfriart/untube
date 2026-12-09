@@ -1,42 +1,40 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { I } from '../icons'
+import { sponsorSettings } from '../utils'
+import { canSetVolume, useFullscreen } from '../player/fullscreen'
+import { isOriginalQuality } from '../player/usePlayerMedia'
+import { SkipNotice } from '../player/SkipNotice'
+import {
+  SPEED_OPTS, SPONSOR_COLORS, bufferedEnd, chapterIndexAt, cueLines, fmtTime,
+  fmtTimeSpoken, langLabel, nextSpeed, pickSubtitleTrack, shouldHandlePlayerKey,
+} from '../player/playerUtils'
 
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const isAndroid = /Android/.test(navigator.userAgent)
+const HIDE_AFTER_MS = 3000
+// How often a drag on the seek bar may seek the original file. Transcoded
+// (HLS) playback only seeks on release: every far seek restarts ffmpeg.
+const LIVE_SEEK_INTERVAL_MS = 250
+const stopTouch = e => e.stopPropagation()
 
-const SPONSOR_COLORS = {
-  sponsor: '#3fb950',
-  selfpromo: '#ffd93d',
-  interaction: '#58b0ff',
-  intro: '#6e7dff',
-  outro: '#a371f7',
-  music_offtopic: '#ff9a3c',
-}
-
-function fmtTime(t) {
-  if (!t || isNaN(t) || !isFinite(t)) return '0:00'
-  const h = Math.floor(t / 3600)
-  const m = Math.floor((t % 3600) / 60)
-  const s = Math.floor(t % 60)
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  return `${m}:${String(s).padStart(2, '0')}`
-}
-
-const SPEED_OPTS = [0.75, 1, 1.25, 1.5, 1.75, 2]
-
+/**
+ * Custom video controls around a <video> element.
+ *
+ * Loading the source, resume, progress saving, SponsorBlock skipping and the
+ * asset fetches live in ../player/usePlayerMedia.js (shared with the native
+ * player); this component only renders controls and handles input.
+ */
 export function CustomPlayer({
-  vRef, cur, chapters, sponsorSegs, settings,
+  video, videoRef, cur, chapters, sponsorSegs, settings,
   playbackQ, qualityOpts, changeQuality,
   isBuffering, pipSupported, onPip, onLoaded,
-  subtitleSrc, onSubsToggle, onRateChange, storyboard,
+  subtitleTracks = [], onSubsToggle, onSubtitleLang, onRateChange, storyboard,
   onPlayNext, onPlayPrev,
+  skipNotice, onUndoSkip, onDismissSkip,
 }) {
-  const containerRef = useRef(null)
+  const [container, setContainer] = useState(null)
   const seekBarRef = useRef(null)
   const hideTimerRef = useRef(null)
   const seekingRef = useRef(false)
-  const showControlsRef = useRef(true)
+  const scrubRef = useRef(null)
 
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
@@ -45,424 +43,426 @@ export function CustomPlayer({
   const [muted, setMuted] = useState(false)
   const [buffered, setBuffered] = useState(0)
   const [showControls, setShowControls] = useState(true)
-  useEffect(() => { showControlsRef.current = showControls }, [showControls])
   const [showChaptersPanel, setShowChaptersPanel] = useState(false)
   const [showVolumeSlider, setShowVolumeSlider] = useState(false)
   const [showSettingsMenu, setShowSettingsMenu] = useState(false)
   const [settingsView, setSettingsView] = useState('main')
   const [playbackRate, setPlaybackRate] = useState(settings.playback_rate || 1)
   const [hoverPct, setHoverPct] = useState(null)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [scrubPct, setScrubPct] = useState(null)
   const [showSubs, setShowSubs] = useState(!!settings.show_subtitles)
-  const [activeCueText, setActiveCueText] = useState('')
+  const [subLines, setSubLines] = useState([])
   const [countdown, setCountdown] = useState(null)
-  const countdownRef = useRef(null)
-  const onPlayNextRef = useRef(onPlayNext)
-  useEffect(() => { onPlayNextRef.current = onPlayNext }, [onPlayNext])
+  const [tapFeedback, setTapFeedback] = useState(null) // 'back' | 'fwd'
 
-  // Sync video events into local state
+  const fs = useFullscreen(container, video, { allowPseudo: true })
+
+  // Menus that keep the controls on screen. The volume slider is excluded:
+  // it opens on hover, and hovering the controls already keeps them visible.
+  const menusOpen = showSettingsMenu || showChaptersPanel
+  const menusOpenRef = useRef(menusOpen)
+  const showSubsRef = useRef(showSubs)
+  const onPlayNextRef = useRef(onPlayNext)
+  const onSubsToggleRef = useRef(onSubsToggle)
+  const settingsRef = useRef(settings)
+  useEffect(() => { onPlayNextRef.current = onPlayNext }, [onPlayNext])
+  useEffect(() => { onSubsToggleRef.current = onSubsToggle }, [onSubsToggle])
+  useEffect(() => { showSubsRef.current = showSubs }, [showSubs])
+  useEffect(() => { settingsRef.current = settings }, [settings])
+  useEffect(() => { menusOpenRef.current = menusOpen }, [menusOpen])
+
+  // Settings can load after the player mounts, so keep local player state in sync.
   useEffect(() => {
-    const v = vRef.current
+    const next = !!settings.show_subtitles
+    showSubsRef.current = next
+    setShowSubs(next)
+  }, [settings.show_subtitles])
+  useEffect(() => {
+    const rate = Number(settings.playback_rate)
+    if (Number.isFinite(rate) && rate > 0) setPlaybackRate(rate)
+  }, [settings.playback_rate])
+
+  // ── Video element → local state ──────────────────────────────────────
+  useEffect(() => {
+    const v = video
     if (!v) return
-    const onPlay = () => {
-      setPlaying(true)
-      clearTimeout(hideTimerRef.current)
-      hideTimerRef.current = setTimeout(() => { if (!seekingRef.current) setShowControls(false) }, 3000)
-    }
+    // Never show the browser's own controls under the custom ones. iOS can
+    // turn them on by itself (e.g. after its native fullscreen or PiP).
+    const noNativeControls = () => { if (v.controls) v.controls = false }
+    noNativeControls()
+    const updateBuffered = () => setBuffered(bufferedEnd(v.buffered, v.currentTime))
+    const onPlay = () => setPlaying(true)
     const onPause = () => {
       setPlaying(false)
       setShowControls(true)
       clearTimeout(hideTimerRef.current)
     }
-    const onTimeUpdate = () => setCurrentTime(v.currentTime)
+    const onTimeUpdate = () => {
+      // While dragging, the bar shows the drag position, not the playhead.
+      if (!seekingRef.current) setCurrentTime(v.currentTime)
+      updateBuffered()
+    }
     const onDurationChange = () => { if (v.duration && isFinite(v.duration)) setDuration(v.duration) }
     const onVolumeChange = () => { setVolume(v.volume); setMuted(v.muted) }
-    const onProgress = () => { if (v.buffered.length > 0) setBuffered(v.buffered.end(v.buffered.length - 1)) }
     const onEnded = () => {
+      setPlaying(false)
+      setShowControls(true)
+      clearTimeout(hideTimerRef.current)
       if (onPlayNextRef.current) {
-        const cd = settings.playlist_countdown ?? 5
-        if (cd > 0) {
-          setCountdown(cd)
-        } else {
-          onPlayNextRef.current()
-        }
+        const cd = settingsRef.current.playlist_countdown ?? 5
+        if (cd > 0) setCountdown(cd)
+        else onPlayNextRef.current()
       }
     }
-    v.addEventListener('play', onPlay)
-    v.addEventListener('pause', onPause)
-    v.addEventListener('timeupdate', onTimeUpdate)
-    v.addEventListener('durationchange', onDurationChange)
-    v.addEventListener('volumechange', onVolumeChange)
-    v.addEventListener('progress', onProgress)
-    v.addEventListener('ended', onEnded)
-    return () => {
-      v.removeEventListener('play', onPlay)
-      v.removeEventListener('pause', onPause)
-      v.removeEventListener('timeupdate', onTimeUpdate)
-      v.removeEventListener('durationchange', onDurationChange)
-      v.removeEventListener('volumechange', onVolumeChange)
-      v.removeEventListener('progress', onProgress)
-      v.removeEventListener('ended', onEnded)
-    }
-  }, [vRef])
+    const events = [
+      ['play', onPlay], ['pause', onPause], ['timeupdate', onTimeUpdate],
+      ['durationchange', onDurationChange], ['volumechange', onVolumeChange],
+      ['progress', updateBuffered], ['seeked', updateBuffered], ['ended', onEnded],
+      ['loadedmetadata', noNativeControls], ['playing', noNativeControls],
+      ['webkitendfullscreen', noNativeControls], ['leavepictureinpicture', noNativeControls],
+    ]
+    events.forEach(([n, fn]) => v.addEventListener(n, fn))
+    setPlaying(!v.paused)
+    return () => events.forEach(([n, fn]) => v.removeEventListener(n, fn))
+  }, [video])
 
-  // Fullscreen change (standard + webkit)
-  useEffect(() => {
-    const onChange = () => {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement
-      setIsFullscreen(!!fsEl)
-      // Exiting fullscreen → lock back to portrait on mobile
-      if (!fsEl && (isIOS || isAndroid) && screen.orientation?.lock) {
-        screen.orientation.lock('portrait').catch(() => {})
-      }
-    }
-    document.addEventListener('fullscreenchange', onChange)
-    document.addEventListener('webkitfullscreenchange', onChange)
-    return () => {
-      document.removeEventListener('fullscreenchange', onChange)
-      document.removeEventListener('webkitfullscreenchange', onChange)
-    }
-  }, [])
-
-  // Cleanup hide timer on unmount
+  // Cleanup timers on unmount
   useEffect(() => () => clearTimeout(hideTimerRef.current), [])
 
   // Playlist countdown timer
   useEffect(() => {
-    if (countdown === null) { clearInterval(countdownRef.current); return }
+    if (countdown === null) return
     if (countdown <= 0) {
       setCountdown(null)
-      if (onPlayNextRef.current) onPlayNextRef.current()
+      onPlayNextRef.current?.()
       return
     }
-    countdownRef.current = setInterval(() => setCountdown(c => c - 1), 1000)
-    return () => clearInterval(countdownRef.current)
+    const t = setTimeout(() => setCountdown(c => (c === null ? null : c - 1)), 1000)
+    return () => clearTimeout(t)
   }, [countdown])
 
-  // Mobile landscape → auto-enter fullscreen; exiting fullscreen → lock portrait
+  // Apply playback rate. A new source resets the rate, so re-apply on load too.
   useEffect(() => {
-    if (!isIOS && !isAndroid) return
-    const el = containerRef.current
-    if (!el) return
-
-    const goLandscape = () => {
-      const v = vRef.current
-      if (!v || v.paused) return
-      // Already fullscreen? skip
-      if (el.classList.contains('pseudo-fs') || document.fullscreenElement || document.webkitFullscreenElement) return
-      const isLandscape = window.matchMedia('(orientation: landscape)').matches
-      if (!isLandscape) return
-      el.classList.add('pseudo-fs')
-      setIsFullscreen(true)
-    }
-
-    const onOrientationChange = () => {
-      // Short delay so layout settles after rotation
-      setTimeout(goLandscape, 300)
-    }
-
-    // Also check on play — user may rotate after pressing play
-    const v = vRef.current
-    const onPlay = () => setTimeout(goLandscape, 300)
-
-    window.addEventListener('orientationchange', onOrientationChange)
-    window.addEventListener('resize', onOrientationChange)
-    if (v) v.addEventListener('play', onPlay)
-    return () => {
-      window.removeEventListener('orientationchange', onOrientationChange)
-      window.removeEventListener('resize', onOrientationChange)
-      if (v) v.removeEventListener('play', onPlay)
-    }
-  }, [vRef, cur?.id])
-
-  // Apply playback rate — new sources reset the rate, so re-apply on load too
-  useEffect(() => {
-    const v = vRef.current
+    const v = video
     if (!v) return
     v.playbackRate = playbackRate
-    const onLoadStart = () => { v.playbackRate = playbackRate }
-    v.addEventListener('loadedmetadata', onLoadStart)
-    return () => v.removeEventListener('loadedmetadata', onLoadStart)
-  }, [playbackRate, vRef, cur?.id])
+    const onLoad = () => { v.playbackRate = playbackRate }
+    v.addEventListener('loadedmetadata', onLoad)
+    return () => v.removeEventListener('loadedmetadata', onLoad)
+  }, [playbackRate, video])
 
-  const setRate = r => {
+  const setRate = useCallback(r => {
     setPlaybackRate(r)
     setSettingsView('main')
     onRateChange?.(r)
-  }
+  }, [onRateChange])
 
-  // Reset cue text on video change; restore saved subtitle preference
-  useEffect(() => { setActiveCueText(''); setShowSubs(!!settings.show_subtitles) }, [subtitleSrc])
+  // ── Subtitles ────────────────────────────────────────────────────────
+  const selectedTrack = pickSubtitleTrack(subtitleTracks, settings.subtitle_lang)
+  const hasSubs = subtitleTracks.length > 0
 
-  // Clear cue text when subs turned off
-  useEffect(() => { if (!showSubs) setActiveCueText('') }, [showSubs])
+  const setSubsOn = useCallback(next => {
+    showSubsRef.current = next
+    setShowSubs(next)
+    onSubsToggleRef.current?.(next)
+  }, [])
+  const toggleSubs = useCallback(() => setSubsOn(!showSubsRef.current), [setSubsOn])
 
-  // Close popup menus when controls auto-hide
+  // Native rendering stays hidden; a custom overlay shows the active cues.
   useEffect(() => {
-    if (!showControls) { setShowSettingsMenu(false); setSettingsView('main'); setShowVolumeSlider(false) }
-  }, [showControls])
-
-  // Keep native track hidden; drive a custom overlay via cuechange
-  useEffect(() => {
-    const v = vRef.current
-    if (!v) return
-    const track = Array.from(v.textTracks).find(t => t.kind === 'subtitles')
-    if (!track) return
-    track.mode = 'hidden'
-    const stripVtt = t => t
-      .replace(/<[^>]+>/g, '')        // remove tags: <c>, <i>, <00:00:01.000>, etc.
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&nbsp;/g, ' ')
-    const onCueChange = () => {
-      setActiveCueText(
-        track.activeCues && track.activeCues.length > 0
-          ? stripVtt(Array.from(track.activeCues).sort((a, b) => a.startTime - b.startTime).pop().text ?? '')
-          : ''
-      )
+    const v = video
+    setSubLines([])
+    if (!v || !v.textTracks) return
+    let active = null
+    const onCue = () => setSubLines(active ? cueLines(active.activeCues) : [])
+    const apply = () => {
+      if (active) active.removeEventListener('cuechange', onCue)
+      active = null
+      for (const tt of Array.from(v.textTracks)) {
+        if (tt.kind !== 'subtitles') continue
+        if (showSubs && selectedTrack && tt.language === selectedTrack.lang) {
+          tt.mode = 'hidden'
+          active = tt
+        } else {
+          tt.mode = 'disabled'
+        }
+      }
+      if (active) active.addEventListener('cuechange', onCue)
+      onCue()
     }
-    track.addEventListener('cuechange', onCueChange)
-    return () => track.removeEventListener('cuechange', onCueChange)
-  }, [subtitleSrc, vRef])
+    apply()
+    v.textTracks.addEventListener?.('addtrack', apply)
+    return () => {
+      v.textTracks.removeEventListener?.('addtrack', apply)
+      if (active) active.removeEventListener('cuechange', onCue)
+    }
+  }, [video, showSubs, selectedTrack?.lang, selectedTrack?.url])
 
-  // Auto-hide controls: show on activity, hide after 3s when playing
-  const showControlsNow = useCallback(() => {
-    setShowControls(true)
+  // ── Controls visibility ──────────────────────────────────────────────
+  const scheduleHide = useCallback(() => {
     clearTimeout(hideTimerRef.current)
-    const v = vRef.current
-    if (v && !v.paused) {
+    const v = video
+    if (v && !v.paused && !menusOpenRef.current) {
       hideTimerRef.current = setTimeout(() => {
         if (!seekingRef.current) setShowControls(false)
-      }, 3000)
+      }, HIDE_AFTER_MS)
     }
-  }, [vRef])
+  }, [video])
 
-  // Seek helpers
-  const getSeekPct = useCallback(clientX => {
-    const bar = seekBarRef.current
-    if (!bar) return 0
-    const rect = bar.getBoundingClientRect()
-    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
-  }, [])
+  const showControlsNow = useCallback(() => {
+    setShowControls(true)
+    scheduleHide()
+  }, [scheduleHide])
 
-  const doSeek = useCallback(pct => {
-    const v = vRef.current
-    if (!v || !duration) return
-    v.currentTime = pct * duration
-  }, [vRef, duration])
+  const hideControlsNow = useCallback(() => {
+    clearTimeout(hideTimerRef.current)
+    if (video && !video.paused && !menusOpenRef.current) setShowControls(false)
+  }, [video])
 
-  // Document-level drag handling for seek bar (mouse + touch)
+  // Close popup menus when the controls auto-hide
   useEffect(() => {
-    const getX = e => e.touches ? e.touches[0].clientX : e.clientX
-    const onMove = e => {
-      if (!seekingRef.current) return
-      if (e.cancelable) e.preventDefault()
-      showControlsNow()
-      doSeek(getSeekPct(getX(e)))
+    if (!showControls) {
+      setShowSettingsMenu(false)
+      setSettingsView('main')
+      setShowVolumeSlider(false)
+      setShowChaptersPanel(false)
     }
-    const onUp = () => { seekingRef.current = false }
-    document.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseup', onUp)
-    document.addEventListener('touchmove', onMove, { passive: false })
-    document.addEventListener('touchend', onUp)
-    return () => {
-      document.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseup', onUp)
-      document.removeEventListener('touchmove', onMove)
-      document.removeEventListener('touchend', onUp)
+  }, [showControls])
+
+  useEffect(() => {
+    if (menusOpen) {
+      clearTimeout(hideTimerRef.current)
+      setShowControls(true)
+      return
     }
-  }, [getSeekPct, doSeek, showControlsNow])
+    if (playing) scheduleHide()
+    return () => clearTimeout(hideTimerRef.current)
+  }, [menusOpen, playing, scheduleHide])
 
-  const onSeekMouseDown = e => {
-    e.preventDefault()
-    seekingRef.current = true
-    doSeek(getSeekPct(e.clientX))
-  }
-
-  const onSeekTouchStart = e => {
-    e.preventDefault()
-    seekingRef.current = true
-    doSeek(getSeekPct(e.touches[0].clientX))
-  }
-
+  // ── Playback actions ─────────────────────────────────────────────────
   const togglePlay = useCallback(() => {
-    const v = vRef.current
+    const v = video
     if (!v) return
     v.paused ? v.play().catch(() => {}) : v.pause()
-  }, [vRef])
+  }, [video])
 
-  // Tap/click video area — only show/hide controls, never toggle play
-  const handleContainerClick = useCallback(() => {
-    showControlsNow()
-  }, [showControlsNow])
+  const seekTo = useCallback(t => {
+    const v = video
+    if (!v || !duration) return
+    v.currentTime = Math.max(0, Math.min(duration, t))
+    setCurrentTime(v.currentTime)
+  }, [video, duration])
 
   const seekRelative = useCallback(secs => {
-    const v = vRef.current
-    if (!v || !duration) return
-    v.currentTime = Math.max(0, Math.min(duration, v.currentTime + secs))
+    if (!video) return
+    seekTo(video.currentTime + secs)
     showControlsNow()
-  }, [vRef, duration, showControlsNow])
+  }, [video, seekTo, showControlsNow])
 
-  // Double-tap left/right third of the video: seek ∓/± 10s (like YouTube)
-  const lastTapRef = useRef({ t: 0, x: 0 })
-  const [tapFeedback, setTapFeedback] = useState(null) // 'back' | 'fwd'
-  const tapFeedbackTimer = useRef(null)
-  useEffect(() => () => clearTimeout(tapFeedbackTimer.current), [])
-
-  const handleContainerTouchEnd = useCallback(e => {
-    e.preventDefault()
-    const touch = e.changedTouches && e.changedTouches[0]
-    const el = containerRef.current
-    if (touch && el) {
-      const rect = el.getBoundingClientRect()
-      const x = touch.clientX - rect.left
-      const now = Date.now()
-      const last = lastTapRef.current
-      const isDouble = now - last.t < 300 && Math.abs(touch.clientX - last.x) < 60
-      lastTapRef.current = { t: now, x: touch.clientX }
-      if (isDouble) {
-        const third = rect.width / 3
-        if (x < third) {
-          seekRelative(-10)
-          setTapFeedback('back')
-        } else if (x > rect.width - third) {
-          seekRelative(10)
-          setTapFeedback('fwd')
-        }
-        clearTimeout(tapFeedbackTimer.current)
-        tapFeedbackTimer.current = setTimeout(() => setTapFeedback(null), 500)
-        lastTapRef.current = { t: 0, x: 0 }
-        return
-      }
+  const toggleMute = useCallback(() => {
+    const v = video
+    if (!v) return
+    if (v.muted || v.volume === 0) {
+      v.muted = false
+      if (v.volume === 0) v.volume = 0.5
+    } else {
+      v.muted = true
     }
-    showControlsNow()
-  }, [showControlsNow, seekRelative])
-
-  const toggleMute = () => {
-    const v = vRef.current
-    if (v) v.muted = !v.muted
-  }
+  }, [video])
 
   const handleVolumeChange = e => {
-    const v = vRef.current
+    const v = video
     if (!v) return
     const val = parseFloat(e.target.value)
     v.volume = val
     v.muted = val === 0
   }
 
-  const toggleFullscreen = () => {
-    const el = containerRef.current
-    const v = vRef.current
-    if (!el) return
+  // ── Seek bar (pointer events cover mouse, touch and pen) ─────────────
+  const getSeekPct = useCallback(clientX => {
+    const bar = seekBarRef.current
+    if (!bar) return 0
+    const rect = bar.getBoundingClientRect()
+    if (!rect.width) return 0
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+  }, [])
 
-    const isPseudoFs = el.classList.contains('pseudo-fs')
-    const isNativeFs = !!(document.fullscreenElement || document.webkitFullscreenElement)
+  const onSeekPointerDown = e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch (_) {}
+    const p = getSeekPct(e.clientX)
+    seekingRef.current = true
+    scrubRef.current = { pct: p, lastLiveSeek: 0 }
+    setScrubPct(p)
+    setShowControls(true)
+    clearTimeout(hideTimerRef.current)
+  }
 
-    if (isPseudoFs) {
-      el.classList.remove('pseudo-fs')
-      setIsFullscreen(false)
-      // Exiting pseudo-fullscreen → lock portrait
-      if (screen.orientation?.lock) screen.orientation.lock('portrait').catch(() => {})
-    } else if (isNativeFs) {
-      if (document.exitFullscreen) document.exitFullscreen()
-      else if (document.webkitExitFullscreen) document.webkitExitFullscreen()
-      // portrait lock handled by fullscreenchange listener
-    } else if (isIOS || isAndroid) {
-      // iOS/Android: use CSS pseudo-fullscreen
-      el.classList.add('pseudo-fs')
-      setIsFullscreen(true)
-      // Lock to landscape
-      if (screen.orientation?.lock) screen.orientation.lock('landscape').catch(() => {})
-    } else if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {
-        el.classList.add('pseudo-fs')
-        setIsFullscreen(true)
-      })
-    } else if (el.webkitRequestFullscreen) {
-      el.webkitRequestFullscreen()
-    } else if (v?.webkitEnterFullscreen) {
-      v.webkitEnterFullscreen()
+  const onSeekPointerMove = e => {
+    const p = getSeekPct(e.clientX)
+    if (!seekingRef.current) {
+      if (e.pointerType === 'mouse') setHoverPct(p)
+      return
+    }
+    e.preventDefault()
+    scrubRef.current.pct = p
+    setScrubPct(p)
+    if (isOriginalQuality(playbackQ) && duration) {
+      const now = performance.now()
+      if (now - scrubRef.current.lastLiveSeek >= LIVE_SEEK_INTERVAL_MS) {
+        scrubRef.current.lastLiveSeek = now
+        if (video) video.currentTime = p * duration
+      }
     }
   }
 
-  // Keyboard shortcuts (desktop): space/k play, ←/→ ±5s, j/l ±10s,
-  // ↑/↓ volume, m mute, f fullscreen, c subtitles, 0-9 percent-seek,
-  // </> playback speed
+  const onSeekPointerEnd = e => {
+    if (!seekingRef.current) return
+    e.stopPropagation()
+    seekingRef.current = false
+    const p = scrubRef.current?.pct
+    scrubRef.current = null
+    setScrubPct(null)
+    if (p != null) seekTo(p * duration)
+    showControlsNow()
+  }
+
+  const onSeekKeyDown = e => {
+    if (!duration || !video) return
+    const t = video.currentTime
+    const big = duration * 0.1
+    const map = {
+      ArrowLeft: t - 5, ArrowDown: t - 5, ArrowRight: t + 5, ArrowUp: t + 5,
+      PageDown: t - big, PageUp: t + big, Home: 0, End: duration,
+    }
+    if (!(e.key in map)) return
+    e.preventDefault()
+    e.stopPropagation()
+    seekTo(map[e.key])
+    showControlsNow()
+  }
+
+  // ── Video area: mouse click and touch taps ───────────────────────────
+  // Desktop: click plays/pauses, double-click toggles fullscreen.
+  // Touch: tap shows/hides the controls, double-tap on the left/right third
+  // seeks ∓/± 10 s. The touch handler cancels the emulated click.
+  const onAreaClick = () => {
+    if (countdown !== null) return
+    togglePlay()
+    showControlsNow()
+  }
+
+  const lastTapRef = useRef({ t: 0, x: 0 })
+  const tapFeedbackTimer = useRef(null)
+  useEffect(() => () => clearTimeout(tapFeedbackTimer.current), [])
+
+  const onAreaTouchEnd = e => {
+    e.preventDefault()
+    const touch = e.changedTouches && e.changedTouches[0]
+    if (!touch || !container) return
+    const rect = container.getBoundingClientRect()
+    const x = touch.clientX - rect.left
+    const now = Date.now()
+    const last = lastTapRef.current
+    const isDouble = now - last.t < 300 && Math.abs(touch.clientX - last.x) < 60
+    lastTapRef.current = { t: now, x: touch.clientX }
+    if (isDouble) {
+      const third = rect.width / 3
+      if (x < third || x > rect.width - third) {
+        const back = x < third
+        seekRelative(back ? -10 : 10)
+        setTapFeedback(back ? 'back' : 'fwd')
+        clearTimeout(tapFeedbackTimer.current)
+        tapFeedbackTimer.current = setTimeout(() => setTapFeedback(null), 500)
+        lastTapRef.current = { t: 0, x: 0 }
+        return
+      }
+    }
+    if (showControls && video && !video.paused) hideControlsNow()
+    else showControlsNow()
+  }
+
+  // ── Keyboard shortcuts ───────────────────────────────────────────────
+  // space/k play, ←/→ ±5 s, j/l ±10 s, ↑/↓ volume, m mute, f fullscreen,
+  // c subtitles, 0-9 percent-seek, </> speed, shift+→ next video.
   const keyCtxRef = useRef({})
-  keyCtxRef.current = { togglePlay, seekRelative, toggleMute, toggleFullscreen, duration, playbackRate, setRate }
+  keyCtxRef.current = {
+    togglePlay, seekRelative, seekTo, toggleMute, toggleFullscreen: fs.toggle,
+    duration, playbackRate, setRate, hasSubs, toggleSubs, showControlsNow, container,
+  }
   useEffect(() => {
     const onKey = e => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      const t = e.target
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       const ctx = keyCtxRef.current
-      const v = vRef.current
-      if (!v) return
+      const v = video
+      if (!v || !shouldHandlePlayerKey(e, ctx.container, document.activeElement)) return
+      if (e.key === 'ArrowRight' && e.shiftKey && onPlayNextRef.current) {
+        e.preventDefault(); onPlayNextRef.current(); return
+      }
       let handled = true
-      if (e.key === 'ArrowRight' && e.shiftKey && onPlayNextRef.current) { onPlayNextRef.current(); showControlsNow(); return }
       switch (e.key) {
-        case ' ': case 'k': ctx.togglePlay(); break
+        case ' ': case 'k': case 'K': ctx.togglePlay(); break
         case 'ArrowLeft': ctx.seekRelative(-5); break
         case 'ArrowRight': ctx.seekRelative(5); break
-        case 'j': ctx.seekRelative(-10); break
-        case 'l': ctx.seekRelative(10); break
-        case 'ArrowUp': v.volume = Math.min(1, v.volume + 0.05); v.muted = false; break
-        case 'ArrowDown': v.volume = Math.max(0, v.volume - 0.05); break
-        case 'm': ctx.toggleMute(); break
-        case 'f': ctx.toggleFullscreen(); break
-        case 'c': if (subtitleSrc) setShowSubs(p => { onSubsToggle?.(!p); return !p }); else handled = false; break
-        case '<': setRateNearest(-1); break
-        case '>': setRateNearest(1); break
+        case 'j': case 'J': ctx.seekRelative(-10); break
+        case 'l': case 'L': ctx.seekRelative(10); break
+        case 'ArrowUp':
+          if (!canSetVolume) { handled = false; break }
+          v.volume = Math.min(1, v.volume + 0.05); v.muted = false; break
+        case 'ArrowDown':
+          if (!canSetVolume) { handled = false; break }
+          v.volume = Math.max(0, v.volume - 0.05); break
+        case 'm': case 'M': ctx.toggleMute(); break
+        case 'f': case 'F': ctx.toggleFullscreen(); break
+        case 'c': case 'C': if (ctx.hasSubs) ctx.toggleSubs(); else handled = false; break
+        case '<': ctx.setRate(nextSpeed(ctx.playbackRate, -1)); break
+        case '>': ctx.setRate(nextSpeed(ctx.playbackRate, 1)); break
         default:
-          if (/^[0-9]$/.test(e.key) && ctx.duration > 0) {
-            v.currentTime = (parseInt(e.key) / 10) * ctx.duration
-          } else handled = false
+          if (/^[0-9]$/.test(e.key) && ctx.duration > 0) ctx.seekTo((parseInt(e.key, 10) / 10) * ctx.duration)
+          else handled = false
       }
-      if (handled) { e.preventDefault(); showControlsNow() }
-    }
-    const setRateNearest = dir => {
-      const cur = keyCtxRef.current.playbackRate
-      const i = SPEED_OPTS.findIndex(s => s >= cur)
-      const next = SPEED_OPTS[Math.max(0, Math.min(SPEED_OPTS.length - 1, (i < 0 ? SPEED_OPTS.length - 1 : i) + dir))]
-      keyCtxRef.current.setRate(next)
+      if (handled) { e.preventDefault(); ctx.showControlsNow() }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [subtitleSrc, vRef, showControlsNow])
+  }, [video])
 
-  // Derived values
-  const pct = duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0
+  // ── Derived values ───────────────────────────────────────────────────
+  const shownTime = scrubPct !== null && duration > 0 ? scrubPct * duration : currentTime
+  const pct = duration > 0 ? Math.min((shownTime / duration) * 100, 100) : 0
   const bufferedPct = duration > 0 ? Math.min((buffered / duration) * 100, 100) : 0
-  const activeCats = settings.sponsor_categories || ['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'music_offtopic']
-  const currentChapter = chapters.length > 0
-    ? [...chapters].reverse().find(c => currentTime >= c.time) || null
-    : null
-  const hoverTime = hoverPct !== null && duration > 0 ? hoverPct * duration : null
-  const hoverChapter = hoverTime !== null && chapters.length > 0
-    ? [...chapters].reverse().find(c => hoverTime >= c.time) || null
-    : null
+  const sponsor = sponsorSettings(settings)
+  const activeCats = sponsor.categories
+  const currentChapterIdx = chapterIndexAt(chapters, currentTime)
+  const tipPct = scrubPct !== null ? scrubPct : hoverPct
+  const tipTime = tipPct !== null && duration > 0 ? tipPct * duration : null
+  const tipChapter = tipTime !== null ? chapters[chapterIndexAt(chapters, tipTime)] || null : null
+  const chapterAtPlayhead = chapters[currentChapterIdx]
+
+  const closeSettings = e => { e?.stopPropagation(); setShowSettingsMenu(false); setSettingsView('main') }
 
   return (
     <div
-      className="custom-player"
-      ref={containerRef}
+      className={`custom-player${fs.pseudo ? ' pseudo-fs' : ''}${showControls ? '' : ' cp-idle'}`}
+      ref={setContainer}
       onMouseMove={showControlsNow}
-      onClick={handleContainerClick}
-      onTouchEnd={handleContainerTouchEnd}
+      onClick={onAreaClick}
+      onDoubleClick={fs.toggle}
+      onTouchEnd={onAreaTouchEnd}
     >
       <video
-        ref={vRef}
+        ref={videoRef}
         playsInline
-        webkitPlaysInline="true"
+        webkit-playsinline="true"
         x-webkit-airplay="allow"
-        autoPlay={settings.autoplay !== false && (!playbackQ || playbackQ === 'original')}
+        loop={settings.loop_video === true}
+        autoPlay={settings.autoplay !== false && isOriginalQuality(playbackQ)}
         onLoadedMetadata={onLoaded}
       >
-        {subtitleSrc && (
-          <track kind="subtitles" src={subtitleSrc} srcLang="en" label="English" />
-        )}
+        {subtitleTracks.map(t => (
+          <track key={t.lang} kind="subtitles" src={t.url} srcLang={t.lang} label={langLabel(t.lang)} />
+        ))}
       </video>
 
       {isBuffering && <div className="player-buffering-overlay"><I.Buffering /></div>}
@@ -473,27 +473,26 @@ export function CustomPlayer({
         </div>
       )}
 
-      {showSubs && activeCueText && (
-        <div className={`cp-subtitle-overlay${showControls ? ' controls-visible' : ''}`}>
-          {activeCueText.split('\n').filter(l => l.trim()).slice(-1).map((line, i) => (
-            <span key={i}>{line}</span>
-          ))}
+      {showSubs && subLines.length > 0 && (
+        <div className={`cp-subtitle-overlay${showControls ? ' controls-visible' : ''}`} aria-live="off">
+          {subLines.map((line, i) => <span key={i}>{line}</span>)}
         </div>
       )}
 
+      <SkipNotice skip={skipNotice} onUndo={onUndoSkip} onDismiss={onDismissSkip} />
+
       {/* Center overlay: rewind / play-pause / skip */}
-      <div
-        className={`cp-center-overlay${showControls ? '' : ' hidden'}`}
-        onClick={e => e.stopPropagation()}
-        onTouchEnd={e => e.stopPropagation()}
-      >
-        <button className="cp-center-btn" onClick={() => seekRelative(-10)} title="Rewind 10s">
+      <div className={`cp-center-overlay${showControls ? '' : ' hidden'}`}>
+        <button type="button" className="cp-center-btn" aria-label="Rewind 10 seconds" title="Rewind 10s"
+          onClick={e => { e.stopPropagation(); seekRelative(-10) }} onTouchEnd={stopTouch} onDoubleClick={stopTouch}>
           <I.Rewind10 />
         </button>
-        <button className="cp-center-btn cp-center-play" onClick={togglePlay} title={playing ? 'Pause' : 'Play'}>
+        <button type="button" className="cp-center-btn cp-center-play" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}
+          onClick={e => { e.stopPropagation(); togglePlay() }} onTouchEnd={stopTouch} onDoubleClick={stopTouch}>
           {playing ? <I.Pause /> : <I.Play />}
         </button>
-        <button className="cp-center-btn" onClick={() => seekRelative(10)} title="Skip 10s">
+        <button type="button" className="cp-center-btn" aria-label="Skip 10 seconds" title="Skip 10s"
+          onClick={e => { e.stopPropagation(); seekRelative(10) }} onTouchEnd={stopTouch} onDoubleClick={stopTouch}>
           <I.Skip10 />
         </button>
       </div>
@@ -501,63 +500,67 @@ export function CustomPlayer({
       <div
         className={`cp-controls${showControls ? '' : ' hidden'}`}
         onClick={e => e.stopPropagation()}
+        onDoubleClick={e => e.stopPropagation()}
+        onMouseEnter={() => { clearTimeout(hideTimerRef.current); setShowControls(true) }}
+        onMouseLeave={showControlsNow}
         onTouchStart={e => { e.stopPropagation(); showControlsNow() }}
-        onTouchEnd={e => e.stopPropagation()}
+        onTouchEnd={stopTouch}
       >
         <div className="cp-gradient" />
 
         {/* Seek bar */}
         <div
-          className="cp-seek-wrap"
+          className={`cp-seek-wrap${scrubPct !== null ? ' scrubbing' : ''}`}
           ref={seekBarRef}
-          onMouseDown={onSeekMouseDown}
-          onTouchStart={onSeekTouchStart}
-          onMouseMove={e => setHoverPct(getSeekPct(e.clientX))}
-          onMouseLeave={() => setHoverPct(null)}
+          role="slider"
+          tabIndex={0}
+          aria-label="Seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration) || 0}
+          aria-valuenow={Math.round(shownTime) || 0}
+          aria-valuetext={`${fmtTimeSpoken(shownTime)} of ${fmtTimeSpoken(duration)}${chapterAtPlayhead ? `, ${chapterAtPlayhead.label}` : ''}`}
+          onPointerDown={onSeekPointerDown}
+          onPointerMove={onSeekPointerMove}
+          onPointerUp={onSeekPointerEnd}
+          onPointerCancel={onSeekPointerEnd}
+          onPointerLeave={() => setHoverPct(null)}
+          onKeyDown={onSeekKeyDown}
         >
           <div className="cp-seek-track" />
           <div className="cp-seek-buffered" style={{ width: `${bufferedPct}%` }} />
           <div className="cp-seek-progress" style={{ width: `${pct}%` }} />
 
-          {/* Sponsor segment blocks */}
-          {sponsorSegs.map((seg, i) => {
+          {sponsor.enabled && duration > 0 && sponsorSegs.map((seg, i) => {
             const [start, end] = seg.segment || []
-            if (start == null || end == null || !duration) return null
-            const active = activeCats.includes(seg.category)
+            if (start == null || end == null) return null
+            const left = Math.max(0, Math.min(100, (start / duration) * 100))
+            const width = Math.max(0.5, Math.min(100 - left, ((end - start) / duration) * 100))
             return (
               <div
                 key={i}
                 className="cp-seek-sponsor"
                 style={{
-                  left: `${(start / duration) * 100}%`,
-                  width: `${Math.max(0.5, ((end - start) / duration) * 100)}%`,
+                  left: `${left}%`,
+                  width: `${width}%`,
                   background: SPONSOR_COLORS[seg.category] || '#fff',
-                  opacity: active ? 0.85 : 0.25,
+                  opacity: activeCats.includes(seg.category) ? 0.85 : 0.25,
                 }}
               />
             )
           })}
 
-          {/* Chapter tick marks (skip index 0 — start of video) */}
-          {chapters.map((c, i) => i > 0 && duration > 0 && (
-            <div
-              key={i}
-              className="cp-seek-chapter-tick"
-              style={{ left: `${(c.time / duration) * 100}%` }}
-            />
+          {/* Chapter tick marks (skip index 0, the start of the video) */}
+          {duration > 0 && chapters.map((c, i) => i > 0 && (
+            <div key={i} className="cp-seek-chapter-tick" style={{ left: `${(c.time / duration) * 100}%` }} />
           ))}
 
-          {/* Seek thumb */}
           <div className="cp-seek-thumb" style={{ left: `${pct}%` }} />
 
-          {/* Hover tooltip */}
-          {hoverPct !== null && hoverTime !== null && (
-            <div
-              className="cp-seek-tooltip"
-              style={{ left: `${Math.max(2, Math.min(98, hoverPct * 100))}%` }}
-            >
+          {/* Time / chapter / storyboard preview: mouse hover and while dragging */}
+          {tipTime !== null && (
+            <div className="cp-seek-tooltip" style={{ left: `${Math.max(2, Math.min(98, tipPct * 100))}%` }}>
               {storyboard && storyboard.url && (() => {
-                const idx = Math.max(0, Math.min(storyboard.count - 1, Math.floor(hoverTime / storyboard.interval)))
+                const idx = Math.max(0, Math.min(storyboard.count - 1, Math.floor(tipTime / storyboard.interval)))
                 const col = idx % storyboard.cols
                 const row = Math.floor(idx / storyboard.cols)
                 return (
@@ -572,8 +575,8 @@ export function CustomPlayer({
                   />
                 )
               })()}
-              {fmtTime(hoverTime)}
-              {hoverChapter && <div className="cp-seek-tooltip-chapter">{hoverChapter.label}</div>}
+              {fmtTime(tipTime)}
+              {tipChapter && <div className="cp-seek-tooltip-chapter">{tipChapter.label}</div>}
             </div>
           )}
         </div>
@@ -581,30 +584,35 @@ export function CustomPlayer({
         {/* Button row */}
         <div className="cp-btn-row">
           {onPlayPrev && (
-            <button className="cp-btn" onClick={onPlayPrev} title="Previous">
+            <button type="button" className="cp-btn" onClick={onPlayPrev} aria-label="Previous video" title="Previous">
               <I.SkipPrev />
             </button>
           )}
-          <button className="cp-btn" onClick={togglePlay} title={playing ? 'Pause' : 'Play'}>
+          <button type="button" className="cp-btn" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (k)' : 'Play (k)'}>
             {playing ? <I.Pause /> : <I.Play />}
           </button>
           {onPlayNext && (
-            <button className="cp-btn" onClick={onPlayNext} title="Next">
+            <button type="button" className="cp-btn" onClick={onPlayNext} aria-label="Next video" title="Next (shift+→)">
               <I.SkipNext />
             </button>
           )}
 
-          <span className="cp-time">{fmtTime(currentTime)} / {fmtTime(duration)}</span>
-
-          <div style={{ flex: 1 }} />
-
-          {/* Volume — Android Chrome has read-only volume, hide controls there */}
-          {!isAndroid && (
-            <div className="cp-vol-wrap" onClick={e => e.stopPropagation()}>
+          {/* Volume: click mutes; the slider opens on hover or focus.
+              Mobile browsers expose a read-only volume, so use system controls. */}
+          {canSetVolume && (
+            <div
+              className="cp-vol-wrap"
+              onMouseEnter={() => setShowVolumeSlider(true)}
+              onMouseLeave={() => setShowVolumeSlider(false)}
+              onFocus={() => setShowVolumeSlider(true)}
+              onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setShowVolumeSlider(false) }}
+            >
               <button
+                type="button"
                 className="cp-btn"
-                onClick={() => setShowVolumeSlider(p => !p)}
-                title={muted ? 'Unmute' : 'Mute'}
+                onClick={toggleMute}
+                aria-label={muted || volume === 0 ? 'Unmute' : 'Mute'}
+                title={muted || volume === 0 ? 'Unmute (m)' : 'Mute (m)'}
               >
                 {muted || volume === 0 ? <I.VolumeMuted /> : <I.Volume />}
               </button>
@@ -612,6 +620,7 @@ export function CustomPlayer({
                 <input
                   className="cp-vol-slider"
                   type="range" min="0" max="1" step="0.05"
+                  aria-label="Volume"
                   value={muted ? 0 : volume}
                   onChange={handleVolumeChange}
                 />
@@ -619,12 +628,20 @@ export function CustomPlayer({
             </div>
           )}
 
+          <span className="cp-time">{fmtTime(shownTime)} / {fmtTime(duration)}</span>
+
+          <div style={{ flex: 1 }} />
+
           {/* Settings menu */}
-          <div className="cp-menu-wrap" style={{ position: 'relative' }} onClick={e => e.stopPropagation()}>
+          <div className="cp-menu-wrap" style={{ position: 'relative' }}>
             <button
+              type="button"
               className={`cp-btn${showSettingsMenu ? ' cp-btn-active' : ''}`}
+              aria-label="Settings"
+              aria-haspopup="menu"
+              aria-expanded={showSettingsMenu}
               title="Settings"
-              onClick={() => { setShowSettingsMenu(true); setSettingsView('main') }}
+              onClick={() => { setShowSettingsMenu(s => !s); setSettingsView('main') }}
             >
               <I.Settings />
             </button>
@@ -634,27 +651,33 @@ export function CustomPlayer({
           {chapters.length > 0 && (
             <div className="cp-chapters-btn-wrap" style={{ position: 'relative' }}>
               <button
+                type="button"
                 className="cp-btn"
+                aria-label="Chapters"
+                aria-expanded={showChaptersPanel}
                 title="Chapters"
-                onClick={e => { e.stopPropagation(); setShowChaptersPanel(p => !p) }}
+                onClick={() => setShowChaptersPanel(p => !p)}
               >
                 <I.List />
               </button>
               {showChaptersPanel && (
-                <div className="cp-chapters-panel" onClick={e => e.stopPropagation()}>
+                <div className="cp-chapters-panel" role="menu">
                   {chapters.map((c, i) => (
-                    <div
+                    <button
+                      type="button"
+                      role="menuitem"
                       key={i}
-                      className={`cp-chapter-item${currentChapter === c ? ' active' : ''}`}
+                      className={`cp-chapter-item${currentChapterIdx === i ? ' active' : ''}`}
+                      aria-current={currentChapterIdx === i ? 'true' : undefined}
                       onClick={() => {
-                        const v = vRef.current
-                        if (v) { v.currentTime = c.time; v.play().catch(() => {}) }
+                        seekTo(c.time)
+                        video?.play().catch(() => {})
                         setShowChaptersPanel(false)
                       }}
                     >
                       <span className="chapter-time">{c.display}</span>
                       <span>{c.label}</span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -662,23 +685,29 @@ export function CustomPlayer({
           )}
 
           {/* Fullscreen */}
-          <button className="cp-btn" title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'} onClick={toggleFullscreen}>
-            {isFullscreen ? <I.ExitFullscreen /> : <I.Fullscreen />}
+          <button
+            type="button"
+            className="cp-btn"
+            aria-label={fs.isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            title={fs.isFullscreen ? 'Exit fullscreen (f)' : 'Fullscreen (f)'}
+            onClick={fs.toggle}
+          >
+            {fs.isFullscreen ? <I.ExitFullscreen /> : <I.Fullscreen />}
           </button>
         </div>
       </div>
 
       {/* Playlist countdown overlay */}
       {countdown !== null && (
-        <div className="cp-countdown-overlay" onClick={e => e.stopPropagation()}>
-          <div className="cp-countdown-box">
+        <div className="cp-countdown-overlay" onClick={stopTouch} onDoubleClick={stopTouch} onTouchEnd={stopTouch}>
+          <div className="cp-countdown-box" role="alertdialog" aria-label="Next video">
             <div className="cp-countdown-number">{countdown}</div>
             <div className="cp-countdown-label">Next video</div>
             <div className="cp-countdown-actions">
-              <button className="cp-countdown-btn" onClick={() => { setCountdown(null); onPlayNextRef.current?.() }}>
-                Skip
+              <button type="button" className="cp-countdown-btn" onClick={() => { setCountdown(null); onPlayNextRef.current?.() }}>
+                Play now
               </button>
-              <button className="cp-countdown-btn cp-countdown-cancel" onClick={() => setCountdown(null)}>
+              <button type="button" className="cp-countdown-btn cp-countdown-cancel" onClick={() => setCountdown(null)}>
                 Cancel
               </button>
             </div>
@@ -686,61 +715,53 @@ export function CustomPlayer({
         </div>
       )}
 
-      {/* Settings menu — top-level for z-index above center overlay */}
+      {/* Settings menu: top level so it sits above the center overlay */}
       {showSettingsMenu && (
         <div
           className="cp-settings-backdrop"
-          onClick={() => setShowSettingsMenu(false)}
-          onTouchEnd={e => { e.stopPropagation(); setShowSettingsMenu(false) }}
-          onPointerDown={e => e.stopPropagation()}
+          onClick={closeSettings}
+          onDoubleClick={stopTouch}
+          onTouchEnd={closeSettings}
+          onPointerDown={stopTouch}
         />
       )}
       {showSettingsMenu && (
         <div
           className="cp-settings-menu"
-          onClick={e => e.stopPropagation()}
-          onTouchStart={e => e.stopPropagation()}
-          onTouchEnd={e => e.stopPropagation()}
-          onPointerDown={e => e.stopPropagation()}
+          role="menu"
+          onClick={stopTouch}
+          onDoubleClick={stopTouch}
+          onTouchStart={stopTouch}
+          onTouchEnd={stopTouch}
+          onPointerDown={stopTouch}
+          onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeSettings() } }}
         >
-          {/* Main menu view */}
           {settingsView === 'main' && (
             <>
-              {/* Subtitles / CC */}
-              {subtitleSrc && (
-                <button
-                  className="cp-settings-row"
-                  onClick={() => setShowSubs(p => { onSubsToggle?.(!p); return !p })}
-                >
+              {hasSubs && (
+                <button type="button" role="menuitem" className="cp-settings-row" onClick={() => setSettingsView('subs')}>
                   <span className="cp-settings-icon"><I.CC /></span>
                   <span className="cp-settings-label">Subtitles</span>
-                  <span className={`cp-settings-value${showSubs ? ' active' : ''}`}>{showSubs ? 'On' : 'Off'}</span>
+                  <span className={`cp-settings-value${showSubs ? ' active' : ''}`}>
+                    {showSubs && selectedTrack ? langLabel(selectedTrack.lang) : 'Off'}
+                  </span>
                 </button>
               )}
 
-              {/* Playback speed */}
-              <button
-                className="cp-settings-row"
-                onClick={() => setSettingsView('speed')}
-              >
+              <button type="button" role="menuitem" className="cp-settings-row" onClick={() => setSettingsView('speed')}>
                 <span className="cp-settings-icon"><I.Speed /></span>
                 <span className="cp-settings-label">Playback speed</span>
                 <span className={`cp-settings-value${playbackRate !== 1 ? ' active' : ''}`}>{playbackRate === 1 ? 'Normal' : `${playbackRate}x`}</span>
               </button>
 
-              {/* Quality */}
-              <button
-                className="cp-settings-row"
-                onClick={() => setSettingsView('quality')}
-              >
+              <button type="button" role="menuitem" className="cp-settings-row" onClick={() => setSettingsView('quality')}>
                 <span className="cp-settings-icon"><I.Settings /></span>
                 <span className="cp-settings-label">Quality</span>
                 <span className="cp-settings-value">{(qualityOpts.find(o => o.v === playbackQ) || qualityOpts[0])?.l ?? playbackQ}</span>
               </button>
 
-              {/* PiP */}
               {pipSupported && (
-                <button className="cp-settings-row" onClick={onPip}>
+                <button type="button" role="menuitem" className="cp-settings-row" onClick={() => { closeSettings(); onPip?.() }}>
                   <span className="cp-settings-icon"><I.Pip /></span>
                   <span className="cp-settings-label">Picture in Picture</span>
                 </button>
@@ -748,16 +769,57 @@ export function CustomPlayer({
             </>
           )}
 
-          {/* Speed sub-selector */}
+          {settingsView === 'subs' && (
+            <>
+              <button type="button" className="cp-settings-row cp-settings-back" onClick={() => setSettingsView('main')}>
+                <span className="cp-settings-icon"><I.Back /></span>
+                <span className="cp-settings-label">Subtitles</span>
+              </button>
+              <div className="cp-settings-sub">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={!showSubs}
+                  className={`cp-popup-item${!showSubs ? ' active' : ''}`}
+                  onClick={() => { setSubsOn(false); setSettingsView('main') }}
+                >
+                  Off
+                </button>
+                {subtitleTracks.map(t => {
+                  const on = showSubs && selectedTrack?.lang === t.lang
+                  return (
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={on}
+                      key={t.lang}
+                      className={`cp-popup-item${on ? ' active' : ''}`}
+                      onClick={() => {
+                        if (t.lang !== selectedTrack?.lang) onSubtitleLang?.(t.lang)
+                        setSubsOn(true)
+                        setSettingsView('main')
+                      }}
+                    >
+                      {langLabel(t.lang)}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+
           {settingsView === 'speed' && (
             <>
-              <button className="cp-settings-row cp-settings-back" onClick={() => setSettingsView('main')}>
+              <button type="button" className="cp-settings-row cp-settings-back" onClick={() => setSettingsView('main')}>
                 <span className="cp-settings-icon"><I.Back /></span>
                 <span className="cp-settings-label">Playback speed</span>
               </button>
               <div className="cp-settings-sub">
                 {SPEED_OPTS.map(s => (
                   <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={s === playbackRate}
                     key={s}
                     className={`cp-popup-item${s === playbackRate ? ' active' : ''}`}
                     onClick={() => setRate(s)}
@@ -769,16 +831,18 @@ export function CustomPlayer({
             </>
           )}
 
-          {/* Quality sub-selector */}
           {settingsView === 'quality' && (
             <>
-              <button className="cp-settings-row cp-settings-back" onClick={() => setSettingsView('main')}>
+              <button type="button" className="cp-settings-row cp-settings-back" onClick={() => setSettingsView('main')}>
                 <span className="cp-settings-icon"><I.Back /></span>
                 <span className="cp-settings-label">Quality</span>
               </button>
               <div className="cp-settings-sub">
                 {qualityOpts.map(o => (
                   <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={o.v === playbackQ}
                     key={o.v}
                     className={`cp-popup-item${o.v === playbackQ ? ' active' : ''}`}
                     onClick={() => { setSettingsView('main'); changeQuality(o.v) }}

@@ -9,7 +9,7 @@ function isNew(v, seenVids, days) {
   return (Date.now() - new Date(v.downloaded_at).getTime()) < days * 86400000
 }
 
-export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays = 2, onWatch, onDelete, onRedownload, onMarkWatched, onHide, onAddToPlaylist, onArchive, onRestore, onWatchLater, dearrow, cwSelect, cwClickPlay, cwSelected, onCwToggle }) {
+export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays = 2, onWatch, onDelete, onRedownload, onMarkWatched, onAddToPlaylist, onArchive, onRestore, onWatchLater, onRemoveFromWatchLater, dearrow, cwSelect, cwClickPlay, cwSelected, onCwToggle }) {
   const p = pctFn(v, wp)
   const watched = isWatchedFn(v, wp)
   const newVideo = !watched && isNew(v, seenVids, newBadgeDays)
@@ -80,6 +80,14 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
                     onClick={e => { e.stopPropagation(); onWatchLater(v); setMenuOpen(false) }}
                   >
                     <I.Clock /> Watch later
+                  </button>
+                )}
+                {onRemoveFromWatchLater && (
+                  <button
+                    className="video-card-dropdown-item"
+                    onClick={e => { e.stopPropagation(); onRemoveFromWatchLater(v); setMenuOpen(false) }}
+                  >
+                    <I.Clock /> Remove from Watch Later
                   </button>
                 )}
                 {onMarkWatched && (

@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>UnTube</Name>
+  <Repository>ghcr.io/tomfriart/untube:latest</Repository>
+  <Registry>https://github.com/tomfriart/untube/pkgs/container/untube</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/tomfriart/untube/issues</Support>
+  <Project>https://github.com/tomfriart/untube</Project>
+  <Overview>Self-hosted YouTube downloader with a channel feed, queue controls, subtitles, notifications, and a local media library.</Overview>
+  <Category>Downloaders: MediaApp:Video</Category>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/tomfriart/untube/main/frontend/public/apple-touch-icon.png</Icon>
+  <ExtraParams>--restart=unless-stopped --stop-timeout=30</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="WebUI Port" Target="80" Default="3987" Mode="tcp" Description="Port for the UnTube web UI" Type="Port" Display="always" Required="true" Mask="false">3987</Config>
+  <Config Name="Data" Target="/app/data" Default="/mnt/user/appdata/untube" Mode="rw" Description="Database, cookies, thumbnails, storyboards, and backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/untube</Config>
+  <Config Name="Downloads" Target="/app/downloads" Default="/mnt/user/YouTube/UnTube" Mode="rw" Description="Downloaded media" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/YouTube/UnTube</Config>
+  <Config Name="Timezone" Target="TZ" Default="Etc/UTC" Mode="" Description="Local timezone for quiet hours, the nightly backup and daily watch stats (e.g. America/New_York)" Type="Variable" Display="always" Required="false" Mask="false">Etc/UTC</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Owner UID for new files" Type="Variable" Display="always" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Owner GID for new files" Type="Variable" Display="always" Required="false" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="0022" Mode="" Description="Umask for new files" Type="Variable" Display="advanced" Required="false" Mask="false">0022</Config>
+  <Config Name="API Key" Target="UNTube_API_KEY" Default="" Mode="" Description="Optional API key. Leave empty only if the UI is restricted to your LAN." Type="Variable" Display="always" Required="false" Mask="true"></Config>
+  <Config Name="Web User" Target="UNTube_WEB_USER" Default="" Mode="" Description="Optional nginx HTTP Basic Auth username" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Web Password" Target="UNTube_WEB_PASSWORD" Default="" Mode="" Description="Optional nginx HTTP Basic Auth password" Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+  <Config Name="CORS Origins" Target="UNTube_CORS_ORIGINS" Default="" Mode="" Description="Comma-separated allowed browser origins; empty disables CORS" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="yt-dlp Version" Target="UNTube_YTDLP_VERSION" Default="" Mode="" Description="Optional pinned yt-dlp version" Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="yt-dlp Autoupdate" Target="UNTube_YTDLP_AUTOUPDATE" Default="1" Mode="" Description="Try updating yt-dlp at container start" Type="Variable" Display="advanced" Required="false" Mask="false">1</Config>
+  <Config Name="Prometheus metrics" Target="UNTube_METRICS" Default="0" Mode="" Description="Set to 1 to expose /metrics" Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+</Container>
