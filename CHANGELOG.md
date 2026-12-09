@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Everything since 1.3.0, the last GitHub release. The app reports version 1.5.0.
+## [1.5.0] - 2026-12-09
+
+Everything since 1.3.0.
 
 ### Added
 - Prebuilt image for linux/amd64 and linux/arm64 at `ghcr.io/tomfriart/untube`, published by GitHub Actions once the tests pass; `docker-compose.yml` and the Unraid template use it
