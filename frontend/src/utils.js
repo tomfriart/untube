@@ -82,6 +82,20 @@ export const jsonEq = (a, b) => {
   try { return JSON.stringify(a) === JSON.stringify(b) } catch { return false }
 }
 
+/**
+ * Wrap an async `load` so only the newest call's result reaches `apply`: an
+ * older request that finishes late cannot overwrite newer data. A load that
+ * fails should resolve to undefined, which is not applied.
+ */
+export function latestOnly(load, apply) {
+  let latest = 0
+  return async (...args) => {
+    const call = ++latest
+    const result = await load(...args)
+    if (call === latest && result !== undefined) apply(result)
+  }
+}
+
 export const daysSince = ds => {
   if (!ds) return 999
   const raw = ds.length === 8

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-10
+
+### Fixed
+- Continue watching now updates when you return to the feed: it was fetched before the player had saved your last position, so the video you just watched could be missing or show old progress
+
 ## [1.5.1] - 2026-12-09
 
 ### Added

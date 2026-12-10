@@ -29,18 +29,17 @@ const postJson = (url, method, data) => {
     // closing and supports PUT and the key.
     if (method === 'POST' && !authHeaders()['X-API-Key'] && navigator.sendBeacon) {
       navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))
-      return
+      return Promise.resolve()
     }
-    apiFetch(url, { method, keepalive: true, headers: { 'Content-Type': 'application/json' }, body }).catch(() => {})
-    return
+    return apiFetch(url, { method, keepalive: true, headers: { 'Content-Type': 'application/json' }, body }).catch(() => {})
   }
-  apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body }).catch(() => {})
+  return apiFetch(url, { method, headers: { 'Content-Type': 'application/json' }, body }).catch(() => {})
 }
 
-/** Save the watch position of a video. */
+/** Save the watch position of a video; resolves once the request has finished. */
 export function saveProgress(videoId, t) {
-  if (!videoId || t === undefined || t === null || t < 0) return
-  postJson(`${API}/api/progress/${videoId}`, 'PUT', { time: t })
+  if (!videoId || t === undefined || t === null || t < 0) return Promise.resolve()
+  return postJson(`${API}/api/progress/${videoId}`, 'PUT', { time: t })
 }
 
 /**
@@ -136,7 +135,7 @@ export function useVideoSource({ video, cur, quality, autoplay, volume, wpRef })
  * Save progress (every 3 s of playback, on pause, on end, on leave), count
  * watch time, persist volume changes, and report buffering and PiP support.
  */
-export function useWatchTracking({ video, cur, setWp, onVolumeChange, incognito = false }) {
+export function useWatchTracking({ video, cur, setWp, onVolumeChange, onSaved, incognito = false }) {
   const [isBuffering, setIsBuffering] = useState(false)
   const [pipSupported, setPipSupported] = useState(false)
   const curRef = useRef(cur)
@@ -147,6 +146,10 @@ export function useWatchTracking({ video, cur, setWp, onVolumeChange, incognito 
   useEffect(() => { incognitoRef.current = incognito }, [incognito])
   const onVolumeRef = useRef(onVolumeChange)
   useEffect(() => { onVolumeRef.current = onVolumeChange }, [onVolumeChange])
+  // Called once the position saved on leaving a video has reached the server,
+  // so lists built from saved progress (Continue watching) can refresh.
+  const onSavedRef = useRef(onSaved)
+  useEffect(() => { onSavedRef.current = onSaved }, [onSaved])
 
   useEffect(() => {
     setIsBuffering(false)
@@ -215,7 +218,11 @@ export function useWatchTracking({ video, cur, setWp, onVolumeChange, incognito 
       events.forEach(([name, fn]) => video.removeEventListener(name, fn))
       clearTimeout(saveTimer)
       clearTimeout(volTimer)
-      if (video.currentTime > 2 && !incognitoRef.current) saveProgress(id, video.currentTime)
+      const t = video.currentTime
+      if (t > 2 && !incognitoRef.current) {
+        setWp(p => ({ ...p, [id]: t }))
+        saveProgress(id, t).then(() => onSavedRef.current?.())
+      }
       flushWatch()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

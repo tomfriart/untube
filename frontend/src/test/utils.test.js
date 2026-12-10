@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { daysLabel, fmtDur, fmtViews, jsonEq, parseTimestamps, shuffle, sponsorSettings, watchIdFromHash } from '../utils'
+import { describe, expect, it, vi } from 'vitest'
+import { daysLabel, fmtDur, fmtViews, jsonEq, latestOnly, parseTimestamps, shuffle, sponsorSettings, watchIdFromHash } from '../utils'
 
 describe('utils', () => {
   it('formats durations', () => {
@@ -64,5 +64,30 @@ describe('utils', () => {
     expect(watchIdFromHash('#feed')).toBe('')
     expect(watchIdFromHash('#settings/watch/x')).toBe('')
     expect(watchIdFromHash('')).toBe('')
+  })
+})
+
+describe('latestOnly', () => {
+  it('ignores a slower, older result that arrives after a newer one', async () => {
+    const pending = []
+    const load = vi.fn(() => new Promise(resolve => pending.push(resolve)))
+    const apply = vi.fn()
+    const refresh = latestOnly(load, apply)
+
+    const first = refresh()
+    const second = refresh()
+    pending[1]('new')
+    await second
+    pending[0]('old')
+    await first
+
+    expect(apply).toHaveBeenCalledTimes(1)
+    expect(apply).toHaveBeenCalledWith('new')
+  })
+
+  it('does not apply a failed load', async () => {
+    const apply = vi.fn()
+    await latestOnly(async () => undefined, apply)()
+    expect(apply).not.toHaveBeenCalled()
   })
 })

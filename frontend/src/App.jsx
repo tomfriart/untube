@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash } from './utils'
+import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash } from './utils'
 import { I } from './icons'
 import css from './styles'
 import { Av } from './components/Avatar'
@@ -213,9 +213,11 @@ export default function App() {
     try { const r = await fetch(`${API}/api/watch-later`); if (r.ok) { const d = await r.json(); setWatchLaterCount((d.videos || []).length) } } catch (e) {}
   }, [])
 
-  const fContinue = useCallback(async () => {
-    try { const r = await fetch(`${API}/api/continue`); if (r.ok) smartSet(setContinueVids)(await r.json()) } catch (e) { console.error('Failed to fetch continue watching:', e) }
-  }, [])
+  // Several refreshes can overlap (returning to the feed, then the position
+  // saved on leaving the player); only the newest response is shown.
+  const fContinue = useMemo(() => latestOnly(async () => {
+    try { const r = await fetch(`${API}/api/continue`); if (r.ok) return await r.json() } catch (e) { console.error('Failed to fetch continue watching:', e) }
+  }, smartSet(setContinueVids)), [])
 
   const fPlaylists = useCallback(async () => {
     try { const r = await fetch(`${API}/api/playlists`); if (r.ok) smartSet(setPlaylists)(await r.json()) } catch (e) { console.error('Failed to fetch playlists:', e) }
@@ -739,7 +741,7 @@ export default function App() {
     volume: settings.volume, wpRef,
   })
   const onVolumePersist = useCallback(volume => updS({ volume }), [updS])
-  const { isBuffering, pipSupported } = useWatchTracking({ video: videoEl, cur, setWp, onVolumeChange: onVolumePersist, incognito: !!settings.incognito })
+  const { isBuffering, pipSupported } = useWatchTracking({ video: videoEl, cur, setWp, onVolumeChange: onVolumePersist, onSaved: fContinue, incognito: !!settings.incognito })
   useMediaSession({ video: videoEl, cur, onNext: canPlayNext ? playNext : null, onPrev: canPlayPrev ? playPrev : null })
   // A channel's own speed wins over the global playback speed.
   const channelSpeed = cur ? Number(channels.find(c => c.id === cur.channel_id)?.playback_speed) || 1 : 1
