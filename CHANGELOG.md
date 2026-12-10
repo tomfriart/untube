@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-10
+
+### Fixed
+- Sidebar menu items line up again: the icons came in two sizes, so half the labels started 4px further right. Every sidebar menu icon is now 18px
+
 ## [1.5.3] - 2026-12-10
 
 ### Fixed

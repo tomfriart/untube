@@ -185,6 +185,8 @@ body {
   color: var(--accent);
   font-weight: 600
 }
+/* The icons come in 16 and 20 px; one size keeps every label on the same line. */
+.sb-nav-item > svg { width: 18px; height: 18px; flex-shrink: 0 }
 .sb-nav-label { transition: opacity 0.2s; flex: 1; overflow: hidden; text-overflow: ellipsis }
 
 /* Channel items */
