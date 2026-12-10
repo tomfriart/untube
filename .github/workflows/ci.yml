@@ -47,12 +47,13 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Publishes ghcr.io/<owner>/untube once the tests pass: `latest` and
-  # `sha-<commit>` from main, plus `1.2.3` and `1.2` from v1.2.3 tags.
+  # Publishes ghcr.io/<owner>/untube once the tests pass, only for version
+  # tags: v1.2.3 is built once and tagged `1.2.3`, `1.2` and `latest`
+  # (metadata-action adds `latest` for semver tags that are not pre-releases).
   image:
     name: Docker image
     needs: [backend, frontend]
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,10 +72,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=sha,format=short
       - uses: docker/build-push-action@v7
         with:
           context: .

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Docker images are published for releases only, built once per release and tagged with the version, its minor version and `latest`. Pushes to `main` no longer publish `latest` or `sha-<commit>` images
+
 ## [1.5.4] - 2026-12-10
 
 ### Fixed

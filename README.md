@@ -123,9 +123,9 @@ docker compose pull
 docker compose up -d
 ```
 
-`latest` follows the `main` branch. Version tags such as `v1.5.0` also publish
-matching image tags (`1.5.0` and `1.5`), and every build is tagged
-`sha-<commit>`.
+Images are published for releases only. Each release has its version tag
+(for example `1.5.4`), a tag for its minor version (`1.5`) that moves to the
+newest patch release, and `latest` for the newest release.
 
 **Coming from 1.3 or earlier?** Take the new `docker-compose.yml` from this
 repository: it uses the prebuilt image. The `data` and `downloads` folders and
