@@ -1231,7 +1231,10 @@ body {
 
 @media (max-width: 768px) {
   .sidebar { display: none !important }
-  .mobile-header { display: flex !important }
+  /* Sticky so iOS 26 home-screen apps don't blur the top of the page: WebKit only
+     skips that blur when a fixed or sticky, near full-width element with its own
+     background sits at the top edge. The header never moves; .main doesn't scroll. */
+  .mobile-header { display: flex !important; position: sticky; top: 0 }
   .topbar { padding: 8px 16px; min-height: 42px }
   .topbar.watch-mobile { max-height: 0; min-height: 0; padding: 0 24px; opacity: 0; border-bottom: none; pointer-events: none }
   .content { padding: 16px }

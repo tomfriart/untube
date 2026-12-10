@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-10
+
+### Fixed
+- iOS 26 Home Screen app: the top of the page is no longer blurred. The mobile header is now sticky, which WebKit needs to colour the top edge instead of blurring it
+
+### Changed
+- The Home Screen app on iOS starts below a solid status bar (status bar style `default`), and the browser theme colour matches the dark header instead of the red accent. Re-add the app to the Home Screen to pick up the new status bar style
+
 ## [1.5.2] - 2026-12-10
 
 ### Fixed

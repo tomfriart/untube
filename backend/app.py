@@ -135,7 +135,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '1.5.2'
+APP_VERSION = '1.5.3'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
