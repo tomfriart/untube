@@ -1,21 +1,25 @@
 # Stage 1: Build React frontend. The output is static files, so it is built once
 # on the build machine's own platform, even for a multi-platform image.
-FROM --platform=$BUILDPLATFORM node:22.18-alpine AS frontend-build
+# Base images are pinned to a major/minor line, not a patch release, so every
+# rebuild picks up the base image's latest security fixes.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ .
 RUN npm run build
 
-# Stage 2: Combined runtime
-FROM python:3.11.17-slim-bookworm
+# Stage 2: Combined runtime (Debian 13 "trixie")
+FROM python:3.13-slim-trixie
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Base images trail Debian's security fixes by days or weeks, so apply them here.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
     ffmpeg curl unzip nginx supervisor openssl util-linux \
     && rm -rf /var/lib/apt/lists/*
 
 # Install a pinned Deno (required by yt-dlp for YouTube JS challenge solving).
-ARG DENO_VERSION=v2.9.8
+ARG DENO_VERSION=v2.9.9
 RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s "${DENO_VERSION}"
 ENV DENO_DIR=/tmp/deno \
     DENO_NO_UPDATE_CHECK=1
@@ -23,7 +27,8 @@ ENV DENO_DIR=/tmp/deno \
 WORKDIR /app
 
 COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .
 

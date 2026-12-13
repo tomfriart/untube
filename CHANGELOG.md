@@ -1,8 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [1.5.5] - 2026-12-13
+
+### Security
+- The image now uses Debian 13 ("trixie") and Python 3.13 instead of Debian 12 and Python 3.11, and installs Debian's security updates at build time. Base images are pinned to a minor version instead of a patch release, so every build gets the latest base fixes
+- Flask 3.1.3, Flask-CORS 6.0.5 and pip updated to fixed versions. Neither Flask issue affected UnTube in its default setup: it doesn't use Flask sessions, and CORS is off unless `UNTube_CORS_ORIGINS` is set
+- Frontend build and test tools updated (Vite 8, Vitest 5, @vitejs/plugin-react 6), clearing the npm audit findings. They only run at build time; the app bundle itself had none
 
 ### Changed
+- yt-dlp 2026.12.12, Deno 2.9.9, APScheduler 3.11.3
+- ffmpeg 7.1 (from 5.1) and nginx 1.26 (from 1.22), from Debian 13
 - Docker images are published for releases only, built once per release and tagged with the version, its minor version and `latest`. Pushes to `main` no longer publish `latest` or `sha-<commit>` images
 
 ## [1.5.4] - 2026-12-10

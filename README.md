@@ -294,7 +294,7 @@ docker compose start
 
 ## Tech Stack
 
-- **Backend**: Python 3.11, Flask served by Waitress, yt-dlp (with Deno for
+- **Backend**: Python 3.13 on Debian 13, Flask served by Waitress, yt-dlp (with Deno for
   YouTube's JavaScript challenges), APScheduler, ffmpeg
 - **Frontend**: React 18, Vite, hls.js
 - **Serving**: nginx serves the web app and media and proxies the API; both run
