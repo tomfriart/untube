@@ -169,3 +169,29 @@ describe('arrivals', () => {
     expect(frames[0].filter).toContain('blur(12px)')
   })
 })
+
+describe('timings', () => {
+  const durationsOn = pred => animateSpy.mock.contexts.map((el, i) => pred(el) ? animateSpy.mock.calls[i][1].duration : null).filter(Boolean)
+
+  it('arrival unblurs over 1 second', () => {
+    const c = card('a'); document.body.appendChild(c)
+    playArrival(c)
+    expect(animateSpy.mock.calls[0][1].duration).toBe(1000)
+  })
+  it('a rejected card leaves over 700 ms', async () => {
+    const g = grid('a', 'b')
+    await animateCardChange('a', 'reject', () => cardsIn(g)[0].remove())
+    expect(durationsOn(el => el.classList.contains('card-fx-clone'))).toEqual([700])
+  })
+  it('a deleted card leaves over 600 ms', async () => {
+    const g = grid('a', 'b')
+    await animateCardChange('a', 'delete', () => cardsIn(g)[0].remove())
+    expect(durationsOn(el => el.classList.contains('card-fx-clone'))).toEqual([600])
+  })
+  it('a deleted card turns grey over 800 ms', async () => {
+    const g = grid('a')
+    const ghost = card('a', 'ghost')
+    await animateCardChange('a', 'delete', () => cardsIn(g)[0].replaceWith(ghost))
+    expect(durationsOn(el => el === ghost)).toEqual([800])
+  })
+})

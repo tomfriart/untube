@@ -20,7 +20,6 @@ export const DownloadCard = memo(function DownloadCard({ dl, onCancel }) {
             {dl.status === 'downloading' && (
               <>{Math.round(dl.progress || 0)}%{dl.speed > 0 && ` · ${(dl.speed / 1024 / 1024).toFixed(1)} MB/s`}</>
             )}
-            {finishing && <><span className="dl-spinner" />Finishing up…</>}
           </div>
         </div>
         {dl.duration > 0 && <div className="video-card-duration">{fmtDur(dl.duration)}</div>}

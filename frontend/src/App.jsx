@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash, markGhost, withoutId, finishedDownloads } from './utils'
+import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash, markGhost, withoutId, finishedDownloads, hideDownloadingGhosts } from './utils'
 import { animateCardChange, markArrivals } from './cardFx'
 import { I } from './icons'
 import css from './styles'
@@ -183,7 +183,7 @@ export default function App() {
       // The download card goes in the same render as the new video card, so
       // the grid never shows a gap.
       const done = prev.filter === (c || null)
-        ? finishedDownloads(prev.list, next, new Set(videosRef.current.map(v => v.id))) : []
+        ? finishedDownloads(prev.list, next, videosRef.current) : []
       if (done.length) {
         markArrivals(done)
         await fV(chFilterRef.current, 1, false, Math.min(feedPageRef.current * 100, 1000), true)
@@ -601,7 +601,7 @@ export default function App() {
       if (!r.ok) throw new Error(d.error || 'Request failed')
       toast(d.already_downloaded ? 'This video is already in your library'
         : d.already_queued ? 'Already downloading' : 'Re-download queued', { type: 'success' })
-      fV(chFilter); fD(chFilter)
+      fD(chFilter)
     } catch (e) {
       toast(e.message === 'Channel not found' ? 'Its channel was removed, so it cannot be re-downloaded' : 'Could not queue re-download', { type: 'error' })
       console.error('Failed to restore video:', e)
@@ -652,7 +652,11 @@ export default function App() {
     if (!cur) return []
     return shuffle(sortVids.filter(v => v.channel_id !== cur.channel_id && !v.ghost)).slice(0, 8)
   }, [cur, sortVids])
-  const feedVideos = useMemo(() => [...videos.filter(v => !v.ghost), ...(showGhosts ? videos.filter(v => v.ghost) : [])], [videos, showGhosts])
+  // Ids only change when a download starts or ends, not on every progress tick.
+  const dlIdsKey = dls.map(d => d.id).join(',')
+  const feedVideos = useMemo(() => hideDownloadingGhosts(
+    [...videos.filter(v => !v.ghost), ...(showGhosts ? videos.filter(v => v.ghost) : [])],
+    dlIdsKey ? dlIdsKey.split(',').map(id => ({ id })) : []), [videos, showGhosts, dlIdsKey])
   const ghostCount = useMemo(() => videos.filter(v => v.ghost).length, [videos])
 
   useEffect(() => {

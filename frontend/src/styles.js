@@ -572,7 +572,6 @@ body {
   font-size: 11px
 }
 
-.download-progress-info .dl-spinner { margin-right: 6px; vertical-align: -1px; border-top-color: #fff }
 .dl-spinner {
   width: 10px;
   height: 10px;

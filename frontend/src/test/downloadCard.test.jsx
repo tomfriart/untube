@@ -5,9 +5,9 @@ import { DownloadCard } from '../components/DownloadCard'
 const base = { id: 'a', title: 'A video', channel_name: 'Chan' }
 
 describe('DownloadCard', () => {
-  it('says Finishing up during the last steps', () => {
+  it('says Finishing up in the badge only during the last steps', () => {
     const { container } = render(<DownloadCard dl={{ ...base, status: 'processing', progress: 100 }} onCancel={vi.fn()} />)
-    expect(container.querySelector('.download-progress-info').textContent).toBe('Finishing up…')
+    expect(container.querySelector('.download-progress-info').textContent).toBe('')
     expect(screen.queryByText(/Processing/)).toBeNull()
     expect(container.querySelector('.downloading-badge').textContent).toBe('Finishing up')
     expect(container.querySelector('.btn-cancel-dl')).not.toBeNull()

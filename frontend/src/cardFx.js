@@ -5,7 +5,7 @@
 import { flushSync } from 'react-dom'
 
 const ARRIVAL_TTL_MS = 10000
-const SLIDE_MS = 250
+const SLIDE_MS = 500
 const RED = 'rgba(239, 68, 68, 0.9)'
 const RED_OFF = 'rgba(239, 68, 68, 0)'
 
@@ -33,7 +33,7 @@ const LEAVE = {
       { opacity: 1, filter: 'grayscale(0) brightness(1)', transform: 'translateY(0)' },
       { opacity: 0, filter: 'grayscale(1) brightness(0.6)', transform: 'translateY(12px)' },
     ],
-    duration: 350,
+    duration: 700,
   },
   delete: {
     frames: [
@@ -41,23 +41,23 @@ const LEAVE = {
       { offset: 0.3, opacity: 1, transform: 'scale(0.97)', filter: 'blur(0)', boxShadow: `0 0 0 2px ${RED}` },
       { opacity: 0, transform: 'scale(0.85)', filter: 'blur(8px)', boxShadow: `0 0 0 2px ${RED_OFF}` },
     ],
-    duration: 300,
+    duration: 600,
   },
 }
 
 // The card is still listed after the change (a deleted video shown as a grey
 // "Deleted" card): flash red and let the colour drain into the ghost look.
 function morph(el, reduced) {
-  if (reduced) return play(el, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' })
+  if (reduced) return play(el, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' })
   const img = el.querySelector('.video-card-thumb img')
   // Only the Re-download overlay fades in; the title just dims with the card.
   const overlay = el.querySelector('.ghost-overlay')
   return Promise.all([
     play(el, [{ boxShadow: `0 0 0 2px ${RED}`, opacity: 1 }, { boxShadow: `0 0 0 2px ${RED_OFF}` }],
-      { duration: 400, easing: 'ease-out' }),
+      { duration: 800, easing: 'ease-out' }),
     img && play(img, [{ filter: 'grayscale(0) brightness(1)' }, { filter: 'grayscale(1) brightness(1)' }],
-      { duration: 400, easing: 'ease-in-out' }),
-    overlay && play(overlay, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 150, easing: 'ease-out', fill: 'backwards' }),
+      { duration: 800, easing: 'ease-in-out' }),
+    overlay && play(overlay, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 300, easing: 'ease-out', fill: 'backwards' }),
   ])
 }
 
@@ -144,7 +144,7 @@ export async function animateCardChange(id, kind, update) {
     const kept = after.find(el => host.contains(el))
     if (kept) { survivors.add(kept); c.remove(); return }
     left = true
-    const leave = reduced ? { frames: [{ opacity: 1 }, { opacity: 0 }], duration: 200 } : LEAVE[kind]
+    const leave = reduced ? { frames: [{ opacity: 1 }, { opacity: 0 }], duration: 400 } : LEAVE[kind]
     work.push(play(c, leave.frames, { duration: leave.duration, easing: 'ease-in', fill: 'forwards' })
       .then(() => c.remove()))
   })
@@ -172,9 +172,9 @@ export function playArrival(cardEl) {
   if (!cardEl || !canAnimate()) return
   const target = cardEl.querySelector('.video-card-thumb img') || cardEl.querySelector('.video-card-thumb') || cardEl
   if (reducedMotion()) {
-    play(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' })
+    play(target, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out' })
     return
   }
   play(target, [{ filter: 'blur(12px) brightness(0.5)' }, { filter: 'blur(0) brightness(1)' }],
-    { duration: 500, easing: 'ease-out' })
+    { duration: 1000, easing: 'ease-out' })
 }

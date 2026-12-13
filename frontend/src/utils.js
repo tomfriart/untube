@@ -171,8 +171,19 @@ export function withoutId(list, id) {
 }
 
 // Ids of downloads that dropped out of the download list and are not in the
-// feed yet: candidates for the "just arrived" animation.
-export function finishedDownloads(prevDls, nextDls, listedIds) {
+// feed as a playable video yet: candidates for the "just arrived" animation.
+// A re-download of a deleted video is listed only as a ghost, so it counts.
+export function finishedDownloads(prevDls, nextDls, videos) {
   const still = new Set(nextDls.map(d => d.id))
-  return prevDls.map(d => d.id).filter(id => !still.has(id) && !listedIds.has(id))
+  const listed = new Set(videos.filter(v => !v.ghost).map(v => v.id))
+  return prevDls.map(d => d.id).filter(id => !still.has(id) && !listed.has(id))
+}
+
+// The feed without the "Deleted" cards of videos being re-downloaded: their
+// download card stands in for them. The same list when nothing is hidden.
+export function hideDownloadingGhosts(list, dls) {
+  if (!dls.length) return list
+  const downloading = new Set(dls.map(d => d.id))
+  return list.some(v => v.ghost && downloading.has(v.id))
+    ? list.filter(v => !(v.ghost && downloading.has(v.id))) : list
 }

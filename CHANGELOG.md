@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.7] - 2026-12-13
+
+### Changed
+- Card animations run twice as long: a new video unblurs over 1 second, a rejected card fades over 0.7 s, a deleted card turns grey over 0.8 s, and the other cards slide into place over 0.5 s
+- "Finishing up" shows only in the download card's badge, no longer under the progress bar
+
+### Fixed
+- Re-downloading a deleted video showed its grey "Deleted" card next to the download card, and when the download ended the download card vanished and the video only came back up to 15 seconds later. The grey card is now hidden during the re-download, and the download card turns into the video in place
+- Re-download reloaded the feed from the top, dropping every video loaded past the first 100
+
 ## [1.5.6] - 2026-12-13
 
 ### Added

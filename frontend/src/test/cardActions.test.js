@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { finishedDownloads, markGhost, withoutId } from '../utils'
+import { finishedDownloads, hideDownloadingGhosts, markGhost, withoutId } from '../utils'
 
 const list = [{ id: 'a', file_path: 'a.mp4' }, { id: 'b', file_path: 'b.mp4' }]
 
@@ -27,9 +27,23 @@ describe('withoutId', () => {
 describe('finishedDownloads', () => {
   const dl = id => ({ id, status: 'downloading' })
   it('only videos not already listed are marked', () => {
-    expect(finishedDownloads([dl('a'), dl('b'), dl('c')], [dl('b')], new Set(['c']))).toEqual(['a'])
+    expect(finishedDownloads([dl('a'), dl('b'), dl('c')], [dl('b')], [{ id: 'c' }])).toEqual(['a'])
   })
   it('nothing finished when there was nothing downloading', () => {
-    expect(finishedDownloads([], [dl('a')], new Set())).toEqual([])
+    expect(finishedDownloads([], [dl('a')], [])).toEqual([])
+  })
+  it('a re-downloaded video listed only as deleted counts as arriving', () => {
+    expect(finishedDownloads([dl('g')], [], [{ id: 'g', ghost: true }])).toEqual(['g'])
+  })
+})
+
+describe('hideDownloadingGhosts', () => {
+  const feed = [{ id: 'a' }, { id: 'g', ghost: true }, { id: 'h', ghost: true }]
+  it('hides the deleted card of a video being re-downloaded', () => {
+    expect(hideDownloadingGhosts(feed, [{ id: 'g' }]).map(v => v.id)).toEqual(['a', 'h'])
+  })
+  it('keeps videos that are not deleted and the same list when nothing is hidden', () => {
+    expect(hideDownloadingGhosts(feed, [{ id: 'a' }])).toBe(feed)
+    expect(hideDownloadingGhosts(feed, [])).toBe(feed)
   })
 })
