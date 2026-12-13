@@ -138,6 +138,12 @@ export const thumbUrl = url => {
   return url
 }
 
+/** A library video's thumbnail, served by UnTube from its own copy. */
+export const videoThumb = v => v?.id ? `${API}/api/videos/${encodeURIComponent(v.id)}/thumb` : ''
+
+/** onError for thumbnails: hide a missing image instead of showing it broken. */
+export const hideBrokenImg = e => { e.currentTarget.style.visibility = 'hidden' }
+
 /** The video id in a "#watch/<id>" link (notifications use these), or ''. */
 export const watchIdFromHash = hash => {
   const m = /^#watch\/(.+)$/.exec(hash || '')

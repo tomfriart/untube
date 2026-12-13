@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { API, thumbUrl, fmtDur, apiFetch } from '../utils'
+import { API, videoThumb, hideBrokenImg, fmtDur, apiFetch } from '../utils'
 import { I } from '../icons'
 
 const ACTIONS = [
@@ -120,7 +120,7 @@ export function CommandPalette({ open, onClose, channels, onNavigate, onWatch, o
             >
               <span className="command-item-icon">
                 {item.kind === 'video'
-                  ? (item.video.thumbnail ? <img src={thumbUrl(item.video.thumbnail)} alt="" /> : <I.Play />)
+                  ? <img src={videoThumb(item.video)} alt="" onError={hideBrokenImg} />
                   : item.kind === 'channel'
                     ? <I.Channel />
                     : item.icon}

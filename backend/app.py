@@ -1,4 +1,4 @@
-import os, json, uuid, threading, logging, time, sqlite3, subprocess, functools, signal
+import os, re, json, uuid, threading, logging, time, sqlite3, subprocess, functools, signal
 import hmac
 import shutil
 import glob
@@ -111,6 +111,9 @@ DATA_DIR = Path(os.environ.get('DATA_DIR', './data'))
 DOWNLOADS_DIR = Path(os.environ.get('DOWNLOADS_DIR', './downloads'))
 DB_PATH = DATA_DIR / 'db.sqlite'
 THUMB_CACHE_DIR = DATA_DIR / 'thumbcache'
+# UnTube's own copy of each library video's thumbnail, so cards never
+# depend on YouTube still having it.
+THUMBS_DIR = DATA_DIR / 'thumbs'
 STORYBOARD_DIR = DATA_DIR / 'storyboards'
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,7 +138,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '1.5.7'
+APP_VERSION = '1.5.8'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
@@ -737,6 +740,8 @@ def init_db():
         ('subtitle_checked', 'INTEGER DEFAULT 0'),
         ('status', "TEXT DEFAULT 'active'"),
         ('rejected_at', "TEXT DEFAULT ''"),
+        # 1 once the file carries its thumbnail as cover art.
+        ('cover_embedded', 'INTEGER DEFAULT 0'),
     ]:
         _ensure_column(conn, 'videos', col, defn)
     for col, defn in [
@@ -1278,6 +1283,24 @@ def delete_video(vid):
     add_deleted_id(vid)
     delete_watch_progress(vid)
     return True
+
+
+def remove_video_record(vid):
+    """Forget a deleted (ghost) video entirely. Its playlist, tag and Watch
+    Later links go with the row; the id stays on the deleted list so channel
+    checks never download it again."""
+    add_deleted_id(vid)
+    conn = _get_conn()
+    with conn:
+        for table in ('watch_progress', 'seen_videos', 'subtitle_jobs', 'download_retries'):
+            conn.execute(f'DELETE FROM {table} WHERE video_id = ?', (vid,))
+        conn.execute('DELETE FROM videos WHERE id = ? AND ghost = 1', (vid,))
+    p = _local_thumb_path(vid)
+    if p:
+        try:
+            p.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def get_existing_video_ids():
@@ -2501,6 +2524,14 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
                 logger.warning(f"  Could not move to correct month: {e}")
 
     _fix_ownership(DOWNLOADS_DIR / fp)
+    # Local thumbnail, embedded as cover art. Best-effort: never fails the download.
+    cover = 'failed:error'
+    try:
+        cover = _thumbnail_and_cover({'id': vid, 'file_path': fp,
+                                      'thumbnail': meta.get('thumbnail') or stub.get('thumbnail', ''),
+                                      'duration': meta.get('duration') or 0})
+    except Exception as e:
+        logger.warning(f"  Thumbnail step failed for {vid}: {e}")
     vtt_fp = _fetch_auto_subtitles(stub['url'], DOWNLOADS_DIR / fp, vid)
     if vtt_fp:
         _fix_ownership(DOWNLOADS_DIR / vtt_fp)
@@ -2532,6 +2563,8 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
     }
     try:
         add_video(entry)
+        # Set explicitly: a re-download replaces the file, so an old mark is stale.
+        _set_cover_embedded(entry['id'], cover in ('embedded', 'already'))
         clear_download_retry(vid)
         try:
             _apply_rules_to_video(entry['id'])
@@ -4982,6 +5015,21 @@ def r_del_video(vid):
     return jsonify({'ok': True})
 
 
+@app.route('/api/videos/<vid>/remove', methods=['POST'])
+@require_api_key
+def r_remove_video(vid):
+    """Remove a deleted video for good (its grey "Deleted" card goes too)."""
+    video = get_video(vid)
+    if not video:
+        return jsonify({'error': 'Not found'}), 404
+    if not video.get('ghost'):
+        return jsonify({'error': 'Only deleted videos can be removed'}), 409
+    remove_video_record(vid)
+    log_activity('info', 'storage', f"Removed '{video.get('title') or vid}' for good",
+                 {'video_id': vid, 'channel_id': video.get('channel_id', '')})
+    return jsonify({'ok': True})
+
+
 @app.route('/api/videos/<vid>/restore', methods=['POST'])
 @require_api_key
 def r_restore_video(vid):
@@ -4998,8 +5046,14 @@ def r_restore_video(vid):
             set_video_status(vid, 'active')
         return jsonify({'ok': True, 'already_downloaded': True})
 
+    # Videos added with "Download URL" live in the Uncategorized channel,
+    # which exists only once something was downloaded that way.
+    oneoff = video.get('channel_id') == 'uncategorized'
+    if oneoff and not channel_exists('uncategorized'):
+        add_channel({'id': 'uncategorized', 'name': 'Uncategorized', 'url': '',
+                     'thumbnail': '', 'download_mode': 'all', 'enabled': 1})
     ch = get_channel(video.get('channel_id', ''))
-    if not ch or ch['id'] == 'uncategorized':
+    if not ch:
         # Check before changing anything, so a failed restore loses nothing.
         return jsonify({'error': 'Channel not found'}), 404
     with downloads_lock:
@@ -5014,7 +5068,8 @@ def r_restore_video(vid):
 
     s = get_settings()
     quality = s.get('quality', '720')
-    skip_shorts = s.get('skip_shorts', True)
+    # Like "Download URL", a one-off is downloaded even when it is a Short.
+    skip_shorts = False if oneoff else s.get('skip_shorts', True)
     stub = {'id': vid, 'title': video.get('title', vid),
             'url': f"https://www.youtube.com/watch?v={vid}",
             'duration': video.get('duration', 0),
@@ -5022,7 +5077,8 @@ def r_restore_video(vid):
 
     set_dl(vid, {
         'id': vid, 'title': stub['title'],
-        'channel_name': ch['name'], 'channel_id': ch['id'],
+        'channel_name': (video.get('channel_name') or ch['name']) if oneoff else ch['name'],
+        'channel_id': ch['id'],
         'thumbnail': stub['thumbnail'], 'duration': stub['duration'],
         'upload_date': video.get('upload_date', ''), 'view_count': 0,
         'progress': 0, 'status': 'queued',
@@ -5631,23 +5687,66 @@ def r_storyboard_img(vid):
     return send_file(jpg, mimetype='image/jpeg', max_age=86400)
 
 
+THUMB_HOSTS = ('i.ytimg.com', 'i1.ytimg.com', 'i2.ytimg.com', 'i3.ytimg.com',
+               'img.youtube.com', 'yt3.ggpht.com', 'yt3.googleusercontent.com',
+               'lh3.googleusercontent.com')
+THUMB_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _thumb_host_allowed(url):
+    from urllib.parse import urlparse
+    host = urlparse(url).hostname or ''
+    return any(host == h or host.endswith('.' + h) for h in THUMB_HOSTS)
+
+
+def _thumb_cache_file(url):
+    import hashlib
+    return THUMB_CACHE_DIR / f'{hashlib.md5(url.encode()).hexdigest()}.jpg'
+
+
+def _fetch_remote_image(url):
+    """Download an image from an allowed thumbnail host.
+
+    Returns (bytes, content_type). Raises urllib.error.HTTPError for HTTP
+    errors, ValueError('not an image' / 'too large') and OSError otherwise.
+    """
+    import urllib.request, urllib.error
+    if not url.startswith('http') or not _thumb_host_allowed(url):
+        raise ValueError('host not allowed')
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            # A redirect could point at an internal address; refuse them.
+            raise urllib.error.HTTPError(req.full_url, code,
+                                         'redirects are not allowed', headers, fp)
+
+    opener = urllib.request.build_opener(_NoRedirect)
+    req = urllib.request.Request(url, headers={
+        'User-Agent': 'Mozilla/5.0 (compatible; UnTube/1.0)',
+        'Referer': 'https://www.youtube.com/',
+    })
+    with opener.open(req, timeout=8) as resp:
+        ct = resp.headers.get('Content-Type', 'image/jpeg')
+        if not ct.lower().startswith('image/'):
+            raise ValueError('not an image')
+        data = resp.read(THUMB_MAX_BYTES + 1)
+        if len(data) > THUMB_MAX_BYTES:
+            raise ValueError('too large')
+    return data, ct
+
+
 @app.route('/api/thumb')
 def r_thumb():
-    import urllib.request, urllib.error, hashlib
-    from urllib.parse import urlparse
-    from flask import Response, send_file
+    import urllib.error
+    from flask import send_file
     url = request.args.get('url', '').strip()
     if not url or not url.startswith('http'):
         abort(400)
-    host = urlparse(url).hostname or ''
-    allowed_hosts = ('i.ytimg.com', 'i1.ytimg.com', 'i2.ytimg.com', 'i3.ytimg.com',
-                     'img.youtube.com', 'yt3.ggpht.com', 'yt3.googleusercontent.com',
-                     'lh3.googleusercontent.com')
-    if not any(host == h or host.endswith('.' + h) for h in allowed_hosts):
+    if not _thumb_host_allowed(url):
         abort(403)
 
     THUMB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = THUMB_CACHE_DIR / f'{hashlib.md5(url.encode()).hexdigest()}.jpg'
+    cache_file = _thumb_cache_file(url)
     ttl = 30 * 86400
 
     try:
@@ -5658,36 +5757,370 @@ def r_thumb():
         pass
 
     try:
-        class _NoRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, req, fp, code, msg, headers, newurl):
-                # A redirect could point at an internal address; refuse them.
-                raise urllib.error.HTTPError(req.full_url, code,
-                                             'redirects are not allowed', headers, fp)
-
-        opener = urllib.request.build_opener(_NoRedirect)
-        req = urllib.request.Request(url, headers={
-            'User-Agent': 'Mozilla/5.0 (compatible; UnTube/1.0)',
-            'Referer': 'https://www.youtube.com/',
-        })
-        with opener.open(req, timeout=8) as resp:
-            ct = resp.headers.get('Content-Type', 'image/jpeg')
-            if not ct.lower().startswith('image/'):
-                abort(415)
-            data = resp.read(5 * 1024 * 1024 + 1)
-            if len(data) > 5 * 1024 * 1024:
-                abort(413)
-        try:
-            cache_file.write_bytes(data)
-        except Exception as e:
-            logger.warning(f"Thumb cache write failed: {e}")
-        return Response(data, mimetype=ct, headers={
-            'Cache-Control': 'public, max-age=86400',
-        })
+        data, ct = _fetch_remote_image(url)
     except urllib.error.HTTPError as e:
         abort(e.code)
+    except ValueError as e:
+        abort(415 if str(e) == 'not an image' else 413)
     except Exception as e:
         logger.error(f"Thumb proxy error: {e}")
         abort(502)
+    try:
+        cache_file.write_bytes(data)
+    except Exception as e:
+        logger.warning(f"Thumb cache write failed: {e}")
+    return Response(data, mimetype=ct, headers={
+        'Cache-Control': 'public, max-age=86400',
+    })
+
+
+_VIDEO_ID_RE = re.compile(r'[A-Za-z0-9_-]{1,64}')
+
+
+def _local_thumb_path(vid):
+    if not isinstance(vid, str) or not _VIDEO_ID_RE.fullmatch(vid):
+        return None
+    return THUMBS_DIR / f'{vid}.jpg'
+
+
+def _ffmpeg_jpeg(args, dest):
+    """Run ffmpeg with input args, writing one JPEG frame (max 1280 px wide)
+    to dest via a temp file. Returns True on success."""
+    tmp = dest.with_name(dest.stem + '.tmp.jpg')
+    cmd = (['nice', '-n', '19', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y']
+           + args + ['-frames:v', '1', '-vf', "scale='min(1280,iw)':-2",
+                     '-pix_fmt', 'yuvj420p', '-q:v', '3', str(tmp)])
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=120)
+        if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+            os.replace(tmp, dest)
+            return True
+        logger.debug(f"Thumbnail ffmpeg failed: {r.stderr.decode(errors='ignore')[-200:]}")
+    except Exception as e:
+        logger.debug(f"Thumbnail ffmpeg error: {e}")
+    try:
+        tmp.unlink()
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def _thumb_image_bytes(url):
+    """A thumbnail's bytes from the proxy cache, else from YouTube, else None."""
+    try:
+        cached = _thumb_cache_file(url)
+        if cached.is_file() and cached.stat().st_size > 0:
+            return cached.read_bytes()
+    except Exception:
+        pass
+    try:
+        return _fetch_remote_image(url)[0]
+    except Exception:
+        return None
+
+
+def ensure_thumbnail(video):
+    """Make sure UnTube has its own JPEG thumbnail for a video.
+
+    Tries the proxy cache and YouTube first, then a frame from the video file
+    at 10% of its length. Returns the JPEG path, or None when nothing worked.
+    """
+    vid = (video or {}).get('id')
+    dest = _local_thumb_path(vid)
+    if not dest:
+        return None
+    if dest.is_file() and dest.stat().st_size > 0:
+        return dest
+    THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+    urls = []
+    for url in (video.get('thumbnail') or '',
+                f'https://i.ytimg.com/vi/{vid}/maxresdefault.jpg',
+                f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg'):
+        if url and url not in urls:
+            urls.append(url)
+    for url in urls:
+        data = _thumb_image_bytes(url)
+        if not data:
+            continue
+        src = dest.with_name(dest.stem + '.src')
+        try:
+            src.write_bytes(data)
+            if _ffmpeg_jpeg(['-i', str(src)], dest):
+                _fix_ownership(dest)
+                return dest
+        finally:
+            try:
+                src.unlink()
+            except FileNotFoundError:
+                pass
+    rel = video.get('file_path') or ''
+    media = (DOWNLOADS_DIR / rel) if rel else None
+    if media and media.is_file():
+        duration = float(video.get('duration') or 0) or _media_duration(media)
+        if _ffmpeg_jpeg(['-ss', f'{duration * 0.1:.2f}', '-i', str(media), '-map', '0:V:0'], dest):
+            _fix_ownership(dest)
+            return dest
+    return None
+
+
+def _media_duration(path):
+    try:
+        r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                            '-of', 'csv=p=0', str(path)], capture_output=True, timeout=30)
+        return float(r.stdout.decode().strip() or 0)
+    except Exception:
+        return 0.0
+
+
+_COVER_KEEP_FREE = 1024 ** 3          # leave at least 1 GB free after a rewrite
+_COVER_TAGS_IGNORED = {'encoder', 'major_brand', 'minor_version', 'compatible_brands'}
+
+
+def _low_priority():
+    """Command prefix that runs a process at idle CPU and disk priority."""
+    prefix = ['nice', '-n', '19']
+    if shutil.which('ionice'):
+        prefix += ['ionice', '-c', '3']
+    return prefix
+
+
+def _probe_json(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-print_format', 'json',
+                        '-show_format', '-show_streams', str(path)],
+                       capture_output=True, timeout=60)
+    if r.returncode != 0:
+        return None
+    return json.loads(r.stdout.decode('utf-8', 'replace') or '{}')
+
+
+def _is_cover(stream):
+    return bool((stream.get('disposition') or {}).get('attached_pic'))
+
+
+def _cover_copy_problem(old, new):
+    """Why the rewritten file is not a faithful copy plus one cover, or None."""
+    if not new:
+        return 'unreadable'
+    covers = [st for st in new.get('streams', []) if _is_cover(st)]
+    if len(covers) != 1:
+        return 'cover'
+    kinds = lambda info: [(st.get('codec_type'), st.get('codec_name'))  # noqa: E731
+                          for st in info.get('streams', [])
+                          if not _is_cover(st) and st.get('codec_type') != 'data']
+    if kinds(old) != kinds(new):
+        return 'streams'
+    try:
+        if abs(float(old['format']['duration']) - float(new['format']['duration'])) > 1.0:
+            return 'duration'
+    except (KeyError, TypeError, ValueError):
+        return 'duration'
+    old_tags = {k.lower(): v for k, v in (old.get('format', {}).get('tags') or {}).items()}
+    new_tags = {k.lower(): v for k, v in (new.get('format', {}).get('tags') or {}).items()}
+    for k, v in old_tags.items():
+        if k not in _COVER_TAGS_IGNORED and new_tags.get(k) != v:
+            return 'tags'
+    return None
+
+
+def embed_cover(media, jpg, may_replace=None):
+    """Embed a JPEG as cover art in an mp4 without risking the original.
+
+    The streams are copied (not re-encoded) into a temp file next to the
+    original, which is replaced only after the copy is verified, and only if
+    the original is still there and may_replace() (when given) still agrees.
+    Returns 'embedded', 'already', 'skipped:<why>' or 'failed:<why>'.
+    """
+    media, jpg = Path(media), Path(jpg)
+    if not media.is_file() or not jpg.is_file():
+        return 'failed:missing'
+    old = _probe_json(media)
+    if not old:
+        return 'failed:unreadable'
+    streams = old.get('streams', [])
+    if any(_is_cover(st) for st in streams):
+        return 'already'
+    st = media.stat()
+    if shutil.disk_usage(media.parent).free < st.st_size + _COVER_KEEP_FREE:
+        return 'skipped:space'
+    # Hidden and without .mp4, so library scans never mistake it for a video.
+    tmp = media.with_name('.' + media.stem + '.cover.tmp')
+    n_video = sum(1 for x in streams if x.get('codec_type') == 'video')
+    cmd = _low_priority() + [
+        'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-ignore_unknown',
+        '-i', str(media), '-i', str(jpg),
+        '-map', '0', '-dn', '-map', '1', '-map_metadata', '0', '-map_chapters', '0',
+        '-c', 'copy', f'-disposition:v:{n_video}', 'attached_pic',
+        '-movflags', '+faststart', '-f', 'mp4', str(tmp)]
+    try:
+        timeout = max(900, st.st_size // (5 * 1024 * 1024))
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout)
+        if r.returncode != 0 or not tmp.is_file():
+            logger.warning(f"Cover embed failed for {media.name}: "
+                           f"{r.stderr.decode(errors='ignore')[-200:]}")
+            return 'failed:ffmpeg'
+        problem = _cover_copy_problem(old, _probe_json(tmp))
+        if problem:
+            logger.warning(f"Cover embed check failed for {media.name}: {problem}")
+            return f'failed:{problem}'
+        if may_replace is not None and not may_replace():
+            return 'skipped:in-use'
+        if not media.exists():
+            # Deleted while we worked: replacing it would bring it back.
+            return 'failed:gone'
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)
+        except OSError:
+            pass
+        os.chmod(tmp, st.st_mode & 0o7777)
+        os.utime(tmp, (st.st_atime, st.st_mtime))
+        os.replace(tmp, media)
+        return 'embedded'
+    except Exception as e:
+        logger.warning(f"Cover embed error for {media.name}: {e}")
+        return 'failed:error'
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _set_cover_embedded(vid, done):
+    conn = _get_conn()
+    with conn:
+        conn.execute('UPDATE videos SET cover_embedded = ? WHERE id = ?', (1 if done else 0, vid))
+
+
+def _thumbnail_and_cover(video, may_replace=None):
+    """Give a downloaded video its local thumbnail and embed it in the file.
+
+    Returns embed_cover's result ('failed:nothumb' when no thumbnail could be
+    made). Marks the row done or to-do; a skipped file keeps its mark.
+    """
+    jpg = ensure_thumbnail(video)
+    rel = video.get('file_path') or ''
+    if not jpg:
+        result = 'failed:nothumb'
+    elif not rel:
+        result = 'failed:missing'
+    else:
+        result = embed_cover(DOWNLOADS_DIR / rel, jpg, may_replace)
+    if not result.startswith('skipped'):
+        _set_cover_embedded(video['id'], result in ('embedded', 'already'))
+    return result
+
+
+def _recently_watched(vid, minutes=10):
+    row = _get_conn().execute('SELECT updated_at FROM watch_progress WHERE video_id = ?',
+                              (vid,)).fetchone()
+    if not row or not row[0]:
+        return False
+    try:
+        when = datetime.fromisoformat(row[0])
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) - when < timedelta(minutes=minutes)
+    except ValueError:
+        return False
+
+
+def _in_use(vid):
+    """Being played, streamed or downloaded right now: leave its file alone."""
+    with _hls_lock:
+        if any(k.startswith(f'{vid}_') for k in _hls_procs):
+            return True
+    with downloads_lock:
+        if vid in active_downloads:
+            return True
+    return _recently_watched(vid)
+
+
+_cover_backfill_lock = threading.Lock()
+
+
+def _cover_todo():
+    return [dict(r) for r in _get_conn().execute(
+        "SELECT id FROM videos WHERE ghost = 0 AND file_path != '' "
+        "AND cover_embedded = 0 ORDER BY downloaded_at DESC").fetchall()]
+
+
+def _cleanup_cover_temps(max_age=3600):
+    """Remove temp files left by a rewrite that was cut short (e.g. a restart).
+    A temp file still being written is newer than max_age, so it stays."""
+    cutoff = time.time() - max_age
+    for p in DOWNLOADS_DIR.rglob('.*.cover.tmp'):
+        try:
+            if p.stat().st_mtime < cutoff:
+                p.unlink()
+                logger.info(f"Removed unfinished cover temp file {p.name}")
+        except OSError:
+            pass
+
+
+def run_cover_backfill():
+    """Give every library video a local thumbnail embedded as cover art.
+
+    One file at a time at idle priority. Done files are marked, so a restart
+    resumes where it stopped; skipped and failed files are tried again on the
+    next run.
+    """
+    if not _cover_backfill_lock.acquire(blocking=False):
+        return
+    try:
+        _cleanup_cover_temps()
+        rows = _cover_todo()
+        if not rows:
+            return
+        logger.info(f"Thumbnails: adding to {len(rows)} videos")
+        log_activity('info', 'storage', f'Adding thumbnails to {len(rows)} videos')
+        done = failed = later = 0
+        for i, row in enumerate(rows, 1):
+            if _shutting_down.is_set():
+                later += len(rows) - i + 1
+                break
+            # Re-read: the video may have been deleted since the list was made.
+            v = get_video(row['id'])
+            if not v or v.get('ghost') or not v.get('file_path'):
+                continue
+            vid = v['id']
+            if _in_use(vid):
+                later += 1
+                continue
+            try:
+                result = _thumbnail_and_cover(v, may_replace=lambda vid=vid: not _in_use(vid))
+            except Exception as e:
+                logger.warning(f"Thumbnail step failed for {v['id']}: {e}")
+                result = 'failed:error'
+            if result in ('embedded', 'already'):
+                done += 1
+            elif result.startswith('skipped'):
+                later += 1
+            else:
+                failed += 1
+            if i % 25 == 0:
+                logger.info(f"Thumbnails: {i}/{len(rows)} ({done} done, {failed} failed)")
+        msg = f'Added thumbnails to {done} videos'
+        if failed:
+            msg += f', {failed} failed'
+        if later:
+            msg += f', {later} left for later'
+        logger.info(f"Thumbnails: {msg}")
+        log_activity('warning' if failed else 'success', 'storage', msg)
+    finally:
+        _cover_backfill_lock.release()
+
+
+@app.route('/api/videos/<vid>/thumb')
+def r_video_thumb(vid):
+    """A library video's thumbnail: UnTube's own copy, else the YouTube proxy."""
+    from flask import send_file, redirect, url_for
+    p = _local_thumb_path(vid)
+    if p and p.is_file():
+        return send_file(p, mimetype='image/jpeg', max_age=86400)
+    video = get_video(vid) if p else None
+    if video and video.get('thumbnail'):
+        return redirect(url_for('r_thumb', url=video['thumbnail']))
+    abort(404)
 
 
 def _installed_ytdlp_version():
@@ -6393,6 +6826,9 @@ if __name__ == '__main__':
     scheduler.add_job(_run_analyze, 'interval', weeks=1, id='analyze', replace_existing=True)
     scheduler.add_job(_cleanup_seen_videos, 'interval', days=1, id='seen_cleanup', replace_existing=True)
     scheduler.add_job(_cleanup_thumb_cache, 'interval', days=1, id='thumb_cleanup', replace_existing=True)
+    # Thumbnails for videos downloaded before 1.5.8, and any left for later.
+    scheduler.add_job(run_cover_backfill, 'interval', days=1, id='cover_backfill',
+                      next_run_time=datetime.now() + timedelta(minutes=2), replace_existing=True)
     scheduler.add_job(_auto_delete_old_videos, 'interval', days=1, id='auto_delete', replace_existing=True)
     scheduler.add_job(_enforce_channel_retention, 'interval', days=1, id='channel_retention', replace_existing=True)
     scheduler.add_job(_smart_retention, 'interval', days=1, id='smart_retention', replace_existing=True)

@@ -678,6 +678,62 @@ class DatabaseTests(unittest.TestCase):
         ex.assert_not_called()
         self._forget('present1')
 
+    def test_restore_redownloads_download_url_videos(self):
+        # Videos added with "Download URL" live in the Uncategorized channel.
+        client = backend.app.test_client()
+        H = {'X-API-Key': 'testkey'}
+        with backend._get_conn() as conn:
+            conn.execute("DELETE FROM channels WHERE id = 'uncategorized'")
+        self._video('oneoff1', channel_id='uncategorized', channel_name='Some Uploader', ghost=True)
+        try:
+            with mock.patch.object(backend, 'get_executor') as ex:
+                r = client.post('/api/videos/oneoff1/restore', headers=H)
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.get_json().get('ok'))
+            # submit(_worker, stub, channel, quality, skip_shorts, retries)
+            args = ex.return_value.submit.call_args.args
+            self.assertEqual(args[2]['id'], 'uncategorized')
+            self.assertFalse(args[4])  # skip_shorts: a one-off may be a Short
+            self.assertEqual(backend.get_all_dl()['oneoff1']['channel_name'], 'Some Uploader')
+            self.assertTrue(backend.channel_exists('uncategorized'))
+        finally:
+            backend.remove_dl('oneoff1')
+            self._forget('oneoff1')
+            with backend._get_conn() as conn:
+                conn.execute("DELETE FROM channels WHERE id = 'uncategorized'")
+
+    def test_remove_route(self):
+        client = backend.app.test_client()
+        H = {'X-API-Key': 'testkey'}
+        self.assertEqual(client.post('/api/videos/nope/remove').status_code, 401)
+        self.assertEqual(client.post('/api/videos/nope/remove', headers=H).status_code, 404)
+        # A video still in the library cannot be removed this way.
+        self._video('keep1', file_path='x/keep1.mp4')
+        self.assertEqual(client.post('/api/videos/keep1/remove', headers=H).status_code, 409)
+        self.assertIsNotNone(backend.get_video('keep1'))
+        self._forget('keep1')
+        # A deleted video goes, with its links, but stays on the deleted list.
+        self._video('gone1', ghost=True)
+        conn = backend._get_conn()
+        with conn:
+            conn.execute("INSERT INTO playlists (id, name) VALUES ('pl-rm', 'Rm')")
+            conn.execute("INSERT INTO playlist_videos (playlist_id, video_id, position) VALUES ('pl-rm', 'gone1', 0)")
+            conn.execute("INSERT INTO watch_later (video_id, bucket) VALUES ('gone1', 'today')")
+            conn.execute("INSERT INTO watch_progress (video_id, time) VALUES ('gone1', 12)")
+        try:
+            r = client.post('/api/videos/gone1/remove', headers=H)
+            self.assertEqual(r.status_code, 200)
+            self.assertIsNone(backend.get_video('gone1'))
+            for table in ('playlist_videos', 'watch_later', 'watch_progress'):
+                n = conn.execute(f"SELECT COUNT(*) FROM {table} WHERE video_id = 'gone1'").fetchone()[0]
+                self.assertEqual(n, 0, table)
+            self.assertIn('gone1', backend.get_deleted_ids())
+        finally:
+            with conn:
+                conn.execute("DELETE FROM playlists WHERE id = 'pl-rm'")
+                conn.execute("DELETE FROM deleted_ids WHERE video_id = 'gone1'")
+            self._forget('gone1')
+
     def test_settings_hide_secrets_without_key(self):
         client = backend.app.test_client()
         s = backend.get_settings(); s['ntfy_url'] = 'https://ntfy.sh/secret'; backend.save_settings(s)

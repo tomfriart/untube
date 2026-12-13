@@ -505,6 +505,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
   z-index: 2
 }
 .ghost-redownload {
@@ -523,6 +525,7 @@ body {
   transition: var(--tr)
 }
 .ghost-redownload:hover { background: var(--accent); border-color: var(--accent) }
+.ghost-remove:hover { background: rgba(239, 68, 68, 0.85); border-color: #ef4444 }
 
 .video-card-downloading { cursor: default }
 .video-card-downloading:hover { transform: none }

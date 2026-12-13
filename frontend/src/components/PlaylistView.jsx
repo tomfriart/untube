@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { I } from '../icons'
-import { API, thumbUrl, fmtDur, fmtViews, timeAgo, apiFetch, markGhost } from '../utils'
+import { API, thumbUrl, fmtDur, fmtViews, timeAgo, apiFetch, markGhost, withoutId } from '../utils'
 import { VideoCard } from './VideoCard'
 import { useConfirm, useToast } from './ui'
 
-export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newBadgeDays, onRedownload, onMarkWatched, onBack, onAddToPlaylist, onRefresh, onPlayAll }) {
+export function PlaylistView({ playlistId, onWatch, onDelete, onRemove, wp, seenVids, newBadgeDays, onRedownload, onMarkWatched, onBack, onAddToPlaylist, onRefresh, onPlayAll }) {
   const confirm = useConfirm()
   const { toast } = useToast()
   const [playlist, setPlaylist] = useState(null)
@@ -176,6 +176,7 @@ export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newB
                 onWatch={() => onWatch(videos, idx)}
                 onDelete={(e, id) => onDelete(e, id, () => setVideos(l => markGhost(l, id)))}
                 onRedownload={onRedownload}
+                onRemove={onRemove && (v => onRemove(v, () => setVideos(l => withoutId(l, v.id))))}
                 onMarkWatched={onMarkWatched}
                 onAddToPlaylist={onAddToPlaylist}
               />

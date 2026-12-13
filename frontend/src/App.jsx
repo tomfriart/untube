@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash, markGhost, withoutId, finishedDownloads, hideDownloadingGhosts } from './utils'
+import { API, videoThumb, hideBrokenImg, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash, markGhost, withoutId, finishedDownloads, hideDownloadingGhosts } from './utils'
 import { animateCardChange, markArrivals } from './cardFx'
 import { I } from './icons'
 import css from './styles'
@@ -593,6 +593,30 @@ export default function App() {
       console.error('Failed to delete video:', err)
     }
   }
+  const removeVideo = async (v, localUpdate) => {
+    const ok = await confirm({
+      title: 'Remove for good?',
+      message: `${v.title}\n\nIt disappears from your feed, playlists and Watch Later, and UnTube won't download it again. You can still get it back with Download URL.`,
+      confirmLabel: 'Remove',
+      danger: true,
+    })
+    if (!ok) return
+    try {
+      const r = await apiFetch(`${API}/api/videos/${v.id}/remove`, { method: 'POST' })
+      if (!r.ok) throw new Error('Request failed')
+      await animateCardChange(v.id, 'delete', () => {
+        setVids(l => withoutId(l, v.id))
+        setWatchLaterVids(l => withoutId(l, v.id))
+        setSearchResults(l => withoutId(l, v.id))
+        localUpdate?.()
+      })
+      toast('Video removed', { type: 'success' })
+    } catch (e) {
+      toast('Could not remove video', { type: 'error' })
+      console.error('Failed to remove video:', e)
+    }
+  }
+
   const redownloadVideo = async v => {
     setConfirmRedownload(null)
     try {
@@ -894,7 +918,7 @@ export default function App() {
           return (
             <div key={v.id} className={`playlist-item ${v.id === cur?.id ? 'active' : ''}`} onClick={() => { setPlaylistQueueIdx(i); watch(v, 'queue') }}>
               <div className="playlist-thumb">
-                {v.thumbnail && <img src={thumbUrl(v.thumbnail)} alt="" loading="lazy" />}
+                <img src={videoThumb(v)} alt="" loading="lazy" onError={hideBrokenImg} />
                 {v.duration > 0 && <div className="playlist-thumb-duration">{fmtDur(v.duration)}</div>}
                 {p > 0 && <div className="watch-progress-bar" style={{ width: `${p}%` }} />}
               </div>
@@ -915,7 +939,7 @@ export default function App() {
           return (
             <div key={v.id} className={`playlist-item ${v.id === cur?.id ? 'active' : ''}`} onClick={() => watch(v)}>
               <div className="playlist-thumb">
-                {v.thumbnail && <img src={thumbUrl(v.thumbnail)} alt="" loading="lazy" />}
+                <img src={videoThumb(v)} alt="" loading="lazy" onError={hideBrokenImg} />
                 {v.duration > 0 && <div className="playlist-thumb-duration">{fmtDur(v.duration)}</div>}
                 {p > 0 && <div className="watch-progress-bar" style={{ width: `${p}%` }} />}
               </div>
@@ -936,7 +960,7 @@ export default function App() {
             return (
               <div key={v.id} className="playlist-item" onClick={() => watch(v)}>
                 <div className="playlist-thumb">
-                  {v.thumbnail && <img src={thumbUrl(v.thumbnail)} alt="" loading="lazy" />}
+                  <img src={videoThumb(v)} alt="" loading="lazy" onError={hideBrokenImg} />
                   {v.duration > 0 && <div className="playlist-thumb-duration">{fmtDur(v.duration)}</div>}
                   {p > 0 && <div className="watch-progress-bar" style={{ width: `${p}%` }} />}
                 </div>
@@ -1280,6 +1304,7 @@ export default function App() {
                         onWatch={watchFromFeed}
                         onDelete={deleteVideo}
                         onRedownload={setConfirmRedownload}
+                        onRemove={removeVideo}
                         onMarkWatched={markVideoWatched}
                         onAddToPlaylist={setShowPlaylistModal}
                         onArchive={archiveVideo}
@@ -1361,6 +1386,7 @@ export default function App() {
                       newBadgeDays={settings.new_badge_days ?? 2}
                       onWatch={watch} onDelete={deleteVideo}
                       onRedownload={setConfirmRedownload}
+                      onRemove={removeVideo}
                       onMarkWatched={markVideoWatched}
                       onAddToPlaylist={setShowPlaylistModal}
                       onRemoveFromWatchLater={removeFromWatchLater}
@@ -1466,6 +1492,7 @@ export default function App() {
                 seenVids={seenVids}
                 newBadgeDays={settings.new_badge_days ?? 2}
                 onRedownload={setConfirmRedownload}
+                onRemove={removeVideo}
                 onMarkWatched={markVideoWatched}
                 onAddToPlaylist={setShowPlaylistModal}
                 onRefresh={fPlaylists}

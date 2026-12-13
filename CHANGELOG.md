@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.8] - 2026-12-13
+
+### Added
+- Thumbnails no longer depend on YouTube. UnTube keeps its own copy of every video's thumbnail and embeds it in the mp4 as cover art, so Plex, Jellyfin and file browsers show it too. When YouTube no longer has a thumbnail (removed or private videos), UnTube takes a frame from the video at 10% of its length. New downloads get this while their card says "Finishing up"; a failure here never fails the download
+- Existing videos get the same treatment from a background job that starts two minutes after the upgrade and runs one file at a time at the lowest CPU and disk priority. Each file is copied with the cover into a hidden temp file next to it, and the original is replaced only after the copy is checked (same streams, same length, same tags). Files being watched, streamed or downloaded wait for the next run, and so does a file when less than 1 GB would be left free. The activity log shows when it starts and finishes; it resumes after a restart and runs daily for anything left over
+- Grey "Deleted" cards keep their thumbnail, and have a "Remove" button that removes the video for good: it disappears from the feed, playlists and Watch Later, and channel checks won't download it again. Download URL can still bring it back
+
+### Fixed
+- Videos added with Download URL could not be re-downloaded after being deleted ("Its channel was removed")
+
 ## [1.5.7] - 2026-12-13
 
 ### Changed

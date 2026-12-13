@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, memo } from 'react'
-import { thumbUrl, fmtDur, fmtViews, timeAgo, pct as pctFn, isWatched as isWatchedFn } from '../utils'
+import { thumbUrl, videoThumb, hideBrokenImg, fmtDur, fmtViews, timeAgo, pct as pctFn, isWatched as isWatchedFn } from '../utils'
 import { I } from '../icons'
 import { playArrival, takeArrival } from '../cardFx'
 
@@ -10,7 +10,7 @@ function isNew(v, seenVids, days) {
   return (Date.now() - new Date(v.downloaded_at).getTime()) < days * 86400000
 }
 
-export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays = 2, onWatch, onDelete, onRedownload, onMarkWatched, onAddToPlaylist, onArchive, onRestore, onWatchLater, onRemoveFromWatchLater, dearrow, cwSelect, cwClickPlay, cwSelected, onCwToggle }) {
+export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays = 2, onWatch, onDelete, onRedownload, onMarkWatched, onAddToPlaylist, onArchive, onRestore, onRemove, onWatchLater, onRemoveFromWatchLater, dearrow, cwSelect, cwClickPlay, cwSelected, onCwToggle }) {
   const p = pctFn(v, wp)
   const watched = isWatchedFn(v, wp)
   const newVideo = !watched && isNew(v, seenVids, newBadgeDays)
@@ -33,11 +33,16 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
   if (v.ghost) return (
     <div className="video-card ghost" data-video-id={v.id}>
       <div className="video-card-thumb">
-        {v.thumbnail && <img src={thumbUrl(v.thumbnail)} alt="" loading="lazy" />}
+        <img src={videoThumb(v)} alt="" loading="lazy" onError={hideBrokenImg} />
         <div className="ghost-overlay">
           <button className="ghost-redownload" onClick={e => { e.stopPropagation(); onRedownload(v) }}>
             <I.Download /> Re-download
           </button>
+          {onRemove && (
+            <button className="ghost-redownload ghost-remove" onClick={e => { e.stopPropagation(); onRemove(v) }}>
+              <I.Trash /> Remove
+            </button>
+          )}
         </div>
       </div>
       <div className="video-card-info">
@@ -133,7 +138,7 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
         )}
       </div>
       <div className="video-card-thumb">
-        {dearrow?.thumbnail || v.thumbnail ? <img src={thumbUrl(dearrow?.thumbnail || v.thumbnail)} alt="" loading="lazy" /> : null}
+        <img src={dearrow?.thumbnail ? thumbUrl(dearrow.thumbnail) : videoThumb(v)} alt="" loading="lazy" onError={hideBrokenImg} />
         {v.duration > 0 && <div className="video-card-duration">{fmtDur(v.duration)}</div>}
         {newVideo && <div className="new-badge">NEW</div>}
         {watched && <div className="watched-badge">&#10003;</div>}
