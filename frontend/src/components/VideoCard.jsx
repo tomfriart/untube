@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, memo } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, memo } from 'react'
 import { thumbUrl, fmtDur, fmtViews, timeAgo, pct as pctFn, isWatched as isWatchedFn } from '../utils'
 import { I } from '../icons'
+import { playArrival, takeArrival } from '../cardFx'
 
 function isNew(v, seenVids, days) {
   if (!days) return false
@@ -15,6 +16,12 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
   const newVideo = !watched && isNew(v, seenVids, newBadgeDays)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
+  const rootRef = useRef(null)
+
+  // A video that just finished downloading unblurs into place once.
+  useLayoutEffect(() => {
+    if (!v.ghost && takeArrival(v.id)) playArrival(rootRef.current)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!menuOpen) return
@@ -24,7 +31,7 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
   }, [menuOpen])
 
   if (v.ghost) return (
-    <div className="video-card ghost">
+    <div className="video-card ghost" data-video-id={v.id}>
       <div className="video-card-thumb">
         {v.thumbnail && <img src={thumbUrl(v.thumbnail)} alt="" loading="lazy" />}
         <div className="ghost-overlay">
@@ -45,7 +52,7 @@ export const VideoCard = memo(function VideoCard({ v, wp, seenVids, newBadgeDays
   )
 
   return (
-    <div className={`video-card${watched ? ' watched-card' : ''}${cwSelected ? ' cw-selected' : ''}`} onClick={() => (cwSelect && !cwClickPlay) ? onCwToggle?.() : onWatch(v)}>
+    <div className={`video-card${watched ? ' watched-card' : ''}${cwSelected ? ' cw-selected' : ''}`} data-video-id={v.id} ref={rootRef} onClick={() => (cwSelect && !cwClickPlay) ? onCwToggle?.() : onWatch(v)}>
       <div className="video-card-actions">
         {cwSelect ? (
           <button

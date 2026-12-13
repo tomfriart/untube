@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { I } from '../icons'
-import { API, thumbUrl, fmtDur, fmtViews, timeAgo, apiFetch } from '../utils'
+import { API, thumbUrl, fmtDur, fmtViews, timeAgo, apiFetch, markGhost } from '../utils'
 import { VideoCard } from './VideoCard'
 import { useConfirm, useToast } from './ui'
 
@@ -174,7 +174,7 @@ export function PlaylistView({ playlistId, onWatch, onDelete, wp, seenVids, newB
                 seenVids={seenVids}
                 newBadgeDays={newBadgeDays}
                 onWatch={() => onWatch(videos, idx)}
-                onDelete={onDelete}
+                onDelete={(e, id) => onDelete(e, id, () => setVideos(l => markGhost(l, id)))}
                 onRedownload={onRedownload}
                 onMarkWatched={onMarkWatched}
                 onAddToPlaylist={onAddToPlaylist}

@@ -158,3 +158,21 @@ export function parseTimestamps(text) {
   }
   return stamps
 }
+
+// The list with video `id` marked as deleted (a "ghost"); the same list if absent.
+export function markGhost(list, id) {
+  if (!list.some(v => v.id === id)) return list
+  return list.map(v => (v.id === id ? { ...v, ghost: true, file_path: '' } : v))
+}
+
+// The list without video `id`; the same list if absent.
+export function withoutId(list, id) {
+  return list.some(v => v.id === id) ? list.filter(v => v.id !== id) : list
+}
+
+// Ids of downloads that dropped out of the download list and are not in the
+// feed yet: candidates for the "just arrived" animation.
+export function finishedDownloads(prevDls, nextDls, listedIds) {
+  const still = new Set(nextDls.map(d => d.id))
+  return prevDls.map(d => d.id).filter(id => !still.has(id) && !listedIds.has(id))
+}

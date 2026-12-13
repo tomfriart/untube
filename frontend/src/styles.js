@@ -572,6 +572,7 @@ body {
   font-size: 11px
 }
 
+.download-progress-info .dl-spinner { margin-right: 6px; vertical-align: -1px; border-top-color: #fff }
 .dl-spinner {
   width: 10px;
   height: 10px;
@@ -2506,7 +2507,7 @@ body {
 .toast-close { border: none; background: none; color: var(--text-muted); cursor: pointer; padding: 2px; display: flex; pointer-events: auto }
 .toast-close:hover { color: var(--text-primary) }
 .confirm-modal { max-width: 430px; width: 100% }
-.confirm-message { font-size: 14px; line-height: 1.55; color: var(--text-secondary); margin-bottom: 18px }
+.confirm-message { white-space: pre-line; font-size: 14px; line-height: 1.55; color: var(--text-secondary); margin-bottom: 18px }
 .confirm-checkbox { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-primary); margin: -4px 0 18px; cursor: pointer }
 .confirm-checkbox input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px }

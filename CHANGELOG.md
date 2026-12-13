@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.6] - 2026-12-13
+
+### Added
+- A finished download turns into its video card in place: the card says "Finishing up…" while the video is merged and its subtitles fetched, then the thumbnail unblurs and the video is ready to watch. The feed refreshes as soon as the download is done instead of up to 15 seconds later
+- Rejecting a video asks for confirmation first
+- Reject and delete are animated. A rejected card greys out and sinks away; a deleted card drains into the grey "Deleted" card, or shrinks away when deleted videos are hidden. The cards after it slide into place. With "reduce motion" turned on, cards only fade
+
+### Fixed
+- Deleting a video reloaded the feed from the top, dropping every video loaded past the first 100
+- A download's card no longer switches between "Downloading" and "Processing" while its video and audio are downloaded separately
+- A failed reject now shows an error instead of silently removing the card
+
 ## [1.5.5] - 2026-12-13
 
 ### Security

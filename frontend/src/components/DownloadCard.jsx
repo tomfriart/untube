@@ -3,13 +3,14 @@ import { thumbUrl, fmtDur } from '../utils'
 import { I } from '../icons'
 
 export const DownloadCard = memo(function DownloadCard({ dl, onCancel }) {
+  const finishing = dl.status === 'processing'
   return (
     <div className="video-card video-card-downloading">
       <div className="video-card-thumb">
         {dl.thumbnail && <img src={thumbUrl(dl.thumbnail)} alt="" loading="lazy" />}
         <div className="download-overlay">
           <div className="download-progress-bar">
-            <div className="download-progress-fill" style={{ width: `${dl.progress || 0}%` }} />
+            <div className="download-progress-fill" style={{ width: `${finishing ? 100 : (dl.progress || 0)}%` }} />
           </div>
           <div className="download-progress-info">
             {dl.status === 'queued' && 'Queued...'}
@@ -19,7 +20,7 @@ export const DownloadCard = memo(function DownloadCard({ dl, onCancel }) {
             {dl.status === 'downloading' && (
               <>{Math.round(dl.progress || 0)}%{dl.speed > 0 && ` · ${(dl.speed / 1024 / 1024).toFixed(1)} MB/s`}</>
             )}
-            {dl.status === 'processing' && 'Processing...'}
+            {finishing && <><span className="dl-spinner" />Finishing up…</>}
           </div>
         </div>
         {dl.duration > 0 && <div className="video-card-duration">{fmtDur(dl.duration)}</div>}
@@ -31,7 +32,7 @@ export const DownloadCard = memo(function DownloadCard({ dl, onCancel }) {
           <span className="dot">·</span>
           <span className="downloading-badge">
             {dl.status === 'cancelling' ? 'Cancelling' : (
-              <><span className="dl-spinner" />{dl.status === 'queued' ? 'Queued' : dl.status === 'checking' ? 'Checking' : 'Downloading'}</>
+              <><span className="dl-spinner" />{dl.status === 'queued' ? 'Queued' : dl.status === 'checking' ? 'Checking' : finishing ? 'Finishing up' : 'Downloading'}</>
             )}
           </span>
           {dl.status !== 'cancelling' && (

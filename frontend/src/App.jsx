@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash } from './utils'
+import { API, thumbUrl, fmtDur, fmtViews, fmtDate, timeAgo, jsonEq, latestOnly, parseTimestamps, daysLabel, daysSince, pct as pctFn, isWatched as isWatchedFn, shuffle, apiFetch, sponsorSettings, watchIdFromHash, markGhost, withoutId, finishedDownloads } from './utils'
+import { animateCardChange, markArrivals } from './cardFx'
 import { I } from './icons'
 import css from './styles'
 import { Av } from './components/Avatar'
@@ -132,6 +133,10 @@ export default function App() {
   useFullscreen(useCustomPlayer ? null : videoEl, videoEl, { autoRotate: !useCustomPlayer })
 
   const chFilterRef = useRef(chFilter)
+  const videosRef = useRef(videos)
+  videosRef.current = videos
+  const lastDlsRef = useRef({ filter: null, list: [] })
+  const fContinueRef = useRef(null)
   useEffect(() => { chFilterRef.current = chFilter }, [chFilter])
   const feedPageRef = useRef(feedPage)
   useEffect(() => { feedPageRef.current = feedPage }, [feedPage])
@@ -166,7 +171,27 @@ export default function App() {
     } catch (e) { console.error('Failed to fetch videos:', e) }
   }, [])
   const fPool = useCallback(async () => { try { const r = await fetch(`${API}/api/videos?per_page=500&page=1`); if (r.ok) { const d = await r.json(); smartSet(setSortVids)(d.videos || []) } } catch (e) { console.error('Failed to fetch video pool:', e) } }, [])
-  const fD = useCallback(async c => { try { const r = await fetch(`${API}/api/downloads${c ? `?channel_id=${c}` : ''}`); if (r.ok) smartSet(setDls)(await r.json()) } catch (e) { console.error('Failed to fetch downloads:', e) } }, [])
+  const fD = useCallback(async c => {
+    try {
+      const r = await fetch(`${API}/api/downloads${c ? `?channel_id=${c}` : ''}`)
+      if (!r.ok) return
+      const next = await r.json()
+      const prev = lastDlsRef.current
+      lastDlsRef.current = { filter: c || null, list: next }
+      // A download that left the list has finished (or failed): refresh the
+      // feed now instead of at the next 15 s poll, and let its card unblur.
+      // The download card goes in the same render as the new video card, so
+      // the grid never shows a gap.
+      const done = prev.filter === (c || null)
+        ? finishedDownloads(prev.list, next, new Set(videosRef.current.map(v => v.id))) : []
+      if (done.length) {
+        markArrivals(done)
+        await fV(chFilterRef.current, 1, false, Math.min(feedPageRef.current * 100, 1000), true)
+        fContinueRef.current?.()
+      }
+      smartSet(setDls)(next)
+    } catch (e) { console.error('Failed to fetch downloads:', e) }
+  }, [])
   const fS = useCallback(async () => { try { const r = await apiFetch(`${API}/api/settings`); if (r.ok) smartSet(setS)(await r.json()) } catch (e) { console.error('Failed to fetch settings:', e) } }, [])
   const fWp = useCallback(async () => { try { const r = await fetch(`${API}/api/progress`); if (r.ok) smartSet(setWp)(await r.json()) } catch (e) { console.error('Failed to fetch watch progress:', e) } }, [])
   const fNewCounts = useCallback(async () => {
@@ -218,6 +243,7 @@ export default function App() {
   const fContinue = useMemo(() => latestOnly(async () => {
     try { const r = await fetch(`${API}/api/continue`); if (r.ok) return await r.json() } catch (e) { console.error('Failed to fetch continue watching:', e) }
   }, smartSet(setContinueVids)), [])
+  fContinueRef.current = fContinue
 
   const fPlaylists = useCallback(async () => {
     try { const r = await fetch(`${API}/api/playlists`); if (r.ok) smartSet(setPlaylists)(await r.json()) } catch (e) { console.error('Failed to fetch playlists:', e) }
@@ -539,8 +565,8 @@ export default function App() {
     }
   }
 
-  const deleteVideo = async (e, vid) => {
-    e.stopPropagation()
+  const deleteVideo = async (e, vid, localUpdate) => {
+    e?.stopPropagation()
     const ok = await confirm({
       title: 'Delete video?',
       message: 'The video file and its database entry will be removed.',
@@ -551,8 +577,17 @@ export default function App() {
     try {
       const r = await apiFetch(`${API}/api/videos/${vid}`, { method: 'DELETE' })
       if (!r.ok) throw new Error('Request failed')
+      // Update the card in place: reloading the feed would drop every page
+      // loaded beyond the first. A shown ghost morphs, a hidden one leaves.
+      await animateCardChange(vid, 'delete', () => {
+        setVids(l => markGhost(l, vid))
+        setSearchResults(l => withoutId(l, vid))
+        setRejectedVids(l => withoutId(l, vid))
+        setContinueVids(l => withoutId(l, vid))
+        setWatchLaterVids(l => markGhost(l, vid))
+        localUpdate?.()
+      })
       toast('Video deleted', { type: 'success' })
-      fV(chFilter)
     } catch (err) {
       toast('Could not delete video', { type: 'error' })
       console.error('Failed to delete video:', err)
@@ -707,12 +742,24 @@ export default function App() {
   }, [filteredAndSortedFeed, saveProg, fContinue])
 
   const archiveVideo = useCallback(async (v) => {
+    const ok = await confirm({
+      title: 'Reject video?',
+      message: `${v.title}\n\nIt moves to Rejected. You can restore it from there.`,
+      confirmLabel: 'Reject',
+    })
+    if (!ok) return
     try {
-      await apiFetch(`${API}/api/videos/${v.id}/archive`, { method: 'POST' })
-      setVids(prev => prev.filter(x => x.id !== v.id))
-      setRejectedCount(prev => prev + 1)
-    } catch (e) { console.error('Failed to archive:', e) }
-  }, [])
+      const r = await apiFetch(`${API}/api/videos/${v.id}/archive`, { method: 'POST' })
+      if (!r.ok) throw new Error('Request failed')
+      await animateCardChange(v.id, 'reject', () => {
+        setVids(l => withoutId(l, v.id))
+        setRejectedCount(c => c + 1)
+      })
+    } catch (e) {
+      toast('Could not reject video', { type: 'error' })
+      console.error('Failed to archive:', e)
+    }
+  }, [confirm, toast])
   const watchLaterVideo = useCallback(async (v) => {
     try {
       await apiFetch(`${API}/api/watch-later`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ video_id: v.id, bucket: 'today' }) })

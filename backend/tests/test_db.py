@@ -1076,5 +1076,40 @@ class DatabaseTests(unittest.TestCase):
             client.put('/api/settings', headers=self.H, json=before)
 
 
+
+class FinishingUpTests(unittest.TestCase):
+    """The card says "Finishing up" only once yt-dlp starts post-processing."""
+
+    def setUp(self):
+        backend.set_dl('v1', {'id': 'v1', 'status': 'downloading', 'progress': 50})
+
+    def tearDown(self):
+        backend.remove_dl('v1')
+
+    def test_stream_finished_keeps_downloading(self):
+        # yt-dlp reports "finished" after the video stream and again after the
+        # audio stream, so this alone must not switch to "processing".
+        backend.make_progress_hook('v1')({'status': 'finished'})
+        dl = backend.get_all_dl()['v1']
+        self.assertEqual(dl['status'], 'downloading')
+        self.assertEqual(dl['progress'], 100)
+
+    def test_postprocessing_start_marks_processing(self):
+        backend.make_progress_hook('v1')({'status': 'finished'})
+        backend.make_postprocessor_hook('v1')({'status': 'started', 'postprocessor': 'Merger'})
+        self.assertEqual(backend.get_all_dl()['v1']['status'], 'processing')
+
+    def test_preprocess_start_does_not_mark_processing(self):
+        # yt-dlp also reports "started" for pre_process postprocessors, which
+        # run before anything is downloaded.
+        backend.make_postprocessor_hook('v1')({'status': 'started', 'postprocessor': 'MetadataParser'})
+        self.assertEqual(backend.get_all_dl()['v1']['status'], 'downloading')
+
+    def test_postprocessor_hook_respects_cancel(self):
+        backend.cancelled_downloads.add('v1')
+        with self.assertRaises(backend.yt_dlp.utils.DownloadCancelled):
+            backend.make_postprocessor_hook('v1')({'status': 'started', 'postprocessor': 'Merger'})
+
+
 if __name__ == '__main__':
     unittest.main()

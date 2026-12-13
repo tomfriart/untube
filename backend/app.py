@@ -135,7 +135,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '1.5.5'
+APP_VERSION = '1.5.6'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
@@ -1911,7 +1911,21 @@ def make_progress_hook(video_id):
                 'eta': d.get('eta') or 0, 'downloaded_bytes': dl_bytes, 'total_bytes': total,
             })
         elif d['status'] == 'finished':
-            update_dl(video_id, {'progress': 100, 'status': 'processing', 'speed': 0, 'eta': 0})
+            # Fires once per stream (video, then audio), so the status stays
+            # "downloading"; make_postprocessor_hook marks "processing".
+            update_dl(video_id, {'progress': 100, 'speed': 0, 'eta': 0, 'stream_done': True})
+    return hook
+
+
+def make_postprocessor_hook(video_id):
+    """Marks a download as "processing" once yt-dlp starts post-processing."""
+    def hook(d):
+        if is_cancelled(video_id):
+            raise yt_dlp.utils.DownloadCancelled("Cancelled")
+        # pre_process postprocessors also report "started", before any
+        # download; only those after a finished stream count.
+        if d.get('status') == 'started' and get_all_dl().get(video_id, {}).get('stream_done'):
+            update_dl(video_id, {'status': 'processing', 'progress': 100, 'speed': 0, 'eta': 0})
     return hook
 
 
@@ -2341,6 +2355,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         'merge_output_format': 'mp4',
         'restrictfilenames': False,
         'progress_hooks': [make_progress_hook(vid)],
+        'postprocessor_hooks': [make_postprocessor_hook(vid)],
         'postprocessors': [
             {'key': 'FFmpegVideoConvertor', 'preferedformat': 'mp4'},
             {'key': 'FFmpegMetadata', 'add_metadata': True},
@@ -2376,6 +2391,8 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
                 ydl.add_post_processor(Cap(), when='pre_process')
                 ydl.download([stub['url']])
             last_err = None
+            # The integrity check and subtitle fetch still run after this.
+            update_dl(vid, {'status': 'processing', 'progress': 100, 'speed': 0, 'eta': 0})
             break
         except yt_dlp.utils.DownloadCancelled as e:
             last_err = e
