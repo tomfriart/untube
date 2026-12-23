@@ -11,10 +11,17 @@ const ALL_ON = { sponsorblock_enabled: true, dearrow_enabled: true, auto_pause_f
 const field = (at: string, name = ITEMS[at as keyof typeof ITEMS].title) => inRow(at).getByRole('spinbutton', { name })
 const type = async (el: HTMLElement, text: string) => { await userEvent.click(el); await userEvent.clear(el); await userEvent.type(el, `${text}{Enter}`) }
 
+/** Rows that only one theme has. */
+const OF_ONE = { glass_tint: 'glass', dot_mono: 'dot' }
+
 describe('the catalogue and the pages', () => {
   it.each(TABS)('%s shows all of its sections and rows, once, and nothing unknown', async tab => {
     await openSettings(tab, ALL_ON); const shown = [...document.querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at')!).filter(a => a !== 'a' && a !== 'b').sort()
-    expect(shown).toEqual([...Object.entries(SECTIONS), ...Object.entries(ITEMS)].filter(([, i]) => i.tab === tab).map(([n]) => n).sort())
+    expect(shown).toEqual([...Object.entries(SECTIONS), ...Object.entries(ITEMS)].filter(([n, i]) => i.tab === tab && !(n in OF_ONE)).map(([n]) => n).sort())
+  })
+  it.each(Object.entries(OF_ONE))('shows %s in %s only', async (name, skin) => {
+    await openSettings('appearance', { skin }); await waitFor(() => expect(row(name)).toBeInTheDocument()); for (const other of Object.keys(OF_ONE)) if (other !== name) expect(document.querySelector(`[data-at=${other}]`)).toBeNull()
+    localStorage.clear(); await (await import('../src/theme/theme')).setSkin('expressive')
   })
   it('has no name twice', () => { expect(Object.keys(SECTIONS).filter(n => n in ITEMS)).toEqual([]) })
   it('points at rows that are always there', () => { for (const [n, i] of Object.entries(ITEMS)) if ('under' in i) { expect(ITEMS[i.under as keyof typeof ITEMS], n).toBeDefined(); expect('under' in ITEMS[i.under as keyof typeof ITEMS], n).toBe(false) } })

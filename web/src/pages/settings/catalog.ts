@@ -104,7 +104,10 @@ export const ITEMS = describe({
   dearrow_thumbnails: { tab: 'playback', title: 'Replace pictures', words: 'dearrow thumbnails', under: 'dearrow_enabled' },
   comments_enabled: { tab: 'playback', title: 'Figures and comments', text: 'Views, likes and what people wrote on YouTube.', words: 'comments stats' },
 
-  theme: { tab: 'appearance', title: 'Theme', text: 'Auto follows your device.', words: 'dark light mode' },
+  skin: { tab: 'appearance', title: 'Theme', text: 'How everything looks. Nothing changes its place.', words: 'skin style design expressive glass dot ios iphone apple nothing google material' },
+  glass_tint: { tab: 'appearance', title: 'Glass', text: 'How much shows through.', words: 'transparent clear tinted blur', under: 'skin' },
+  dot_mono: { tab: 'appearance', title: 'Pictures', text: 'Videos keep their colours.', words: 'black white grey thumbnails', under: 'skin' },
+  theme: { tab: 'appearance', title: 'Light or dark', text: 'Auto follows your device.', words: 'theme mode night' },
   accent: { tab: 'appearance', title: 'Colour', text: 'Used for buttons, progress and highlights.', words: 'accent color blue red custom' },
   view_mode: { tab: 'appearance', title: 'Layout', text: 'How videos are arranged in the feed.', words: 'grid list view' },
   card_density: { tab: 'appearance', title: 'Spacing', text: 'Room around each card.', words: 'density compact comfortable spacious' },

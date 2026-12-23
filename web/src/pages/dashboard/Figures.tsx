@@ -18,11 +18,13 @@ export interface Status {
 export const gb = (n: number) => `${n.toLocaleString('en', { maximumFractionDigits: n < 10 ? 1 : 0 })} GB`
 
 interface TileProps { icon: IconSource; shape: ShapeName; tint: number; name: string; value: string; note: string; big?: boolean; to?: Route; act?: () => void; busy?: boolean; children?: ComponentChildren }
+/** The number apart from its word: Dot writes it large. */
+const Value = ({ text }: { text: string }) => { const [, n, word] = /^([\d.,]+)( .+)?$/.exec(text) ?? []; return <strong>{n ? <><span class={`num ${n.length > 4 ? 'long' : ''}`}>{n}</span>{word}</> : text}</strong> }
 /** One figure: what it is, how much, and the way to more. */
 function Tile({ icon, shape, tint, name, value, note, big, to, act, busy, children }: TileProps) {
   const inside = <>
     <span class="tile-mark" data-tint={tint} style={{ clipPath: `var(--x-${shape})` }}><Icon name={icon} /></span>
-    <span class="tile-in"><span class="mut">{name}</span><strong>{value}</strong><span class="mut t1">{note}</span>{children}</span>
+    <span class="tile-in"><span class="mut">{name}</span><Value text={value} /><span class="mut t1">{note}</span>{children}</span>
   </>
   const look = `tile ${big ? 'big' : ''}`
   return to ? <a class={look} href={href(to)}>{inside}</a> : <button type="button" class={look} disabled={busy} onClick={act}>{inside}</button>

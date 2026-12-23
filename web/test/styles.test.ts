@@ -7,12 +7,15 @@ import { expect, it } from 'vitest'
 const files: string[] = []
 const walk = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const path = join(dir, e.name); if (e.isDirectory()) walk(path); else if (e.name.endsWith('.css') && !e.name.includes('generated')) files.push(path) } }
 walk('src')
+/** Glass and Dot lie over the rest on purpose, so they have a rule of their own. */
+const themes = files.filter(f => f.startsWith(join('src', 'skins')))
 /** Always loaded, in this order. */
 const base = (f: string) => f.startsWith(join('src', 'styles'))
 
 it('no class is styled by two files', () => {
   const owners = new Map<string, Set<string>>(), users = new Map<string, Set<string>>()
   for (const f of files) {
+    if (themes.includes(f)) continue
     const css = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '')
     for (const [, list = ''] of css.matchAll(/([^{}]+)\{/g)) for (const selector of list.split(/,(?![^(]*\))/)) {
       const classes = [...new Set([...selector.matchAll(/\.([a-z][\w-]*)/g)].map(m => m[1]!))]
@@ -39,4 +42,31 @@ it('no box to type in has letters so small that iOS zooms in', () => {
 
 it('every window and list is the app\'s own, none the browser\'s', () => {
   const found = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f)).flatMap(f => (readFileSync(join('src', f), 'utf8').match(/<select\b|type="(date|time|month|week|datetime-local|color|number)"|<datalist\b|window\.(alert|confirm|prompt)|(?<![\w.])(alert|prompt)\(/g) ?? []).map(m => f + ': ' + m)); expect(found).toEqual([])
+})
+
+/** What stands before each { of the outermost level, looking inside @media and the like. */
+function outermost(css: string): string[] {
+  const found: string[] = []; let depth = 0, start = 0, head = ''
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{' && depth++ === 0) { head = css.slice(start, i).trim(); start = i + 1 }
+    if (css[i] === '}' && --depth === 0) { found.push(...(/^@(media|supports|container)/.test(head) ? outermost(css.slice(start, i)) : [head])); start = i + 1 }
+  }
+  expect(depth).toBe(0)
+  return found
+}
+it('a theme only styles the app while it is the one chosen', () => {
+  expect(themes.length).toBe(2)
+  for (const f of themes) {
+    const own = `:root[data-skin=${/(\w+)\.css$/.exec(f)![1]}]`, all = outermost(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).filter(s => !/^@(font-face|keyframes)/.test(s))
+    expect(all.length, f).toBeGreaterThan(5); expect(all.filter(s => !s.split(/,(?![^(]*\))/).every(x => x.trim().startsWith(own))), f).toEqual([])
+  }
+})
+
+it('a theme gives its own variables names that the app does not use', () => {
+  const names = (f: string) => [...readFileSync(f, 'utf8').matchAll(/[\s{;'"](--[a-z][\w-]*)'?:/g)].map(m => m[1])
+  // The colours of the app are there to be set.
+  const roles = new Set(names(join('src', 'theme', 'palettes.generated.css'))), app = new Set(files.filter(f => !themes.includes(f)).flatMap(names).filter(n => !roles.has(n)))
+  expect(roles.size).toBeGreaterThan(10); expect(app.size).toBeGreaterThan(5)
+  // --back is the track of a slider, set for one slider at a time.
+  for (const f of themes) expect(names(f).filter(n => app.has(n) && n !== '--back'), f).toEqual([])
 })

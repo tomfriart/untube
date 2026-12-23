@@ -10,13 +10,14 @@ import './styles/ui.css'
 import './styles/shell.css'
 import { initTheme } from './theme/theme'
 
-initTheme()
+const themed = initTheme()
 installShapes()
 startSync()
 startUpdates()
 // Two fingers on an iPhone, which looks at neither index.html nor touch-action for it.
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
-render(<App />, document.getElementById('app')!)
+const show = () => render(<App />, document.getElementById('app')!)
+if (themed) void themed.then(show); else show()
 
 // Only works over https or on localhost; without it there is no offline start.
 if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(() => {})

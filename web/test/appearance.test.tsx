@@ -43,9 +43,9 @@ describe('settings tabs', () => {
 })
 
 describe('theme and colour', () => {
-  it('saves the theme', async () => {
-    await open(); expect(chosen('Theme')).toBe('Auto')
-    await pick('Theme', 'Light'); expect(root.dataset.theme).toBe('light'); expect(saved).toEqual([{ theme: 'light' }])
+  it('saves light or dark', async () => {
+    await open(); expect(chosen('Light or dark')).toBe('Auto')
+    await pick('Light or dark', 'Light'); expect(root.dataset.theme).toBe('light'); expect(saved).toEqual([{ theme: 'light' }])
   })
   it('shows a colour before the server has answered', async () => {
     await open(); slow = true

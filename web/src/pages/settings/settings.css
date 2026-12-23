@@ -50,6 +50,32 @@ section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
 .swatches [aria-checked=true] i { clip-path: var(--x-c9); transform: rotate(40deg) scale(1.08) }
 .swatches [aria-checked=true] svg { opacity: 1; transform: rotate(-40deg) }
 
+.skins { flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 10px; max-width: 460px }
+.skins button { display: flex; flex-direction: column; gap: 8px; min-width: 0; border-radius: 20px; font-weight: 600; text-align: center }
+.skins [aria-checked=true] { color: var(--p) }
+/* Small drawings of the app, in the colours of the theme they stand for. */
+.skin-mini { position: relative; height: 116px; margin: 3px; border-radius: 16px; overflow: hidden; background: #0d0e12 }
+.skins [aria-checked=true] .skin-mini { outline: 3px solid var(--p); outline-offset: 2px }
+.skin-mini i { position: absolute; left: 10px }
+.of-expressive i:nth-child(1) { top: 10px; width: 30px; height: 30px; background: #8fabff }
+.of-expressive i:nth-child(2) { top: 50px; right: 10px; height: 26px; border-radius: 9px; background: #8fabff }
+.of-expressive i:nth-child(3) { left: 0; right: 0; bottom: 0; height: 24px; background: #18191e }
+.of-expressive i:nth-child(4) { bottom: 7px; width: 24px; height: 10px; border-radius: 5px; background: #3b4668 }
+.of-glass { background: radial-gradient(circle at 75% 25%, #7fe0c8 0 9%, transparent 10%), linear-gradient(160deg, #0a5c73, #0d9488 45%, #f2994a 46%, #b83d2f) }
+.of-glass i { background: rgb(255 255 255 / .26); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 0 0 .5px rgb(255 255 255 / .45) }
+.of-glass i:nth-child(1) { top: 10px; width: 34px; height: 18px; border-radius: 9px }
+.of-glass i:nth-child(2) { left: auto; right: 10px; top: 10px; width: 18px; height: 18px; border-radius: 9px }
+.of-glass i:nth-child(3) { left: 8px; right: 8px; bottom: 8px; height: 24px; border-radius: 12px; background: rgb(20 30 34 / .5) }
+.of-glass i:nth-child(4) { left: 11px; bottom: 11px; width: 26px; height: 18px; border-radius: 9px }
+.of-dot { background: #000; box-shadow: inset 0 0 0 1px #3a3a3a }
+.of-dot i:nth-child(1) { top: 12px; width: 30px; height: 30px; background: radial-gradient(circle at 3px 3px, #fff 2.3px, transparent 2.8px) 0 0 / 6px 6px; clip-path: polygon(0 0, 6px 0, 6px 24px, 24px 24px, 24px 0, 30px 0, 30px 24px, 24px 24px, 24px 30px, 6px 30px, 6px 24px, 0 24px) }
+.of-dot i:nth-child(2) { top: 58px; right: 10px; height: 7px; background: radial-gradient(circle at 3.5px 3.5px, #fff 2.1px, transparent 2.6px) 0 0 / 7px 7px; mask: linear-gradient(90deg, #000 45%, rgb(0 0 0 / .32) 45%) }
+.of-dot i:nth-child(3) { bottom: 10px; width: 22px; height: 22px; border-radius: 11px; background: #fff }
+.of-dot i:nth-child(4) { left: 38px; bottom: 17px; width: 8px; height: 8px; border-radius: 4px; background: #ff3b30 }
+.see-through { flex: 1 0 100% }
+.see-through .tone { --back: linear-gradient(90deg, color-mix(in srgb, var(--on) 14%, transparent), color-mix(in srgb, var(--on) 60%, var(--c2))) }
+.see-through .mut { display: flex; justify-content: space-between; font-size: .8125rem }
+
 .contents { flex: 0 0 210px; position: sticky; top: 0 }
 .contents h2 { padding: 10px 16px 8px; font-size: .875rem; color: var(--ov) }
 .contents a { display: flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: 19px; font-size: .875rem; font-weight: 600; color: var(--ov); transition: background-color .2s }

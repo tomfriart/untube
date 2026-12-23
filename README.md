@@ -41,6 +41,9 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   of your device and takes any colour you like. The first visit loads less than
   100 KB of code, and large libraries open at once because the server does the
   filtering, sorting and searching.
+- **Three themes**: Expressive, Glass (after the apps on an iPhone, with a slider
+  for how much shows through) and Dot (black, white and red, with figures and
+  progress in dots). Everything stays in its place in each, in light and in dark.
 - **Feed and dashboard**: Continue Watching, filters (New, Today, This week,
   Unwatched, In progress), grid or list and three thumbnail sizes. The dashboard
   shows what needs attention first, with the way to solve it.
@@ -79,7 +82,9 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | --- | --- |
 | ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.png) | ![The dashboard, with what needs attention first](screenshots/dashboard.png) |
 | **Command palette** | **Theme and colour** |
-| ![The command palette finds channels, settings and videos](screenshots/command-palette.png) | ![The appearance settings with a choice of colours](screenshots/settings.png) |
+| ![The command palette finds channels, settings and videos](screenshots/command-palette.png) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.png) |
+| **Glass** | **Dot** |
+| <img src="screenshots/glass-mobile.png" alt="The feed on a phone in the theme Glass" width="45%"> | <img src="screenshots/dot-mobile.png" alt="The feed on a phone in the theme Dot" width="45%"> |
 | **Feed, dark** | **Feed, light** |
 | ![The feed in the dark theme](screenshots/feed.png) | ![The feed in the light theme](screenshots/feed-light.png) |
 
@@ -316,8 +321,9 @@ docker compose start
 
 - **Backend**: Python 3.13 on Debian 13, Flask served by Waitress, yt-dlp (with Deno for
   YouTube's JavaScript challenges), APScheduler, ffmpeg
-- **Interface**: Preact, TypeScript, Vite, hls.js, with the Google Sans Flex
-  font (OFL 1.1) and Material Symbols icons (Apache 2.0)
+- **Interface**: Preact, TypeScript, Vite, hls.js, with the Google Sans Flex,
+  Inter, Geist and Doto fonts (OFL 1.1) and Material Symbols (Apache 2.0) and
+  Lucide (ISC) icons
 - **Serving**: nginx serves the web app and media and proxies the API; both run
   under supervisord in one container
 - **Database**: SQLite

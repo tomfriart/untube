@@ -5,6 +5,10 @@
 
 :root { color-scheme: dark; background: var(--c2); color: var(--on); font: 400 0.875rem/1.43 'Google Sans Flex', 'Google Sans', Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100% }
 :root[data-theme=light] { color-scheme: light }
+/* The ground of the other themes, from before their own files are there. */
+:root:is([data-skin=glass], [data-skin=dot]) { background: #000 }
+:root[data-skin=glass][data-theme=light] { background: #f2f2f7 }
+:root[data-skin=dot][data-theme=light] { background: #efefed }
 *, ::before, ::after { box-sizing: border-box }
 body, h1, h2, h3, p, ul, ol { margin: 0; padding: 0 }
 ul, ol { list-style: none }

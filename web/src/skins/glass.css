@@ -1,0 +1,276 @@
+/* "Glass": after the apps on an iPhone. The device's own letters, lists in groups, and
+   bars of glass with the videos passing under them. Laid over the styles of the app. */
+/* For devices without San Francisco. */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url(../fonts/inter-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF }
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url(../fonts/inter-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+
+/* The surfaces must win from a custom colour, which stands on the root element itself. */
+:root[data-skin=glass][data-theme=dark] {
+  --sf: #000 !important; --c0: #000 !important; --c1: #141416 !important; --c2: #1c1c1e !important; --c3: #242427 !important; --c4: #303034 !important;
+  --on: #fff !important; --ov: #a3a3ab !important; --ol: #6e6e76 !important; --ob: rgb(140 140 150 / .28) !important; --e: #ff7a70 !important;
+  --rise: #636368; --edge: rgb(255 255 255 / .34); --rim: rgb(255 255 255 / .16); --low: rgb(0 0 0 / .3); --shade: 0 10px 30px rgb(0 0 0 / .45); --mark: rgb(255 255 255 / .17); --tone: 34 34 38; --through: brightness(calc(.45 + var(--tint, 55) * .003));
+}
+:root[data-skin=glass][data-theme=light] {
+  --sf: #f2f2f7 !important; --c0: #fff !important; --c1: #f8f8fb !important; --c2: #fff !important; --c3: #fff !important; --c4: #ebebf0 !important;
+  --on: #000 !important; --ov: #5f5f66 !important; --ol: #85858c !important; --ob: rgb(60 60 67 / .17) !important; --e: #c4261d !important;
+  --rise: #fff; --edge: rgb(255 255 255 / .95); --rim: rgb(0 0 0 / .1); --low: rgb(0 0 0 / .06); --shade: 0 8px 26px rgb(0 0 0 / .16); --mark: rgb(0 0 0 / .08); --tone: 250 250 252; --through: contrast(.45) brightness(1.5);
+}
+:root[data-skin=glass][data-theme=dark][data-accent=blue] { --p: #4da3ff; --fl: #0a66e0 }
+:root[data-skin=glass][data-theme=light][data-accent=blue] { --p: #0060df; --fl: #0a66e0 }
+:root[data-skin=glass][data-theme=dark][data-accent=red] { --p: #ff7a70; --fl: #d0302a }
+:root[data-skin=glass][data-theme=light][data-accent=red] { --p: #c4261d; --fl: #d0302a }
+:root[data-skin=glass][data-theme=dark][data-accent=teal] { --p: #4fd0d8; --fl: #087a85 }
+:root[data-skin=glass][data-theme=light][data-accent=teal] { --p: #00707a; --fl: #087a85 }
+:root[data-skin=glass][data-theme=dark][data-accent=amber] { --p: #ffb340; --fl: #a85a00 }
+:root[data-skin=glass][data-theme=light][data-accent=amber] { --p: #8f4d00; --fl: #a85a00 }
+:root[data-skin=glass][data-theme=dark][data-accent=violet] { --p: #b79bff; --fl: #7a45e0 }
+:root[data-skin=glass][data-theme=light][data-accent=violet] { --p: #6f38d4; --fl: #7a45e0 }
+:root[data-skin=glass][data-theme=dark][data-accent=green] { --p: #4cd964; --fl: #1f8038 }
+:root[data-skin=glass][data-theme=light][data-accent=green] { --p: #1a7730; --fl: #1f8038 }
+:root[data-skin=glass][data-theme=dark][data-accent=pink] { --p: #ff7fae; --fl: #d0286a }
+:root[data-skin=glass][data-theme=light][data-accent=pink] { --p: #c01f5c; --fl: #d0286a }
+:root[data-skin=glass][data-theme=dark][data-accent=none] { --p: #d6d6db; --fl: #5c5c62 }
+:root[data-skin=glass][data-theme=light][data-accent=none] { --p: #48484a; --fl: #5c5c62 }
+:root[data-skin=glass][data-accent=custom] { --fl: oklch(from var(--p) .5 c h) }
+:root[data-skin=glass] {
+  /* --p is for letters and lines, --fl for what is filled and has white letters. */
+  --op: #fff !important; --t: var(--fl) !important; --ot: #fff !important; --s: var(--p) !important;
+  --sc: color-mix(in srgb, var(--p) 20%, var(--c2)) !important; --osc: color-mix(in srgb, var(--p) 60%, var(--on)) !important;
+  --tc: color-mix(in srgb, var(--p) 16%, var(--c2)) !important; --otc: var(--on) !important; --pc: #fff !important; --opc: var(--p) !important;
+  --inv: var(--c4) !important; --oinv: var(--on) !important;
+  /* The colour on glass. */
+  --near: color-mix(in srgb, var(--p) 42%, var(--on));
+  /* How much shows through is a setting: --tint, 0 to 100. Dark glass dims what lies under it and
+     light glass lifts it, so the letters stay readable on any picture. */
+  --glass: rgb(var(--tone) / calc(.34 + var(--tint, 55) * .006)); --thick: rgb(var(--tone) / calc(.62 + var(--tint, 55) * .003));
+  --blur: blur(calc(6px + var(--tint, 55) * .26px)) saturate(180%) var(--through);
+  --shine: inset 0 1px 0 var(--edge), inset 0 0 0 .5px var(--rim), inset 0 -1px 1px var(--low);
+  /* On pictures and videos, which are the same in light and dark. */
+  --clear: rgb(16 18 24 / .56); --clear-blur: blur(14px) saturate(170%); --clear-shine: inset 0 1px 0 rgb(255 255 255 / .45), inset 0 0 0 .5px rgb(255 255 255 / .22), inset 0 -1px 1px rgb(0 0 0 / .3);
+  --x-c4: var(--x-circle); --x-c6: var(--x-circle); --x-c9: var(--x-circle); --x-c12: var(--x-circle); --x-sun: var(--x-circle); --x-clover: var(--x-circle); --x-sq: var(--x-circle);
+  background: var(--sf); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; letter-spacing: -.01em;
+
+  .lines { stroke-width: 1.9 }
+  h1, .head h1, .watch h1 { font-weight: 700; letter-spacing: -.025em }
+  .head h1 { font-size: 2.125rem }
+  h2, .dash h2, .two h2, .watch h2, .cont-head h2, .empty h2, .dlg .dlg-in h2 { font-weight: 700; letter-spacing: -.02em }
+  .dash h2, .two h2, .watch h2, .cont-head h2, .lib h2 { font-size: 1.25rem }
+
+  /* Buttons give a little instead of changing their corners. */
+  .btn, .ib, .chip, .nv, .tile, .pb, .add, .sel, .dl-chip { transition: transform var(--fast), background-color .2s }
+  .btn:active:not(:disabled), .ib:active, .chip:active, .tile:active, .pb:active, .add:active, .dl-chip:active { transform: scale(.95) }
+  .btn, .btn:active:not(:disabled) { border-radius: 22px }
+  .ib:active { border-radius: 22px }
+  .btn.fill, .ib.fill, .add-to button, .left { background: var(--fl); color: #fff }
+  .btn.fill, .add-to button { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35) }
+  .btn.soft, .ib.soft { background: var(--c2) }
+  .btn.soft .lines { color: var(--p) }
+  .btn.soft[aria-label], .ib.soft { box-shadow: var(--shine) }
+  .btn.soft[aria-label] .lines { color: inherit }
+  .opt .btn.soft, .dlg .btn.soft, .found-row .ib.soft, .btn.danger { background: var(--c4) }
+  .over-all .btn.soft { background: rgb(255 255 255 / .2) }
+  .over-all .btn.soft .lines { color: #fff }
+
+  /* A few choices: one strip with the chosen one raised. */
+  .grp { gap: 0; padding: 3px; border-radius: 22px; background: var(--c2) }
+  &[data-theme=light] :is(.picksbar, .w-main) .grp, &[data-theme=light] .tabs { background: #e4e4ea }
+  .grp button, .tabs a { position: relative; min-height: 38px; border-radius: 19px; background: none; color: var(--ov); font-weight: 500 }
+  .grp button:is(:first-child, :last-child), .tabs a:is(:first-child, :last-child), .grp button:active { border-radius: 19px }
+  .grp button[aria-checked=true], .icons button[aria-pressed=true], .tabs a[aria-current] { border-radius: 19px; background: var(--rise); color: var(--on); font-weight: 600; box-shadow: 0 2px 8px rgb(0 0 0 / .18) }
+  .opt .grp, .dlg .grp { background: var(--c4) }
+  .grp button::after, .tabs a::after { content: ''; position: absolute; inset: -3px 0 }
+  .scroll > .grp { max-width: none; min-width: 100% }
+  .acts button { color: var(--on) }
+  .acts button[aria-pressed=true] { border-radius: 19px; background: var(--sc); color: var(--osc) }
+  .tabs { max-width: 100%; margin: 0 0 24px; padding: 3px }
+
+  .tg { width: 60px; height: 30px; padding: 0 2px; border-radius: 15px; background: color-mix(in srgb, var(--ol) 62%, transparent); box-shadow: none }
+  .tg i, .tg[aria-checked=true] i { width: 36px; height: 26px; margin: 0; background: #fff; color: transparent; box-shadow: 0 2px 6px rgb(0 0 0 / .22) }
+  .tg[aria-checked=true] { background: var(--fl) }
+  .tg[aria-checked=true] i { transform: translateX(20px) }
+  input[type=checkbox] { border-radius: 11px; box-shadow: inset 0 0 0 1.5px var(--ol) }
+  input[type=checkbox]:checked { background: var(--fl); box-shadow: none }
+
+  /* Lists are one card with thin lines between the rows. */
+  .opts, .list, .lib ul, .picklist, .picks, .figures, .cards.rows, .chan-more { gap: 0 }
+  .opts > *, .list > *, .lib .nv, .picklist li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
+  .opt, .lib .nv, .picklist li, .list > .row, .chapters li, .cards.rows .card { --line: linear-gradient(var(--ob), var(--ob)); --from: 20px; --face: var(--c2); background: var(--line) 100% 100% / calc(100% - var(--from)) 1px no-repeat, var(--face) }
+  .opts > :last-child:is(.opt), .lib li:last-child .nv, .picklist li:last-child, .list > :last-child, .chapters li:last-child, .cards.rows .card:last-child, .chan > .opt, .chan-more .opt:last-child { --line: none }
+  .list > .row { --from: 148px }
+  .lib .nv { --from: 56px }
+  .lib .ch { --from: 60px }
+  .cards.rows .card { --from: 226px }
+  .chan > .opt { --face: none }
+  .chan:not(:last-child) { background: linear-gradient(var(--ob), var(--ob)) 100% 100% / calc(100% - 20px) 1px no-repeat, var(--c2) }
+  .chan-more .opt { --face: var(--c4) }
+  .chan-more .opt:first-child { border-radius: 18px 18px 0 0 }
+  .chan-more .opt:last-child { border-radius: 0 0 18px 18px }
+  .chan-more .opt .grp, .chan-more .opt :is(.step > *, .sel, .btn.soft) { background: var(--c2) }
+  .dlg .picklist li, .dlg .pick, .dlg .opt, .found-row { --face: var(--c4) }
+  .dlg .picklist, .picks { border-radius: 18px }
+  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist li:first-child, .cards.rows .card:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px }
+  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px }
+  .opts > :only-child { border-radius: 24px }
+  .opt strong { font-size: 1rem; font-weight: 600 }
+  .list > [data-now], .chapters [data-now] { background: var(--sc) }
+  .list > [data-now] { border-radius: 0 }
+  .list > [data-now]:first-child { border-radius: 24px 24px 0 0 }
+  .list > [data-now]:last-child { border-radius: 0 0 24px 24px }
+  .queue, .chapters { border-radius: 24px }
+  .box { border-radius: 24px }
+
+  .step { gap: 0; border-radius: 22px; background: var(--c4) }
+  .step > * { background: none }
+  .step .ib { border-radius: 22px }
+  .step .ib .lines { color: var(--p) }
+  .sel { border-radius: 22px }
+  .chip { border-radius: 20px; font-weight: 500 }
+  .field { border-radius: 14px; background: var(--c4); box-shadow: none }
+  .find { border-radius: 22px; min-height: 44px }
+  .head .find, .under .find { box-shadow: var(--shine) }
+  .dlg .find { background: var(--c4) }
+
+  .wave { display: flex; align-items: center; height: 10px }
+  .wave::before, .wave i { content: ''; display: block; height: 4px; border-radius: 2px }
+  .wave { position: relative }
+  .wave::before { position: absolute; left: 0; right: 0; background: var(--ob) }
+  .wave i { position: relative; width: max(4px, var(--at)); background: currentColor }
+  /* On a picture the line needs a lighter kind of the same colour. */
+  &[data-theme=light] .at .wave { color: color-mix(in srgb, var(--p) 50%, #fff) }
+  .at .wave::before { background: rgb(255 255 255 / .42) }
+  .ring circle, .ring path { stroke-width: 4 }
+
+  .av { font-weight: 600 }
+  .th { border-radius: 18px }
+  .row .th { border-radius: 12px }
+  .cards.rows .th { border-radius: 14px }
+  .card:has(.go:hover) .th, .card:has(.go:active) .th { border-radius: 18px }
+  .cards.rows .card:has(.go) .th { border-radius: 14px }
+  .ti { font-weight: 600; letter-spacing: -.015em }
+  .card .ti { font-size: 1rem }
+  .size-small .card .ti, .rows .card .ti { font-size: .9375rem }
+  .len { right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 12px; background: rgb(16 18 24 / .78); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .28); font-weight: 600 }
+  .row .len, .rows .len { right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 9px }
+  .new, .rows .new { left: 10px; top: 10px; width: auto; height: auto; padding: 4px 10px; border-radius: 13px; clip-path: none; font-size: .75rem; font-weight: 600 }
+  .rows .new { left: 6px; top: 6px; padding: 2px 7px }
+  .done { left: 10px; top: 10px; background: rgb(16 18 24 / .78) }
+  .cont .row { border-radius: 22px; background: var(--c2) }
+  .cont .row .th { border-radius: 14px }
+  .again .btn, .again .ib { border-radius: 22px; margin: 0 2px }
+  .again .btn { background: var(--fl) }
+
+  .menu { padding: 6px; border-radius: 24px; background: var(--thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
+  .menu button { border-radius: 18px; font-weight: 500 }
+  &[data-theme=dark] .menu, &[data-theme=dark] .toast { --e: #ff9a92 !important }
+  &[data-theme=light] .menu, &[data-theme=light] .toast { --e: #a81810 !important }
+  .menu .val, .menu-head { color: color-mix(in srgb, var(--on) 78%, transparent) }
+  .menu [aria-checked=true], .menu [aria-selected=true] { background: var(--mark); color: var(--on); font-weight: 600 }
+  .toast { border-radius: 24px; background: var(--thick); color: var(--on); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
+  .toast.error { outline: 1.5px solid var(--e) }
+  .toast button { text-decoration: none; font-weight: 600; color: var(--osc) }
+  .dlg { border-radius: 30px; background: var(--c2); box-shadow: var(--shine), var(--shade) }
+  .dlg-mark { width: 60px; height: 60px }
+  .palette li, .palette li[aria-selected=true] { border-radius: 16px }
+  .palette-find { background: var(--c4) }
+
+  .add { padding: 0 12px; background: none; color: var(--p); font-weight: 600; border-radius: 20px }
+  .add[aria-expanded=true], .add:active { border-radius: 22px }
+  .add-top .add { color: var(--on) }
+  .dl-chip { background: none; color: var(--p) }
+  .mark { background: var(--fl); color: #fff }
+  .pull-in { background: var(--thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
+  .pull.ready .pull-in { background: var(--fl); color: #fff }
+  .dial-hand, .dial-hand::before, .dial::after { background: var(--fl) }
+  .tone::-webkit-slider-runnable-track { height: 6px; border-radius: 3px }
+  .tone::-moz-range-track { height: 6px; border-radius: 3px }
+  .tone::-webkit-slider-thumb { width: 38px; height: 24px; margin-top: -9px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 .5px rgb(0 0 0 / .1), 0 3px 10px rgb(0 0 0 / .3) }
+  .tone::-moz-range-thumb { width: 38px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 .5px rgb(0 0 0 / .1), 0 3px 10px rgb(0 0 0 / .3) }
+  .swatches button { width: 72px }
+  .swatches i, .swatches button:hover i { width: 44px; height: 44px; border-radius: 22px; clip-path: none; transform: none }
+  .swatches [aria-checked=true] i { transform: none; box-shadow: 0 0 0 3px var(--c2), 0 0 0 5.5px var(--p) }
+  .swatches [aria-checked=true] svg { transform: none }
+
+  /* The dashboard: cards that stand apart. */
+  .tiles { gap: 12px; border-radius: 0; overflow: visible }
+  .tile, .tile:active, .tile:focus-visible { border-radius: 26px }
+  .tile { min-height: 156px; padding: 16px }
+  .tile-mark, .big .tile-mark { width: 46px; height: 46px; background: color-mix(in srgb, var(--p) 20%, transparent); color: var(--p) }
+  .big .tile-mark svg { width: 24px; height: 24px }
+  .tile:hover .tile-mark { transform: none }
+  .tile strong, .big strong { font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em }
+
+  /* The player: the same places, buttons of glass. */
+  .pb.main-pb, .pb.main-pb:hover { border-radius: 26px; background: rgb(255 255 255 / .2); color: #fff }
+  .middle .pb, .middle .pb:active, .middle .pb.main-pb, .middle .pb.main-pb.on, .middle .pb.main-pb:active { border-radius: 36px; background: var(--clear); color: #fff; -webkit-backdrop-filter: var(--clear-blur); backdrop-filter: var(--clear-blur); box-shadow: var(--clear-shine) }
+  .stage .player:not(:fullscreen):not(.pseudo) .middle .main-pb.on { border-radius: 30px }
+  .pb:active { border-radius: 22px }
+  .pb[aria-pressed=true] { background: rgb(255 255 255 / .92); color: #000 }
+  .clock { font-weight: 600 }
+  .part { border-radius: 4px }
+  .head-at { top: 7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 9px; box-shadow: 0 2px 8px rgb(0 0 0 / .4); opacity: 0; transition: opacity .15s }
+  .held .head-at, .seek:focus-visible .head-at { opacity: 1 }
+  .tip, .skipped { background: rgb(16 18 24 / .82); box-shadow: var(--clear-shine) }
+  .skipped button { font-weight: 600 }
+  .busy-at i { width: 44px; height: 44px; clip-path: none; border: 4px solid rgb(255 255 255 / .3); border-top-color: #fff; border-radius: 50%; background: none; animation-duration: .9s, .4s }
+  .stage { border-radius: 26px }
+}
+@media (hover: hover) { :root[data-skin=glass] .seek:hover .head-at { opacity: 1 } }
+@container (max-width: 760px) {
+  /* The two buttons on the right share one piece of glass, which is less high than what a finger can hit. */
+  :root[data-skin=glass] .line .small, :root[data-skin=glass] .line > .pb:last-child { background: linear-gradient(rgb(16 18 24 / .6)) 0 50% / 100% 38px no-repeat; border-radius: 0 }
+  :root[data-skin=glass] .line .small { clip-path: inset(3px 0 3px 0 round 19px 0 0 19px) }
+  :root[data-skin=glass] .line > .pb:last-child { clip-path: inset(3px 0 3px 0 round 0 19px 19px 0) }
+}
+
+/* The menu on a computer lies on the page, and rows of videos pass under it. */
+@media (min-width: 761px) {
+  :root[data-skin=glass] {
+    .app-row { position: relative; --side: 304px }
+    .app-row:has(> .mini) { --side: 132px }
+    .rail { position: absolute; z-index: 6; left: 12px; top: 12px; bottom: 12px; padding: 14px 10px; border-radius: 28px; background: rgb(var(--tone) / calc(.42 + var(--tint, 55) * .005)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade); --ov: #cdcdd4 !important }
+    &[data-theme=light] .rail { --ov: #3a3a40 !important }
+    .rail.mini { width: 96px; padding: 14px 6px }
+    .rail .nv { min-height: 42px }
+    .rail .mini .main { min-height: 58px }
+    .rail .nv[aria-current] { background: var(--mark); color: var(--on); font-weight: 600 }
+    .rail .nv[aria-current] svg { color: var(--near) }
+    .rail:not(.mini) .mark { display: none }
+    .rail:not(.mini) .logo { padding-left: 8px }
+    .rail .add { color: var(--near) }
+    .pane { margin: 0; border-radius: 0 }
+    .page { padding-left: var(--side) }
+    .page:has(.watch) { padding-left: calc(var(--side) - 8px) }
+    .cont ul { margin-left: calc(-1 * var(--side)); padding-left: var(--side); scroll-padding-left: var(--side) }
+  }
+}
+
+/* The bar on a phone floats. */
+@media (max-width: 760px) {
+  :root[data-skin=glass] {
+    .bar { inset: auto 16px max(12px, calc(env(safe-area-inset-bottom) - 14px)); padding: 4px; border-radius: 32px; background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
+    .bar a { justify-content: center; gap: 2px; min-height: 54px; border-radius: 28px; font-size: .6875rem; font-weight: 600; transition: background-color .2s }
+    .bar i, .bar a[aria-current] i, .bar a:active i { width: 32px; height: 25px; background: none; color: inherit }
+    .bar a[aria-current] { background: var(--mark); color: var(--near) }
+    .head h1 { font-size: 2rem }
+    .feed .head .logo { min-height: 44px; font-size: 2rem; font-weight: 700; letter-spacing: -.025em }
+    .feed .head .logo .mark { display: none }
+    .head-acts > .ib.plain, .w-acts .ib, .feed .head-acts { border-radius: 22px; background: var(--c2); box-shadow: var(--shine) }
+    .feed .head-acts { margin-right: 0 }
+    .feed .head-acts .ib { background: none; box-shadow: none }
+    .feed .of-channel .head-acts { flex: 1 0 auto; margin-left: auto }
+    .w-acts { margin-right: 0 }
+    .tabs { margin: 0 0 20px; padding: 3px }
+    .tile.big { grid-column: auto; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 14px }
+    .big .tile-in { flex: none }
+    .stage { border-radius: 0 }
+    .cards.rows .card { --from: 152px }
+    .grp button { min-height: 38px }
+  }
+}
+
+/* For those who asked their device for it. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-skin=glass] { --glass: rgb(var(--tone)); --thick: rgb(var(--tone)); --clear: rgb(16 18 24); --blur: none; --clear-blur: none; .rail { background: rgb(var(--tone)) } }
+}

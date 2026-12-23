@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-accent="blue">
+<html lang="en" data-theme="dark" data-skin="expressive" data-accent="blue">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -18,8 +18,12 @@
       s = s && typeof s === 'object' ? s : {}
       var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
       root.dataset.theme = dark ? 'dark' : 'light'
-      root.dataset.accent = /^[a-z]{3,6}$/.test(s.accent) ? s.accent : 'blue'
-      var own = s.accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
+      var skin = s.skin === 'glass' || s.skin === 'dot' ? s.skin : 'expressive', accent = skin === 'dot' ? s.dot || 'none' : s.accent
+      root.dataset.skin = skin
+      root.dataset.accent = /^[a-z]{3,6}$/.test(accent) ? accent : 'blue'
+      if (skin === 'glass' && typeof s.tint === 'number') root.style.setProperty('--tint', s.tint)
+      if (skin === 'dot' && s.mono === true) root.dataset.mono = ''
+      var own = accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
       if (own && typeof own === 'object') for (var k in own) if (/^#[0-9a-f]{6}$/.test(own[k])) root.style.setProperty('--' + k, own[k])
     })()
   </script>

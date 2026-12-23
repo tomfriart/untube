@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.0] - 2026-12-23
+### Added
+- Two more themes besides the first look, now called Expressive (Settings, Appearance). Everything stays in its place, in light and in dark
+  - Glass: after the apps on an iPhone, with a floating bar and a slider for how much shows through
+  - Dot: black, white and red, with figures and progress in dots, and pictures in black and white if you like
+
+### Changed
+- The setting for light, dark or auto is now called "Light or dark"
+
 ## [2.0.4] - 2026-12-23
 
 ### Changed

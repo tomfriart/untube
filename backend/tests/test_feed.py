@@ -290,6 +290,14 @@ class ThemeSettingTests(FeedTestBase):
         self.assertEqual((s['theme'], s['accent'], s['accent_custom']), ('dark', 'custom', '#33aaff'))
         self.assertEqual(self.put(accent_custom='')['accent_custom'], '')
 
+    def test_themes(self):
+        def of(s): return s['skin'], s['glass_tint'], s['dot_accent'], s['dot_mono']
+        self.assertEqual(of(backend._DEFAULT_SETTINGS), ('expressive', 55, 'none', False))
+        self.assertEqual(of(self.put(skin='dot', glass_tint=0, dot_accent='blue', dot_mono=True)), ('dot', 0, 'blue', True))
+        self.assertEqual(of(self.put(skin='ios', glass_tint=500, dot_accent='bordeaux')), ('dot', 100, 'blue', True))
+        self.assertEqual(self.put(glass_tint=-3)['glass_tint'], 0)
+        self.assertEqual(self.put(skin='glass')['skin'], 'glass')
+
     def test_watched_style_normal_is_saved(self):
         for style in ('strikethrough', 'normal', 'dim'):
             self.assertEqual(self.put(watched_style=style)['watched_style'], style)
