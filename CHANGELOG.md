@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.4] - 2026-12-23
+
+### Changed
+- On phones, the buttons on the video are in the middle of the space above the time bar, instead of right on top of it
+
 ## [2.0.3] - 2026-12-23
 
 A new interface, written from scratch. This is the first public release of 2.0; 2.0.0 to 2.0.2 were not published. The database stays the same, so 1.5.8 can be put back on the same data (`ghcr.io/tomfriart/untube:1.5`).

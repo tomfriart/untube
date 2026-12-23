@@ -120,4 +120,7 @@
   .stage .player:not(:fullscreen):not(.pseudo) .middle .main-pb { width: 60px; height: 60px; border-radius: 30px }
   .stage .player:not(:fullscreen):not(.pseudo) .middle .main-pb.on { border-radius: 20px }
   .stage .player:not(:fullscreen):not(.pseudo) .middle .pb:not(.main-pb) { width: 48px; height: 48px }
+  /* In the middle of the room above the time bar, which starts 68 px from the lower edge, and below a notice when there is one. */
+  .stage .player:not(:fullscreen):not(.pseudo) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle) .busy-at { bottom: 68px }
+  .stage .player:not(:fullscreen):not(.pseudo):has(.skipped) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle):has(.skipped) .busy-at { top: 56px }
 }
