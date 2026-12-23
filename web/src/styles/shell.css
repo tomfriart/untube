@@ -1,0 +1,115 @@
+.app { display: flex; flex-direction: column; height: 100dvh }
+.app-row { flex: 1; min-height: 0; display: flex }
+.pane { position: relative; flex: 1; min-width: 0; min-height: 0; margin: 12px 12px 12px 0; border-radius: 32px; background: var(--sf); overflow: hidden }
+.page { position: absolute; inset: 0; padding: 24px 28px 28px; overflow-y: auto; overscroll-behavior-y: contain }
+/* Drawn at full size behind the old page, which it replaces in one frame. */
+.page[data-coming] { visibility: hidden }
+.offline + .app-row .pane { margin-top: 0 }
+/* iOS blurs the top of a page, unless a fixed or sticky element with a background
+   of its own lies along that edge: at least 90% wide and over 10 px high, and not
+   a pseudo-element. Version 1 has its header there; here it is a strip in the
+   colour of the page. Only iPhones and iPads get it (lib/screen.ts). */
+.roof { position: fixed; inset: 0 0 auto; z-index: 60; height: max(12px, env(safe-area-inset-top)); background: var(--c2) }
+.skip { position: fixed; left: 12px; top: 12px; z-index: 80 }
+.skip:not(:focus) { transform: translateY(-80px) }
+
+.head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 20px }
+.head h1 { font-size: 2.75rem; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere }
+.head .mut { font-weight: 500; margin-top: 10px }
+.head-acts { display: flex; gap: 8px; margin-left: auto }
+.head-acts > .find { width: 300px }
+.after { margin-top: 20px }
+
+/* Its width changes at once: sliding would draw every card again on each frame,
+   and pages would find their old place while it is still moving. */
+/* relative: the hidden words beside its numbers scroll along instead of making the app taller. */
+.rail { position: relative; display: flex; flex-direction: column; gap: 2px; flex: none; width: 264px; padding: 20px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ob) transparent }
+.rail ul { display: flex; flex-direction: column; gap: 2px }
+.rail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 16px }
+.logo { display: flex; align-items: center; gap: 10px; font-size: 1.375rem; font-weight: 800; letter-spacing: -.02em; border-radius: 22px }
+.mark { display: grid; place-items: center; flex: none; width: 44px; height: 44px; clip-path: var(--x-c9); background: var(--p); color: var(--op); transition: transform var(--slow) }
+.logo:hover .mark { transform: rotate(40deg) }
+.rail h2, .lib h2 { font-size: .8125rem; font-weight: 700; color: var(--ov); padding: 16px 16px 6px }
+.none { padding: 6px 16px; color: var(--ov) }
+
+.incognito { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0 0 12px; padding: 0 14px; border-radius: 20px; background: var(--sc); color: var(--osc); font-size: .875rem; font-weight: 650 }
+.incognito svg { flex: none }
+.head .incognito { width: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 22px }
+.mini .incognito { padding: 0 }
+.head .incognito .t1, .mini .incognito .t1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.nv { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 16px; border-radius: 22px; font-weight: 600; color: var(--ov); transition: border-radius var(--fast), background-color .2s }
+.nv svg { flex: none }
+.nv .t1 { flex: 0 1 auto; min-width: 0 }
+.nv.ch { padding-left: 10px; font-weight: 500; color: var(--on) }
+.nv.ch:hover .av { transform: rotate(30deg) scale(1.08) }
+.nv[aria-current] { background: var(--sc); color: var(--osc) }
+.nv:active { border-radius: 12px }
+.nv.off { color: var(--ov) }
+.nv.off .av { filter: grayscale(1) opacity(.55) }
+.ct { margin-left: auto; font-size: .75rem; font-weight: 700 }
+.ch .ct { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--t); color: var(--ot) }
+.paused { margin-left: auto; font-size: .75rem; font-weight: 600 }
+.ct + .paused { margin-left: 0 }
+@media (hover: hover) { .nv:hover { box-shadow: inset 0 0 0 99px color-mix(in srgb, currentColor 8%, transparent) } }
+
+/* Collapsed: icons with a small label, lists as pictures only. */
+.mini { width: 96px; padding: 20px 8px }
+.mini .rail-top { flex-direction: column; padding: 0 0 8px }
+.mini .logo .t1, .mini h2, .mini .nv:not(.main) .t1, .mini .none, .mini .paused { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.mini section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ob) }
+.mini .nv { position: relative; justify-content: center; padding: 0 }
+.mini .main { flex-direction: column; gap: 4px; min-height: 60px; padding: 6px 0; font-size: .75rem; border-radius: 18px }
+.mini .ct { position: absolute; left: calc(50% + 6px); top: 0; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin: 0; border-radius: 10px; font-size: .6875rem; background: var(--c4); color: var(--on) }
+.mini .ch .ct { background: var(--t); color: var(--ot) }
+
+.lib { max-width: 760px }
+.lib h2 { padding: 24px 4px 10px; font-size: 1.125rem; font-weight: 750; color: var(--on) }
+.lib ul { display: flex; flex-direction: column; gap: 3px }
+.lib .nv { min-height: 56px; border-radius: 6px; background: var(--c2); color: var(--on) }
+.lib li:first-child .nv { border-top-left-radius: 20px; border-top-right-radius: 20px }
+.lib li:last-child .nv { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
+
+.bar { position: fixed; inset: auto 0 0; z-index: 50; display: flex; padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: var(--c2) }
+.bar a { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; font-size: .75rem; font-weight: 650; -webkit-tap-highlight-color: transparent }
+.bar i { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; color: var(--ov); transition: background-color .2s, width var(--fast) }
+.bar a[aria-current] i { background: var(--sc); color: var(--osc) }
+.bar a:active i { width: 44px }
+
+@keyframes page-in { from { opacity: 0 } }
+
+@media (max-width: 760px) {
+  .pane { margin: 0; border-radius: 0 }
+  .head-acts:has(> .find) { flex: 1 0 100% }
+  .head-acts > .find { flex: 1; width: auto }
+  .page { padding: calc(16px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom)) }
+  .offline { position: sticky; top: 0; z-index: 61 }
+  .roof { background: var(--sf) }
+  .head h1 { font-size: 2rem }
+  .toasts { bottom: calc(84px + env(safe-area-inset-bottom)) }
+}
+
+.add { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 14px; background: var(--pc); color: var(--opc); font-weight: 700; transition: border-radius var(--fast) }
+.add svg { width: 20px; transition: transform var(--fast) }
+.add:hover, .add[aria-expanded=true] { border-radius: 20px }
+.add[aria-expanded=true] svg { transform: rotate(45deg) }
+.add:active { border-radius: 8px }
+.add-to { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 0 10px 6px }
+.add-to button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 16px; border-radius: 24px; background: var(--p); color: var(--op); font-weight: 650; white-space: nowrap; transition: border-radius var(--fast); transform-origin: 28px 0; animation: pop var(--fast) backwards }
+.add-to button + button { animation-delay: 40ms }
+.add-to button:active { border-radius: 12px }
+@keyframes pop { from { opacity: 0; transform: scale(.7) } }
+.mini .add { min-width: 48px; justify-content: center; padding: 0 }
+.mini .add .t1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.mini .add-to { padding: 6px 0; align-items: stretch }
+.mini .add-to button { flex-direction: column; justify-content: center; gap: 3px; min-height: 60px; padding: 6px 2px; border-radius: 20px; font-size: .75rem; transform-origin: 50% 0 }
+.add-top { position: relative; z-index: 40; display: flex }
+.add-top .add { position: relative; justify-content: center; width: 44px; min-height: 44px; padding: 0 }
+.add-top .add svg { width: 24px }
+.add-top .add[aria-expanded=true] { border-radius: 22px }
+.add-top .add-to { position: absolute; top: calc(100% + 8px); right: 0; align-items: flex-end; gap: 8px; padding: 0 }
+.add-top .add-to button { min-height: 56px; padding: 0 24px 0 20px; border-radius: 28px; font-size: 1rem; box-shadow: 0 4px 14px rgb(0 0 0 / .4); transform-origin: calc(100% - 28px) 0 }
+.shade { position: fixed; inset: 0; background: rgb(0 0 0 / .55); animation: page-in .16s }
+.dlg .start { align-self: flex-start }
+.sec { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 0 0 }
+.mini .sec { justify-content: center; padding: 0 }
+html, body { overflow: hidden; overscroll-behavior: none }

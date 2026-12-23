@@ -1,0 +1,56 @@
+import { useEffect, useRef } from 'preact/hooks'
+import { useGet } from '../../data/get'
+import { settings } from '../../data/library'
+import { api, hasKey, needsKey } from '../../lib/api'
+import { watchTime } from '../../lib/format'
+import { useAct } from '../../ui/act'
+import { Button } from '../../ui/Button'
+import { Loaded } from '../../ui/Loaded'
+import { MORE } from '../../ui/more'
+import { toast } from '../../ui/Toast'
+import { Backups, Transfer } from './Backups'
+import { Log } from './Log'
+import { restart, Restarting } from './restart'
+import { Row, Section, Setting } from './Row'
+
+interface Version { app: string; schema: number; uptime_seconds: number }
+interface Ytdlp { version: string; loaded: string; restart_required: boolean }
+
+function About() {
+  const v = useGet<Version>('/api/version').data.value, { act, busy } = useAct(), hidden = !!settings.value.secrets_hidden, known = hasKey()
+  return (
+    <Section name="about">
+      <Setting is="version" text={v ? `UnTube ${v.app}, database ${v.schema}, running for ${watchTime(v.uptime_seconds)}` : 'Looking'}><Button icon={MORE.restart_alt} onClick={() => { void restart() }}>Restart UnTube</Button></Setting>
+      <Setting is="metadata_refresh"><Button icon="refresh" busy={busy('details')} onClick={() => { void act('details', 'Not started', () => api('/api/metadata-refresh', { method: 'POST' }), 'Updating the details of your videos') }}>Update</Button></Setting>
+      <Setting is="api_key" text={hidden ? 'This UnTube has a key, and this device does not know it. Without it nothing can be changed here.' : known ? 'This device knows the key and sends it along with every change.' : 'Not in use. Set UNTube_API_KEY on the container so that only devices that know the key can change things.'}>
+        {(hidden || known) && <Button icon="key" onClick={() => { needsKey.value = 'missing' }}>{hidden ? 'Enter the key' : 'Change the key'}</Button>}
+      </Setting>
+    </Section>
+  )
+}
+
+function Downloader() {
+  const version = useGet<Ytdlp>('/api/ytdlp/version'), latest = useGet<{ version: string; fetched: boolean }>('/api/ytdlp/latest'), { act, busy } = useAct()
+  const status = useGet<{ updating: boolean; version: string }>('/api/ytdlp/update-status', { every: 2000 }), updating = !!status.data.value?.updating || busy('update')
+  const was = useRef(''), newest = latest.data.value?.version
+  useEffect(() => {
+    if (updating) { was.current ||= status.data.peek()?.version ?? '?'; return }
+    if (!was.current) return
+    const now = status.data.peek()?.version ?? ''
+    toast(now !== was.current ? `yt-dlp ${now} is installed` : 'yt-dlp was not changed. The log below says why.')
+    was.current = ''
+    void version.reload(); void latest.reload()
+  }, [updating])
+  const update = () => act('update', 'Not updated', async () => { await api('/api/ytdlp/update', { method: 'POST' }); await status.reload() })
+  const state = (v: Ytdlp) => v.version !== v.loaded || v.restart_required ? `UnTube still uses ${v.loaded}. Restart it to use the new one.` : !latest.data.value ? 'Looking for a newer one' : !newest ? 'The newest version could not be looked up.' : newest === v.version ? 'This is the newest.' : `${newest} is available.`
+  return (
+    <Section name="ytdlp">
+      <Loaded got={version} what="The version">{v => (
+        <Row title={`Version ${v.version}`} text={state(v)}>
+          <div class="opt-acts"><Button icon="download" busy={updating} onClick={() => { void update() }}>{updating ? 'Updating' : 'Update'}</Button>{(v.version !== v.loaded || v.restart_required) && <Button kind="fill" icon={MORE.restart_alt} onClick={() => { void restart() }}>Restart</Button>}</div>
+        </Row>)}</Loaded>
+    </Section>
+  )
+}
+
+export const System = () => <div class="two"><div class="two-main"><About /><Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>

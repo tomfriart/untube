@@ -1,0 +1,48 @@
+.dash { display: flex; flex-direction: column; gap: 28px }
+.dash > * { flex: none; min-width: 0 }
+.dash .head { margin-bottom: 0 }
+.dash .cont { margin-bottom: 0 }
+.dash h2 { font-size: 1.125rem; font-weight: 750 }
+.dash-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; margin-bottom: 8px }
+.dash-head > :last-child:not(h2) { margin-left: auto }
+.ways { display: flex; gap: 8px; width: max-content }
+.dash > .ways, .dash > nav { margin-top: -8px }
+.attention h2 { margin-bottom: 10px }
+.attention .opt { flex-wrap: nowrap }
+.attention .opt > svg:first-child { flex: none; color: var(--e) }
+.attention .opt > svg:last-child { flex: none; color: var(--ov) }
+.attention strong { display: block }
+/* An error can be hundreds of characters long. All of it is with the channel, and in the log. */
+.attention .opt-text > .mut, .activity .opt-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.activity .opt-text { -webkit-line-clamp: 3 }
+@media (hover: hover) { .attention a.opt:hover, .tile:hover { box-shadow: inset 0 0 0 99px color-mix(in srgb, currentColor 5%, transparent) } }
+
+/* Two wide figures above four small ones, joined into one shape. */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; border-radius: 28px; overflow: hidden }
+.tile { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-height: 148px; padding: 20px; border-radius: 8px; background: var(--c2); text-align: left; transition: border-radius var(--fast) }
+.tile:active { border-radius: 28px }
+.tile:focus-visible { outline-offset: -4px; border-radius: 28px }
+.tile.big { grid-column: span 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 20px }
+.tile-mark { flex: none; display: grid; place-items: center; width: 48px; height: 48px; transition: transform var(--slow) }
+.big .tile-mark { width: 76px; height: 76px }
+.big .tile-mark svg { width: 32px; height: 32px }
+.tile:hover .tile-mark { transform: rotate(20deg) }
+.tile-in { min-width: 0; display: grid; gap: 1px }
+.big .tile-in { flex: 1 }
+.tile strong { font-size: 1.25rem; line-height: 1.25; font-weight: 750; letter-spacing: -.01em; overflow-wrap: anywhere }
+.big strong { font-size: 1.75rem; letter-spacing: -.02em }
+.tile .mut { font-size: .8125rem; font-weight: 500 }
+.tile .wave { margin-top: 10px }
+
+.activity .opt { flex-wrap: nowrap; gap: 14px; padding: 12px 20px }
+.activity .opt > svg { flex: none; color: var(--ov) }
+.activity [data-level=error] > svg, .activity [data-level=warning] > svg { color: var(--e) }
+.activity time { flex: none; font-size: .8125rem }
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 760px) {
+  .dash { gap: 24px }
+  .dash .scroll { margin: 0 -16px; padding: 0 16px }
+  .dash-head > .scroll:last-child:not(h2) { flex: 1 0 calc(100% + 32px); max-width: calc(100% + 32px); margin-left: -16px }
+  .tile { min-height: 132px; padding: 16px }
+  .activity .opt { padding: 12px 16px }
+}

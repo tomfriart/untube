@@ -1,0 +1,25 @@
+/** Fetches the other pages while nothing else happens: opening one then needs no
+    waiting, and works without a connection too. */
+import { PAGES } from './pages'
+import type { Route } from './router'
+
+const START = 1500, GAP = 300
+/** What is opened most comes first. */
+const ORDER: Route['page'][] = ['watch', 'feed', 'dashboard', 'settings', 'library', 'later', 'playlist', 'browse', 'rejected']
+
+export function loadRest(): () => void {
+  if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {}
+  const left: (() => Promise<unknown>)[] = [...ORDER.map(name => () => PAGES[name]()), () => import('../palette/Palette')]
+  let timer: ReturnType<typeof setTimeout>
+  const plan = (ms: number) => { clearTimeout(timer); timer = setTimeout(next, ms) }
+  const next = () => {
+    if (document.visibilityState === 'hidden') return
+    // Without a connection the others would fail as well.
+    left.shift()?.().then(() => { if (left.length) plan(GAP) }, stop)
+  }
+  const seen = () => { if (document.visibilityState !== 'hidden') plan(START) }
+  const stop = () => { clearTimeout(timer); left.length = 0; document.removeEventListener('visibilitychange', seen) }
+  document.addEventListener('visibilitychange', seen)
+  plan(START)
+  return stop
+}

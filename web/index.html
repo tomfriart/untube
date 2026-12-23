@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="blue">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>UnTube</title>
+  <meta name="theme-color" content="#18191e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="UnTube">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <script id="boot">
+    // Sets the saved colours before the first paint. theme.ts takes over later.
+    (function () {
+      var root = document.documentElement, s = null
+      try { s = JSON.parse(localStorage.getItem('untube_theme')) } catch (e) {}
+      s = s && typeof s === 'object' ? s : {}
+      var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      root.dataset.theme = dark ? 'dark' : 'light'
+      root.dataset.accent = /^[a-z]{3,6}$/.test(s.accent) ? s.accent : 'blue'
+      var own = s.accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
+      if (own && typeof own === 'object') for (var k in own) if (/^#[0-9a-f]{6}$/.test(own[k])) root.style.setProperty('--' + k, own[k])
+    })()
+  </script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/google-sans-flex-latin.woff2">
+</head>
+<body>
+  <div id="app"></div>
+  <noscript>UnTube needs JavaScript.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.3] - 2026-12-23
+
+A new interface, written from scratch. This is the first public release of 2.0; 2.0.0 to 2.0.2 were not published. The database stays the same, so 1.5.8 can be put back on the same data (`ghcr.io/tomfriart/untube:1.5`).
+
+### Added
+- A new interface in the style of Material 3 Expressive, for computers and phones alike: faster to open, and light or dark like your device
+- A colour for the whole app: seven to choose from, one of your own, or none (Settings, Appearance)
+- The dashboard shows first what needs attention, with the way to solve it
+- Settings are found by searching, also from the command palette, and the result is opened and marked
+- The app's own lists, clock and colour picker instead of the browser's windows
+- On phones, Add is in the header of the feed and can be hidden (Settings, Appearance), and turning the phone covers the screen with the video
+- All pages open without a connection once the app was opened over HTTPS
+
+### Changed
+- The feed is filtered, sorted and searched by the server, so large libraries open at once
+- Nothing is asked from the server while the app is not on screen
+- The progress of a download glides instead of jumping and counts video and audio as one; the speed is an average over a few seconds
+- Pulling down loads the feed again only after a long, deliberate pull that can be taken back
+- "New since last visit" on the dashboard is now "Not opened yet"
+- The old interface is no longer part of the image; its code stays in `frontend/`
+
 ## [1.5.8] - 2026-12-13
 
 ### Added

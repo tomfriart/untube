@@ -1,0 +1,71 @@
+.watch { display: grid; grid-template-columns: minmax(0, 1fr) 352px; grid-template-rows: auto 1fr; gap: 20px 24px; max-width: 2000px; margin: 0 auto }
+.page:has(.watch) { padding: 20px }
+/* The picture is there from the start; what is around it comes in softly. */
+.w-main, .w-side { animation: page-in .2s ease-out }
+/* The thumbnail is shown until the player is there. */
+.stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100dvh - 170px); width: 100%; overflow: hidden; border-radius: 28px; background: #000 center / contain no-repeat; z-index: 1 }
+.w-main { min-width: 0; display: flex; flex-direction: column; gap: 16px }
+.watch h1 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere }
+.w-by { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px }
+.w-ch { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; border-radius: 24px }
+.w-ch > span:last-child { display: grid; min-width: 0 }
+.w-ch b { font-size: 1rem; font-weight: 700 }
+.w-ch:hover b { text-decoration: underline }
+.w-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.acts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; background: var(--c3) }
+.acts button[aria-pressed=true] { border-radius: 22px; background: var(--sc); color: var(--osc) }
+.boxes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start }
+.box { padding: 18px 20px 12px; border-radius: 24px; background: var(--c2) }
+.box h2 { margin-bottom: 6px }
+.about-box { flex: 2 1 340px; min-width: 0 }
+.sponsor-box { flex: 1 1 240px }
+.sponsor-box.on { background: var(--tc); color: var(--otc) }
+.sponsor-box.on .btn.fill { background: var(--otc); color: var(--tc) }
+.sponsor-box.on .btn.text { color: inherit }
+.box-acts { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px -4px 0; align-items: center }
+.box-acts .text { padding: 0 12px; margin-left: -8px }
+.box-acts .fill + .text { margin-left: 0 }
+.desc { max-width: 80ch; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5 }
+.folded { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden }
+.desc a, .desc button { color: var(--p); font-weight: 600 }
+.desc a:hover, .desc button:hover, .segs button:hover { text-decoration: underline }
+.stats { margin: 8px 0; padding-top: 12px; border-top: 1px solid var(--ob) }
+.stats h3 { font-size: .875rem; font-weight: 700 }
+.segs { margin: 8px 0 4px }
+.segs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px }
+.segs button { min-height: 36px; font-weight: 700; font-variant-numeric: tabular-nums }
+
+.w-side { grid-column: 2; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; gap: 24px }
+.watch h2 { font-size: 1.125rem; font-weight: 750 }
+.w-side h2 { margin: 4px 0 12px }
+.queue, .chapters { max-height: 420px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ob) transparent; border-radius: 20px }
+.queue > .row { flex: none }
+.chapters li { flex: none; border-radius: 8px; background: var(--c2); overflow: hidden }
+.chapters button { display: flex; align-items: baseline; gap: 16px; width: 100%; min-height: 44px; padding: 12px 16px; text-align: left; font-weight: 500 }
+.chapters button span { flex: none; min-width: 48px; font-variant-numeric: tabular-nums; font-weight: 600 }
+.chapters [data-now] { background: var(--sc); color: var(--osc); font-weight: 650 }
+.chapters :focus-visible { outline-offset: -3px; border-radius: 20px }
+
+@media (max-width: 1080px) and (min-width: 761px) {
+  .watch { display: block }
+  .w-main { margin: 20px 0 28px }
+  .stage { max-height: 70dvh }
+}
+@media (max-width: 760px) {
+  .page:has(.watch) { padding: 0 16px calc(92px + env(safe-area-inset-bottom)) }
+  .watch { display: block }
+  /* Flush with the top. As the header does in version 1, the picture itself is the solid
+     sticky element iOS wants along that edge, so the strip of other pages is not needed.
+     No padding in here: Safari adds it to the height of the player as well. */
+  .stage { position: sticky; top: env(safe-area-inset-top); width: auto; margin: env(safe-area-inset-top) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * env(safe-area-inset-top)) #000; z-index: 35; max-height: none }
+  .roof:has(~ .app-row .page:not([data-coming]) .stage) { height: env(safe-area-inset-top); background: #000 }
+  .w-main { gap: 14px; margin: 16px 0 20px }
+  .watch h1 { font-size: 1.5rem }
+  .w-by { flex-wrap: nowrap; gap: 8px }
+  .w-ch { flex: 1 }
+  .w-ch > span:last-child { text-wrap: balance }
+  .w-acts { flex: none; flex-wrap: nowrap; margin-right: -10px }
+  .w-main > .grp { display: flex }
+  .w-main > .grp button { flex: 1 }
+  .queue, .chapters { max-height: none; overflow: visible }
+}

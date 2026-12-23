@@ -1150,6 +1150,36 @@ class FinishingUpTests(unittest.TestCase):
         self.assertEqual(dl['status'], 'downloading')
         self.assertEqual(dl['progress'], 100)
 
+    def test_video_and_audio_are_one_figure(self):
+        now, shown = [100.0], []
+        hook = backend.make_progress_hook('v1', backend.stream_sizes({'requested_formats': [
+            {'format_id': '137', 'filesize': 900}, {'format_id': '140', 'filesize_approx': 100}]}))
+        def say(stream, status, done, total):
+            hook({'status': status, 'info_dict': {'format_id': stream}, 'downloaded_bytes': done, 'total_bytes': total, 'speed': 5})
+            dl = backend.get_all_dl()['v1']
+            shown.append((dl['progress'], dl['status'], dl['speed'], dl['eta']))
+        with mock.patch.object(backend.time, 'monotonic', lambda: now[0]):
+            say('137', 'downloading', 450, 900)
+            now[0] += 1
+            say('137', 'downloading', 600, 900)
+            say('137', 'finished', 900, 900)
+            now[0] += 1
+            say('140', 'downloading', 50, 100)
+            say('140', 'finished', 100, 100)
+        self.assertEqual([s[0] for s in shown], [45.0, 60.0, 90.0, 95.0, 100])
+        self.assertEqual({s[1] for s in shown}, {'downloading'})
+        self.assertEqual(shown[1][2:], (150, 3))  # 150 bytes in the last second, 400 to go
+        self.assertEqual(shown[2][2:], (0, 0))
+
+    def test_progress_never_goes_back(self):
+        # Sizes of pieces are estimates that grow, and without sizes audio starts again.
+        hook, shown = backend.make_progress_hook('v1'), []
+        for stream, status, done, total in [('a', 'downloading', 50, 100), ('a', 'downloading', 60, 200), ('a', 'finished', 200, 200), ('b', 'downloading', 1, 50), ('b', 'finished', 50, 50)]:
+            hook({'status': status, 'info_dict': {'format_id': stream}, 'downloaded_bytes': done, 'total_bytes_estimate': total})
+            shown.append(backend.get_all_dl()['v1']['progress'])
+        self.assertEqual(shown, sorted(shown))
+        self.assertEqual(shown[-1], 100)
+
     def test_postprocessing_start_marks_processing(self):
         backend.make_progress_hook('v1')({'status': 'finished'})
         backend.make_postprocessor_hook('v1')({'status': 'started', 'postprocessor': 'Merger'})

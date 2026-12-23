@@ -13,7 +13,7 @@
   <Category>Downloaders: MediaApp:Video</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/tomfriart/untube/main/frontend/public/apple-touch-icon.png</Icon>
+  <Icon>https://raw.githubusercontent.com/tomfriart/untube/main/web/public/apple-touch-icon.png</Icon>
   <ExtraParams>--restart=unless-stopped --stop-timeout=30</ExtraParams>
   <PostArgs/>
   <CPUset/>

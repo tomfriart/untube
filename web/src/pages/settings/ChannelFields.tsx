@@ -1,0 +1,66 @@
+/** Everything one channel can have for itself. */
+import { saveChannel } from '../../data/channels'
+import { useGet } from '../../data/get'
+import { settings } from '../../data/library'
+import type { Channel, Tag } from '../../data/types'
+import { api } from '../../lib/api'
+import { count } from '../../lib/format'
+import { href } from '../../shell/router'
+import { useAct } from '../../ui/act'
+import { Amount } from '../../ui/Amount'
+import { Button } from '../../ui/Button'
+import { ButtonGroup } from '../../ui/ButtonGroup'
+import { Select } from '../../ui/Select'
+import { Switch } from '../../ui/Switch'
+import { TextField } from '../../ui/TextField'
+import { CHANNEL_ITEMS, type ChannelItem, type Item } from './catalog'
+import { DAYS, GB, KBPS, MINUTES, QUALITIES } from './fields'
+import { Row } from './Row'
+
+const SPEEDS = [.5, .75, 1, 1.25, 1.5, 1.75, 2].map(n => [String(n), n === 1 ? 'Normal' : `${n}×`] as const)
+const Field = ({ is, children, wide }: { is: ChannelItem; children: preact.ComponentChildren; wide?: boolean }) => <Row title={CHANNEL_ITEMS[is].title} text={(CHANNEL_ITEMS[is] as Item).text} {...(wide && { wide })}>{children}</Row>
+
+interface OwnProps { is: 'max_video_duration' | 'auto_delete_days'; value: number | null; max: number; step: number; unit: [string, string]; none: string; first: number; save: (n: number | null) => void }
+/** Follows Downloads, has no limit, or its own. */
+function Own({ is, value, max, step, unit, none, first, save }: OwnProps) {
+  const label = CHANNEL_ITEMS[is].title, general = Number(settings.value[is]) || 0
+  const options = [['', `As in Downloads (${general ? count(general, ...unit) : none})`], ['0', none], ['own', 'Its own']] as const
+  return (
+    <div class="opt-acts">
+      {value !== null && value > 0 && <Amount label={label} value={value} min={1} max={max} step={step} unit={unit} onChange={save} />}
+      <Select label={label} value={value == null ? '' : value > 0 ? 'own' : '0'} options={options} onChange={v => save(v === '' ? null : v === '0' ? 0 : general || first)} />
+    </div>
+  )
+}
+
+function Tags({ id }: { id: string }) {
+  const all = useGet<Tag[]>('/api/tags'), path = `/api/channels/${encodeURIComponent(id)}/tags`, mine = useGet<Tag[]>(path), { act, busy } = useAct(mine.reload)
+  const on = new Set(mine.data.value?.map(t => t.id)), tags = all.data.value
+  if (!tags || !mine.data.value) return <p class="mut">{all.state.value === 'failed' || mine.state.value === 'failed' ? 'The tags could not be loaded.' : 'Loading'}</p>
+  if (!tags.length) return <Button icon="add" href={href({ page: 'settings', tab: 'tags' })}>Make a tag</Button>
+  const flip = (t: Tag) => { void act(String(t.id), 'Not saved', () => on.has(t.id) ? api(`${path}/${t.id}`, { method: 'DELETE' }) : api(path, { method: 'POST', json: { tag_id: t.id } })) }
+  return <div class="chips" role="group" aria-label="Tags">{tags.map(t => <button key={t.id} type="button" class="chip" aria-pressed={on.has(t.id)} disabled={busy(String(t.id))} onClick={() => flip(t)}><i class="spot" style={{ background: t.color }} />{t.name}</button>)}</div>
+}
+
+export function ChannelFields({ c }: { c: Channel }) {
+  const save = (patch: Partial<Channel>) => { void saveChannel(c, patch) }
+  const general = QUALITIES.find(([q]) => q === settings.value.quality)?.[1] ?? settings.value.quality
+  const number = (is: 'max_days_old' | 'rate_limit_kbps' | 'keep_last_n' | 'max_storage_gb', max: number, step: number, unit: [string, string], none: string) => <Field is={is}><Amount label={CHANNEL_ITEMS[is].title} value={c[is] || 0} max={max} step={step} unit={unit} none={none} onChange={n => save({ [is]: n })} /></Field>
+  return (
+    <div class="chan-more">
+      <Field is="enabled"><Switch label={CHANNEL_ITEMS.enabled.title} checked={!!c.enabled} onChange={enabled => save({ enabled })} /></Field>
+      <Field is="download_mode"><ButtonGroup label={CHANNEL_ITEMS.download_mode.title} value={c.download_mode || 'all'} options={[['all', 'All'], ['latest', 'Newest']]} onChange={download_mode => save({ download_mode })} /></Field>
+      {c.download_mode !== 'latest' && number('max_days_old', 36500, 7, DAYS, 'Any age')}
+      <Field is="max_video_duration"><Own is="max_video_duration" value={c.max_video_duration ?? null} max={100000} step={15} unit={MINUTES} none="No limit" first={60} save={n => save({ max_video_duration: n })} /></Field>
+      <Field is="quality"><Select label={CHANNEL_ITEMS.quality.title} value={c.quality || ''} options={[['', `As in Downloads (${general})`], ...QUALITIES]} onChange={quality => save({ quality })} /></Field>
+      {number('rate_limit_kbps', 10_000_000, 500, KBPS, 'As in Downloads')}
+      {number('keep_last_n', 100_000, 5, ['video', 'videos'], 'All')}
+      {number('max_storage_gb', 100_000, .5, GB, 'No limit')}
+      <Field is="auto_delete_days"><Own is="auto_delete_days" value={c.auto_delete_days ?? null} max={36500} step={1} unit={DAYS} none="Never" first={30} save={n => save({ auto_delete_days: n })} /></Field>
+      <Field is="playback_speed"><Select label={CHANNEL_ITEMS.playback_speed.title} value={String(c.playback_speed || 1)} options={SPEEDS} onChange={v => save({ playback_speed: Number(v) })} /></Field>
+      <Field is="notify"><Switch label={CHANNEL_ITEMS.notify.title} checked={!!c.notify} onChange={notify => save({ notify })} /></Field>
+      <Field is="tags" wide><Tags id={c.id} /></Field>
+      <Field is="url" wide><TextField type="url" label={CHANNEL_ITEMS.url.title} value={c.url ?? ''} onChange={url => { if (url) save({ url }) }} /></Field>
+    </div>
+  )
+}

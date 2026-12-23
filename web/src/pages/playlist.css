@@ -1,0 +1,19 @@
+.about .btn.text { margin: 0 -8px; padding: 0 8px }
+.about { display: flex; align-items: center; flex-wrap: wrap; gap: 0 24px; margin: -8px 0 18px; max-width: 80ch }
+.order { max-width: 860px }
+.order .row { transition: transform .2s cubic-bezier(.2,0,0,1) }
+.order .dragged { z-index: 2; transition: none; background: var(--c4); box-shadow: 0 8px 24px rgb(0 0 0 / .4); border-radius: 20px }
+.order .ib:disabled { opacity: .3 }
+.grip { position: relative; z-index: 1; display: grid; place-items: center; width: 44px; height: 56px; color: var(--ov); cursor: grab; touch-action: none }
+.found { max-height: 46dvh; overflow-y: auto }
+.found-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 6px; border-radius: 8px; background: var(--c4) }
+.found-row img { flex: none; width: 88px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px }
+.found-row > span { flex: 1; min-width: 0; display: grid }
+.found-row b { font-weight: 650; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.found-row .ib.soft { background: var(--c2) }
+@media (max-width: 760px) {
+  .of-playlist .head-acts { flex-wrap: wrap; margin-left: 0 }
+  .order .row { gap: 4px }
+  .order .row .th { width: 84px; margin-right: 6px }
+  .order .row .len { display: none }
+}

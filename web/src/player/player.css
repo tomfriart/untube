@@ -1,0 +1,123 @@
+.player { display: block; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: #000; color: #fff; container-type: inline-size; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent }
+.player:fullscreen { border-radius: 0 }
+.player video { display: block; width: 100%; height: 100%; object-fit: contain }
+/* Pinned to the edges, without a height in dvh or vh: on the home screen of an iPhone
+   those can be wrong. It also reaches over the strip above the app (--above), so the
+   middle is that of the whole screen. The rest undoes the browser's look of a popover. */
+.pseudo { position: fixed; inset: calc(-1 * var(--above, 0px)) 0 0; z-index: 100; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0 }
+.stage:has(.pseudo) { z-index: 100; overflow: visible }
+.idle { cursor: none }
+
+.controls { position: absolute; inset: auto 0 0; padding: 72px 20px 14px; transition: opacity .25s }
+/* The dark edge the controls stand on. A layer of its own, so it stays below the buttons in the middle. */
+.edge { position: absolute; inset: auto 0 0; height: calc(150px + env(safe-area-inset-bottom)); pointer-events: none; background: linear-gradient(transparent, rgb(0 0 0 / .35) 35%, rgb(0 0 0 / .72)); transition: opacity .25s }
+.pseudo .controls, .player:fullscreen .controls { padding: 72px max(28px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)) }
+.idle .controls, .idle .middle, .idle .edge { opacity: 0 }
+/* Its dark edge is only paint: taps there are for the video. */
+.controls, .middle { pointer-events: none }
+.player:not(.idle) .controls > *, .player:not(.idle) .middle > * { pointer-events: auto }
+.line { display: flex; align-items: center; gap: 4px; margin-top: 4px }
+.gap { flex: 1 }
+.pb { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 22px; color: #fff; transition: border-radius var(--fast), background-color .2s }
+.pb:active { border-radius: 10px }
+@media (hover: hover) { .pb:hover { background: rgb(255 255 255 / .16) } }
+.player :focus-visible { outline: 3px solid #fff; outline-offset: 1px }
+.pb.main-pb { width: 72px; height: 52px; margin-right: 6px; border-radius: 20px; background: var(--p); color: var(--op) }
+.pb.main-pb:hover { background: var(--p); border-radius: 26px }
+.pb.main-pb:active { border-radius: 12px }
+.pb.pill { width: auto; height: 36px; padding: 0 12px; border-radius: 18px; background: rgb(255 255 255 / .2); font-weight: 700 }
+.pb[aria-pressed=true] { background: #fff; color: #000 }
+.pb[aria-expanded=true] { background: rgb(255 255 255 / .28) }
+.clock { padding: 0 10px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap }
+.clock span { font-weight: 500; opacity: .8 }
+.vol { display: flex; align-items: center }
+.vol input { width: 0; height: 44px; margin: 0; opacity: 0; appearance: none; background: none; cursor: pointer; transition: width var(--fast), opacity .15s, margin var(--fast) }
+.vol:hover input, .vol input:focus-visible, .vol:focus-within input { width: 88px; margin: 0 6px 0 2px; opacity: 1 }
+.vol input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #fff var(--at), rgb(255 255 255 / .35) var(--at)) }
+.vol input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #fff var(--at), rgb(255 255 255 / .35) var(--at)) }
+.vol input::-webkit-slider-thumb { appearance: none; width: 5px; height: 20px; margin-top: -7px; border-radius: 3px; background: #fff }
+.vol input::-moz-range-thumb { width: 5px; height: 20px; border: 0; border-radius: 3px; background: #fff }
+
+/* Easy to hit, thin to look at. */
+.seek { position: relative; height: 32px; cursor: pointer; touch-action: none; border-radius: 8px }
+.part { position: absolute; top: 12px; height: 8px; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / .3); transition: top .15s, height .15s }
+.part i { position: absolute; inset: 0 auto 0 0; background: rgb(255 255 255 / .35) }
+.part .played { background: #fff }
+.mark-ad { position: absolute; top: 12px; height: 8px; border-radius: 4px; transition: top .15s, height .15s }
+.mark-ad.kept { opacity: .3 }
+.head-at { position: absolute; top: 2px; width: 4px; height: 28px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / .35) }
+.held .part, .held .mark-ad { top: 10px; height: 12px }
+@media (hover: hover) { .seek:hover .part, .seek:hover .mark-ad { top: 10px; height: 12px } }
+.tip { position: absolute; bottom: 38px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 172px; padding: 6px; border-radius: 14px; background: rgb(0 0 0 / .85); font-size: .8125rem; pointer-events: none; font-variant-numeric: tabular-nums }
+.tip b { padding: 0 6px }
+.tip .t1 { max-width: 100%; padding: 0 6px }
+.frame { display: block; border-radius: 10px; background-repeat: no-repeat }
+
+.subs { position: absolute; inset: auto 8% 28px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: var(--sub); font-weight: 550; line-height: 1.35; pointer-events: none; transition: transform .2s }
+.player:not(.idle) .subs { transform: translateY(-88px) }
+.subs span { padding: 2px 12px; border-radius: 8px; background: var(--sub-bg); text-shadow: var(--sub-shadow, none) }
+.sub-small { --sub: clamp(13px, 1.7cqw, 24px) }
+.sub-medium { --sub: clamp(15px, 2.2cqw, 32px) }
+.sub-large { --sub: clamp(19px, 3cqw, 44px) }
+.sub-bg-none { --sub-bg: transparent; --sub-shadow: 0 1px 3px #000, 0 0 2px #000 }
+.sub-bg-semi { --sub-bg: rgb(0 0 0 / .8) }
+.sub-bg-solid { --sub-bg: #000 }
+.sub-small video::cue { font-size: 82% }
+.sub-large video::cue { font-size: 130% }
+.sub-bg-none video::cue { background-color: transparent }
+.sub-bg-semi video::cue { background-color: rgb(0 0 0 / .62) }
+.sub-bg-solid video::cue { background-color: #000 }
+
+.busy-at { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none }
+/* Appears only when it takes a while. */
+.busy-at i { width: 56px; height: 56px; clip-path: var(--x-c9); background: rgb(255 255 255 / .85); animation: turn 1.6s linear infinite, late .4s step-end }
+@keyframes turn { to { transform: rotate(1turn) } }
+@keyframes late { from { visibility: hidden } }
+.tapped { position: absolute; top: 0; bottom: 0; width: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: rgb(255 255 255 / .16); font-weight: 700; pointer-events: none }
+.tapped.back { left: 0; border-radius: 0 50% 50% 0 }
+.tapped.on { right: 0; border-radius: 50% 0 0 50% }
+.skipped { position: absolute; left: 20px; bottom: 116px; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 18px; border-radius: 22px; background: rgb(0 0 0 / .82); font-weight: 600; animation: grow var(--fast) }
+.idle .skipped { bottom: 28px }
+.skipped button { min-height: 44px; padding: 0 16px; font-weight: 750; color: var(--pc); border-radius: 22px }
+.native .skipped { bottom: 72px }
+.over-all { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(0 0 0 / .8); text-align: center; font-weight: 600 }
+.over-all p { max-width: 46ch }
+.over-all .btn.soft { background: rgb(255 255 255 / .18); color: #fff }
+.left { display: grid; place-items: center; width: 76px; height: 76px; clip-path: var(--x-c12); background: var(--p); color: var(--op); font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums }
+
+.small { display: none }
+.middle { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 28px; transition: opacity .25s }
+.middle .pb { width: 52px; height: 52px; border-radius: 26px; background: rgb(0 0 0 / .5) }
+.middle .pb.main-pb { width: 72px; height: 72px; margin: 0; border-radius: 36px; background: var(--p) }
+.middle .pb.main-pb.on { border-radius: 24px }
+.middle .pb:active, .middle .pb.main-pb:active { border-radius: 14px }
+.middle .main-pb svg { width: 40px; height: 40px }
+/* While it loads the turning shape takes the place of the button. */
+.player:has(.busy-at) .middle .main-pb { animation: away 1ms .4s forwards }
+@keyframes away { to { opacity: 0 } }
+@media (hover: none) and (pointer: coarse) {
+  .middle { display: flex }
+  .line .main-pb, .line .jump { display: none }
+}
+@container (max-width: 760px) {
+  .middle { display: flex }
+  .line .main-pb { display: none }
+  .controls { padding: 56px 12px 6px }
+  .line { gap: 0; margin-top: 0 }
+  .wide { display: none }
+  .small { display: grid }
+  .clock { padding: 0 8px; font-size: .8125rem }
+  .player:not(.idle) .subs { transform: translateY(-72px) }
+  .skipped, .idle .skipped { left: 12px; top: 12px; bottom: auto }
+  .pseudo .skipped { top: calc(var(--above, 0px) + max(12px, env(safe-area-inset-top))) }
+  .left { width: 52px; height: 52px; font-size: 1.375rem }
+  .over-all { gap: 8px }
+}
+/* A small picture: the controls keep clear of the lower edge and of the button in the middle. */
+@media (max-width: 760px) {
+  .stage .player:not(:fullscreen):not(.pseudo) .controls { padding-bottom: 10px }
+  .stage .player:not(:fullscreen):not(.pseudo) .line { margin-top: -6px }
+  .stage .player:not(:fullscreen):not(.pseudo) .middle .main-pb { width: 60px; height: 60px; border-radius: 30px }
+  .stage .player:not(:fullscreen):not(.pseudo) .middle .main-pb.on { border-radius: 20px }
+  .stage .player:not(:fullscreen):not(.pseudo) .middle .pb:not(.main-pb) { width: 48px; height: 48px }
+}

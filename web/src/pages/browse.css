@@ -1,0 +1,12 @@
+.browse-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; margin-bottom: 12px }
+.browse-bar .mut { margin-right: auto }
+.browse-tag { flex: none; padding: 4px 12px; border-radius: 12px; background: var(--c4); font-size: .8125rem; font-weight: 650 }
+.browse-tag.downloaded { background: var(--sc); color: var(--osc) }
+/* Stays within reach at the end of a long list. */
+.browse-go { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: center; margin-top: 16px; pointer-events: none }
+.browse-go .btn { min-height: 56px; padding: 0 28px; border-radius: 28px; pointer-events: auto; box-shadow: 0 6px 24px rgb(0 0 0 / .4) }
+@media (max-width: 760px) {
+  .browse-bar .mut { flex: 1 0 100% }
+  /* Below the title, which needs the width. */
+  .browse-tag { margin: -4px 0 10px 148px }
+}

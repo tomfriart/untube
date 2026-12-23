@@ -1,0 +1,10 @@
+.palette-find { flex: none; background: var(--c4) }
+.palette { display: flex; flex-direction: column; gap: 2px; max-height: min(52dvh, 480px); overflow-y: auto; margin: 0 -8px }
+.palette li { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 4px 14px 4px 8px; border-radius: 12px; cursor: pointer }
+.palette li[aria-selected=true] { background: var(--sc); color: var(--osc); border-radius: 24px }
+.palette li[aria-selected=true] .mut { color: inherit }
+.palette strong { flex: 1; min-width: 0; font-weight: 600 }
+.palette .mut { flex: none; font-size: .8125rem }
+.palette-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px }
+.palette img { flex: none; width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px }
+.palette .av { flex: none }

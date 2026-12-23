@@ -1,12 +1,14 @@
-# Stage 1: Build React frontend. The output is static files, so it is built once
+# Stage 1: Build the interface. The output is static files, so it is built once
 # on the build machine's own platform, even for a multi-platform image.
 # Base images are pinned to a major/minor line, not a patch release, so every
 # rebuild picks up the base image's latest security fixes.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
+# "web" is the interface since 2.0, "frontend" the one of 1.x (--build-arg UI_DIR=frontend).
+ARG UI_DIR=web
 WORKDIR /app
-COPY frontend/package.json frontend/package-lock.json ./
+COPY ${UI_DIR}/package.json ${UI_DIR}/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/ .
+COPY ${UI_DIR}/ .
 RUN npm run build
 
 # Stage 2: Combined runtime (Debian 13 "trixie")
@@ -40,6 +42,7 @@ RUN rm -f /etc/nginx/sites-enabled/default \
     && printf "client_max_body_size 50m;\n" > /etc/nginx/upload.conf \
     && : > /etc/nginx/auth.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-security-headers.conf /etc/nginx/security-headers.conf
 
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 

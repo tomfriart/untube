@@ -1,0 +1,96 @@
+/** Keeps the store up to date with one small request that says what changed. */
+import { batch } from '@preact/signals'
+import { api, keyVersion } from '../lib/api'
+import { channels, downloads, laterCount, loadSettings, loaded, newCounts, online, playlists, put, rejectedCount, topics } from './library'
+import type { Changes, Channel, Playlist, Topic } from './types'
+
+const CALM = 15_000, BUSY = 1_000, RETRY = 2_000, SLOWEST = 30_000, PATIENCE = 20_000
+const FAILURES_UNTIL_OFFLINE = 3
+
+type Loader = { needs: Topic[]; load: (stop: AbortSignal, current: () => boolean) => Promise<boolean> }
+const LISTS: Loader[] = [
+  // The order of the channels depends on their newest video.
+  { needs: ['channels', 'videos'], load: async (stop, current) => {
+    const got = await api<Channel[]>('/api/channels?latest=1', { signal: stop })
+    if (current()) put(channels, got)
+    return true
+  } },
+  { needs: ['playlists'], load: async (stop, current) => {
+    const got = await api<Playlist[]>('/api/playlists', { signal: stop })
+    if (current()) put(playlists, got)
+    return true
+  } },
+  { needs: ['settings'], load: loadSettings },
+]
+
+let running = false, turn = 0, failures = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+/** Per list: the signatures and key it was last loaded for. */
+let have: string[] = []
+
+const visible = () => document.visibilityState !== 'hidden'
+const limit = () => {
+  const c = new AbortController()
+  setTimeout(() => c.abort(new Error('No answer in time')), PATIENCE)
+  return c.signal
+}
+
+function plan() {
+  clearTimeout(timer)
+  if (!running || !visible()) return
+  const wait = failures ? Math.min(SLOWEST, RETRY * 2 ** (failures - 1)) : downloads.peek().length ? BUSY : CALM
+  timer = setTimeout(poll, wait)
+}
+
+async function poll() {
+  clearTimeout(timer)
+  const mine = ++turn, current = () => running && mine === turn
+  try {
+    const now = await api<Changes>('/api/changes', { signal: limit() })
+    if (!current()) return
+    failures = 0
+    batch(() => {
+      online.value = true
+      put(downloads, now.downloads)
+      put(newCounts, now.counts.new)
+      laterCount.value = now.counts.later
+      rejectedCount.value = now.counts.rejected
+      put(topics, now.topics)
+    })
+    const results = await Promise.all(LISTS.map(async ({ needs, load }, i) => {
+      const wanted = [...needs.map(t => now.topics[t]), keyVersion].join()
+      if (have[i] === wanted) return true
+      try {
+        const done = await load(limit(), current)
+        if (done && current()) have[i] = wanted
+        return done
+      } catch { return false } // tried again with the next round
+    }))
+    if (!current()) return
+    if (results.every(Boolean)) loaded.value = true
+  } catch {
+    if (!current()) return
+    if (++failures >= FAILURES_UNTIL_OFFLINE) online.value = false
+  }
+  plan()
+}
+
+/** Asks right away, for example after a change made here. */
+export function refreshNow() { if (running && visible()) void poll() }
+
+const shown = () => { if (visible()) refreshNow(); else clearTimeout(timer) }
+
+export function startSync(): () => void {
+  running = true
+  failures = 0
+  have = []
+  document.addEventListener('visibilitychange', shown)
+  addEventListener('online', refreshNow)
+  refreshNow()
+  return () => {
+    running = false
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', shown)
+    removeEventListener('online', refreshNow)
+  }
+}

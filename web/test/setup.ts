@@ -1,0 +1,16 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup, configure } from '@testing-library/preact'
+import { afterEach, vi } from 'vitest'
+
+// The first test of a file also loads the whole app, on a machine that may be busy.
+configure({ asyncUtilTimeout: 3000 })
+afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers() })
+
+/** A device whose colour preference and screen tests can choose. */
+export function fakeDevice(dark: boolean, phone = false) {
+  const listeners = new Set<() => void>()
+  const query = { matches: dark, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) }
+  window.matchMedia = ((q: string) => q.includes('color-scheme') ? query : { matches: q.includes('max-width') && phone, addEventListener() {}, removeEventListener() {} }) as unknown as typeof window.matchMedia
+  return { set(d: boolean) { query.matches = d; listeners.forEach(f => f()) } }
+}
+fakeDevice(false)

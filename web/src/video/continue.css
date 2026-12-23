@@ -1,0 +1,8 @@
+.cont { margin-bottom: 24px }
+.cont-head { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 44px; margin-bottom: 6px }
+.cont-head h2 { font-size: 1.125rem; font-weight: 750; margin-right: auto }
+.cont ul { display: flex; gap: 12px; margin: -4px; padding: 4px }
+.cont .row { flex: 0 0 min(360px, 88%); padding: 10px 16px 10px 10px; border-radius: 22px }
+.cont .row .go::after { border-radius: 22px }
+.cont .row .ti { margin-bottom: 4px }
+@media (max-width: 760px) { .cont ul { margin: -4px -16px; padding: 4px 16px } }

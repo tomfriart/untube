@@ -1,0 +1,123 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { addTo, markSeen, redownload, reject, remove, restore, setLater, setWatched } from '../data/actions'
+import { lookUp, thumbFor, titleFor } from '../data/dearrow'
+import { channelById, loaded, playlists, settings } from '../data/library'
+import { known, useVideos } from '../data/list'
+import { land } from '../data/motion'
+import type { Video, VideoDetails } from '../data/types'
+import { count, day, views } from '../lib/format'
+import { phone } from '../lib/screen'
+import { qualities, qualityLabel } from '../player/choices'
+import { Playback } from '../player/playback'
+import { Player } from '../player/Player'
+import type { Page } from '../shell/pages'
+import { go, href } from '../shell/router'
+import { Avatar } from '../ui/Avatar'
+import { Button, IconButton } from '../ui/Button'
+import { ButtonGroup } from '../ui/ButtonGroup'
+import { Empty, Failed } from '../ui/Empty'
+import { Icon, type IconSource } from '../ui/Icon'
+import { Menu } from '../ui/Menu'
+import { About, Chapters, SponsorBox } from './watch/About'
+import { More, Queue } from './watch/Side'
+import { useVideo } from './watch/useVideo'
+import './watch/watch.css'
+
+type Tab = 'next' | 'chapters' | 'about'
+
+export const Watch: Page = ({ route }) => {
+  const { id, list: inList } = route.page === 'watch' ? route : { id: '', list: undefined }
+  const { video, trouble, again } = useVideo(id), p = useMemo(() => new Playback(), []), stage = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null)
+  // The player keeps the last video until the next one is known: it stays in place, also in fullscreen.
+  const last = useRef<VideoDetails | null>(null)
+  if (video && !video.ghost) last.current = video
+  const left = useRef(''), gone = left.current !== id && (!!trouble || !!video?.ghost), now = video ?? known(id), playable = !gone && (loaded.value || settings.value.autoplay !== undefined) ? last.current : null
+  const [tab, setTab] = useState<Tab>('next')
+
+  const queue = useVideos(inList ? { list: `playlist:${inList}` } : null), rows = queue.videos.value, at = rows.findIndex(v => v.id === id)
+  const next = at < 0 ? undefined : rows.slice(at + 1).find(v => !v.ghost), prev = at < 0 ? undefined : rows.slice(0, at).findLast(v => !v.ghost)
+  // The place in a long playlist is only known once its part is loaded.
+  useEffect(() => { if (inList && queue.hasMore && (at < 0 || at === rows.length - 1)) void queue.more() }, [inList, at, rows.length])
+  const open = (v: Video) => go({ page: 'watch', id: v.id, ...(inList && { list: inList }) }, { replace: true })
+  const onNext = useMemo(() => next && (() => open(next)), [next?.id, inList]), onPrev = useMemo(() => prev && (() => open(prev)), [prev?.id, inList])
+
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    const box = stage.current
+    if (box) { box.closest('.page')!.scrollTop = 0; land(id, box) }
+    if (first.current) first.current = false; else if (!document.fullscreenElement) title.current?.focus({ preventScroll: true })
+  }, [id])
+  useEffect(() => { if (video && !video.ghost) { markSeen(video); lookUp(video.id) } }, [video?.id, video?.ghost])
+
+  if (gone) return <Gone video={video} failed={trouble === 'failed'} again={again} title={title} />
+  /** After rejecting or deleting: on with the playlist, or back to the feed. */
+  const leave = () => { left.current = id; if (next) open(next); else go({ page: 'feed' }, { replace: true }) }
+  const chapters = p.chapters.value.length > 0 && p.id.value === id
+  const shown = (t: Tab) => !phone.value || (tab === 'chapters' && !chapters ? 'next' : tab) === t
+  return (
+    <div class="watch">
+      <div class="stage" ref={stage} style={{ backgroundImage: `url("${thumbFor({ id })}")` }}>
+        {playable && <Player p={p} video={playable} leaving={playable.id !== id} next={next} onNext={onNext} onPrev={onPrev} />}
+      </div>
+      <div class="w-main">
+        <h1 tabIndex={-1} ref={title}>{now ? titleFor(now) : 'Video'}</h1>
+        {now && <div class="w-by">
+          <a class="w-ch" href={href({ page: 'feed', channel: now.channel_id })}><Avatar id={now.channel_id} name={now.channel_name} size={44} {...(channelById.value.get(now.channel_id) && { src: channelById.value.get(now.channel_id)!.thumbnail })} />
+            <span><b class="t1">{now.channel_name || 'Uncategorized'}</b><span class="mut">{[views(now.view_count), day(now.upload_date), video && video.like_count > 0 && count(video.like_count, 'like', 'likes')].filter(Boolean).join(', ')}</span></span></a>
+          {video && <Actions v={video} p={p} leave={leave} />}
+        </div>}
+        {phone.value && <ButtonGroup label="Below the video" value={shown('next') ? 'next' : tab} options={[['next', 'Up next'], ...(chapters ? [['chapters', 'Chapters'] as [Tab, string]] : []), ['about', 'About']]} onChange={setTab} />}
+        {video && shown('about') && <div class="boxes"><About key={id} v={video} p={p} /><SponsorBox p={p} /></div>}
+      </div>
+      <aside class="w-side" aria-label="Up next">
+        {inList && shown('next') && <Queue name={playlists.value.find(x => x.id === inList)?.name ?? 'Playlist'} list={queue} id={id} playlist={inList} />}
+        {chapters && shown('chapters') && <Chapters p={p} />}
+        {now && shown('next') && <More v={now} />}
+      </aside>
+    </div>
+  )
+}
+
+function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => void }) {
+  const rejected = v.status === 'rejected', own = settings.value.player_mode === 'custom'
+  const later = () => { void setLater(v, !v.later) }, watched = () => { p.hold(!v.watched); void setWatched(v, !v.watched) }
+  const away = () => { void reject(v, leave) }, back = () => { void restore(v) }, del = () => { p.hold(true); void remove(v, leave).then(done => { if (!done) p.hold(v.watched) }) }
+  const native = !own && <Menu label="Quality" items={qualities(p)} trigger={t => <Button {...t}>Quality: {qualityLabel(p)}</Button>} />
+  // On a phone these are rarely needed while watching: one button holds them all.
+  if (phone.value) return (
+    <div class="w-acts">
+      {native}
+      <Menu label="More for this video" trigger={t => <IconButton {...t} icon="more_vert" label="More for this video" />} items={[
+        { label: v.later ? 'Remove from Watch Later' : 'Watch later', icon: 'schedule', onSelect: later },
+        { label: 'Add to playlist', icon: 'playlist_add', onSelect: () => addTo(v) },
+        { label: v.watched ? 'Mark as unwatched' : 'Mark as watched', icon: v.watched ? 'undo' : 'check', onSelect: watched },
+        rejected ? { label: 'Restore to feed', icon: 'undo', onSelect: back } : { label: 'Reject', icon: 'archive', onSelect: away },
+        { label: 'Delete', icon: 'delete', danger: true, onSelect: del },
+      ]} />
+    </div>
+  )
+  const act = (icon: IconSource, label: string, onClick: () => void, pressed?: boolean) => <button type="button" title={label} aria-pressed={pressed} onClick={onClick}><Icon name={icon} size={20} /><span>{label}</span></button>
+  return (
+    <div class="w-acts">
+      {native}
+      {!own && p.canPip.value && <Button onClick={p.pictureInPicture}>Picture in picture</Button>}
+      <div class="grp acts" role="group" aria-label="This video">
+        {act(v.later ? 'schedule_fill' : 'schedule', 'Later', later, v.later)}
+        {act('playlist_add', 'Playlist', () => addTo(v))}
+        {act('check', 'Watched', watched, v.watched)}
+        {rejected ? act('undo', 'Restore', back) : act('archive', 'Reject', away)}
+        {act('delete', 'Delete', del)}
+      </div>
+    </div>
+  )
+}
+
+function Gone({ video, failed, again, title }: { video: VideoDetails | null; failed: boolean; again: () => void; title: { current: HTMLHeadingElement | null } }) {
+  const name = video ? titleFor(video) : failed ? 'Video' : 'Video not found'
+  return <>
+    <header class="head"><h1 tabIndex={-1} ref={title}>{name}</h1></header>
+    {failed ? <Failed what="This video" retry={<Button kind="fill" onClick={again}>Try again</Button>} />
+      : video ? <Empty icon="delete" title="This video was deleted" text="Its file is no longer on disk. UnTube can download it again."><Button kind="fill" icon="download" onClick={() => { void redownload(video) }}>Download again</Button></Empty>
+      : <Empty icon="error" title="This video is not in your library" text="It may have been removed, or the link is wrong."><Button kind="fill" href="#feed">Go to the feed</Button></Empty>}
+  </>
+}

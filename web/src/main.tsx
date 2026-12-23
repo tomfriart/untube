@@ -1,0 +1,22 @@
+import { render } from 'preact'
+import { App } from './app'
+import { startSync } from './data/sync'
+import { startUpdates } from './data/update'
+import { installShapes } from './lib/shapes'
+import './theme/palettes.generated.css'
+import './styles/motion.generated.css'
+import './styles/base.css'
+import './styles/ui.css'
+import './styles/shell.css'
+import { initTheme } from './theme/theme'
+
+initTheme()
+installShapes()
+startSync()
+startUpdates()
+// Two fingers on an iPhone, which looks at neither index.html nor touch-action for it.
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })
+render(<App />, document.getElementById('app')!)
+
+// Only works over https or on localhost; without it there is no offline start.
+if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(() => {})

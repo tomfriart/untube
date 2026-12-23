@@ -12,6 +12,7 @@ from flask_cors import CORS
 import yt_dlp
 from apscheduler.schedulers.background import BackgroundScheduler
 
+import feed
 from helpers import (
     is_permanent_error, make_match_filter, normalize_channel_url, retry_delay,
     safe_filename, subtitle_glob_pattern, subtitle_lang, header_value,
@@ -138,7 +139,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '1.5.8'
+APP_VERSION = '2.0.3'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
@@ -345,12 +346,16 @@ _DEFAULT_SETTINGS = {
     'backup_enabled': True,
     'backup_keep': 7,
     'card_density': 'comfortable',
+    'feed_add_button': True,
     'view_mode': 'grid',
     'thumbnail_size': 'medium',
     'subtitle_size': 'medium',
     'subtitle_bg': 'semi',
     'loop_video': False,
     'watched_style': 'dim',
+    'theme': 'auto',
+    'accent': 'blue',
+    'accent_custom': '',
     'incognito': False,
     'autoplay': True,
     'show_subtitles': False,
@@ -1921,22 +1926,55 @@ def fetch_channel_videos(channel_url, max_items=30):
         return [], str(e)
 
 
-def make_progress_hook(video_id):
+SPEED_WINDOW = 3.0  # seconds; yt-dlp's own speed starts again with every piece
+
+
+def stream_sizes(info):
+    """Expected bytes per stream (video and audio) that is going to be downloaded."""
+    return {str(f.get('format_id')): f.get('filesize') or f.get('filesize_approx') or 0
+            for f in info.get('requested_formats') or [info]}
+
+
+def make_progress_hook(video_id, sizes=None):
+    """One figure for all streams together, which never goes back. `sizes` is
+    filled by stream_sizes() once yt-dlp has chosen what it downloads."""
+    sizes = {} if sizes is None else sizes
+    got, seen, samples = {}, {}, deque()
+    highest = 0.0
+
     def hook(d):
+        nonlocal highest
         if is_cancelled(video_id):
             raise yt_dlp.utils.DownloadCancelled("Cancelled")
-        if d['status'] == 'downloading':
-            total = d.get('total_bytes') or d.get('total_bytes_estimate') or 0
-            dl_bytes = d.get('downloaded_bytes', 0)
-            update_dl(video_id, {
-                'progress': round((dl_bytes / total * 100) if total else 0, 1),
-                'status': 'downloading', 'speed': d.get('speed') or 0,
-                'eta': d.get('eta') or 0, 'downloaded_bytes': dl_bytes, 'total_bytes': total,
-            })
-        elif d['status'] == 'finished':
+        if d['status'] not in ('downloading', 'finished'):
+            return
+        stream = str((d.get('info_dict') or {}).get('format_id') or d.get('filename') or '')
+        done = d.get('downloaded_bytes') or 0
+        total = d.get('total_bytes') or d.get('total_bytes_estimate') or 0
+        if d['status'] == 'finished':
+            done = total = total or done or got.get(stream, 0)
+        got[stream] = done
+        if total:
+            seen[stream] = max(total, done)
+        all_got, all_total = sum(got.values()), sum({**sizes, **seen}.values())
+        now = time.monotonic()
+        samples.append((now, all_got))
+        while len(samples) > 2 and now - samples[0][0] > SPEED_WINDOW:
+            samples.popleft()
+        took = now - samples[0][0]
+        speed = max(0, all_got - samples[0][1]) / took if took > 0.5 else d.get('speed') or 0
+        if d['status'] == 'finished':
             # Fires once per stream (video, then audio), so the status stays
             # "downloading"; make_postprocessor_hook marks "processing".
-            update_dl(video_id, {'progress': 100, 'speed': 0, 'eta': 0, 'stream_done': True})
+            highest = max(highest, min(100, all_got / all_total * 100) if all_total else 100)
+            update_dl(video_id, {'progress': round(highest, 1), 'speed': 0, 'eta': 0, 'stream_done': True})
+            return
+        highest = max(highest, min(100, all_got / all_total * 100) if all_total else 0)
+        update_dl(video_id, {
+            'progress': round(highest, 1), 'status': 'downloading', 'speed': speed,
+            'eta': round((all_total - all_got) / speed) if speed and all_total > all_got else 0,
+            'downloaded_bytes': all_got, 'total_bytes': all_total,
+        })
     return hook
 
 
@@ -2370,6 +2408,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
     else:
         sort = ['res', 'ext:mp4:m4a', vcodec_sort, 'acodec:m4a,aac']
 
+    sizes = {}
     opts = {
         **base_opts(),
         'format': 'bv*+ba/b/bv',
@@ -2377,7 +2416,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         'outtmpl': outtmpl,
         'merge_output_format': 'mp4',
         'restrictfilenames': False,
-        'progress_hooks': [make_progress_hook(vid)],
+        'progress_hooks': [make_progress_hook(vid, sizes)],
         'postprocessor_hooks': [make_postprocessor_hook(vid)],
         'postprocessors': [
             {'key': 'FFmpegVideoConvertor', 'preferedformat': 'mp4'},
@@ -2403,7 +2442,14 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
             captured.update(info)
             return [], info
 
-    update_dl(vid, {'status': 'downloading', 'progress': 0})
+    class Sizes(yt_dlp.postprocessor.PostProcessor):
+        def run(self, info):
+            sizes.clear()
+            sizes.update(stream_sizes(info))
+            return [], info
+
+    # "downloading" comes with the first bytes: until then YouTube is asked what there is.
+    update_dl(vid, {'status': 'starting', 'progress': 0})
     last_err = None
     for attempt in range(1, 4):
         if is_cancelled(vid):
@@ -2412,6 +2458,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 ydl.add_post_processor(Cap(), when='pre_process')
+                ydl.add_post_processor(Sizes(), when='before_dl')
                 ydl.download([stub['url']])
             last_err = None
             # The integrity check and subtitle fetch still run after this.
@@ -2969,7 +3016,12 @@ def too_large(e):
 
 
 @app.route('/api/channels', methods=['GET'])
-def r_channels(): return jsonify(get_channels())
+def r_channels():
+    channels = get_channels()
+    if request.args.get('latest') == '1':
+        latest = feed.latest_uploads(_get_conn())
+        channels = [{**c, 'latest_upload': latest.get(c['id'], '')} for c in channels]
+    return jsonify(channels)
 
 
 @app.route('/api/channels', methods=['POST'])
@@ -3054,6 +3106,62 @@ def r_vids():
     vids, total = get_videos(channel_id=cid, include_ghosts=include_ghosts, page=page, per_page=per_page, status=status)
     return jsonify({'videos': vids, 'total': total, 'page': page, 'per_page': per_page,
                     'pages': max(1, -(-total // per_page))})
+
+
+def _feed_filters(given):
+    """Which videos a feed request is about, from its address or its body."""
+    def number(name):
+        try:
+            return int(given.get(name) or 0)
+        except (TypeError, ValueError):
+            return 0
+    return {'flt': str(given.get('filter') or 'All'), 'q': str(given.get('q') or ''),
+            'channel_id': given.get('channel_id') or None, 'within': str(given.get('list') or ''),
+            'day': given.get('day') or None, 'tz': max(-840, min(840, number('tz'))),
+            'new_days': int(get_settings().get('new_badge_days', 2))}
+
+
+@app.route('/api/feed', methods=['GET'])
+def r_feed():
+    """A list of videos as light cards, filtered and sorted over the whole library."""
+    try:
+        return jsonify(feed.feed_page(
+            _get_conn(), **_feed_filters(request.args),
+            sort=request.args.get('sort', 'date'),
+            watched=request.args.get('watched', '1') != '0',
+            ghosts=request.args.get('ghosts', '1') != '0',
+            page=max(1, _qint('page', 1)),
+            per_page=max(1, min(200, _qint('per_page', 100)))))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/feed/watched', methods=['POST'])
+@require_api_key
+def r_feed_watched():
+    """Marks everything a feed request covers as watched."""
+    given = request.get_json(silent=True)
+    if not isinstance(given, dict):  # never "everything" by mistake
+        return jsonify({'error': 'Say which videos'}), 400
+    try:
+        return jsonify({'marked': feed.mark_watched(_get_conn(), **_feed_filters(given))})
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/watch/<vid>', methods=['GET'])
+def r_watch(vid):
+    v = feed.video_page(_get_conn(), vid, int(get_settings().get('new_badge_days', 2)))
+    return jsonify(v) if v else (jsonify({'error': 'This video is not in your library.'}), 404)
+
+
+@app.route('/api/changes', methods=['GET'])
+def r_changes():
+    """One cheap request that tells the page which lists to load again."""
+    conn, s = _get_conn(), get_settings()
+    return jsonify({'topics': feed.signatures(conn, s),
+                    'counts': feed.counts(conn, int(s.get('new_badge_days', 2))),
+                    'downloads': list(get_all_dl().values())})
 
 
 @app.route('/api/videos/<vid>', methods=['GET'])
@@ -3622,6 +3730,9 @@ def r_upd_settings():
     return jsonify(s)
 
 
+ACCENTS = ('blue', 'red', 'teal', 'amber', 'violet', 'green', 'pink', 'none', 'custom')
+
+
 def _apply_settings(d, s):
     """Validate the known keys of `d` into settings `s` (also used by import).
 
@@ -3685,6 +3796,8 @@ def _apply_settings(d, s):
         s['app_url'] = str(d['app_url'] or '').strip()[:300]
     if 'auto_delete_days' in d:
         s['auto_delete_days'] = max(0, int(d['auto_delete_days']))
+    if 'feed_add_button' in d:
+        s['feed_add_button'] = bool(d['feed_add_button'])
     if 'card_density' in d and d['card_density'] in ('compact', 'comfortable', 'spacious'):
         s['card_density'] = d['card_density']
     if 'view_mode' in d and d['view_mode'] in ('grid', 'list'):
@@ -3697,8 +3810,14 @@ def _apply_settings(d, s):
         s['subtitle_bg'] = d['subtitle_bg']
     if 'loop_video' in d:
         s['loop_video'] = bool(d['loop_video'])
-    if 'watched_style' in d and d['watched_style'] in ('dim', 'strikethrough', 'hidden'):
+    if 'watched_style' in d and d['watched_style'] in ('dim', 'strikethrough', 'normal', 'hidden'):
         s['watched_style'] = d['watched_style']
+    if d.get('theme') in ('auto', 'light', 'dark'):
+        s['theme'] = d['theme']
+    if d.get('accent') in ACCENTS:
+        s['accent'] = d['accent']
+    if 'accent_custom' in d and re.fullmatch(r'(#[0-9a-fA-F]{6})?', str(d['accent_custom'])):
+        s['accent_custom'] = str(d['accent_custom']).lower()
     if 'incognito' in d:
         s['incognito'] = bool(d['incognito'])
     if 'check_fetch_count' in d:

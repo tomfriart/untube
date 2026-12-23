@@ -1,0 +1,161 @@
+/* Buttons change shape when pressed; the spring makes it feel physical. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 24px; font-weight: 600; white-space: nowrap; transition: border-radius var(--fast), background-color .2s }
+.btn.fill { background: var(--p); color: var(--op) }
+.btn.tonal { background: var(--sc); color: var(--osc) }
+.btn.soft { background: var(--c3) }
+.btn.text { color: var(--p) }
+/* Warnings stay neutral with a red accent: no large dark red areas. */
+.btn.danger { background: var(--c4); color: var(--e) }
+.btn:disabled { opacity: .5; cursor: default }
+.btn.busy { cursor: progress }
+.ib { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 22px; transition: border-radius var(--fast), background-color .2s }
+.ib.soft { background: var(--c3) }
+.ib.fill { background: var(--p); color: var(--op) }
+.btn:active:not(:disabled), .ib:active { border-radius: 10px }
+@media (hover: hover) { .btn:hover:not(:disabled), .ib:hover, .grp button:hover, .menu button:hover, .sel:hover { box-shadow: inset 0 0 0 99px color-mix(in srgb, currentColor 8%, transparent) } }
+
+.grp { display: inline-flex; gap: 2px; max-width: 100% }
+.grp button { min-height: 40px; padding: 0 16px; border-radius: 8px; background: var(--c4); color: var(--ov); font-weight: 600; white-space: nowrap; transition: border-radius var(--fast), background-color .2s, padding var(--fast) }
+.grp button:first-child { border-radius: 20px 8px 8px 20px }
+.grp button:last-child { border-radius: 8px 20px 20px 8px }
+.grp button[aria-checked=true] { border-radius: 20px; background: var(--p); color: var(--op) }
+.grp button:active { border-radius: 6px }
+
+.tg { position: relative; display: flex; align-items: center; flex: none; width: 56px; height: 34px; padding: 0 5px; border-radius: 17px; background: var(--c4); box-shadow: inset 0 0 0 2px var(--ol); transition: background-color .2s }
+.tg::after { content: ''; position: absolute; inset: -7px -4px }
+.tg i { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 3px; border-radius: 13px; background: var(--ol); color: transparent; transition: transform var(--fast), width var(--fast), height var(--fast) }
+.tg[aria-checked=true] { background: var(--p); box-shadow: none }
+.tg[aria-checked=true] i { width: 26px; height: 26px; margin: 0; transform: translateX(20px); background: var(--op); color: var(--p) }
+
+.wave { color: var(--p); height: 10px }
+.wave line { stroke: var(--ob); stroke-width: 3.6; stroke-linecap: round }
+.run { animation: run 1.1s linear infinite }
+@keyframes run { to { transform: translateX(28px) } }
+.ring { display: inline-flex; flex: none; color: var(--p) }
+.ring circle { stroke: var(--ob); stroke-width: 3 }
+.ring path { stroke: currentColor; stroke-width: 3.4; stroke-linecap: round }
+.ring.asks svg { animation: round 1.1s linear infinite }
+.ring.ends svg { animation: round 5s linear infinite }
+@keyframes round { to { transform: rotate(1turn) } }
+
+.av { display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden; font-weight: 750; background: var(--sc); color: var(--osc); transition: clip-path var(--slow), transform var(--mid) }
+.av img { width: 100%; height: 100%; object-fit: cover }
+
+.dlg { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 28px; background: var(--c3); color: var(--on) }
+.dlg::backdrop { background: rgb(0 0 0 / .6); animation: fade .2s }
+@keyframes fade { from { opacity: 0 } }
+.dlg[open] { animation: grow var(--mid) }
+@keyframes grow { from { opacity: 0; transform: scale(.92) } }
+.dlg-in { display: flex; flex-direction: column; gap: 16px; padding: 24px }
+.dlg .dlg-in h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 750; text-wrap: balance }
+.dlg .btn.soft { background: var(--c4) }
+.dlg-acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap }
+/* A question: its mark on top, everything centred, two buttons of the same size. */
+.asks-you { align-items: center; gap: 12px; text-align: center }
+.asks-you p { max-width: 100%; overflow-wrap: anywhere }
+.asks-you .subject { font-weight: 650 }
+.dlg-mark { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 4px; clip-path: var(--x-c9); background: var(--sc); color: var(--osc); animation: turn-in var(--slow) }
+.dlg-mark.bad { clip-path: var(--x-c4); background: var(--c4) }
+@keyframes turn-in { from { opacity: 0; transform: rotate(-90deg) scale(.4) } }
+.asks-you .dlg-acts { align-self: stretch; margin-top: 8px }
+.asks-you .dlg-acts .btn { flex: 1 1 0; min-height: 48px }
+
+.menu { position: fixed; inset: auto; margin: 0; min-width: 200px; max-height: calc(100dvh - 16px); overflow-y: auto; padding: 6px; border: 0; border-radius: 20px; background: var(--c4); color: var(--on); box-shadow: 0 6px 24px rgb(0 0 0 / .35); z-index: 60; animation: grow var(--fast) }
+.menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px 0 12px; border-radius: 14px; text-align: left; font-weight: 550 }
+.menu [aria-checked=true], .menu [aria-selected=true] { background: var(--sc); color: var(--osc) }
+.menu .danger { color: var(--e) }
+
+.toasts { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: calc(100vw - 32px) }
+.toast { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 20px; border-radius: 18px; background: var(--inv); color: var(--oinv); font-weight: 600; box-shadow: 0 6px 24px rgb(0 0 0 / .35); animation: grow var(--fast) }
+.toast.error { background: var(--c4); color: var(--on); outline: 2px solid var(--e) }
+.toast button { min-height: 44px; margin: -8px -10px -8px 0; padding: 0 10px; font-weight: 750; text-decoration: underline }
+
+.field { width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--c1); box-shadow: inset 0 0 0 1px var(--ol) }
+.field:focus { outline: 3px solid var(--p); outline-offset: -3px }
+
+@media (max-width: 760px) { .btn, .grp button { min-height: 44px } }
+/* Only fades: no movement and no changing shapes. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-property: opacity, background-color !important; animation-name: none !important }
+}
+
+.stack { display: flex; flex-direction: column; gap: 12px }
+.lbl { font-weight: 650 }
+.bad { color: var(--e); font-weight: 600 }
+.offline { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 16px; background: var(--c4); font-weight: 600 }
+.offline svg { color: var(--e) }
+
+/* One of eight tints per channel, the same in every theme. */
+[data-tint='0'] { background: #e9a35b; color: #3f1f07 }
+[data-tint='1'] { background: #b9d3ff; color: #0c2b5c }
+[data-tint='2'] { background: #ffb4a0; color: #5c1505 }
+[data-tint='3'] { background: #d8c4ff; color: #2f1364 }
+[data-tint='4'] { background: #b8efc4; color: #053818 }
+[data-tint='5'] { background: #ffd977; color: #453200 }
+[data-tint='6'] { background: #9ff0e6; color: #00403b }
+[data-tint='7'] { background: #ffb2d8; color: #5a0b3b }
+
+.tick, .pick { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer }
+input[type=checkbox] { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--ol); cursor: pointer; transition: border-radius var(--fast), background-color .2s }
+input[type=checkbox]::after { content: ''; width: 12px; height: 7px; margin-top: -3px; border: solid var(--op); border-width: 0 0 3px 3px; transform: rotate(-45deg) scale(0); transition: transform var(--fast) }
+input[type=checkbox]:checked { border-radius: 11px; background: var(--p); box-shadow: none }
+input[type=checkbox]:checked::after { transform: rotate(-45deg) }
+input[type=checkbox]:disabled { opacity: .5 }
+.picks { max-height: 40dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; margin: 0 -4px; padding: 0 4px }
+.pick { padding: 0 16px; border-radius: 14px; background: var(--c4) }
+.find { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 16px; border-radius: 24px; background: var(--c2) }
+.find:focus-within { outline: 3px solid var(--s); outline-offset: 2px }
+.find input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: none; padding: 0 16px 0 0 }
+.find > svg { flex: none; color: var(--ov) }
+::placeholder { color: var(--ov); opacity: 1 }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; margin: 8vh auto; text-align: center }
+.empty h2 { font-size: 1.5rem; font-weight: 750 }
+.empty .btn { margin-top: 8px }
+.blob { display: grid; place-items: center; width: 88px; height: 88px; clip-path: var(--x-c9); background: var(--sc); color: var(--osc) }
+.menu-head { display: block; padding: 10px 16px 4px; font-size: .8125rem; font-weight: 700; color: var(--ov) }
+.menu .dot { display: grid; width: 20px; height: 20px }
+.menu .val { margin-left: auto; padding-left: 16px; color: var(--ov); font-weight: 500 }
+
+/* What it is on the left, its control on the right, joined into one shape. */
+.opts { display: flex; flex-direction: column; gap: 3px }
+.opts > * { border-radius: 8px }
+.opts > :first-child { border-top-left-radius: 26px; border-top-right-radius: 26px }
+.opts > :last-child { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px }
+.opt { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding: 14px 20px; background: var(--c2) }
+.opt-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere }
+.opt strong { font-size: .9375rem; font-weight: 650 }
+.opt p, .opt .opt-text > .mut, .opt .opt-text > .bad { font-size: .8125rem }
+.opt-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.opt.full .opt-text, .opt.full .chips, .opt.full .wave, .opt.full .find { flex: 1 0 100% }
+.opt .field { flex: 1 1 220px; width: auto }
+.opt .find, .opt .btn.soft { background: var(--c4) }
+
+.step { display: flex; gap: 2px }
+.step > * { background: var(--c4); border-radius: 8px }
+.step .ib:first-child { border-radius: 22px 8px 8px 22px }
+.step .ib:last-child { border-radius: 8px 22px 22px 8px }
+.step [aria-disabled=true] svg { opacity: .35 }
+.step input { min-height: 44px; padding: 0 6px; border: 0; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; max-width: 46vw }
+.step input:focus { outline: 3px solid var(--s); outline-offset: -3px }
+
+.sel { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; padding: 0 14px 0 18px; border-radius: 16px; background: var(--c4); font-weight: 600; transition: border-radius var(--fast) }
+.sel svg { flex: none; color: var(--ov); transition: transform var(--fast) }
+.sel[aria-expanded=true] { border-radius: 22px }
+.sel[aria-expanded=true] svg { transform: rotate(180deg) }
+.sel:disabled { opacity: .5; cursor: default }
+.file { position: relative; cursor: pointer }
+.file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0 }
+.file input::file-selector-button { cursor: pointer }
+.file:focus-within { outline: 3px solid var(--s); outline-offset: 2px }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px }
+.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; background: var(--c4); color: var(--ov); font-weight: 600; transition: border-radius var(--fast), background-color .2s }
+.chip[aria-pressed=true] { border-radius: 20px; background: var(--sc); color: var(--osc) }
+.spot { flex: none; display: inline-block; width: 16px; height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / .5) }
+.pair { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px }
+.pair > .lbl, .grow { flex: 1; min-width: 0 }
+.dlg.broad { width: min(680px, calc(100vw - 32px)) }
+@media (max-width: 760px) { .opt { padding: 14px 16px } .chip { min-height: 44px } }
+/* iOS zooms the whole app in on a box with smaller letters than this. */
+@media (pointer: coarse) { .field, .find input, .step input { font-size: 16px } }
+.scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain }
