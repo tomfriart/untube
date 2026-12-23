@@ -39,7 +39,7 @@ describe('Settings, Appearance', () => {
   let saved: Record<string, unknown>[]
   async function open(settings: Record<string, unknown> = {}) {
     saved = []; history.replaceState(null, '', '#settings/appearance')
-    let now: Record<string, unknown> = { theme: 'auto', accent: 'blue', accent_custom: '', skin: 'expressive', glass_tint: 55, dot_accent: 'none', dot_mono: false, ...settings }
+    let now: Record<string, unknown> = { theme: 'auto', accent: 'blue', accent_custom: '', skin: 'expressive', glass_tint: 55, glass_colours: true, glass_strength: 60, dot_accent: 'none', dot_mono: false, ...settings }
     vi.stubGlobal('fetch', vi.fn(async (_u: string, init?: RequestInit) => { if (init?.method === 'PUT') { const patch = JSON.parse(String(init.body)); saved.push(patch); now = { ...now, ...patch } } return new Response(JSON.stringify(now)) }))
     const lib = await import('../src/data/library'), theme = await import('../src/theme/theme'), { App } = await import('../src/app')
     await theme.initTheme(); await lib.loadSettings(new AbortController().signal, () => true); render(<App />)
@@ -61,6 +61,12 @@ describe('Settings, Appearance', () => {
     fireEvent.input(s, { target: { value: '30' } }); fireEvent.input(s, { target: { value: '20' } }); expect(root.style.getPropertyValue('--tint')).toBe('20'); expect(saved).toEqual([])
     fireEvent.change(s); await waitFor(() => expect(saved).toEqual([{ glass_tint: 20 }])); expect(screen.queryByRole('radiogroup', { name: 'Pictures' })).toBeNull()
     await pick('Theme', 'Dot'); await waitFor(() => expect(screen.queryByRole('slider', { name: 'Glass' })).toBeNull())
+  })
+  it('the colours of the videos can be turned off, and made stronger while they are on', async () => {
+    const { theme } = await open({ skin: 'glass' }); const s = await screen.findByRole('slider', { name: 'Strength of the colours' }); expect(s).toHaveValue('60')
+    fireEvent.input(s, { target: { value: '80' } }); expect([theme.glassStrength.value, saved]).toEqual([80, []]); fireEvent.change(s); await waitFor(() => expect(saved).toEqual([{ glass_strength: 80 }]))
+    await userEvent.click(screen.getByRole('switch', { name: 'Colours of your videos' })); await waitFor(() => expect(theme.glassColours.value).toBe(false)); expect(saved.at(-1)).toEqual({ glass_colours: false })
+    await waitFor(() => expect(screen.queryByRole('slider', { name: 'Strength of the colours' })).toBeNull())
   })
   it('pictures and colour of Dot', async () => {
     await open({ skin: 'dot' }); await screen.findByRole('radiogroup', { name: 'Pictures' }); await pick('Pictures', 'Black and white'); expect(root.dataset.mono).toBe('')

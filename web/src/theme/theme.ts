@@ -9,7 +9,7 @@ export { outlines, skin, type Skin }
 /** Light or dark. */
 export type Theme = 'auto' | 'light' | 'dark'
 type Both = { dark: Tokens; light: Tokens }
-interface Saved { theme: Theme; accent: AccentChoice; hex: string; vars: Both | null; /** Not there in what version 2.0 stored. */ skin?: Skin; tint?: number; dot?: AccentChoice; mono?: boolean }
+interface Saved { theme: Theme; accent: AccentChoice; hex: string; vars: Both | null; /** Not there in what version 2.0 stored. */ skin?: Skin; tint?: number; colours?: boolean; strength?: number; dot?: AccentChoice; mono?: boolean }
 
 export const theme = signal<Theme>('auto')
 /** Dot is black and white until it is given a colour of its own. */
@@ -22,6 +22,8 @@ export const accentSetting = () => skin.value === 'dot' ? 'dot_accent' as const 
 export const customColour = signal('')
 /** Of Glass: 0 lets most through, 100 least. */
 export const glassTint = signal(55)
+/** Of Glass: the page in the colours of the videos, and how strong, 0 to 100. */
+export const glassColours = signal(true), glassStrength = signal(60)
 /** Of Dot: pictures in black and white. */
 export const mono = signal(false)
 let vars: Both | null = null
@@ -69,7 +71,7 @@ export const stopTrying = () => { trying = false }
 
 function keep() {
   paint()
-  if (!trying) write(KEY, { theme: theme.value, accent: main.value, hex: customColour.value, vars: main.value === 'custom' || ofDot.value === 'custom' ? vars : null, skin: skin.value, tint: glassTint.value, dot: ofDot.value, mono: mono.value } satisfies Saved)
+  if (!trying) write(KEY, { theme: theme.value, accent: main.value, hex: customColour.value, vars: main.value === 'custom' || ofDot.value === 'custom' ? vars : null, skin: skin.value, tint: glassTint.value, colours: glassColours.value, strength: glassStrength.value, dot: ofDot.value, mono: mono.value } satisfies Saved)
 }
 
 /** How long the app waits for the files of a theme before it opens without them, in ms. */
@@ -83,7 +85,9 @@ export function initTheme(): Promise<unknown> | undefined {
   customColour.value = s.hex || ''
   vars = s.vars
   madeFor = vars ? customColour.value : ''
-  if (isTint(s.tint)) glassTint.value = s.tint
+  if (isShare(s.tint)) glassTint.value = s.tint
+  if (isShare(s.strength)) glassStrength.value = s.strength
+  glassColours.value = s.colours !== false
   mono.value = s.mono === true
   darkDevice().addEventListener('change', () => { if (theme.value === 'auto') paint() })
   if (!isSkin(s.skin) || s.skin === 'expressive') { paint(); return undefined }
@@ -92,8 +96,11 @@ export function initTheme(): Promise<unknown> | undefined {
 
 export function setTheme(t: Theme) { theme.value = t; keep() }
 
-const isTint = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100
-export function setTint(n: number) { glassTint.value = Math.min(100, Math.max(0, Math.round(n))); keep() }
+const isShare = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100
+const toShare = (n: number) => Math.min(100, Math.max(0, Math.round(n)))
+export function setTint(n: number) { glassTint.value = toShare(n); keep() }
+export function setColours(on: boolean) { glassColours.value = on; keep() }
+export function setStrength(n: number) { glassStrength.value = toShare(n); keep() }
 export function setMono(on: boolean) { mono.value = on; keep() }
 
 /** The theme that was last asked for; it may still be on its way. */
@@ -135,11 +142,13 @@ export async function setAccent(a: AccentChoice, hex = customColour.value, of: S
   keep()
 }
 
-interface Incoming { theme?: unknown; accent?: unknown; accent_custom?: unknown; skin?: unknown; glass_tint?: unknown; dot_accent?: unknown; dot_mono?: unknown }
+interface Incoming { theme?: unknown; accent?: unknown; accent_custom?: unknown; skin?: unknown; glass_tint?: unknown; glass_colours?: unknown; glass_strength?: unknown; dot_accent?: unknown; dot_mono?: unknown }
 /** Settings from the server are the truth; the stored copy only avoids a flash. */
 export async function adoptSettings(s: Incoming): Promise<void> {
   if (isTheme(s.theme) && s.theme !== theme.value) setTheme(s.theme)
-  if (isTint(s.glass_tint) && s.glass_tint !== glassTint.value) setTint(s.glass_tint)
+  if (isShare(s.glass_tint) && s.glass_tint !== glassTint.value) setTint(s.glass_tint)
+  if (typeof s.glass_colours === 'boolean' && s.glass_colours !== glassColours.value) setColours(s.glass_colours)
+  if (isShare(s.glass_strength) && s.glass_strength !== glassStrength.value) setStrength(s.glass_strength)
   if (typeof s.dot_mono === 'boolean' && s.dot_mono !== mono.value) setMono(s.dot_mono)
   if (isSkin(s.skin) && s.skin !== wanted) await setSkin(s.skin)
   if (trying) return

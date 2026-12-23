@@ -3,7 +3,7 @@ import { saveSettings, settings } from '../../data/library'
 import type { Settings } from '../../data/types'
 import { ACCENTS, type Accent, type AccentChoice } from '../../theme/accents'
 import { SWATCHES } from '../../theme/swatches.generated'
-import { accent, accentSetting, adoptSettings, customColour, setAccent, skin, stopTrying, theme, tryColour } from '../../theme/theme'
+import { accent, accentSetting, adoptSettings, customColour, glassColours, setAccent, skin, stopTrying, theme, tryColour } from '../../theme/theme'
 import { Button } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
 import { Icon } from '../../ui/Icon'
@@ -12,7 +12,7 @@ import { ColourDialog } from './Colour'
 import { Choice, DAYS, Num, Toggle } from './fields'
 import { Preview } from './Preview'
 import { Section, Setting } from './Row'
-import { Glass, Pictures, Skins } from './Skins'
+import { Pictures, Skins, Strength, Tint } from './Skins'
 
 const save = (patch: Partial<Settings>) => void saveSettings(patch)
 
@@ -42,7 +42,11 @@ export const Appearance = () => (
     <div class="two-main">
       <Section name="look">
         <Setting is="skin" wide><Skins /></Setting>
-        {skin.value === 'glass' && <Setting is="glass_tint" wide><Glass /></Setting>}
+        {skin.value === 'glass' && <>
+          <Setting is="glass_tint" wide><Tint /></Setting>
+          <Toggle is="glass_colours" />
+          {glassColours.value && <Setting is="glass_strength" wide><Strength /></Setting>}
+        </>}
         {skin.value === 'dot' && <Setting is="dot_mono"><Pictures /></Setting>}
         <Setting is="theme"><ButtonGroup label="Light or dark" value={theme.value} options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]} onChange={v => save({ theme: v })} /></Setting>
         <Setting is="accent"><Colours /></Setting>

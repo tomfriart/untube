@@ -62,6 +62,7 @@ describe('themes', () => {
     const m = await load(); await m.setSkin('glass'); expect(root.style.getPropertyValue('--tint')).toBe('55')
     m.setTint(400); expect([m.glassTint.value, root.style.getPropertyValue('--tint')]).toEqual([100, '100']); m.setTint(10); boot(); expect(root.style.getPropertyValue('--tint')).toBe('10')
     expect((await load()).glassTint.value).toBe(10)
+    m.setStrength(-5); m.setColours(false); const again = await load(); expect([again.glassColours.value, again.glassStrength.value]).toEqual([false, 0]); again.setStrength(900); expect(again.glassStrength.value).toBe(100)
   })
   it('black and white pictures only in Dot', async () => {
     const m = await load(); m.setMono(true); expect(root.dataset.mono).toBeUndefined()

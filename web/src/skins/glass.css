@@ -107,7 +107,8 @@
   .chan-more .opt { --face: var(--c4) }
   .chan-more .opt:first-child { border-radius: 18px 18px 0 0 }
   .chan-more .opt:last-child { border-radius: 0 0 18px 18px }
-  .chan-more .opt .grp, .chan-more .opt :is(.step > *, .sel, .btn.soft) { background: var(--c2) }
+  .chan-more .opt .grp, .chan-more .opt :is(.step > *, .sel, .btn.soft, .field, .chip:not([aria-pressed=true])) { background: var(--c2) }
+  .chan-more .step { background: none }
   .dlg .picklist li, .dlg .pick, .dlg .opt, .found-row { --face: var(--c4) }
   .dlg .picklist, .picks { border-radius: 18px }
   .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist li:first-child, .cards.rows .card:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px }
@@ -273,4 +274,29 @@
 /* For those who asked their device for it. */
 @media (prefers-reduced-transparency: reduce) {
   :root[data-skin=glass] { --glass: rgb(var(--tone)); --thick: rgb(var(--tone)); --clear: rgb(16 18 24); --blur: none; --clear-blur: none; .rail { background: rgb(var(--tone)) } }
+}
+
+/* The page in the colours of the video in view (ground.ts). What lies on it lets some of them through. */
+:root[data-skin=glass] {
+  .ground, .ground-top { position: fixed; pointer-events: none; overflow: hidden; display: none }
+  .ground { inset: 0; z-index: -1; background: var(--sf) }
+  .ground canvas, .ground-top canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; will-change: opacity }
+  .ground::after, .ground-top::after { content: ''; position: absolute; inset: 0; z-index: 1000000000; background: var(--grain) 0 0 / 128px 128px }
+  /* The strip along the top of an iPhone shows the same piece of the page as lies behind it. */
+  .ground-top { inset: 0 0 auto; z-index: 61; height: max(12px, env(safe-area-inset-top)) }
+  &[data-ground] {
+    /* What is chosen stays solid, as on a plain page. */
+    --sc: color-mix(in srgb, var(--p) 20%, var(--solid)) !important; --tc: color-mix(in srgb, var(--p) 16%, var(--solid)) !important; --inv: var(--solid-2) !important;
+    .ground { display: block }
+    body:has(.roof):not(:has(.page:not([data-coming]) .stage)) .ground-top { display: block }
+    .roof { background: var(--roof, var(--sf)); transition: background-color 1.4s ease-in-out }
+    .roof:has(~ .app-row .page:not([data-coming]) .stage) { background: #000; transition: none }
+    .pane { background: none }
+    .strip .ct { box-shadow: 0 0 0 2px rgb(0 0 0 / .25) }
+    .dlg, .palette { --c2: var(--solid) !important; --c4: var(--solid-2) !important }
+  }
+  &[data-ground][data-theme=dark] { --solid: #1c1c1e; --solid-2: #303034; --c2: rgb(20 20 24 / .5) !important; --c4: rgb(255 255 255 / .09) !important; --ob: rgb(255 255 255 / .13) !important; --rise: rgb(255 255 255 / .22) }
+  &[data-ground][data-theme=light] { --solid: #fff; --solid-2: #ebebf0; --c2: rgb(255 255 255 / .62) !important; --c4: rgb(60 60 80 / .08) !important; --ov: #4c4c54 !important; .grp, .tabs { background: rgb(60 60 80 / .1) !important }
+    /* Coloured letters lie on a coloured page here, so they are a little darker. */
+    .btn.text, .add:not(.rail *), .dl-chip { color: color-mix(in oklab, var(--p) 82%, #000) } }
 }

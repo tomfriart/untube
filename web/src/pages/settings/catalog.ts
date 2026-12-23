@@ -106,6 +106,8 @@ export const ITEMS = describe({
 
   skin: { tab: 'appearance', title: 'Theme', text: 'How everything looks. Nothing changes its place.', words: 'skin style design expressive glass dot ios iphone apple nothing google material' },
   glass_tint: { tab: 'appearance', title: 'Glass', text: 'How much shows through.', words: 'transparent clear tinted blur', under: 'skin' },
+  glass_colours: { tab: 'appearance', title: 'Colours of your videos', text: 'The page takes the colours of the video in view.', words: 'background blur ambient glow picture', under: 'skin' },
+  glass_strength: { tab: 'appearance', title: 'Strength of the colours', words: 'background intensity faint strong', under: 'skin' },
   dot_mono: { tab: 'appearance', title: 'Pictures', text: 'Videos keep their colours.', words: 'black white grey thumbnails', under: 'skin' },
   theme: { tab: 'appearance', title: 'Light or dark', text: 'Auto follows your device.', words: 'theme mode night' },
   accent: { tab: 'appearance', title: 'Colour', text: 'Used for buttons, progress and highlights.', words: 'accent color blue red custom' },

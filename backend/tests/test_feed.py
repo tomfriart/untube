@@ -298,6 +298,13 @@ class ThemeSettingTests(FeedTestBase):
         self.assertEqual(self.put(glass_tint=-3)['glass_tint'], 0)
         self.assertEqual(self.put(skin='glass')['skin'], 'glass')
 
+    def test_colours_of_glass(self):
+        def of(s): return s['glass_colours'], s['glass_strength']
+        self.assertEqual(of(backend._DEFAULT_SETTINGS), (True, 60))
+        self.assertEqual(of(self.put(glass_colours=False, glass_strength=0)), (False, 0))
+        self.assertEqual(of(self.put(glass_strength=500)), (False, 100))
+        self.assertEqual(of(self.put(glass_colours=True, glass_strength=-3)), (True, 0))
+
     def test_watched_style_normal_is_saved(self):
         for style in ('strikethrough', 'normal', 'dim'):
             self.assertEqual(self.put(watched_style=style)['watched_style'], style)

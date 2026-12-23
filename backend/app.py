@@ -139,7 +139,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '2.1.0'
+APP_VERSION = '2.2.0'
 SCHEMA_VERSION = 6
 START_TIME = time.time()
 
@@ -358,6 +358,8 @@ _DEFAULT_SETTINGS = {
     'accent_custom': '',
     'skin': 'expressive',
     'glass_tint': 55,
+    'glass_colours': True,
+    'glass_strength': 60,
     'dot_accent': 'none',
     'dot_mono': False,
     'incognito': False,
@@ -3826,6 +3828,10 @@ def _apply_settings(d, s):
         s['skin'] = d['skin']
     if 'glass_tint' in d:
         s['glass_tint'] = max(0, min(100, int(d['glass_tint'])))
+    if 'glass_colours' in d:
+        s['glass_colours'] = bool(d['glass_colours'])
+    if 'glass_strength' in d:
+        s['glass_strength'] = max(0, min(100, int(d['glass_strength'])))
     if d.get('dot_accent') in ACCENTS:
         s['dot_accent'] = d['dot_accent']
     if 'dot_mono' in d:

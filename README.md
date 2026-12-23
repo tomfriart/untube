@@ -44,6 +44,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 - **Three themes**: Expressive, Glass (after the apps on an iPhone, with a slider
   for how much shows through) and Dot (black, white and red, with figures and
   progress in dots). Everything stays in its place in each, in light and in dark.
+  In Glass, the page takes the colours of the video in view, if you like
 - **Feed and dashboard**: Continue Watching, filters (New, Today, This week,
   Unwatched, In progress), grid or list and three thumbnail sizes. The dashboard
   shows what needs attention first, with the way to solve it.
@@ -84,7 +85,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | **Command palette** | **Theme and colour** |
 | ![The command palette finds channels, settings and videos](screenshots/command-palette.png) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.png) |
 | **Glass** | **Dot** |
-| <img src="screenshots/glass-mobile.png" alt="The feed on a phone in the theme Glass" width="45%"> | <img src="screenshots/dot-mobile.png" alt="The feed on a phone in the theme Dot" width="45%"> |
+| <img src="screenshots/glass-mobile.png" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="45%"> | <img src="screenshots/dot-mobile.png" alt="The feed on a phone in the theme Dot" width="45%"> |
 | **Feed, dark** | **Feed, light** |
 | ![The feed in the dark theme](screenshots/feed.png) | ![The feed in the light theme](screenshots/feed-light.png) |
 

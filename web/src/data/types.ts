@@ -27,7 +27,7 @@ export interface Download {
 }
 export interface Settings {
   theme: 'auto' | 'light' | 'dark'; accent: string; accent_custom: string
-  skin: 'expressive' | 'glass' | 'dot'; glass_tint: number; dot_accent: string; dot_mono: boolean
+  skin: 'expressive' | 'glass' | 'dot'; glass_tint: number; glass_colours: boolean; glass_strength: number; dot_accent: string; dot_mono: boolean
   quality: string; loop_video: boolean; incognito: boolean; new_badge_days: number; feed_add_button: boolean
   view_mode: 'grid' | 'list'; card_density: 'compact' | 'comfortable' | 'spacious'; thumbnail_size: 'small' | 'medium' | 'large'
   feed_filter: Filter; feed_sort: Sort

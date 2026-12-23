@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.0] - 2026-12-23
+### Added
+- Glass: the page takes the colours of the video in view, dark in the dark and a soft tint in the light, and fades over while you scroll. A switch turns it off and a slider sets how strong it is (Settings, Appearance)
+
 ## [2.1.0] - 2026-12-23
 ### Added
 - Two more themes besides the first look, now called Expressive (Settings, Appearance). Everything stays in its place, in light and in dark
