@@ -1,0 +1,73 @@
+/* The door: who is watching, the PIN, signing in. What differs in Glass and Dot is in skins/. */
+.door { position: relative; display: flex; height: 100dvh; padding: calc(max(12px, env(safe-area-inset-top)) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px); overflow-y: auto; overscroll-behavior-y: contain; background: var(--sf); text-align: center }
+.roof:has(~ .door) { background: var(--sf) }
+/* The same page over the app: choosing a PIN. In Glass the page behind it shows through, so the app has to go. */
+.door.on-top { position: fixed; inset: 0; width: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; color: var(--on) }
+.door.on-top::backdrop { background: none }
+:root:has(.on-top[open]) .app { visibility: hidden }
+/* In the middle, but never cut off at the top when it is higher than the screen. */
+.door-in { display: flex; flex-direction: column; align-items: center; gap: 36px; width: 100%; margin: auto }
+.door h1 { font-size: 2.5rem; font-weight: 800; line-height: 1.12; letter-spacing: -.03em; text-wrap: balance; overflow-wrap: anywhere }
+.door-back { position: absolute; left: 14px; top: calc(max(12px, env(safe-area-inset-top)) + 8px); z-index: 1 }
+
+.who { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 20px }
+.who button { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 140px; font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; transition: transform var(--fast) }
+.who button:active { transform: scale(.95) }
+.halo { display: grid; place-items: center; flex: none; border-radius: 50%; transition: transform var(--mid) }
+.halo .av { font-weight: 800 }
+.halo.else { width: var(--face); height: var(--face); background: var(--c4); clip-path: var(--x-c9) }
+@media (hover: hover) { .who button:hover .halo { transform: scale(1.04) } }
+
+.pin, .pin-who { display: flex; flex-direction: column; align-items: center }
+.pin { gap: 28px }
+.pin-who { gap: 12px; max-width: 340px }
+.pin-who h1 { font-size: 1.875rem }
+.pin-dots { display: flex; justify-content: center; align-items: center; gap: 14px; height: 24px; margin-top: 4px }
+.pin-dots i { width: 22px; height: 22px; border-radius: 11px; box-shadow: inset 0 0 0 2px var(--ol); transition: transform var(--fast) }
+.pin-dots i.on { border-radius: 0; clip-path: var(--x-sun); background: var(--p); box-shadow: none; transform: scale(1.25) }
+.pin-dots i:nth-child(2n).on { clip-path: var(--x-c4) }
+.pin-dots i:nth-child(3n).on { clip-path: var(--x-c9) }
+.pin-dots.bad i { background: var(--e); box-shadow: none }
+@media (prefers-reduced-motion: no-preference) { .pin-dots.bad { animation: no .4s } }
+@keyframes no { 20%, 60% { transform: translateX(-9px) } 40%, 80% { transform: translateX(9px) } }
+/* Two lines always have room, so that nothing moves when a message comes. */
+.door-note { max-width: 320px; font-size: .9375rem; text-wrap: balance }
+.pin .door-note { min-height: 2.86em }
+
+.keys { display: grid; grid-template-columns: repeat(3, 80px); gap: 16px 24px }
+.keys button { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 28px; background: var(--c4); font-size: 2rem; font-weight: 650; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; transition: transform var(--fast), background-color .15s, border-radius var(--fast), opacity .2s }
+.keys button:active:not(:disabled) { border-radius: 14px; background: var(--p); color: var(--op) }
+.keys button:disabled { opacity: .32; cursor: default }
+.keys .plain, .keys .plain:active:not(:disabled) { background: none; box-shadow: none; color: var(--on); font-size: .9375rem; font-weight: 600; line-height: 1.25 }
+.keys .plain:active { transform: scale(.92) }
+
+.sign { display: flex; flex-direction: column; gap: 14px; width: min(358px, 100%); text-align: left }
+.sign .lbl { margin-bottom: -6px }
+.sign .btn { min-height: 50px; justify-content: center }
+.sign .door-note { align-self: center; text-align: center }
+
+@media (min-width: 761px) {
+  .door-in { gap: 64px }
+  .door-in h1 { font-size: 3.25rem }
+  .who { gap: 40px 28px; max-width: 850px }
+  .who button { gap: 18px; width: 190px; font-size: 1.375rem }
+  .pin-who h1 { font-size: 2.25rem }
+  .door-in:has(.sign) { gap: 40px }
+}
+/* A small phone, or one that lies on its side. */
+@media (max-height: 730px) {
+  .pin { gap: 14px }
+  .pin-who { gap: 8px }
+  .keys { grid-template-columns: repeat(3, 68px); gap: 10px 26px }
+  .keys button { width: 68px; height: 68px }
+  .door-in { gap: 28px }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .door-in, .door-in:has(.sign) { gap: 20px }
+  .door-in h1 { font-size: 2rem }
+  .who button { gap: 10px; width: 140px; font-size: 1.0625rem }
+  .pin { flex-direction: row; gap: 64px }
+  .pin-who { width: 220px }
+  .keys { grid-template-columns: repeat(3, 64px); gap: 8px 22px }
+  .keys button { width: 64px; height: 64px }
+}

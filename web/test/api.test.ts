@@ -36,10 +36,66 @@ describe('api', () => {
     await expect(api('/c')).rejects.toMatchObject({ status: 0, message: 'No connection to UnTube.' })
     await expect(api('/d')).rejects.toMatchObject({ status: 0, message: 'UnTube gave an answer that could not be read.' })
   })
+  it('says when everything it was saving is done, and does not wait for ever', async () => {
+    const { background, saved } = await load(); let done = false, arrive!: (r: unknown) => void; await saved()
+    fetched.mockImplementation(() => new Promise(r => { arrive = r })); void background('/a', { method: 'PUT' }); void saved().then(() => { done = true }); await new Promise(r => setTimeout(r, 20)); expect(done).toBe(false)
+    arrive(await answer({})); await vi.waitFor(() => expect(done).toBe(true))
+    vi.useFakeTimers(); done = false; void background('/b', { method: 'PUT' }); void saved().then(() => { done = true }); await vi.advanceTimersByTimeAsync(2900); expect(done).toBe(false); await vi.advanceTimersByTimeAsync(200); expect(done).toBe(true); vi.useRealTimers()
+  })
+  it('can be stopped, and can outlive the page, only when asked for', async () => {
+    const { api } = await load(), stop = new AbortController().signal; fetched.mockImplementation(() => answer({})); await api('/a', { signal: stop }); await api('/a', { keepalive: true }); await api('/a')
+    expect(fetched.mock.calls.map(([, i]) => [i.signal, i.keepalive])).toEqual([[stop, undefined], [undefined, true], [undefined, undefined]])
+  })
   it('an abort stays an abort', async () => {
     const { api } = await load()
     fetched.mockImplementation(() => Promise.reject(new DOMException('stop', 'AbortError')))
     await expect(api('/a')).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
+
+describe('people', () => {
+  const signedIn = async (id = 2) => { localStorage.setItem('untube_me', JSON.stringify({ id, name: 'Noor' })); const m = await load(); return { ...m, who: await import('../src/data/me'), page: (await import('../src/data/update')).page } }
+  const sent = (n = 0) => new Headers(fetched.mock.calls[n]![1].headers)
+  const pending = async (p: Promise<unknown>) => { let done = false; p.finally(() => { done = true }).catch(() => {}); await new Promise(r => setTimeout(r, 20)); return !done }
+
+  it('nobody signs in: nothing is said about anybody', async () => { const { api } = await load(); fetched.mockImplementation(() => answer({})); await api('/a'); expect([sent().get('X-Person'), sent().get('X-Idle')]).toEqual([null, null]) })
+  it('says for whom the page is, and how long nothing was touched', async () => { const { api } = await signedIn(); fetched.mockImplementation(() => answer({})); await api('/a'); expect([sent().get('X-Person'), sent().get('X-Idle')]).toEqual(['2', '0']) })
+  it.each(['who', 'sign-in'] as const)('the server leads to the door: %s', async at => {
+    const { api, who, needsKey } = await signedIn(); fetched.mockImplementation(() => answer({ status: 401, body: { error: 'Sign in first.', door: at } }))
+    expect(await pending(api('/a'))).toBe(true); expect([who.door.value, needsKey.value]).toEqual([at, null])
+  })
+  it('an answer to the door itself is for the door; everything else waits until somebody is in', async () => {
+    const m = await signedIn(), refused = (door: string) => fetched.mockImplementation(() => answer({ status: 401, body: { error: 'Sign in first.', door } }))
+    refused('who'); expect(await pending(m.api('/api/door/leave', { method: 'POST' }))).toBe(true); expect(m.who.door.value).toBe('who')
+    refused('sign-in'); expect(await pending(m.api('/api/feed'))).toBe(true); expect(m.who.door.value).toBe('who'); await expect(m.api('/api/door/open', { method: 'POST' })).rejects.toMatchObject({ status: 401, more: { door: 'sign-in' } })
+  })
+  it('somebody else has it open now: the page starts over', async () => {
+    const { api, who, page } = await signedIn(); page.reload = vi.fn(); fetched.mockImplementation(() => answer({ status: 401, body: { error: 'x', door: 'changed' } }))
+    expect(await pending(api('/a'))).toBe(true); expect(page.reload).toHaveBeenCalledTimes(1); expect([who.door.value, localStorage.getItem('untube_me')]).toEqual(['', null])
+  })
+  it('a missing connection is no reason to go to the door', async () => { const { api, who } = await signedIn(); fetched.mockImplementation(() => answer('down')); await expect(api('/a')).rejects.toMatchObject({ status: 0 }); expect(who.door.value).toBe('') })
+  it('tells more about a refusal', async () => { const { api } = await signedIn(); fetched.mockImplementation(() => answer({ status: 403, body: { error: 'Wrong PIN.', left: 4 } })); await expect(api('/a')).rejects.toMatchObject({ status: 403, message: 'Wrong PIN.', more: { left: 4 } }) })
+
+  const ask = { status: 403, body: { error: 'This asks for your password.', ask: 'password' } }
+  it('asks for the password, and sends what waited once more', async () => {
+    const m = await signedIn(); let open = false; fetched.mockImplementation(() => answer(open ? { body: { ok: 1 } } : ask))
+    const both = Promise.all([m.api('/a', { method: 'PUT', json: { x: 1 } }), m.api('/b')]); await vi.waitFor(() => expect([m.needsProof.value, fetched.mock.calls.length]).toEqual([true, 2]))
+    open = true; m.proved(true); expect(await both).toEqual([{ ok: 1 }, { ok: 1 }]); expect([m.needsProof.value, fetched.mock.calls.length, fetched.mock.calls[2]![1].body]).toEqual([false, 4, '{"x":1}'])
+  })
+  it('once more, and only once', async () => {
+    const m = await signedIn(); fetched.mockImplementation(() => answer(ask)); const a = m.api('/a'); await vi.waitFor(() => expect(m.needsProof.value).toBe(true))
+    m.proved(true); await expect(a).rejects.toMatchObject({ status: 403 }); expect([fetched.mock.calls.length, m.needsProof.value]).toEqual([2, false])
+  })
+  it('whoever cancels is not asked again by the page itself, only for what they do or on another page', async () => {
+    const m = await signedIn(); location.hash = '#settings/system'; fetched.mockImplementation(() => answer(ask)); const a = m.api('/a'); await vi.waitFor(() => expect(m.needsProof.value).toBe(true))
+    m.proved(false); await expect(a).rejects.toMatchObject({ status: 403, message: 'This asks for your password.' })
+    await expect(m.api('/a')).rejects.toMatchObject({ status: 403 }); expect(m.needsProof.value).toBe(false)
+    const b = m.api('/a', { method: 'POST' }); await vi.waitFor(() => expect(m.needsProof.value).toBe(true)); m.proved(false); await expect(b).rejects.toBeTruthy()
+    location.hash = '#feed'; const c = m.api('/a'); await vi.waitFor(() => expect(m.needsProof.value).toBe(true)); m.proved(false); await expect(c).rejects.toBeTruthy()
+  })
+  it('does not ask for something in the background, or when the server asks something else', async () => {
+    const m = await signedIn(); fetched.mockImplementationOnce(() => answer(ask)).mockImplementationOnce(() => answer({ status: 409, body: { error: 'x', ask: 'nobody-signs-in' } }))
+    await expect(m.api('/a', { quiet: true })).rejects.toMatchObject({ status: 403 }); await expect(m.api('/b')).rejects.toMatchObject({ status: 409, more: { ask: 'nobody-signs-in' } }); expect(m.needsProof.value).toBe(false)
   })
 })
 

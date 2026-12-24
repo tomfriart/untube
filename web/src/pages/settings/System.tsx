@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { useGet } from '../../data/get'
 import { settings } from '../../data/library'
+import { me } from '../../data/me'
 import { api, hasKey, needsKey } from '../../lib/api'
 import { watchTime } from '../../lib/format'
 import { useAct } from '../../ui/act'
@@ -12,6 +13,8 @@ import { Backups, Transfer } from './Backups'
 import { Log } from './Log'
 import { restart, Restarting } from './restart'
 import { Row, Section, Setting } from './Row'
+import { LoginScreen } from './LoginScreen'
+import { Several } from './Several'
 
 interface Version { app: string; schema: number; uptime_seconds: number }
 interface Ytdlp { version: string; loaded: string; restart_required: boolean }
@@ -22,8 +25,8 @@ function About() {
     <Section name="about">
       <Setting is="version" text={v ? `UnTube ${v.app}, database ${v.schema}, running for ${watchTime(v.uptime_seconds)}` : 'Looking'}><Button icon={MORE.restart_alt} onClick={() => { void restart() }}>Restart UnTube</Button></Setting>
       <Setting is="metadata_refresh"><Button icon="refresh" busy={busy('details')} onClick={() => { void act('details', 'Not started', () => api('/api/metadata-refresh', { method: 'POST' }), 'Updating the details of your videos') }}>Update</Button></Setting>
-      <Setting is="api_key" text={hidden ? 'This UnTube has a key, and this device does not know it. Without it nothing can be changed here.' : known ? 'This device knows the key and sends it along with every change.' : 'Not in use. Set UNTube_API_KEY on the container so that only devices that know the key can change things.'}>
-        {(hidden || known) && <Button icon="key" onClick={() => { needsKey.value = 'missing' }}>{hidden ? 'Enter the key' : 'Change the key'}</Button>}
+      <Setting is="api_key" text={me.value ? undefined : hidden ? 'This UnTube has a key, and this device does not know it. Without it nothing can be changed here.' : known ? 'This device knows the key and sends it along with every change.' : 'Not in use. Set UNTube_API_KEY on the container so that only devices that know the key can change things.'}>
+        {(hidden || known) && <Button icon={MORE.key} onClick={() => { needsKey.value = 'missing' }}>{hidden ? 'Enter the key' : 'Change the key'}</Button>}
       </Setting>
     </Section>
   )
@@ -53,4 +56,5 @@ function Downloader() {
   )
 }
 
-export const System = () => <div class="two"><div class="two-main"><About /><Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>
+/** The same page under Settings while nobody signs in, and on the admin pages once people do. */
+export const System = () => <div class="two"><div class="two-main">{!me.value && <Several />}<About />{me.value && <LoginScreen />}<Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>

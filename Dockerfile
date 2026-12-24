@@ -3,12 +3,10 @@
 # Base images are pinned to a major/minor line, not a patch release, so every
 # rebuild picks up the base image's latest security fixes.
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
-# "web" is the interface since 2.0, "frontend" the one of 1.x (--build-arg UI_DIR=frontend).
-ARG UI_DIR=web
 WORKDIR /app
-COPY ${UI_DIR}/package.json ${UI_DIR}/package-lock.json ./
+COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY ${UI_DIR}/ .
+COPY web/ .
 RUN npm run build
 
 # Stage 2: Combined runtime (Debian 13 "trixie")

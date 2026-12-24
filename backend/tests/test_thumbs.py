@@ -1,21 +1,15 @@
+import contextlib
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-if 'app' not in sys.modules:
-    BASE = tempfile.mkdtemp(prefix='untube-thumb-test-')
-    os.environ['DATA_DIR'] = os.path.join(BASE, 'data')
-    os.environ['DOWNLOADS_DIR'] = os.path.join(BASE, 'downloads')
-    os.environ['UNTube_API_KEY'] = 'testkey'
-    os.environ['PUID'] = '0'
-    os.environ['PGID'] = '0'
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import app as backend  # noqa: E402
+import kit
+import library
+from kit import backend
+import watching
 
 
 def make_clip(path, seconds=3, comment='abc123'):
@@ -58,8 +52,8 @@ class ThumbTestBase(unittest.TestCase):
         for d in (backend.DATA_DIR, backend.DOWNLOADS_DIR):
             d.mkdir(parents=True, exist_ok=True)
         backend.init_db()
-        if not backend.channel_exists('thumb-channel'):
-            backend.add_channel({'id': 'thumb-channel', 'name': 'Thumb Channel',
+        if not kit.channel('thumb-channel'):
+            kit.follow({'id': 'thumb-channel', 'name': 'Thumb Channel',
                                  'url': 'https://www.youtube.com/@thumb'})
 
     def video(self, vid, media=True, **kw):
@@ -67,19 +61,14 @@ class ThumbTestBase(unittest.TestCase):
         if media:
             rel = f'Thumb Channel/2026-12/Clip [{vid}].mp4'
             make_clip(backend.DOWNLOADS_DIR / rel)
-        v = {'id': vid, 'title': vid, 'channel_id': 'thumb-channel',
-             'channel_name': 'Thumb Channel', 'duration': 3, 'file_path': rel,
-             'thumbnail': f'https://i.ytimg.com/vi/{vid}/maxresdefault.jpg',
-             'downloaded_at': backend.datetime.now(backend.timezone.utc).isoformat()}
-        v.update(kw)
-        backend.add_video(v)
+        kit.video(backend._get_conn(), vid, state='removed' if kw.pop('ghost', False) else 'active', file=False, **{
+            'title': vid, 'channel_id': 'thumb-channel', 'channel_name': 'Thumb Channel', 'duration': 3, 'file_path': rel,
+            'thumbnail': f'https://i.ytimg.com/vi/{vid}/maxresdefault.jpg', 'downloaded_at': kit.ago(), **kw})
         self.addCleanup(self.forget, vid)
-        return backend.get_video(vid)
+        return kit.get_video(vid)
 
     def forget(self, vid):
-        with backend._get_conn() as conn:
-            conn.execute('DELETE FROM videos WHERE id = ?', (vid,))
-            conn.execute('DELETE FROM deleted_ids WHERE video_id = ?', (vid,))
+        kit.forget(vid)
         p = backend.THUMBS_DIR / f'{vid}.jpg'
         if p.exists():
             p.unlink()
@@ -239,7 +228,7 @@ class CoverBackfillTests(ThumbTestBase):
         self.run_backfill()
         self.assertEqual(self.flag('bfTodo1'), 1)
         self.assertTrue((backend.THUMBS_DIR / 'bfTodo1.jpg').is_file())
-        media = backend.DOWNLOADS_DIR / backend.get_video('bfTodo1')['file_path']
+        media = backend.DOWNLOADS_DIR / kit.get_video('bfTodo1')['file_path']
         self.assertTrue(any(s.get('disposition', {}).get('attached_pic') for s in probe(media)['streams']))
 
     def test_done_ghost_and_recently_watched_are_skipped(self):
@@ -248,8 +237,8 @@ class CoverBackfillTests(ThumbTestBase):
             conn.execute("UPDATE videos SET cover_embedded = 1 WHERE id = 'bfDone1'")
         self.video('bfGhost1', media=False, ghost=True)
         self.video('bfWatch1')
-        backend.set_watch_progress('bfWatch1', 30)
-        self.addCleanup(backend.set_watch_progress, 'bfWatch1', 0)
+        watching.set_time(backend._get_conn(), 1, 'bfWatch1', 30)
+        self.addCleanup(watching.set_time, backend._get_conn(), 1, 'bfWatch1', 0)
         with mock.patch.object(backend, 'embed_cover', return_value='embedded') as embed:
             self.run_backfill()
         embed.assert_not_called()
@@ -270,7 +259,7 @@ class CoverBackfillTests(ThumbTestBase):
     def test_rows_changed_since_the_run_started_are_rechecked(self):
         self.video('bfLate1')
         with backend._get_conn() as conn:
-            conn.execute("UPDATE videos SET ghost = 1, file_path = '' WHERE id = 'bfLate1'")
+            conn.execute("UPDATE videos SET file_path = '' WHERE id = 'bfLate1'")
         # The run read its list before the delete happened.
         with mock.patch.object(backend, '_cover_todo', return_value=[{'id': 'bfLate1'}]), \
              mock.patch.object(backend, 'embed_cover') as embed:
@@ -295,10 +284,32 @@ class CoverBackfillTests(ThumbTestBase):
 
 
 class DownloadGetsCoverTests(ThumbTestBase):
-    def test_full_download(self):
-        vid = 'dlCover1'
+    def test_cancelled_at_the_last_moment(self):
+        """The file is there already when the last one does not want it any more."""
+        clip = []
+        with self.youtube('dlLate1', lambda path: (clip.append(path), backend._cancel(1, {'dlLate1'}))):
+            kit.want({'id': 'dlLate1', 'title': 'Clip'}, 'thumb-channel', 1000)
+            self.assertIsNone(backend._download(backend._next_download()))
+        self.assertEqual((clip[0].exists(), kit.state('dlLate1'), kit.waiting('dlLate1'), kit.get_video('dlLate1')), (False, None, None, None))
+        self.assertIsNone(library.facts(backend._get_conn(), 'dlLate1'))
+        self.assertEqual((backend.active_downloads, backend.cancelled_downloads), ({}, {}))
+
+    def test_an_earlier_file_is_not_in_the_way(self):
+        """Deleted, but the disk did not let go of it; then the video is downloaded again."""
+        rel = 'Thumb Channel/2020-01/Earlier [dlAgain1].mp4'
+        old = backend.DOWNLOADS_DIR / rel
+        make_clip(old)
+        kit.fill(backend._get_conn(), 'leftovers', {'video': 'dlAgain1', 'file_path': rel}); backend._get_conn().commit()
+        with self.youtube('dlAgain1'):
+            kit.want({'id': 'dlAgain1', 'title': 'Clip'}, 'thumb-channel', 1000)
+            entry = backend._download(backend._next_download())
+        self.assertEqual((old.exists(), os.path.basename(entry['file_path']), (backend.DOWNLOADS_DIR / entry['file_path']).exists()), (False, 'Clip [dlAgain1].mp4', True))
+
+    def youtube(self, vid, came=lambda path: None):
+        """yt-dlp that makes a real small video, and then calls `came` with where it is."""
         self.addCleanup(self.forget, vid)
-        channel = backend.get_channel('thumb-channel')
+        self.addCleanup(kit.save_settings, kit.settings())
+        kit.save_settings({**kit.settings(), 'skip_shorts': False})  # it takes 3 seconds
         month = backend.datetime.now().strftime('%Y-%m')
 
         class FakeYDL:
@@ -318,15 +329,21 @@ class DownloadGetsCoverTests(ThumbTestBase):
                         'upload_date': month.replace('-', '') + '01'}
                 for pp in self.pps:
                     pp.run(info)
+                came(dest)
 
+        stack = contextlib.ExitStack()
+        for patch in (mock.patch.object(backend.yt_dlp, 'YoutubeDL', FakeYDL), mock.patch.object(backend, '_rate_limit'), mock.patch.object(backend, '_fetch_remote_image', side_effect=OSError('offline'))):
+            stack.enter_context(patch)
+        return stack
+
+    def test_full_download(self):
+        vid = 'dlCover1'
         stub = {'id': vid, 'url': f'https://www.youtube.com/watch?v={vid}', 'title': 'Clip',
                 'duration': 3, 'thumbnail': f'https://i.ytimg.com/vi/{vid}/maxresdefault.jpg'}
-        with mock.patch.object(backend.yt_dlp, 'YoutubeDL', FakeYDL), \
-             mock.patch.object(backend, '_fetch_auto_subtitles', return_value=None), \
-             mock.patch.object(backend, '_fetch_remote_image', side_effect=OSError('offline')):
-            entry = backend._worker(stub, channel, 'best', False, 0)
+        with self.youtube(vid), mock.patch.object(backend, '_fetch_auto_subtitles', return_value=None):
+            entry = backend._download(kit.job(stub, 'thumb-channel'))
         self.assertIsNotNone(entry)
-        v = backend.get_video(vid)
+        v = kit.get_video(vid)
         self.assertEqual(backend._get_conn().execute(
             'SELECT cover_embedded FROM videos WHERE id = ?', (vid,)).fetchone()[0], 1)
         self.assertTrue((backend.THUMBS_DIR / f'{vid}.jpg').is_file())

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Answer } from './library'
+import { refuse, type Answer } from './library'
 import { answer, inRow, openSettings, press, row } from './settingsServer'
 
 const open = (answers: Record<string, Answer> = {}, settings: object = {}) => openSettings('system', settings, answers)
@@ -53,6 +53,14 @@ describe('backups', () => {
   const now = new Date().toISOString(), LIST = [{ name: 'db-20261222-023000-daily.sqlite', size: 5 * 1024 ** 2, created_at: now }, { name: 'db-20261221-101010-manual.sqlite', size: 1024, created_at: now }, { name: 'db-20261220-101010-pre-restore.sqlite', size: 1024, created_at: now }]
   const has = { 'GET /api/backups': () => LIST }, pick = async (n: number, item: string) => { await userEvent.click((await screen.findAllByRole('button', { name: /^Options for the backup/ }))[n]!); await userEvent.click(within(await screen.findByRole('menu')).getByText(item)) }
   it('are listed with when and why', async () => { await open(has); await waitFor(() => expect(row('backups')).toHaveTextContent(/Today at \d\d:\d\dNightly, 5 MB/)); expect(row('backups')).toHaveTextContent('Made by hand, 1 KB'); expect(row('backups')).toHaveTextContent('Before a restore, 1 KB') })
+  it('of before the move to 2.3 says that it stays', async () => { await open({ 'GET /api/backups': () => [{ name: 'db-20261224-080000-before-v7.sqlite', size: 1024, created_at: now }, { name: 'db-20261224-080000-before-v7-2.sqlite', size: 2048, created_at: now }] }); await waitFor(() => expect(row('backups')).toHaveTextContent('Before 2.3, kept until you delete it, 1 KB')); expect(row('backups')).toHaveTextContent('Before 2.3, kept until you delete it, 2 KB') })
+  it('of before the move to 3.0 says the same', async () => { await open({ 'GET /api/backups': () => [{ name: 'db-20261224-080000-before-v8.sqlite', size: 1024, created_at: now }] }); await waitFor(() => expect(row('backups')).toHaveTextContent('Before 3.0, kept until you delete it, 1 KB')) })
+  it('ask for the password before the browser begins, when a PIN was enough to come in', async () => {
+    let sure = false; const ask = () => refuse(403, { error: 'This asks for your password.', ask: 'password' }), click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {}); localStorage.setItem('untube_me', JSON.stringify({ id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, others: [] }))
+    await open({ 'GET /api/backups': () => sure ? [] : ask(), 'POST /api/door/prove': () => { sure = true; return { ok: true } } }).catch(() => {}); const cancel = async () => userEvent.click(within(await screen.findByRole('dialog', { name: 'It’s you, Robin?' })).getByRole('button', { name: 'Cancel' })); await cancel()
+    await press('Export'); await cancel(); expect(await screen.findByText('Not downloaded: This asks for your password.')).toBeInTheDocument(); expect(click).not.toHaveBeenCalled()
+    await press('Export'); const d = within(await screen.findByRole('dialog', { name: 'It’s you, Robin?' })); await userEvent.type(d.getByLabelText('Password'), 'the password{Enter}'); await waitFor(() => expect(click).toHaveBeenCalledTimes(1)); click.mockRestore(); localStorage.removeItem('untube_me')
+  })
   it('are made', async () => { const s = await open({ 'POST /api/backups': () => ({ ok: true, name: 'db-x.sqlite', size: 2048 }) }); await press('Back up', 'backup_now'); expect(await screen.findByText('Backup made, 2 KB')).toBeInTheDocument(); expect(s.sent('GET', '/api/backups').length).toBeGreaterThan(1) })
   it('are deleted after a question', async () => { const s = await open(has); await pick(1, 'Delete'); await answer('Delete'); await waitFor(() => expect(s.sent('DELETE', '/api/backups/db-20261221-101010-manual.sqlite')).toHaveLength(1)) })
   it('are put back after a question, and UnTube restarts', async () => { const s = await open(has); await watchReload(); await pick(0, 'Restore'); await answer('Restore'); await waitFor(() => expect(s.sent('POST', '/api/backups/restore').map(c => c.body)).toEqual([{ name: 'db-20261222-023000-daily.sqlite' }])); expect(await screen.findByRole('dialog', { name: 'UnTube is restarting' })).toBeInTheDocument() })

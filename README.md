@@ -1,12 +1,13 @@
 # UnTube — Self-Hosted YouTube Channel Downloader & Viewer
 
 Follow YouTube channels, let UnTube download their new videos, and watch them
-in a clean, ad-free interface, all on your own hardware.
+in a clean, ad-free interface, all on your own hardware. For you alone, or for
+everybody at home with a feed of their own, children included.
 
 <p>
-  <img src="screenshots/feed.png" alt="The feed in a desktop browser" width="61%">
-  <img src="screenshots/feed-mobile.png" alt="The feed on a phone" width="17.5%">
-  <img src="screenshots/player-mobile.png" alt="The player on a phone" width="17.5%">
+  <img src="screenshots/feed.webp" alt="The feed in a desktop browser" width="61%">
+  <img src="screenshots/feed-mobile.webp" alt="The feed on a phone" width="17.5%">
+  <img src="screenshots/player-mobile.webp" alt="The player on a phone" width="17.5%">
 </p>
 
 ---
@@ -14,8 +15,9 @@ in a clean, ad-free interface, all on your own hardware.
 ### 🔒 For Local Network Use Only
 
 > **This application is not designed or intended to be run on a public-facing URL.**
-> It has optional HTTP Basic Auth and an API key (see [Environment Variables](#environment-variables)),
-> but no user management and no security hardening.
+> People can sign in with a password since 3.0, and there are optional HTTP Basic Auth and an API key
+> (see [Environment Variables](#environment-variables)). That keeps the people in one home apart. It is
+> not security hardening for the open internet.
 > **Run it on your local network or behind a VPN. Do not expose it to the internet.**
 
 ---
@@ -36,19 +38,23 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   downloads new uploads. Per channel you choose the latest uploads or the whole
   channel, a maximum age and video length, quality, speed limit and
   notifications.
-- **A new interface since 2.0**: written from scratch in the style of Material 3
-  Expressive, for computers and phones alike. It follows the light or dark theme
-  of your device and takes any colour you like. The first visit loads less than
-  100 KB of code, and large libraries open at once because the server does the
-  filtering, sorting and searching.
-- **Three themes**: Expressive, Glass (after the apps on an iPhone, with a slider
-  for how much shows through) and Dot (black, white and red, with figures and
-  progress in dots). Everything stays in its place in each, in light and in dark.
-  In Glass, the page takes the colours of the video in view, if you like
+- **Several people**: everybody signs in with a feed, channels, playlists and
+  settings of their own, while each video is stored only once. Admins look after
+  people and the server. Optional: until you turn it on, nobody signs in. See
+  [Several People](#several-people).
+- **Kids**: a profile for a child with large pictures and hardly any words, in
+  English or Dutch. You choose the channels and the minutes a day, and a sun shows
+  how much time is left. See [Kids](#kids).
+- **Three themes**: Expressive (after Material 3), Glass (after the apps on an
+  iPhone, with a slider for how much shows through) and Dot (black, white and red,
+  with figures and progress in dots). Each in light and dark and in any colour you
+  like, and the page can take the colours of the video in view.
+- **Fast**: the first visit loads less than 100 KB of code, and large libraries open
+  at once because the server does the filtering, sorting and searching.
 - **Feed and dashboard**: Continue Watching, filters (New, Today, This week,
   Unwatched, In progress), grid or list and three thumbnail sizes. The dashboard
   shows what needs attention first, with the way to solve it.
-- **Player**: your browser's own player, or UnTube's, with chapters and
+- **Player**: UnTube's own, or that of your browser. UnTube's has chapters and
   SponsorBlock segments on the seek bar, storyboard previews, subtitles with a
   language menu, playback speed, picture-in-picture, keyboard shortcuts and
   touch controls. For slow connections it can make a smaller version while you
@@ -79,17 +85,27 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 
 ## Screenshots
 
-| Player | Dashboard |
+| Who's watching? | Kids |
 | --- | --- |
-| ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.png) | ![The dashboard, with what needs attention first](screenshots/dashboard.png) |
-| **Command palette** | **Theme and colour** |
-| ![The command palette finds channels, settings and videos](screenshots/command-palette.png) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.png) |
+| ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) | ![What a child sees on a tablet: videos on a hill, and a sun for the time that is left](screenshots/kids.webp) |
+| **Looking after a child** | **People, for admins** |
+| ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
+| **Player** | **Dashboard** |
+| ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) | ![The dashboard, with what needs attention first](screenshots/dashboard.webp) |
 | **Glass** | **Dot** |
-| <img src="screenshots/glass-mobile.png" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="45%"> | <img src="screenshots/dot-mobile.png" alt="The feed on a phone in the theme Dot" width="45%"> |
-| **Feed, dark** | **Feed, light** |
-| ![The feed in the dark theme](screenshots/feed.png) | ![The feed in the light theme](screenshots/feed-light.png) |
+| ![The feed in the theme Glass, in the colours of the videos](screenshots/glass.webp) | ![The feed in the theme Dot](screenshots/dot.webp) |
+| **Expressive, light** | **Theme and colour** |
+| ![The feed in the light theme](screenshots/feed-light.webp) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) |
+| **Command palette** | **A child's player** |
+| ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) | ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) |
 
-The screenshots show a demo library with made-up channels.
+<p>
+  <img src="screenshots/glass-mobile.webp" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="31%">
+  <img src="screenshots/dot-mobile.webp" alt="The feed on a phone in the theme Dot" width="31%">
+  <img src="screenshots/kids-mobile.webp" alt="What a child sees on a phone, in Dutch" width="31%">
+</p>
+
+The screenshots show a demo library with made-up channels and people.
 
 ## Quick Start
 
@@ -140,13 +156,29 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `2.0.3`), a tag for its minor version (`2.0`) that moves to the
+(for example `3.1.0`), a tag for its minor version (`3.1`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5?** Only the interface is new. Your library, settings,
-ports and folders stay the same, and the database keeps its shape, so you can go
-back at any time. To stay on the old interface, use
-`ghcr.io/tomfriart/untube:1.5` instead of `latest`.
+**Coming from 1.5 or 2.x?** Your videos, settings, ports and folders stay the
+same, and nobody has to sign in. The first start of 3.1 moves the library to a new
+form, which takes a few seconds. Before that it writes a backup,
+`data/backups/db-…-before-v11.sqlite`, which stays until you delete it. When the
+move is not possible (no room for the backup, for example), nothing is changed and
+the log says what to do.
+
+<details>
+<summary>Going back to the version you had</summary>
+
+1. Stop UnTube.
+2. Copy `data/backups/db-…-before-v11.sqlite` over `data/db.sqlite`, and delete
+   `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:2.2.0`
+   or `ghcr.io/tomfriart/untube:1.5`.
+
+The library is then as it was before the move, without what you changed since.
+Files of videos downloaded since are found again at the start.
+
+</details>
 
 **Coming from 1.3 or earlier?** Take the new `docker-compose.yml` from this
 repository: it uses the prebuilt image. The `data` and `downloads` folders and
@@ -159,12 +191,80 @@ by older versions (which ran as root) are given to that user at start.
 - Data is stored in `./data/` (database, thumbnails, storyboards, backups)
 - Downloads are stored in `./downloads/`, in one folder per channel and month
 - Both directories are automatically created on first run
-- To use UnTube's own player, set Settings → Playback → **Player** to **UnTube**.
+- To let others in, open Settings → System → **Several people** (see
+  [Several People](#several-people)).
 - Import existing subscriptions from OPML or Google Takeout under
   Settings → System.
 - Settings → Downloads → **YouTube account** is for age-restricted or
   members-only videos. Upload a Netscape-format `cookies.txt`; it is stored
   privately in the data directory and is never returned by the API.
+
+## Several People
+
+UnTube starts without signing in: whoever can open it can do everything. To give
+everybody a feed and channels of their own, open Settings → System → **Several
+people** and choose a name and a password. You are the first admin and add the
+others under Admin → People. While you are the only one, you can turn it off again.
+
+- **Signing in**: with a name and a password, and if you like a PIN of 4 to 6 digits
+  on devices that you share. A shared device asks who is watching.
+- **Admins and members**: admins look after people and the server, members change only
+  their own things. What concerns the server (backups, cookies, downloads, versions)
+  moves from Settings to Admin once people sign in.
+- **Each video once**: a video that several people want is downloaded and stored once,
+  and what the server already has comes into a new list without a download. A file
+  stays as long as somebody has the video. Then it is in the bin for 7 days (Admin →
+  Storage), and whoever wants it back has it at once.
+- **Limits**: an admin sets the most space and the highest quality of each person, and
+  whether they ask before the server gets a channel or video it does not have yet. The
+  questions stand under Admin → Requests.
+- **Sending**: send a video to somebody else from its options, with a note. It stands on
+  top of their feed until they open it.
+- **Messages**: everybody turns on messages for their own phone under Settings → You.
+  Those about the server go to the admins.
+- **Scripts**: an `UNTube_API_KEY` goes on working, as the first admin. Browsers no
+  longer need it.
+
+Use https when UnTube can be reached from outside your home, through a VPN or a proxy
+of your own: over plain http a password travels readable.
+
+### An admin forgot the password
+
+Another admin can give a new one under Admin → People. Without one, the server
+can, and UnTube goes on running meanwhile:
+
+- On Unraid: click UnTube, then **Console**, and type
+  `python console.py password "Robin"`, with your own name.
+- Anywhere else: `docker exec untube python console.py password "Robin"`.
+
+It shows a new password. Sign in with it and choose your own under Settings →
+You. Without a name the command says who the admins are. Only the password
+changes: videos, channels and settings stay, and every device of that person has
+to sign in again.
+
+## Kids
+
+A Kids profile is for a child: large pictures, the channels as little figures, and a
+sun that sinks while the watching time runs out. An admin adds it under Admin →
+People and finds it in their own menu. It has no password and opens with a tap
+where they signed in. Leaving it asks for a grown-up's PIN or password.
+
+- **What**: choose the channels from your own, for each one all at once or "I look
+  first". Whatever is for 18 and over always waits for a yes. You can send single
+  videos too, from your library or from YouTube. The child itself never searches
+  YouTube and gets no advice for more.
+- **How long**: minutes for school days and weekends, the hours in which there is
+  anything to watch, and whether the last video may play to its end. Give 15 minutes
+  more or stop for today from your own phone.
+- **Asking**: a child can ask for something to see, such as trains or the sea, and for
+  more time when the day is over. You get a message and answer with a tap.
+- **Older children** get a look with more videos at once and a search in what they have.
+- **Who looks after it**: several grown-ups can. An admin lets a member do so under
+  Admin → People; that member then adds Kids profiles under Settings → You.
+- **A tablet of its own**: "Always open as" on the child's page makes a device open with
+  the child by itself.
+- **Growing up**: a Kids profile becomes a member under Admin → People, with everything
+  it has and a password.
 
 ## Environment Variables
 
@@ -172,7 +272,7 @@ by older versions (which ran as root) are given to that user at start.
 | --- | --- | --- |
 | `DATA_DIR` | `/app/data` | Database, thumbnails, storyboards, cookies, backups |
 | `DOWNLOADS_DIR` | `/app/downloads` | Downloaded media |
-| `UNTube_API_KEY` | empty | Optional API key for every change, plus the settings export. Without it, notification URLs are hidden in the settings. Reading the library and `/media/` is not covered: use Basic Auth for that. Empty means unauthenticated (LAN use) |
+| `UNTube_API_KEY` | empty | Optional API key for every change, plus the settings export. Without it, notification URLs are hidden in the settings. Reading the library and `/media/` is not covered: let people sign in, or use Basic Auth, for that. Empty means unauthenticated (LAN use) |
 | `UNTube_MAX_UPLOAD_MB` | `50` | Upload limit (database restore, subtitles, imports), applied to both nginx and the API |
 | `TZ` | `UTC` | Local timezone for quiet hours, the nightly backup and daily watch stats, e.g. `America/New_York` |
 | `UNTube_CORS_ORIGINS` | empty | Comma-separated allowed browser origins; empty disables CORS |
@@ -201,14 +301,17 @@ is deliberately exempt so container health checks keep working.
 
 ## Player
 
-- Settings → Playback → Player switches between your browser's own controls and
-  UnTube's player.
+- UnTube's own player is used at first. Settings → Playback → Player switches to the
+  controls of your browser.
 - UnTube's player shows chapters, SponsorBlock segments and storyboard previews
   on the seek bar, and has menus for subtitles, speed and quality.
 - Keyboard: `Space`/`K` play or pause, `←`/`→` seek 5 s, `J`/`L` seek 10 s,
   `0`–`9` jump to a part of the video, `↑`/`↓` volume, `M` mute,
   `F` fullscreen, `C` subtitles, `<`/`>` speed, `Shift`+`→` next in the
   playlist.
+- YouTube's automatic subtitles repeat every line. UnTube shows them as two lines at a
+  time; the files on the disk stay as YouTube made them.
+- Settings → Playback → Round corners gives the player square corners when it is off.
 - In a playlist, UnTube's player counts down before the next video (Settings →
   Playback → Pause between playlist videos; 0 plays it right away).
 - While a video plays, the lock screen and notification shade show its title,
@@ -251,8 +354,13 @@ is deliberately exempt so container health checks keep working.
   the library check) removes the video file, all its subtitle languages and its
   storyboard. The video stays listed as deleted, keeps its place in
   playlists, and is never downloaded again.
-- Removing a channel deletes its downloaded videos from disk. Tick **Keep the
-  video files on disk** in the confirmation to leave them in place.
+- Automatic cleaning leaves a video alone that was watched in the last 10 minutes.
+  Deleting by hand works at once.
+- Removing a channel deletes its downloaded videos from disk. Tick **Keep its
+  videos, under Uncategorized** in the confirmation to keep them in the library.
+  "Delete videos after" and "Reject watched videos after" leave those alone.
+- With several people, each has these rules for their own list, and a file goes when
+  nobody has the video any more.
 - Storage status estimates days until the downloads volume is full.
 - Settings → System shows the app version, schema version, and yt-dlp version.
 - Optional Prometheus metrics at `/metrics` when `UNTube_METRICS=1`.
@@ -280,7 +388,8 @@ is deliberately exempt so container health checks keep working.
   low disk space, and channel failures. Set **Address of UnTube** under
   Settings → Downloads → Notifications and new-video notifications link to the
   video: the ntfy click action, the Discord embed title, and a `url` field in
-  other webhooks' JSON. Use an address your phone can reach.
+  other webhooks' JSON. Use an address your phone can reach. Once people sign in,
+  these are under Admin → Downloads.
 - yt-dlp update panel shows installed vs loaded vs latest versions and offers a
   restart when a restart is needed. Updates are refused while downloads run.
 
@@ -349,8 +458,7 @@ npm run build
 ```
 
 The build fails when a first visit would load more than 100 KB of compressed
-code. The folder `frontend/` holds the interface of 1.x, which is no longer part
-of the image.
+code.
 
 GitHub Actions runs the tests on every push and pull request. When they pass on
 a `v*` tag, it builds the image and publishes it to `ghcr.io/tomfriart/untube`.

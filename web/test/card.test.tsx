@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { settings } from '../src/data/library'
+import { me, type Me } from '../src/data/me'
 import { arrived, changeCard } from '../src/data/motion'
 import type { Download, Video } from '../src/data/types'
 import { Card, type Place } from '../src/video/Card'
@@ -13,7 +14,8 @@ import { server, video } from './library'
 const show = (v: Video, place: Place = 'feed') => render(<Grid label="Videos"><Card v={v} place={place} /></Grid>)
 const card = () => screen.getByRole('listitem')
 const menu = async () => { await userEvent.click(screen.getByRole('button', { name: /^Options for/ })); return screen.getAllByRole('menuitem').map(i => i.textContent) }
-beforeEach(() => { settings.value = {}; server([]) })
+const NOOR: Me = { id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] }
+beforeEach(() => { me.value = null; settings.value = {}; server([]) })
 
 describe('card', () => {
   it('is one link that says what it is', () => {
@@ -34,6 +36,11 @@ describe('card', () => {
     show(video('a', { ghost: true })); expect(screen.queryByRole('link')).toBeNull(); expect(card()).toHaveTextContent('Deleted')
     expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Download again', 'Remove for good: Title of a'])
   })
+  it.each([[true, 'Take back'], [false, 'Download again']])('once people sign in it was removed, and comes back at once while its file is there: %s', async (there, button) => {
+    me.value = NOOR; show(video('a', { ghost: true, there })); expect(card()).toHaveTextContent('Removed'); expect(card()).not.toHaveTextContent('Deleted')
+    expect(screen.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual([button, 'Remove for good: Title of a'])
+  })
+  it('once people sign in its menu says Remove', async () => { me.value = NOOR; show(video('a')); expect((await menu()).at(-1)).toBe('Remove') })
   it.each<[Place, Partial<Video>, string[]]>([
     ['feed', {}, ['Add to playlist', 'Watch later', 'Mark as watched', 'Reject', 'Delete']], ['later', { later: true, watched: true }, ['Add to playlist', 'Remove from Watch Later', 'Mark as unwatched', 'Delete']],
     ['rejected', {}, ['Add to playlist', 'Mark as watched', 'Restore to feed', 'Delete']], ['feed', { duration: 0 }, ['Add to playlist', 'Watch later', 'Reject', 'Delete']],
@@ -44,6 +51,7 @@ describe('card', () => {
 describe('small row', () => {
   it('marks the one that plays', () => { render(<ul><Row v={video('a')} current playlist="p" /></ul>); expect(screen.getByRole('link')).toHaveAttribute('aria-current', 'true'); expect(screen.getByRole('link')).toHaveAttribute('href', '#watch/a?list=p') })
   it('cannot open a deleted video', () => { render(<ul><Row v={video('a', { ghost: true })} /></ul>); expect(screen.queryByRole('link')).toBeNull(); expect(card()).toHaveTextContent('Deleted') })
+  it('says Removed once people sign in', () => { me.value = NOOR; render(<ul><Row v={video('a', { ghost: true })} /></ul>); expect(card()).toHaveTextContent('Removed') })
 })
 
 describe('download card', () => {

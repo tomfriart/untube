@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { useGet } from '../../data/get'
+import { rights } from '../../data/me'
 import { moment, since } from '../../lib/format'
 import { Button } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
@@ -8,6 +9,8 @@ import { MORE } from '../../ui/more'
 
 interface Event { id: number; ts: string; level: string; category: string; message: string }
 const KINDS = [['', 'All'], ['download', 'Downloads'], ['channel', 'Channels'], ['check', 'Checks'], ['system', 'System'], ['storage', 'Storage']] as const
+/** Lines about the server are for admins. */
+const kinds = () => { const { several, admin } = rights(); return several && !admin ? KINDS.filter(([k]) => k !== 'system' && k !== 'storage') : KINDS }
 /** 200 is the most the server gives. */
 const STEPS = [12, 50, 200]
 const LOOK: Record<string, [icon: IconSource, name: string]> = { success: [MORE.check_circle, 'Done'], error: [MORE.warning, 'Problem'], warning: [MORE.warning, 'Warning'] }
@@ -21,7 +24,7 @@ export function Activity({ again }: { again: number }) {
   last.current = events
   return (
     <section class="activity" aria-label="Activity">
-      <div class="dash-head"><h2>Activity</h2><div class="scroll"><ButtonGroup label="What to show" value={kind} options={KINDS} onChange={k => { setKind(k); setStep(0) }} /></div></div>
+      <div class="dash-head"><h2>Activity</h2><div class="scroll"><ButtonGroup label="What to show" value={kind} options={kinds()} onChange={k => { setKind(k); setStep(0) }} /></div></div>
       {!events ? <p class="mut wait">{got.state.value === 'failed' ? 'The activity could not be loaded.' : 'Loading'}</p> : !events.length ? <p class="mut">Nothing here yet.</p> : (
         <ul class="opts">{events.map(e => {
           const [icon, name] = LOOK[e.level] ?? [MORE.info as IconSource, '']

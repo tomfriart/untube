@@ -1,13 +1,14 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
 import type { Got } from '../data/get'
+import { askAgain } from '../lib/api'
 import { Button } from './Button'
 
 /** Something the server is asked for: on its way, failed, or there. */
 export function Loaded<T>({ got, what, children }: { got: Got<T>; what: string; children: (data: T) => ComponentChildren }) {
   const data = got.data.value
   if (data !== undefined) return <>{children(data)}</>
-  if (got.state.value === 'failed') return <div class="opt"><p class="opt-text mut">{what} could not be loaded.</p><Button onClick={() => { void got.reload() }}>Try again</Button></div>
+  if (got.state.value === 'failed') return <div class="opt"><p class="opt-text mut">{what} could not be loaded.</p><Button onClick={() => { askAgain(); void got.reload() }}>Try again</Button></div>
   return <div class="opt"><p class="wait mut" role="status">Loading</p></div>
 }
 

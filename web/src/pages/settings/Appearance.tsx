@@ -1,18 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { saveSettings, settings } from '../../data/library'
 import type { Settings } from '../../data/types'
-import { ACCENTS, type Accent, type AccentChoice } from '../../theme/accents'
+import { me } from '../../data/me'
+import { calm, setCalm } from '../../theme/calm'
+import type { Accent, AccentChoice } from '../../theme/accents'
 import { SWATCHES } from '../../theme/swatches.generated'
-import { accent, accentSetting, adoptSettings, customColour, glassColours, setAccent, skin, stopTrying, theme, tryColour } from '../../theme/theme'
+import { accent, accentSetting, adoptSettings, coloured, customColour, setAccent, skin, stopTrying, theme, tryColour } from '../../theme/theme'
 import { Button } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
-import { Icon } from '../../ui/Icon'
-import { radioKeys } from '../../ui/radio'
+import { MORE } from '../../ui/more'
+import { Switch } from '../../ui/Switch'
 import { ColourDialog } from './Colour'
 import { Choice, DAYS, Num, Toggle } from './fields'
 import { Preview } from './Preview'
 import { Section, Setting } from './Row'
 import { Pictures, Skins, Strength, Tint } from './Skins'
+import { Swatches } from './Swatches'
 
 const save = (patch: Partial<Settings>) => void saveSettings(patch)
 
@@ -24,15 +27,12 @@ function Colours() {
   const keep = (hex: string) => { before.current = null; setOpen(false); stopTrying(); void setAccent('custom', hex); save({ [accentSetting()]: 'custom', accent_custom: hex }) }
   useLayoutEffect(() => undo, [])
 
-  const own = accent.value === 'custom', radio = radioKeys<Accent>(ACCENTS, accent.value, a => { void setAccent(a); save({ [accentSetting()]: a }) })
+  const own = accent.value === 'custom'
   return (
     <>
-      <Button kind={own ? 'fill' : 'tonal'} icon={own ? 'check' : 'tune'} aria-haspopup="dialog" onClick={start}>Custom colour</Button>
+      <Button kind={own ? 'fill' : 'tonal'} icon={own ? 'check' : MORE.tune} aria-haspopup="dialog" onClick={start}>Custom colour</Button>
       {open && <ColourDialog title="Custom colour" value={customColour.value || SWATCHES[own ? 'blue' : accent.value as Accent].main} onShow={hex => { void tryColour(hex) }} onClose={undo} onPick={keep} />}
-      <div class="swatches" role="radiogroup" aria-label="Colour">{ACCENTS.map((a, i) => {
-        const s = SWATCHES[a]
-        return <button key={a} {...radio(a, i)}><i style={{ background: `linear-gradient(135deg, ${s.main} 62%, ${s.second} 62%)`, color: s.mark }}><Icon name="check" size={28} /></i>{a[0]!.toUpperCase() + a.slice(1)}</button>
-      })}</div>
+      <Swatches label="Colour" value={accent.value} onPick={a => { void setAccent(a); save({ [accentSetting()]: a }) }} />
     </>
   )
 }
@@ -42,14 +42,13 @@ export const Appearance = () => (
     <div class="two-main">
       <Section name="look">
         <Setting is="skin" wide><Skins /></Setting>
-        {skin.value === 'glass' && <>
-          <Setting is="glass_tint" wide><Tint /></Setting>
-          <Toggle is="glass_colours" />
-          {glassColours.value && <Setting is="glass_strength" wide><Strength /></Setting>}
-        </>}
+        {skin.value === 'glass' && <Setting is="glass_tint" wide><Tint /></Setting>}
+        <Toggle key={skin.value} is={`${skin.value}_colours`} />
+        {coloured[skin.value].value && <Setting is="glass_strength" wide><Strength /></Setting>}
         {skin.value === 'dot' && <Setting is="dot_mono"><Pictures /></Setting>}
         <Setting is="theme"><ButtonGroup label="Light or dark" value={theme.value} options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]} onChange={v => save({ theme: v })} /></Setting>
         <Setting is="accent"><Colours /></Setting>
+        {me.value && <Setting is="door_calm"><Switch label="Reduce login screen motion" checked={calm.value} onChange={setCalm} /></Setting>}
       </Section>
       <Section name="cards">
         <Choice is="view_mode" otherwise="grid" options={[['grid', 'Grid'], ['list', 'List']]} />

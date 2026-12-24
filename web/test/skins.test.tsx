@@ -68,6 +68,10 @@ describe('Settings, Appearance', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Colours of your videos' })); await waitFor(() => expect(theme.glassColours.value).toBe(false)); expect(saved.at(-1)).toEqual({ glass_colours: false })
     await waitFor(() => expect(screen.queryByRole('slider', { name: 'Strength of the colours' })).toBeNull())
   })
+  it.each([['expressive', 'expressive_colours'], ['dot', 'dot_colours']])('%s can have them as well, with a switch of its own', async (skin, key) => {
+    const { theme } = await open({ skin, expressive_colours: false, dot_colours: false }); const s = await screen.findByRole('switch', { name: 'Colours of your videos' }); expect(s).not.toBeChecked(); expect(screen.queryByRole('slider', { name: 'Strength of the colours' })).toBeNull()
+    await userEvent.click(s); await waitFor(() => expect(theme.colours.value).toBe(true)); expect(saved).toEqual([{ [key]: true }]); expect(await screen.findByRole('slider', { name: 'Strength of the colours' })).toHaveValue('60'); expect(theme.coloured.glass.value).toBe(true)
+  })
   it('pictures and colour of Dot', async () => {
     await open({ skin: 'dot' }); await screen.findByRole('radiogroup', { name: 'Pictures' }); await pick('Pictures', 'Black and white'); expect(root.dataset.mono).toBe('')
     expect(within(screen.getByRole('radiogroup', { name: 'Colour' })).getByRole('radio', { checked: true })).toHaveTextContent('None'); await pick('Colour', 'Green'); expect(root.dataset.accent).toBe('green')

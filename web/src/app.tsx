@@ -1,14 +1,24 @@
 import { useEffect } from 'preact/hooks'
 import { AddDialogs } from './add/AddButton'
+import { choosing, sending } from './data/actions'
+import { door, me, startMe } from './data/me'
+import { needsProof, proved } from './lib/api'
 import { PaletteKey } from './palette/PaletteKey'
 import { ApiKeyDialog } from './shell/ApiKeyDialog'
+import { Later } from './shell/Later'
+import { loadDoor, loadKids, loadPlaylists, loadProve, loadSend } from './shell/rest'
 import { startRouter } from './shell/router'
-import { Shell } from './shell/Shell'
+import { NotOpened, Shell } from './shell/Shell'
 import { Confirms } from './ui/Confirm'
-import { Toasts } from './ui/Toast'
-import { PlaylistDialog } from './video/PlaylistDialog'
+import { toast, Toasts } from './ui/Toast'
+
+const NotAsked = () => { useEffect(() => proved(false), []); return null }
+const NotThere = () => { useEffect(() => { choosing.value = sending.value = null; toast('Could not open this. Check the connection to UnTube.', { kind: 'error' }) }, []); return null }
 
 export function App() {
   useEffect(startRouter, [])
-  return <><Shell /><AddDialogs /><PlaylistDialog /><PaletteKey /><Confirms /><ApiKeyDialog /><Toasts /></>
+  useEffect(startMe, [])
+  if (door.value) return <><Later key="door" from={loadDoor} or={NotOpened} /><Toasts /></>
+  if (me.value?.role === 'child') return <Later key="kids" from={loadKids} or={NotOpened} />
+  return <><Shell /><AddDialogs />{choosing.value && <Later key="choose" from={loadPlaylists} or={NotThere} />}<PaletteKey /><Confirms /><ApiKeyDialog />{needsProof.value && <Later from={loadProve} or={NotAsked} />}{sending.value && <Later key="send" from={loadSend} or={NotThere} />}<Toasts /></>
 }

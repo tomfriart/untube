@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const TOPICS = { videos: 'v1', channels: 'c1', progress: 'p1', playlists: 'l1', later: 'w1', seen: 's1', settings: 'e1' }
 const server = {
   down: false, delay: 0, fail: new Set<string>(),
-  topics: { ...TOPICS }, downloads: [] as object[], counts: { new: { a: 2 } as Record<string, number>, later: 1, rejected: 3 },
+  topics: { ...TOPICS }, downloads: [] as object[], counts: { new: { a: 2 } as Record<string, number>, later: 1, rejected: 3, sent: 4 },
   channels: [] as object[], playlists: [] as object[], settings: {} as Record<string, unknown>,
-  calls: [] as string[],
+  calls: [] as string[], me: {} as object, door: '',
 }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -15,6 +15,8 @@ function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
   const reply = () => {
     if (server.down) throw new TypeError('Failed to fetch')
     if (server.fail.has(`${method} ${path}`)) return json({ error: 'Disk full' }, 500)
+    if (server.door) return json({ error: 'Sign in first.', door: server.door }, 401)
+    if (path === '/api/me') return json(server.me)
     if (path === '/api/changes') return json({ topics: server.topics, downloads: server.downloads, counts: server.counts })
     if (path === '/api/channels') return json(server.channels)
     if (path === '/api/playlists') return json(server.playlists)
@@ -47,16 +49,34 @@ beforeEach(() => {
   vi.useFakeTimers(); hidden = false
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => hidden ? 'hidden' : 'visible')
   Object.assign(server, {
-    down: false, delay: 0, fail: new Set(), topics: { ...TOPICS }, downloads: [], counts: { new: { a: 2 }, later: 1, rejected: 3 },
+    down: false, delay: 0, fail: new Set(), topics: { ...TOPICS }, downloads: [], counts: { new: { a: 2 }, later: 1, rejected: 3, sent: 4 },
     channels: [
       { id: 'uncategorized', name: 'Uncategorized', latest_upload: '20261222' }, { id: 'a', name: 'A', latest_upload: '20261201' },
       { id: 'b', name: 'B', latest_upload: '20261215' }, { id: 'z', name: 'zeta', latest_upload: '' }, { id: 'y', name: 'Ypsilon', latest_upload: '' },
     ],
-    playlists: [{ id: 'p', name: 'Trains', video_count: 2 }], settings: { quality: '720', loop_video: false, theme: 'dark', accent: 'blue' }, calls: [],
+    playlists: [{ id: 'p', name: 'Trains', video_count: 2 }], settings: { quality: '720', loop_video: false, theme: 'dark', accent: 'blue' }, calls: [], me: {}, door: '',
   })
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
 })
 afterEach(() => stop())
+
+describe('who has this open', () => {
+  const NOOR = { id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, others: [] }
+  const on = (me: object = NOOR) => { server.me = me; Object.assign(server.topics, { me: JSON.stringify(me) }) }
+  const load = async () => ({ ...await start(), who: await import('../src/data/me') })
+
+  it('alone nothing is asked', async () => { const { who } = await load(); expect(server.calls).not.toContain('/api/me'); expect([who.me.value, localStorage.getItem('untube_me')]).toEqual([null, null]) })
+  it('is asked once, and again when it changed', async () => {
+    on(); const { who } = await load(); expect(who.me.value).toEqual(NOOR); await wait(15_000); expect(server.calls.filter(c => c === '/api/me')).toHaveLength(1)
+    on({ ...NOOR, name: 'Noortje' }); await wait(15_000); expect(who.me.value!.name).toBe('Noortje')
+    localStorage.setItem('x', '1'); server.topics = { ...TOPICS }; await wait(15_000); expect([who.me.value, localStorage.getItem('untube_me')]).toEqual([null, null]) // turned off
+    on(); await wait(15_000); expect(JSON.parse(localStorage.getItem('untube_me')!).name).toBe('Noor') // and on again
+  })
+  it('at the door nothing is asked', async () => {
+    on(); await load(); server.door = 'who'; await wait(15_000); reset(); await wait(120_000); setHidden(true); setHidden(false); window.dispatchEvent(new Event('online')); await wait(1000); expect(server.calls).toEqual([])
+  })
+  it('a key that this browser still knows opens nothing', async () => { localStorage.setItem('untube_api_key', 'old'); on(); await load(); expect(localStorage.getItem('untube_api_key')).toBeNull(); await wait(15_000); expect(new Headers(vi.mocked(fetch).mock.lastCall![1]!.headers).get('X-API-Key')).toBeNull() })
+})
 
 describe('loading', () => {
   it('fills the store', async () => {
@@ -64,7 +84,7 @@ describe('loading', () => {
     expect(m.sortedChannels.value.map(c => c.id)).toEqual(['b', 'a', 'y', 'z', 'uncategorized'])
     expect(m.playlists.value.map(p => p.name)).toEqual(['Trains'])
     expect(m.settings.value.quality).toBe('720')
-    expect([m.newCounts.value, m.laterCount.value, m.rejectedCount.value, m.loaded.value]).toEqual([{ a: 2 }, 1, 3, true])
+    expect([m.newCounts.value, m.laterCount.value, m.rejectedCount.value, m.sentCount.value, m.loaded.value]).toEqual([{ a: 2 }, 1, 3, 4, true])
   })
   it('asks every 15 seconds and loads nothing else when nothing changed', async () => {
     await start(); reset()

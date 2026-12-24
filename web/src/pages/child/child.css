@@ -1,0 +1,44 @@
+.about-child { display: flex; flex-direction: column; gap: 28px; max-width: 860px }
+/* Today: the child's own hill, in the same colours in every theme. */
+.today { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; max-width: 620px; padding: 22px 18px 18px; border-radius: 32px; overflow: clip; background: #8edcff; color: #0e2350; --figure: 100px }
+.today.spent { background: #1e1c5c; color: #fff }
+.today > * { position: relative }
+.today > .today-hill { position: absolute; left: 0; bottom: 0; width: 100%; height: 88px; fill: #5bd68b }
+.spent > .today-hill { fill: #2a6180 }
+.today-text { display: flex; flex-direction: column; gap: 2px; font-weight: 600 }
+.today-text strong { font-size: clamp(1.625rem, 8vw, 2.25rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em }
+.today-acts { grid-column: 1 / -1; display: flex; gap: 8px }
+.today-acts .btn { flex: 1; min-width: 0; padding: 0 10px; justify-content: center }
+/* Stronger than what a theme says about buttons. */
+.today .today-acts .btn.btn.on-hill { background: #0e2350; color: #fff; box-shadow: none; border-color: transparent; backdrop-filter: none }
+.today .today-acts .btn.btn.light, .spent .today-acts .btn.btn.on-hill { background: #fff; color: #0e2350 }
+.hours { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px }
+/* A channel: its name, how the child has it, and its options. The name keeps enough room, else the choice goes below. */
+.channel-way { gap: 6px 10px; padding: 12px 14px }
+.channel-way .opt-text { flex: 1 1 84px }
+.channel-way strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
+.channel-way .sel { margin-left: auto }
+.channel-way .ib { margin: 0 -8px 0 -6px }
+.two-looks { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 14px }
+.two-looks button { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center }
+.two-looks svg { display: block; width: calc(100% - 8px); margin: 4px 4px 10px; border-radius: 18px }
+.two-looks [aria-checked=true] svg { outline: 3px solid var(--p); outline-offset: 2px }
+.two-looks [aria-checked=true] strong { color: var(--p) }
+.faces { display: flex; flex: none }
+.faces > * + * { margin-left: -6px }
+.one-of { cursor: pointer }
+.one-of input { flex: none; width: 24px; height: 24px; accent-color: var(--p) }
+.look-film { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 20px; background: #000; object-fit: contain }
+p.look-film { display: grid; place-items: center; background: var(--c4) }
+.to-singles > svg:last-child { flex: none; color: var(--ov) }
+.still-pic { display: block; flex: none; width: 92px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--c4) }
+.still-pic img { display: block; width: 100%; height: 100%; object-fit: cover }
+.finder { display: flex; flex-direction: column; gap: 10px }
+.finder .find { width: 100%; max-width: none }
+/* What was found and what it has: the button stays beside the title, on a phone too. */
+.picklist.finds li { flex-wrap: nowrap; gap: 10px; padding-right: 10px }
+.picklist.finds .choice { flex: 1 1 0; gap: 12px; padding-left: 10px }
+.picklist.finds li > .mut { flex: none; max-width: 76px; font-size: .8125rem; text-align: center; overflow-wrap: anywhere }
+.picklist.finds li > .btn { flex: none; padding: 0 16px }
+.finds .soft { background: var(--c4) }
+@media (max-width: 400px) { .picklist.finds .still-pic { width: 72px } }

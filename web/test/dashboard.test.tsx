@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from '@testing-library/preact'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Download } from '../src/data/types'
 import { many, video, type Answer } from './library'
 import { openApp, titles } from './open'
@@ -37,6 +37,48 @@ describe('the figures', () => {
     let down = true; const s = await open({}, { 'GET /api/status': () => { if (down) throw new TypeError('offline'); return STATUS } }); expect(await screen.findByText('The figures could not be loaded')).toBeInTheDocument(); down = false; await userEvent.click(screen.getByRole('button', { name: 'Try again' })); await waitFor(() => expect(tile('Library')).toHaveTextContent('249'))
     const n = s.sent('GET', '/api/status').length; await userEvent.click(screen.getByRole('button', { name: 'Refresh' })); await waitFor(() => expect(s.sent('GET', '/api/status').length).toBe(n + 1)); expect(s.sent('GET', '/api/activity').length).toBeGreaterThan(1)
   })
+})
+
+const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] as object[] }, NOOR = { ...ROBIN, id: 2, name: 'Noor', role: 'member' }, GB = 1024 ** 3
+const COMING: Download = { id: 'd', title: 'Now coming', status: 'downloading', progress: 30, speed: 1e6, eta: 60, channel_id: 'a', channel_name: 'Rails', thumbnail: '', duration: 60 }
+const JOB = { video_id: 'v2', title: 'Failed one', state: 'queued', attempts: 2, priority: 10, waiting_reason: 'Low disk space', next_attempt: '', last_error: 'HTTP Error 429' }
+/** As the server answers a member: nothing of its own state. */
+const OWN = { channels: STATUS.channels, videos: { active: 249, ghost: 12 }, downloads: STATUS.downloads, health: STATUS.health, space: { used: 12 * GB, most: 50, full: false } }
+describe('once people sign in', () => {
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
+  const as = async (who: object, status: object = {}, answers: Record<string, Answer> = {}, settings: object = {}) => {
+    localStorage.setItem('untube_me', JSON.stringify(who)); const all = who === NOOR ? OWN : { ...STATUS, space: OWN.space }
+    const s = await openApp([video('a1'), video('a2', { time: 60 })], '#dashboard', { settings, answers: { 'GET /api/status': () => ({ ...all, ...status }), 'GET /api/activity': activity, 'GET /api/downloads/queue': () => ({ queue: [], max_attempts: 6 }), ...answers } }); await screen.findByRole('link', { name: /^Channels/ }); return s
+  }
+  const names = () => [...document.querySelectorAll('.tile')].map(t => t.querySelector('.mut')!.textContent), box = () => screen.queryByRole('region', { name: 'Your downloads' })
+
+  it('a member sees five figures, with their own space', async () => {
+    const s = await as(NOOR); expect(names()).toEqual(['Downloads', 'Your space', 'Channels', 'Library', 'Last check']); expect(tile('Your space')).toHaveTextContent('12 of 50 GB'); expect(tile('Your space')).toHaveTextContent('38 GB left'); expect(tile('Your space')).toHaveAttribute('href', '#settings/you?at=your_space')
+    expect(within(tile('Your space')).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '24'); expect(tile('Library')).not.toHaveTextContent('subtitles'); expect(attention()).toBeNull()
+    expect(s.calls.map(c => c.path).filter(p => /^\/api\/(admin|storage|ytdlp|backups|version|subtitles)/.test(p))).toEqual([])
+  })
+  it('only an admin checks for new videos', async () => {
+    await as(NOOR); expect(screen.queryByRole('button', { name: /^Last check|^Check now/ })).toBeNull(); expect([...document.querySelectorAll('.tile')].at(-1)).toHaveTextContent('By itself'); cleanup(); await as(ROBIN); expect(await screen.findByRole('button', { name: /^Last check/ })).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Check now' })).toBeInTheDocument()
+  })
+  it('without a limit there is nothing to fill', async () => { await as(NOOR, { space: { used: 12 * GB, most: 0, full: false } }); expect(tile('Your space')).toHaveTextContent('12 GBNo limit'); expect(within(tile('Your space')).queryByRole('progressbar')).toBeNull() })
+  it('an admin keeps the figures of the server', async () => { await as(ROBIN); expect(names()).toEqual(['Downloads', 'Storage', 'Channels', 'Library', 'yt-dlp', 'Last check']); expect(tile('Storage')).toHaveAttribute('href', '#admin/storage?at=storage') })
+  it('a full space leads to what takes most, for both', async () => {
+    for (const who of [NOOR, ROBIN]) { await as(who, { space: { used: 50 * GB, most: 50, full: true } }); const line = within(attention()!).getByRole('link', { name: /Your space is full/ }); expect(line).toHaveTextContent('New downloads wait until there is room.'); expect(line).toHaveAttribute('href', '#settings/you?at=biggest'); cleanup() }
+  })
+  it('paused is said to everybody, only an admin resumes', async () => {
+    await as(NOOR, {}, {}, { downloads_paused: true }); expect(within(attention()!).getByText('Downloads are paused')).toBeInTheDocument(); expect(attention()).toHaveTextContent('New videos wait until an admin resumes.'); expect(within(attention()!).queryByRole('button')).toBeNull(); cleanup()
+    await as(ROBIN, {}, {}, { downloads_paused: true }); expect(within(attention()!).getByRole('button', { name: 'Resume' })).toBeInTheDocument()
+  })
+  it('names one\'s own failing channels', async () => { await as(NOOR, { channels: { ...STATUS.channels, with_errors: 1, errors: [{ id: 'a', name: 'Slow Rails', last_error: 'HTTP Error 404', error_count: 4 }] } }); expect(within(attention()!).getByRole('link', { name: /Slow Rails/ })).toHaveAttribute('href', '#settings/channels?at=a') })
+  it.each([['a member', NOOR], ['an admin', ROBIN]])('%s sees what is on its way and what waits, of their own', async (_, who) => {
+    const s = await as(who, {}, { 'GET /api/downloads/queue': () => ({ queue: [JOB], max_attempts: 6 }) }); await act(async () => { s.lib.downloads.value = [COMING, { ...COMING, id: 'e', title: 'Then this', status: 'queued', progress: 0 }] })
+    await waitFor(() => expect([...box()!.querySelectorAll('.opt strong')].map(e => e.textContent)).toEqual(['Now coming', 'Then this', 'Failed one'])); expect(within(box()!).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '30'); expect(box()).toHaveTextContent('Next in line'); expect(box()).toHaveTextContent('Tried 2 of 6 times, waits for free space')
+    await userEvent.click(within(box()!).getByRole('button', { name: 'Options for Now coming' })); await userEvent.click(screen.getByRole('menuitem', { name: 'Remove from the list' })); await waitFor(() => expect(s.sent('DELETE', '/api/downloads/queue/d')).toHaveLength(1))
+  })
+  it('nothing on its way: no empty box', async () => { await as(NOOR); await new Promise(r => setTimeout(r, 50)); expect(box()).toBeNull(); expect(tile('Downloads')).toHaveAttribute('href', '#feed') })
+  it('the figure Downloads of a member leads to the list below', async () => { await as(NOOR, { downloads: { active: 0, queue: 1 } }, { 'GET /api/downloads/queue': () => ({ queue: [JOB], max_attempts: 6 }) }); await waitFor(() => expect(box()).not.toBeNull()); const into = vi.fn(); box()!.scrollIntoView = into; await userEvent.click(screen.getByRole('button', { name: /^Downloads/ })); expect(into).toHaveBeenCalled(); expect(box()).toHaveFocus() })
+  it('the check is of one\'s own channels', async () => { await as(ROBIN); await userEvent.click(await screen.findByRole('button', { name: /^Last check/ })); expect(await screen.findByRole('dialog', { name: 'Check your channels now?' })).toBeInTheDocument() })
+  it('the log has no subjects of the server for a member', async () => { await as(NOOR); expect(screen.getAllByRole('radio').map(r => r.textContent)).toEqual(['All', 'Downloads', 'Channels', 'Checks']); cleanup(); await as(ROBIN); expect(screen.getAllByRole('radio')).toHaveLength(6) })
 })
 
 describe('what needs attention', () => {

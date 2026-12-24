@@ -1,5 +1,95 @@
 # Changelog
 
+## [3.1.0] - 2026-12-25
+### Added
+- Kids: a profile for a child, added by an admin under Admin, People. Whoever adds it looks after it and finds it in their own menu
+  - A hill with the channels as little figures, large pictures and hardly any words, in English or Dutch for each child. Titles are read aloud with a tap, where the device has a voice of its own
+  - The sun shows how much watching time is left. Towards the end it gets sleepy and only short videos are there, and then it is night
+  - Minutes for school days and weekends, the hours in which there is anything to watch, and whether the last video may play to its end
+  - A child sees only the channels that you choose from your own, and nothing for 18 and over. There is no search, no advice of others and no settings
+  - 15 minutes more, or stop for today, from your own phone
+  - Going back to a grown-up's UnTube asks for a PIN or a password. A PIN to leave is for somebody without one, such as a babysitter, and leads to "Who's watching?" only
+  - A Kids profile has no password and no PIN, and opens with a tap where a grown-up who looks after it signed in
+  - A star while watching keeps a video under the child's own favourites. Those are never cleaned away
+  - The child makes its own figure: eight shapes and eight colours
+  - It asks for something to see by tapping a picture, such as trains or the sea, and for more time once the day is over. Whoever looks after it gets a message without names, a number at the child in their own menu, and answers with a tap. Asking for more time can be turned off
+  - Single videos: look in your own videos and on YouTube, and send one to the child. It lies in front on the hill with your name on it. What it has can be taken back
+  - Sending from the options of any video works for your own children too
+  - What the child watched this week, with the day and how far
+  - For each channel you choose: not shown, all at once, or "I look first". Then a new video waits for you: skip it, look at it first, or show it. For a channel with videos you pick those the child gets
+  - A video for 18 and over always waits for a yes, also in a channel that is shown all at once
+  - A second look for older children: more videos at once, a search in what they have, and asking in their own words. You choose it on the child's page
+  - How many videos of a channel a child keeps, and how much space they take
+  - "Always open as" on a tablet of the child: UnTube opens with the child by itself, also after 30 minutes
+  - Several grown-ups can look after one child. All get the questions, and the first answer counts
+  - An admin lets a member look after children. That member adds Kids profiles under Settings, You
+  - A Kids profile can become a member later, with everything in it and a password of its own
+- The sign-in page in the Expressive theme has a colour of its own, after the accent of the theme, with shapes of all kinds and sizes that lie somewhere else every time
+- From signing in to the feed: the shapes move away and the page opens from the picture you tapped, in all themes
+- An admin can choose one theme for the sign-in page of every device, with light or dark and a colour: Admin, System, "Login screen". Until then it looks as the device did last
+- "Reduce login screen motion", under Settings, Appearance: a sign-in page with shapes that only move, for a browser in which it stutters. It counts for that device
+- The page in the colours of your videos, so far only in Glass, can be turned on in Expressive and in Dot, where they shine through a grid of dots
+- "Round corners", under Settings, Playback: off gives the player square corners. Each person chooses for themselves
+- Two arrows at "Continue watching", for a mouse that cannot scroll sideways
+
+### Changed
+- The first start moves the library to a new form again, with a backup before it
+- Checking for new videos by hand, skipping Shorts and the longest video are for admins. The values of the first admin count for everybody. UnTube still checks by itself
+- "Playback quality" offers nothing above the quality that is downloaded
+- Only an admin can have all videos of a channel. Adding a channel starts with "Only the latest", for the admin as well, and the others are not asked. Who has all videos of a channel already keeps them
+
+### Fixed
+- Automatic subtitles can be read: two lines at a time that stay until they were said, instead of a text that jumps up with every new line. This counts for the subtitles you have already too, and the files stay as they are
+- The page for choosing a PIN looks the same after the feed was open
+- A video that somebody sent stands in the feed as soon as it was opened, not up to 10 seconds later
+
+## [3.0.0] - 2026-12-24
+### Added
+- Several people can use one UnTube, each with a feed, channels, playlists and settings of their own. Turn it on under Settings, System, Several people; until then nothing changes and nobody signs in
+  - Signing in with a name and a password, and if you like a PIN on devices that you share. A shared device asks who is watching
+  - The admin pages: people, their space and highest quality, storage, all downloads, and the settings of the server. The first admin cannot make themselves a member
+  - Settings, You: your picture, password, PIN, space and devices, and your own data to take with you
+  - A video is stored once, however many people have it. When nobody has it any more, it stays in the bin for 7 days and can be taken back at once
+  - Adding a channel that is already there brings its videos without a download, and removing one says what happens to the files
+  - Sending a video to someone else, with a note
+  - People who ask first: a channel or video that the server does not have yet comes when an admin says yes
+  - Messages on each person's own phone, and those about the server for the admins
+  - A new password for an admin who forgot it, with one command on the server. Admin, People shows the line to copy, and the README has the steps, also for Unraid
+- Videos, pictures and pieces of a video are only for people who signed in and have them
+
+### Changed
+- UnTube's own player is used unless you chose the one of the browser
+- The first start moves the library to a new form. The backup made before that stays until you delete it, and the README says how to go back
+
+### Fixed
+- Glass and Dot: the logo stands beside the name again in the open menu, and on the feed on a phone
+- Glass and Dot: the logo and the pictures of the channels in the menu no longer turn under the mouse
+- The top of the feed fits on a phone when private mode, a download and your picture are all there
+
+## [2.3.0] - 2026-12-23
+### Changed
+- UnTube is ready for several people. Channels, playlists, tags, rules, what you watched and your settings now belong to a person, and a video is stored once however many people have it. For one person nothing looks different and there is nothing to set up; adding people comes in a later version
+- The first start moves the library to a new form. The backup made before that stays until you delete it, and the README says how to go back to 2.2.0
+- "Keep its videos" when you remove a channel keeps them in the library, under Uncategorized. Before, the files stayed on the disk but UnTube no longer knew them. They stay until you delete them: "Delete videos after" and "Reject watched videos after" leave them alone
+- A channel is asked for new videos once per check, and the waiting list is kept in the library, so a restart forgets no download
+- Automatic cleaning leaves a video alone that was watched in the last 10 minutes
+
+### Fixed
+- A skipped video shows the real reason, also when its length was not known beforehand. A longer limit then brings it back
+- What waits because downloads are paused, during quiet hours or for free space starts as soon as it can, and a full disk gives one line in the log instead of one per video
+- A download cancelled before it started no longer stays on the waiting list, one that you remove from the list while it runs stops, and one cancelled at the last moment leaves no video behind
+- A download that was given up gets all its tries again when you ask for it
+- A rejected video that you deleted and ask for again comes into the feed
+- A video removed for good is not brought back by the scan at the start
+- A channel on "all, not older than" goes on trying when YouTube does not say how old a video is
+- The folder of a channel goes with its last video
+- Putting back the oldest backup no longer leaves you with an empty library
+- A restart in the middle of a download no longer puts a half video without a title in the feed
+
+### Removed
+- The addresses that only the interface of version 1 used: `GET` of `/api/videos`, `/api/videos/<id>`, `/api/videos/rejected`, `/api/videos/search`, `/api/videos/<id>/subtitle`, `/api/tags/<id>/videos`, `/api/playlists/<id>/videos`, `/api/downloads`, `/api/downloads/control`, `/api/progress`, `/api/continue`, `/api/seen`, `/api/new-counts`, `/api/deleted`, `/api/skipped`, `/api/watch-later` and `/api/channels/<id>/speed`; `/api/videos/<id>/tags` and `POST /api/watch-later/clear`. `/api/feed` and `/api/watch/<id>` answer what they did
+- The build option `UI_DIR=frontend`: the interface of version 1 does not fit this server
+
 ## [2.2.0] - 2026-12-23
 ### Added
 - Glass: the page takes the colours of the video in view, dark in the dark and a soft tint in the light, and fades over while you scroll. A switch turns it off and a slider sets how strong it is (Settings, Appearance)

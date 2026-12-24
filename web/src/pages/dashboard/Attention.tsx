@@ -1,11 +1,12 @@
 import type { ComponentChildren } from 'preact'
 import { setPaused, settings } from '../../data/library'
+import { rights } from '../../data/me'
 import { count } from '../../lib/format'
 import { href, type Route } from '../../shell/router'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
 import { MORE } from '../../ui/more'
-import { gb, type Status } from './Figures'
+import { gb, way, type Status } from './Figures'
 
 const FEW = 4
 const Line = ({ title, text, to, children }: { title: string; text: string; to?: Route; children?: ComponentChildren }) => {
@@ -15,11 +16,12 @@ const Line = ({ title, text, to, children }: { title: string; text: string; to?:
 
 /** Only there when something is wrong, with the way to solve it. */
 export function Attention({ s }: { s: Status }) {
-  const { errors, with_errors: failing } = s.channels, { free_gb: free, min_free_gb: least } = s.storage, { installed, loaded, restart_required: restart } = s.ytdlp
+  const { errors, with_errors: failing } = s.channels, { several, admin } = rights(), disk = s.storage, tool = s.ytdlp
   const lines = [
-    least > 0 && free < least && <Line key="space" title="Little space left" text={`${gb(free)} free, while ${gb(least)} must stay free. New downloads wait.`} to={{ page: 'settings', tab: 'downloads', at: 'storage' }} />,
-    settings.value.downloads_paused && <Line key="paused" title="Downloads are paused" text="New videos wait until you resume."><Button icon="play_arrow" onClick={() => { void setPaused(false) }}>Resume</Button></Line>,
-    (restart || installed !== loaded) && <Line key="ytdlp" title={`yt-dlp ${installed} needs a restart`} text={`UnTube still uses ${loaded}.`} to={{ page: 'settings', tab: 'system', at: 'ytdlp' }} />,
+    disk && disk.min_free_gb > 0 && disk.free_gb < disk.min_free_gb && <Line key="space" title="Little space left" text={`${gb(disk.free_gb)} free, while ${gb(disk.min_free_gb)} must stay free. New downloads wait.`} to={way('storage')} />,
+    s.space?.full && <Line key="full" title="Your space is full" text="New downloads wait until there is room." to={way('biggest')} />,
+    settings.value.downloads_paused && (several && !admin ? <Line key="paused" title="Downloads are paused" text="New videos wait until an admin resumes."><></></Line> : <Line key="paused" title="Downloads are paused" text="New videos wait until you resume."><Button icon="play_arrow" onClick={() => { void setPaused(false) }}>Resume</Button></Line>),
+    tool && (tool.restart_required || tool.installed !== tool.loaded) && <Line key="ytdlp" title={`yt-dlp ${tool.installed} needs a restart`} text={`UnTube still uses ${tool.loaded}.`} to={way('ytdlp')} />,
     ...errors.slice(0, FEW).map(c => <Line key={c.id} title={c.name || c.id} text={`Failed ${count(c.error_count, 'time', 'times')}: ${c.last_error}`} to={{ page: 'settings', tab: 'channels', at: c.id }} />),
     failing > FEW && <a key="all" class="opt" href={href({ page: 'settings', tab: 'channels' })}><strong>All {failing} failing channels</strong></a>,
   ].filter(Boolean)

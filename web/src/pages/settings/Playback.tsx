@@ -2,8 +2,9 @@ import { useGet } from '../../data/get'
 import { saveSettings, settings } from '../../data/library'
 import { watchTime } from '../../lib/format'
 import { QUALITIES } from '../../player/logic'
+import { Select } from '../../ui/Select'
 import { ITEMS } from './catalog'
-import { Choice, Num, Pick, Toggle } from './fields'
+import { Choice, Num, playable, title, Toggle } from './fields'
 import { Section, Setting } from './Row'
 
 const KINDS = [['sponsor', 'Sponsor'], ['selfpromo', 'Self-promotion'], ['interaction', 'Interaction'], ['intro', 'Intro'], ['outro', 'Outro'], ['music_offtopic', 'Non-music']] as const
@@ -25,13 +26,20 @@ function WatchTime() {
   return <dl class="figures">{([['Today', t?.today], ['This week', t?.this_week], ['This month', t?.this_month], ['In all', t?.all_time]] as const).map(([name, s]) => <div key={name} class={t ? '' : 'wait'}><dt class="mut">{name}</dt><dd>{t ? watchTime(s) : '–'}</dd></div>)}</dl>
 }
 
+/** What was chosen and is too much by now counts as the best there is. */
+function Watching() {
+  const all = playable(QUALITIES), now = String(settings.value.playback_quality ?? 'original')
+  return <Setting is="playback_quality"><Select label={title('playback_quality')} value={all.some(([q]) => q === now) ? now : all[1]?.[0] ?? 'original'} options={all} onChange={playback_quality => { void saveSettings({ playback_quality }) }} /></Setting>
+}
+
 export function Playback() {
   const s = settings.value
   return (
     <div class="two"><div class="two-main">
       <Section name="player">
-        <Choice is="player_mode" otherwise="default" options={[['custom', 'UnTube'], ['default', 'Browser']]} />
-        <Pick is="playback_quality" otherwise="original" options={QUALITIES} />
+        <Choice is="player_mode" otherwise="custom" options={[['custom', 'UnTube'], ['default', 'Browser']]} />
+        <Watching />
+        <Toggle is="player_rounded" />
         <Toggle is="autoplay" />
         <Toggle is="loop_video" />
         <Num is="playlist_countdown" max={30} unit={['second', 'seconds']} none="None" />

@@ -2,10 +2,11 @@
 import { signal, useComputed, useSignalEffect } from '@preact/signals'
 import { useRef, useState } from 'preact/hooks'
 import { adding, AddButton } from '../add/AddButton'
-import { cancelAll, checking, checkNow, markAllWatched, removeChannel } from '../data/actions'
-import { channelById, channels, downloads, loaded, newCounts, saveSettings, settings, sortedChannels } from '../data/library'
+import { cancelAll, checking, checkNow, markAllWatched, removeChannel, toSent } from '../data/actions'
+import { channelById, channels, downloads, loaded, newCounts, saveSettings, sentCount, settings, sortedChannels } from '../data/library'
 import { useVideos, type Query, type VideoList } from '../data/list'
 import { arrived } from '../data/motion'
+import { mayCheck } from '../data/me'
 import { refreshNow } from '../data/sync'
 import type { Download, Filter, Settings, Sort } from '../data/types'
 import { count } from '../lib/format'
@@ -14,6 +15,9 @@ import { phone } from '../lib/screen'
 import { read, write } from '../lib/storage'
 import type { Page } from '../shell/pages'
 import { Incognito } from '../shell/Incognito'
+import { Later } from '../shell/Later'
+import { Own } from '../shell/Own'
+import { loadSent } from '../shell/rest'
 import { go, href, keep, recall } from '../shell/router'
 import { Avatar } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
@@ -23,7 +27,7 @@ import { Icon } from '../ui/Icon'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { Ring } from '../ui/Progress'
 import { Search } from '../ui/Search'
-import { Card } from '../video/Card'
+import { Card, gone } from '../video/Card'
 import { Continue } from '../video/Continue'
 import { DownloadCard } from '../video/DownloadCard'
 import { Grid, Waiting } from '../video/Grid'
@@ -73,18 +77,22 @@ export const Feed: Page = ({ route }) => {
   // A channel that was removed has no page any more.
   useSignalEffect(() => { if (loaded.value && id && !channelById.value.has(id) && channels.value.length) go({ page: 'feed' }, { replace: true }) })
 
+  const root = useRef<HTMLDivElement>(null)
+  // For now only: the filter somebody chose stays chosen.
+  useSignalEffect(() => { if (toSent.value && !id) { toSent.value = false; search(''); setSearching(false); chosen.value = { ...chosen.peek(), filter: 'All' }; const page = root.current?.closest('.page'); if (page) page.scrollTop = 0 } })
+
   const more: MenuItem[] = [
     ...(small ? [...choices('Order', SORTS, sort, v => pick({ sort: v })), ...choices('Show as', VIEWS, s.view_mode ?? 'grid', v => { void saveSettings({ view_mode: v }) })] : []),
     ...choices('Thumbnails', SIZES, s.thumbnail_size ?? 'medium', v => { void saveSettings({ thumbnail_size: v }) }),
     ...choices('Spacing', SPACES, s.card_density ?? 'comfortable', v => { void saveSettings({ card_density: v }) }),
-    ...(list.ghosts.value ? [{ label: ghosts.value ? 'Hide deleted videos' : 'Show deleted videos', icon: ghosts.value ? 'visibility_off' as const : 'visibility' as const, onSelect: () => { ghosts.value = !ghosts.value; write('feed_ghosts', ghosts.value) } }] : []),
+    ...(list.ghosts.value ? [{ label: `${ghosts.value ? 'Hide' : 'Show'} ${gone().toLowerCase()} videos`, icon: ghosts.value ? 'visibility_off' as const : 'visibility' as const, onSelect: () => { ghosts.value = !ghosts.value; write('feed_ghosts', ghosts.value) } }] : []),
     ...(list.unwatched.value ? [{ label: 'Mark all as watched', icon: 'done_all' as const, onSelect: () => { void markAllWatched(query, list.unwatched.value) } }] : []),
   ]
   const menu = <Menu label="View" items={more} trigger={t => <IconButton {...t} kind={small ? 'plain' : 'soft'} icon="more_vert" label="View" />} />
   const all = (...now: Download['status'][]) => loading.value.every(d => now.includes(d.status))
   const progress = loading.value.length > 0 && <Menu label="Downloads" items={[{ label: loading.value.length > 1 ? 'Stop all downloads' : 'Stop the download', icon: 'close', onSelect: () => { void cancelAll() } }]} trigger={t => (
     <button {...t} type="button" class="dl-chip"><Ring size={32} busy={all('starting', 'checking') ? 'asks' : all('processing') && 'ends'} value={loading.value.reduce((a, d) => a + (d.progress || 0), 0) / loading.value.length} /><span class={small ? 'sr' : ''}>{loading.value.length} downloading</span></button>)} />
-  const check = <IconButton kind={small ? 'plain' : 'soft'} class={checking.value ? 'turning' : ''} icon="refresh" label={channel ? 'Check this channel for new videos' : 'Check for new videos'} disabled={checking.value} onClick={() => { void checkNow(channel) }} />
+  const check = mayCheck() && <IconButton kind={small ? 'plain' : 'soft'} class={checking.value ? 'turning' : ''} icon="refresh" label={channel ? 'Check this channel for new videos' : 'Check for new videos'} disabled={checking.value} onClick={() => { void checkNow(channel) }} />
   // Its place stays free until it is known whether it is wanted.
   const addHere = !loaded.value ? <span class="ib" /> : s.feed_add_button !== false && <AddButton />
   const field = <Search label={channel ? 'Search this channel' : 'Search your videos'} value={q} onChange={search} focus={small && !q} />
@@ -93,7 +101,7 @@ export const Feed: Page = ({ route }) => {
     <IconButton kind={small ? 'plain' : 'soft'} icon="delete" label="Remove this channel" onClick={() => { void removeChannel(channel).then(gone => { if (gone) go({ page: 'feed' }) }) }} />)
 
   return (
-    <div class="feed">
+    <div class="feed" ref={root}>
       {small && <Pull load={() => { refreshNow(); return list.reload() }} />}
       <header class={`head ${id ? 'of-channel' : ''}`}>
         {channel && <Avatar id={channel.id} name={channel.name || channel.id} src={channel.thumbnail} size={small ? 48 : 56} />}
@@ -106,8 +114,10 @@ export const Feed: Page = ({ route }) => {
           {small ? <IconButton icon="search" label="Search" aria-expanded={searching} onClick={() => { if (searching) search(''); setSearching(!searching) }} /> : field}
           {progress}{!small && browse}{removeIt}{small && !id ? addHere : id !== 'uncategorized' && check}{small && menu}
         </div>
+        {small && !id && <Own />}
       </header>
       {small && searching && <div class="under">{field}</div>}
+      {plain && !id && !(small && searching) && sentCount.value > 0 && <Later from={loadSent} or={None} />}
       {small && !id && !searching && sortedChannels.value.length > 0 && <Strip />}
       <div class="picksbar">
         <div class="scroll"><ButtonGroup label="Show" value={filter} options={FILTERS} onChange={v => pick({ filter: v })} /></div>
@@ -127,6 +137,7 @@ export const Feed: Page = ({ route }) => {
   )
 }
 
+const None = () => null
 function Nothing({ plain, channel, all }: { plain: boolean; channel: boolean; all: () => void }) {
   if (!plain) return <Empty icon="search" title="No videos match" text="Try another filter or search."><Button kind="fill" onClick={all}>Show all videos</Button></Empty>
   if (loaded.value && !channels.value.length) return <Empty icon="add" title="No channels yet" text="Add a YouTube channel and its new videos appear here by themselves."><Button kind="fill" icon="add" onClick={() => { adding.value = 'channel' }}>Add a channel</Button></Empty>

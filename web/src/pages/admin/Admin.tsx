@@ -1,0 +1,30 @@
+import type { ComponentType } from 'preact'
+import { useEffect } from 'preact/hooks'
+import { loaded } from '../../data/library'
+import { rights } from '../../data/me'
+import { phone } from '../../lib/screen'
+import { PageHead } from '../../shell/PageHead'
+import type { Page } from '../../shell/pages'
+import { ADMIN_TABS, go, type AdminTab } from '../../shell/router'
+import { Paged } from '../settings/Paged'
+import { System as SystemPage } from '../settings/System'
+import { Downloads as DownloadsPage } from './Downloads'
+import { OnePerson, People } from './People'
+import { Requests } from './Requests'
+import { Served } from './Served'
+import { Storage as StoragePage } from './Storage'
+import './admin.css'
+
+const Storage = () => <Served><StoragePage /></Served>
+const Downloads = () => <Served><DownloadsPage /></Served>
+const System = () => <Served><SystemPage /></Served>
+const PAGES: Record<Exclude<AdminTab, 'people'>, ComponentType> = { requests: Requests, storage: Storage, downloads: Downloads, system: System }
+
+/** What belongs to the server and to everybody. */
+export const Admin: Page = ({ route }) => {
+  const { admin } = rights(), wrong = !admin && loaded.value, tab = route.page === 'admin' ? route.tab : 'people', Tab = tab === 'people' ? null : PAGES[tab], at = route.page === 'admin' && !Tab ? route.at : undefined
+  useEffect(() => { if (wrong) go({ page: 'feed' }, { replace: true }) }, [wrong])
+  if (!admin) return <PageHead title="Admin" />
+  if (at && phone.value) return <OnePerson at={at} />
+  return <Paged title="Admin" tabs={ADMIN_TABS} tab={tab} to={tab => ({ page: 'admin', tab })} route={route} find={!phone.value}>{Tab ? <Tab /> : <People at={at} />}</Paged>
+}

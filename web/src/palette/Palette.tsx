@@ -4,12 +4,13 @@ import { adding } from '../add/AddButton'
 import { checkNow } from '../data/actions'
 import { thumbFor } from '../data/dearrow'
 import { channels } from '../data/library'
+import { firstTab, mayCheck, rights } from '../data/me'
 import type { Video, VideoPage } from '../data/types'
 import { api } from '../lib/api'
 import { duration } from '../lib/format'
 import { plain } from '../lib/text'
 import { search } from '../pages/settings/catalog'
-import { go, TABS, type Route } from '../shell/router'
+import { go, type Route } from '../shell/router'
 import { Avatar } from '../ui/Avatar'
 import { Dialog } from '../ui/Dialog'
 import { Icon, type IconName } from '../ui/Icon'
@@ -22,11 +23,12 @@ const ACTIONS: Item[] = [
   { key: 'feed', label: 'Feed', hint: 'Go to', icon: 'home', run: to({ page: 'feed' }) },
   { key: 'later', label: 'Watch Later', hint: 'Go to', icon: 'schedule', run: to({ page: 'later' }) },
   { key: 'rejected', label: 'Rejected', hint: 'Go to', icon: 'archive', run: to({ page: 'rejected' }) },
-  { key: 'settings', label: 'Settings', hint: 'Go to', icon: 'settings', run: to({ page: 'settings', tab: 'downloads' }) },
+  { key: 'settings', label: 'Settings', hint: 'Go to', icon: 'settings', run: () => go({ page: 'settings', tab: firstTab() }) },
   { key: 'channel', label: 'Add a channel', hint: 'Do', icon: 'add', run: () => { adding.value = 'channel' } },
   { key: 'video', label: 'Download a video', hint: 'Do', icon: 'link', run: () => { adding.value = 'video' } },
   { key: 'check', label: 'Check for new videos', hint: 'Do', icon: 'refresh', run: () => { void checkNow() } },
 ]
+const actions = () => ACTIONS.filter(a => a.key !== 'check' || mayCheck())
 const CHANNELS = 5, SETTINGS = 4, VIDEOS = 6, PAUSE = 180
 
 export function Palette({ onClose }: { onClose: () => void }) {
@@ -42,10 +44,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
   }, [q])
 
   // The videos of the previous words stay until the new ones are there, so the list does not jump.
-  const items: Item[] = !q ? ACTIONS : [
-    ...ACTIONS.filter(a => plain(a.label).includes(words)),
+  const items: Item[] = !q ? actions() : [
+    ...actions().filter(a => plain(a.label).includes(words)),
     ...channels.value.filter(c => plain(c.name || c.id).includes(words)).slice(0, CHANNELS).map(c => ({ key: `c ${c.id}`, label: c.name || c.id, hint: 'Channel', channel: c, run: to({ page: 'feed', channel: c.id }) })),
-    ...search(q, TABS, []).filter(h => h.at).slice(0, SETTINGS).map(h => ({ key: `s ${h.key}`, label: h.title, hint: 'Setting', icon: 'settings' as const, run: to({ page: 'settings', tab: h.tab, at: h.at! }) })),
+    ...search(q, rights(), []).filter(h => 'at' in h.to).slice(0, SETTINGS).map(h => ({ key: `s ${h.key}`, label: h.title, hint: 'Setting', icon: 'settings' as const, run: to(h.to) })),
     ...found.videos.map(v => ({ key: `v ${v.id}`, label: v.title || v.id, hint: duration(v.duration) || 'Video', video: v, run: to({ page: 'watch', id: v.id }) })),
   ]
   const now = Math.min(at, items.length - 1)

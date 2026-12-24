@@ -4,6 +4,7 @@ import { adding } from '../../add/AddButton'
 import { checking, checkNow } from '../../data/actions'
 import { useGet } from '../../data/get'
 import { downloads } from '../../data/library'
+import { firstTab, mayCheck, rights } from '../../data/me'
 import { useVideos } from '../../data/list'
 import { phone } from '../../lib/screen'
 import type { Page } from '../../shell/pages'
@@ -13,6 +14,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Card } from '../../video/Card'
 import { Continue } from '../../video/Continue'
 import { Grid, Waiting } from '../../video/Grid'
+import { Queue } from '../settings/Queue'
 import { Activity } from './Activity'
 import { Attention } from './Attention'
 import { Figures, type Status } from './Figures'
@@ -40,14 +42,15 @@ export const Dashboard: Page = () => {
     <div class="dash">
       <PageHead title="Dashboard">
         <IconButton icon="refresh" label="Refresh" onClick={() => { void status.reload(); setAgain(again + 1) }} />
-        <Button kind="fill" icon="search" busy={checking.value} onClick={() => { void checkNow() }}>{checking.value ? 'Checking' : 'Check now'}</Button>
+        {mayCheck() && <Button kind="fill" icon="search" busy={checking.value} onClick={() => { void checkNow() }}>{checking.value ? 'Checking' : 'Check now'}</Button>}
       </PageHead>
       <nav class="scroll" aria-label="Shortcuts"><div class="ways">
         <Button icon="add" onClick={() => { adding.value = 'channel' }}>Add channel</Button><Button icon="link" onClick={() => { adding.value = 'video' }}>Download a video</Button>
-        <Button icon="schedule" href={href({ page: 'later' })}>Watch Later</Button><Button icon="settings" href={href({ page: 'settings', tab: 'downloads' })}>Settings</Button>
+        <Button icon="schedule" href={href({ page: 'later' })}>Watch Later</Button><Button icon="settings" href={href({ page: 'settings', tab: firstTab() })}>Settings</Button>
       </div></nav>
       {s && <Attention s={s} />}
       {s ? <Figures s={s} /> : status.state.value === 'failed' ? <div class="opts"><div class="opt"><p class="opt-text">The figures could not be loaded</p><Button onClick={() => { void status.reload() }}>Try again</Button></div></div> : <div class="tiles wait" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} class={`tile ${i < 2 ? 'big' : ''}`} />)}</div>}
+      {rights().several && <Queue of="own" />}
       <Continue />
       <Unopened />
       <Activity again={again} />

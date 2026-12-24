@@ -1,7 +1,9 @@
 /** Answers of the server that are neither settings nor videos: queue, backups, figures. */
-import { signal } from '@preact/signals'
-import { useEffect, useMemo } from 'preact/hooks'
+import { signal, useSignalEffect } from '@preact/signals'
+import { useEffect, useMemo, useRef } from 'preact/hooks'
 import { api } from '../lib/api'
+import { topics } from './library'
+import type { Topic } from './types'
 
 const RETRY = 5000, REMEMBERED = 30
 /** The last answers, shown at once when a page is opened again. */
@@ -55,4 +57,10 @@ export function useGet<T>(path: string | null, { every = 0 }: { every?: number }
   const got = useMemo(() => new Got<T>(path, every), [path, every])
   useEffect(() => got.follow(), [got])
   return got
+}
+
+/** Asks again when somebody else changed something of this subject. */
+export function useNews(got: Got<unknown>, topic: Topic) {
+  const was = useRef(topics.peek()[topic])
+  useSignalEffect(() => { const now = topics.value[topic]; if (now === was.current) return; was.current = now; void got.reload() })
 }

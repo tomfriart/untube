@@ -2,6 +2,7 @@
 import { saveChannel } from '../../data/channels'
 import { useGet } from '../../data/get'
 import { settings } from '../../data/library'
+import { me, rights } from '../../data/me'
 import type { Channel, Tag } from '../../data/types'
 import { api } from '../../lib/api'
 import { count } from '../../lib/format'
@@ -13,22 +14,28 @@ import { ButtonGroup } from '../../ui/ButtonGroup'
 import { Select } from '../../ui/Select'
 import { Switch } from '../../ui/Switch'
 import { TextField } from '../../ui/TextField'
-import { CHANNEL_ITEMS, type ChannelItem, type Item } from './catalog'
-import { DAYS, GB, KBPS, MINUTES, QUALITIES } from './fields'
+import { CHANNEL_ITEMS, channelItem, type ChannelItem } from './catalog'
+import { DAYS, GB, KBPS, MINUTES, qualities, within } from './fields'
 import { Row } from './Row'
 
 const SPEEDS = [.5, .75, 1, 1.25, 1.5, 1.75, 2].map(n => [String(n), n === 1 ? 'Normal' : `${n}×`] as const)
-const Field = ({ is, children, wide }: { is: ChannelItem; children: preact.ComponentChildren; wide?: boolean }) => <Row title={CHANNEL_ITEMS[is].title} text={(CHANNEL_ITEMS[is] as Item).text} {...(wide && { wide })}>{children}</Row>
+/** Nothing when it is not for this person. */
+function Field({ is, children, wide, text }: { is: ChannelItem; children: preact.ComponentChildren; wide?: boolean; text?: string | false }) {
+  const i = channelItem(is, rights())
+  return i ? <Row title={i.title} text={text || i.text} {...(wide && { wide })}>{children}</Row> : null
+}
+/** What a channel follows when it has nothing of its own. */
+const general = (value: string) => `${me.value ? 'As for all channels' : 'As in Downloads'} (${value})`
 
 interface OwnProps { is: 'max_video_duration' | 'auto_delete_days'; value: number | null; max: number; step: number; unit: [string, string]; none: string; first: number; save: (n: number | null) => void }
-/** Follows Downloads, has no limit, or its own. */
+/** Follows the other channels, has no limit, or its own. */
 function Own({ is, value, max, step, unit, none, first, save }: OwnProps) {
-  const label = CHANNEL_ITEMS[is].title, general = Number(settings.value[is]) || 0
-  const options = [['', `As in Downloads (${general ? count(general, ...unit) : none})`], ['0', none], ['own', 'Its own']] as const
+  const label = CHANNEL_ITEMS[is].title, usual = Number(settings.value[is]) || 0
+  const options = [['', general(usual ? count(usual, ...unit) : none)], ['0', none], ['own', 'Its own']] as const
   return (
     <div class="opt-acts">
       {value !== null && value > 0 && <Amount label={label} value={value} min={1} max={max} step={step} unit={unit} onChange={save} />}
-      <Select label={label} value={value == null ? '' : value > 0 ? 'own' : '0'} options={options} onChange={v => save(v === '' ? null : v === '0' ? 0 : general || first)} />
+      <Select label={label} value={value == null ? '' : value > 0 ? 'own' : '0'} options={options} onChange={v => save(v === '' ? null : v === '0' ? 0 : usual || first)} />
     </div>
   )
 }
@@ -44,16 +51,17 @@ function Tags({ id }: { id: string }) {
 
 export function ChannelFields({ c }: { c: Channel }) {
   const save = (patch: Partial<Channel>) => { void saveChannel(c, patch) }
-  const general = QUALITIES.find(([q]) => q === settings.value.quality)?.[1] ?? settings.value.quality
+  const { all: older, asks } = rights(), latest = c.download_mode === 'latest', stuck = !older && !asks
+  const all = qualities(), usual = within(settings.value.quality)
   const number = (is: 'max_days_old' | 'rate_limit_kbps' | 'keep_last_n' | 'max_storage_gb', max: number, step: number, unit: [string, string], none: string) => <Field is={is}><Amount label={CHANNEL_ITEMS[is].title} value={c[is] || 0} max={max} step={step} unit={unit} none={none} onChange={n => save({ [is]: n })} /></Field>
   return (
     <div class="chan-more">
       <Field is="enabled"><Switch label={CHANNEL_ITEMS.enabled.title} checked={!!c.enabled} onChange={enabled => save({ enabled })} /></Field>
-      <Field is="download_mode"><ButtonGroup label={CHANNEL_ITEMS.download_mode.title} value={c.download_mode || 'all'} options={[['all', 'All'], ['latest', 'Newest']]} onChange={download_mode => save({ download_mode })} /></Field>
-      {c.download_mode !== 'latest' && number('max_days_old', 36500, 7, DAYS, 'Any age')}
+      {!(latest && stuck) && <Field is="download_mode" text={stuck && 'Only an admin can choose all videos again.'}><ButtonGroup label={CHANNEL_ITEMS.download_mode.title} value={c.download_mode || 'all'} options={[['all', 'All'], ['latest', 'Newest']]} onChange={download_mode => save({ download_mode })} /></Field>}
+      {!latest && number('max_days_old', 36500, 7, DAYS, 'Any age')}
       <Field is="max_video_duration"><Own is="max_video_duration" value={c.max_video_duration ?? null} max={100000} step={15} unit={MINUTES} none="No limit" first={60} save={n => save({ max_video_duration: n })} /></Field>
-      <Field is="quality"><Select label={CHANNEL_ITEMS.quality.title} value={c.quality || ''} options={[['', `As in Downloads (${general})`], ...QUALITIES]} onChange={quality => save({ quality })} /></Field>
-      {number('rate_limit_kbps', 10_000_000, 500, KBPS, 'As in Downloads')}
+      <Field is="quality"><Select label={CHANNEL_ITEMS.quality.title} value={within(c.quality)} options={[['', general(all.find(([q]) => q === usual)?.[1] ?? usual)], ...all]} onChange={quality => save({ quality })} /></Field>
+      {number('rate_limit_kbps', 10_000_000, 500, KBPS, me.value ? 'As for all downloads' : 'As in Downloads')}
       {number('keep_last_n', 100_000, 5, ['video', 'videos'], 'All')}
       {number('max_storage_gb', 100_000, .5, GB, 'No limit')}
       <Field is="auto_delete_days"><Own is="auto_delete_days" value={c.auto_delete_days ?? null} max={36500} step={1} unit={DAYS} none="Never" first={30} save={n => save({ auto_delete_days: n })} /></Field>

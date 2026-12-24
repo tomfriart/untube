@@ -22,6 +22,7 @@
 .grp button:active { border-radius: 6px }
 
 .tg { position: relative; display: flex; align-items: center; flex: none; width: 56px; height: 34px; padding: 0 5px; border-radius: 17px; background: var(--c4); box-shadow: inset 0 0 0 2px var(--ol); transition: background-color .2s }
+.tg:disabled { opacity: .5; cursor: default }
 .tg::after { content: ''; position: absolute; inset: -7px -4px }
 .tg i { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 3px; border-radius: 13px; background: var(--ol); color: transparent; transition: transform var(--fast), width var(--fast), height var(--fast) }
 .tg[aria-checked=true] { background: var(--p); box-shadow: none }
@@ -73,7 +74,7 @@
 .field { width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--c1); box-shadow: inset 0 0 0 1px var(--ol) }
 .field:focus { outline: 3px solid var(--p); outline-offset: -3px }
 
-@media (max-width: 760px) { .btn, .grp button { min-height: 44px } }
+@media (max-width: 760px) { .btn, .grp button { min-height: 44px } .fits .grp button { flex: 1 1 auto; padding: 0 6px } }
 /* Only fades: no movement and no changing shapes. */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-property: opacity, background-color !important; animation-name: none !important }
@@ -82,6 +83,19 @@
 .stack { display: flex; flex-direction: column; gap: 12px }
 .lbl { font-weight: 650 }
 .bad { color: var(--e); font-weight: 600 }
+/* A password with an eye. */
+/* A picture with a name. */
+.with { display: flex; align-items: center; gap: 12px; min-width: 0 }
+.with > :last-child { min-width: 0; overflow-wrap: anywhere }
+.with a, .with strong { display: block; font-size: 1rem; font-weight: 600 }
+/* Something to know before one goes on. */
+.told { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 18px; background: var(--c4); font-size: .9375rem }
+.told svg { flex: none; color: var(--p) }
+.told strong, .told .mut { display: block }
+.told strong { font-weight: 650 }
+.peek { position: relative }
+.peek .field { padding-right: 52px }
+.peek .ib { position: absolute; right: 4px; top: 4px }
 .offline { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 16px; background: var(--c4); font-weight: 600 }
 .offline svg { color: var(--e) }
 
@@ -112,9 +126,14 @@ input[type=checkbox]:disabled { opacity: .5 }
 .empty h2 { font-size: 1.5rem; font-weight: 750 }
 .empty .btn { margin-top: 8px }
 .blob { display: grid; place-items: center; width: 88px; height: 88px; clip-path: var(--x-c9); background: var(--sc); color: var(--osc) }
+.menu-me { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 10px 12px 12px; border-bottom: 1px solid var(--ob) }
+.menu-me span:last-child > * { display: block; overflow-wrap: anywhere }
+.menu-me strong { font-weight: 650 }
+.menu-me small { font-size: .9375rem; color: var(--ov) }
 .menu-head { display: block; padding: 10px 16px 4px; font-size: .8125rem; font-weight: 700; color: var(--ov) }
 .menu .dot { display: grid; width: 20px; height: 20px }
 .menu .val { margin-left: auto; padding-left: 16px; color: var(--ov); font-weight: 500 }
+.menu .num { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--t); color: var(--ot); font-size: .75rem; font-weight: 700 }
 
 /* What it is on the left, its control on the right, joined into one shape. */
 .opts { display: flex; flex-direction: column; gap: 3px }
@@ -125,17 +144,20 @@ input[type=checkbox]:disabled { opacity: .5 }
 .opt-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere }
 .opt strong { font-size: .9375rem; font-weight: 650 }
 .opt p, .opt .opt-text > .mut, .opt .opt-text > .bad { font-size: .8125rem }
+/* With a picture in front. */
+.opt.led { flex-wrap: nowrap }
+.opt.led .opt-text { flex: 1 1 0 }
 .opt-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
 .opt.full .opt-text, .opt.full .chips, .opt.full .wave, .opt.full .find { flex: 1 0 100% }
 .opt .field { flex: 1 1 220px; width: auto }
 .opt .find, .opt .btn.soft { background: var(--c4) }
 
-.step { display: flex; gap: 2px }
+.step { display: flex; gap: 2px; min-width: 0 }
 .step > * { background: var(--c4); border-radius: 8px }
 .step .ib:first-child { border-radius: 22px 8px 8px 22px }
 .step .ib:last-child { border-radius: 8px 22px 22px 8px }
 .step [aria-disabled=true] svg { opacity: .35 }
-.step input { min-height: 44px; padding: 0 6px; border: 0; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; max-width: 46vw }
+.step input { min-height: 44px; padding: 0 6px; border: 0; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 0; max-width: 46vw }
 .step input:focus { outline: 3px solid var(--s); outline-offset: -3px }
 
 .sel { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; padding: 0 14px 0 18px; border-radius: 16px; background: var(--c4); font-weight: 600; transition: border-radius var(--fast) }

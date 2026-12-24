@@ -64,6 +64,16 @@ describe('themes', () => {
     expect((await load()).glassTint.value).toBe(10)
     m.setStrength(-5); m.setColours(false); const again = await load(); expect([again.glassColours.value, again.glassStrength.value]).toEqual([false, 0]); again.setStrength(900); expect(again.glassStrength.value).toBe(100)
   })
+  it('each theme has its own switch for the colours of the videos, on in Glass only at first', async () => {
+    const m = await load(), all = async () => { const on = []; for (const s of ['expressive', 'glass', 'dot'] as const) { await m.setSkin(s); on.push(m.colours.value) } return on }
+    expect(await all()).toEqual([false, true, false]); await m.adoptSettings({ skin: 'dot', expressive_colours: true, glass_colours: false, dot_colours: true }); expect(await all()).toEqual([true, false, true])
+    const again = await load(); expect(again.colours.value).toBe(true); expect([again.coloured.expressive.value, again.coloured.glass.value, again.coloured.dot.value]).toEqual([true, false, true])
+  })
+  it('the login screen has them in Glass only: the others have a page of their own there', async () => {
+    const m = await load(); await m.adoptSettings({ expressive_colours: true, dot_colours: true }); m.atDoor.value = true; const on = []
+    for (const s of ['expressive', 'glass', 'dot'] as const) { await m.setSkin(s); on.push(m.colours.value) }
+    expect(on).toEqual([false, true, false])
+  })
   it('black and white pictures only in Dot', async () => {
     const m = await load(); m.setMono(true); expect(root.dataset.mono).toBeUndefined()
     await m.setSkin('dot'); expect(root.dataset.mono).toBe(''); boot(); expect(root.dataset.mono).toBe('')
@@ -79,4 +89,24 @@ describe('themes', () => {
     localStorage.setItem('untube_theme', '{"theme":"light","accent":"teal","skin":"<b>","tint":"x;}","dot":9,"mono":4}'); boot(); expect([root.dataset.skin, root.style.getPropertyValue('--tint')]).toEqual(['expressive', ''])
     m = await load(); expect([m.accent.value, m.skin.value, m.glassTint.value, m.mono.value]).toEqual(['teal', 'expressive', 55, false])
   })
+})
+
+describe('the look of the door, which an admin chose', () => {
+  const device = { theme: 'light', accent: 'teal', hex: '', vars: null, skin: 'dot', dot: 'red' }, stored = () => JSON.parse(localStorage.getItem('untube_theme')!)
+  const at = async (door: boolean) => { vi.resetModules(); const m = await import('../src/theme/theme'); await m.initTheme(door); return m }
+  const LOOK = { skin: 'expressive', theme: 'dark', accent: 'violet' } as const
+  beforeEach(() => { localStorage.setItem('untube_theme', JSON.stringify(device)); fakeDevice(false) })
+  it('is worn, while the device keeps its own', async () => {
+    const m = await at(true); expect(shown()).toEqual(['dot', 'red']); await m.wear(LOOK); expect([...shown(), root.dataset.theme]).toEqual(['expressive', 'violet', 'dark']); expect(stored()).toMatchObject(device)
+    await m.adoptSettings({ skin: 'glass', theme: 'light' }); expect(shown()).toEqual(['expressive', 'violet']); await m.wear(undefined); expect([...shown(), root.dataset.theme]).toEqual(['dot', 'red', 'light']); expect(stored()).toMatchObject(device)
+  })
+  it('is there at once the next time, but only at the door', async () => {
+    await (await at(true)).wear(LOOK); await at(true); expect(shown()).toEqual(['expressive', 'violet']); await at(false); expect(shown()).toEqual(['dot', 'red'])
+    localStorage.setItem('untube_door', '"who"'); boot(); expect([...shown(), root.dataset.theme]).toEqual(['expressive', 'violet', 'dark']); localStorage.removeItem('untube_door'); boot(); expect(shown()).toEqual(['dot', 'red'])
+  })
+  it('who comes in brings their own, also when it is the same', async () => {
+    const m = await at(true); await m.wear(LOOK); await m.settle({ skin: 'expressive', theme: 'dark', accent: 'violet', accent_custom: '', glass_tint: 20, dot_accent: 'none', dot_mono: false }); expect(stored()).toMatchObject({ skin: 'expressive', theme: 'dark', accent: 'violet', dot: 'none', tint: 20 })
+    await m.adoptSettings({ skin: 'glass' }); expect(shown()[0]).toBe('glass')
+  })
+  it('anything else is not worn', async () => { localStorage.setItem('untube_door_look', '{"skin":"windows","theme":"dark","accent":"violet"}'); await at(true); expect(shown()).toEqual(['dot', 'red']); localStorage.setItem('untube_door', '"who"'); boot(); expect(root.dataset.skin).toBe('expressive') })
 })

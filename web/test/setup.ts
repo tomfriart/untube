@@ -16,3 +16,5 @@ export function fakeDevice(dark: boolean, phone = false) {
   return { set(d: boolean) { query.matches = d; listeners.forEach(f => f()) } }
 }
 fakeDevice(false)
+/** Nothing can be drawn here; jsdom writes a line about it each time. */
+HTMLCanvasElement.prototype.getContext = () => null

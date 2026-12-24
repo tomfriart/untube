@@ -14,6 +14,7 @@ import { Button, IconButton } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { Empty } from '../ui/Empty'
 import { Icon } from '../ui/Icon'
+import { MORE } from '../ui/more'
 import { Menu, type MenuItem } from '../ui/Menu'
 import { Search } from '../ui/Search'
 import { toast } from '../ui/Toast'
@@ -78,7 +79,7 @@ function Order({ videos, move, set }: { videos: Video[]; move: (from: number, to
         <Row key={v.id} v={v}>
           <IconButton icon="arrow_upward" label={`Move up: ${v.title}`} disabled={i === 0} onClick={() => move(i, i - 1)} />
           <IconButton icon="arrow_downward" label={`Move down: ${v.title}`} disabled={i === videos.length - 1} onClick={() => move(i, i + 1)} />
-          <span class="grip" aria-hidden="true" onPointerDown={e => grip(e, i)}><Icon name="drag_indicator" /></span>
+          <span class="grip" aria-hidden="true" onPointerDown={e => grip(e, i)}><Icon name={MORE.drag_indicator} /></span>
         </Row>
       ))}</ol>
     </>

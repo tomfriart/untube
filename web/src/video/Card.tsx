@@ -1,8 +1,9 @@
 /** A video in a list: one link, with a menu for everything else. */
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks'
-import { addTo, forget, redownload, reject, remove, restore, setLater, setWatched } from '../data/actions'
+import { addTo, forget, redownload, reject, remove, restore, sending, setLater, setWatched } from '../data/actions'
 import { thumbFor, titleFor } from '../data/dearrow'
 import { channelById } from '../data/library'
+import { others, rights } from '../data/me'
 import { launch, playArrival } from '../data/motion'
 import type { Video } from '../data/types'
 import { memo } from '../lib/memo'
@@ -22,14 +23,19 @@ export const share = (v: Video) => v.watched || !v.duration ? 0 : Math.min(100, 
 export function actionsFor(v: Video, place: Place, extra: MenuItem[] = []): MenuItem[] {
   return [
     { label: 'Add to playlist', icon: 'playlist_add', onSelect: () => addTo(v) },
+    ...(others().length ? [{ label: 'Send', icon: 'send' as const, onSelect: () => { sending.value = v } }] : []),
     ...(place === 'rejected' ? [] : [{ label: v.later ? 'Remove from Watch Later' : 'Watch later', icon: 'schedule' as const, onSelect: () => { void setLater(v, !v.later) } }]),
     ...(v.duration ? [{ label: v.watched ? 'Mark as unwatched' : 'Mark as watched', icon: v.watched ? 'undo' as const : 'check' as const, onSelect: () => { void setWatched(v, !v.watched) } }] : []),
     ...extra,
     ...(place === 'feed' ? [{ label: 'Reject', icon: 'archive' as const, onSelect: () => { void reject(v) } }] : []),
     ...(place === 'rejected' ? [{ label: 'Restore to feed', icon: 'undo' as const, onSelect: () => { void restore(v) } }] : []),
-    { label: 'Delete', icon: 'delete', danger: true, onSelect: () => { void remove(v) } },
+    { label: rights().several ? 'Remove' : 'Delete', icon: 'delete', danger: true, onSelect: () => { void remove(v) } },
   ]
 }
+
+/** Gets a grey card back. */
+export const Again = ({ v }: { v: Video }) => <Button kind="fill" icon={v.there ? 'undo' : 'download'} onClick={() => { void redownload(v) }}>{v.there ? 'Take back' : rights().asks ? 'Ask for it' : 'Download again'}</Button>
+export const gone = () => rights().several ? 'Removed' : 'Deleted'
 
 /** The picture of a video; one that is missing leaves its frame empty. */
 export function Thumb({ v }: { v: Pick<Video, 'id'> }) {
@@ -45,14 +51,14 @@ export const Reached = ({ p, s }: { p: number; s: number }) => p > 0 ? <div clas
 export const Card = memo(function Card({ v, place = 'feed', playlist, extra }: { v: Video; place?: Place; playlist?: string; extra?: MenuItem[] }) {
   const card = useRef<HTMLLIElement>(null), p = share(v), channel = channelById.value.get(v.channel_id)
   const look = v.ghost ? 'ghost' : v.watched ? 'seen' : ''
-  const facts = v.ghost ? ['Deleted'] : [views(v.view_count), ago(v.upload_date || v.downloaded_at)].filter(Boolean)
+  const facts = v.ghost ? [gone()] : [views(v.view_count), ago(v.upload_date || v.downloaded_at)].filter(Boolean)
   useLayoutEffect(() => { if (!v.ghost) playArrival(v.id, card.current) }, [v.ghost])
   return (
     <li ref={card} class={`card ${look}`} data-video-id={v.id}>
       <div class="th">
         <Thumb v={v} />
         {v.ghost ? (
-          <div class="again"><Button kind="fill" icon="download" onClick={() => { void redownload(v) }}>Download again</Button><IconButton kind="fill" icon="delete" label={`Remove for good: ${v.title}`} onClick={() => { void forget(v) }} /></div>
+          <div class="again"><Again v={v} /><IconButton kind="fill" icon="delete" label={`Remove for good: ${v.title}`} onClick={() => { void forget(v) }} /></div>
         ) : <>
           {v.fresh && <span class="new">New</span>}
           {v.watched && <span class="done"><Icon name="check" size={18} /><span class="sr">Watched</span></span>}

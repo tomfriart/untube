@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/tomfriart/untube/issues</Support>
   <Project>https://github.com/tomfriart/untube</Project>
-  <Overview>Self-hosted YouTube downloader with a channel feed, queue controls, subtitles, notifications, and a local media library.</Overview>
+  <Overview>Self-hosted YouTube downloader with a channel feed, subtitles, notifications and a local media library, for one person or for everybody at home, with a safe look for children.</Overview>
   <Category>Downloaders: MediaApp:Video</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml</TemplateURL>

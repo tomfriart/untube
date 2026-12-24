@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { batch } from '@preact/signals'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -64,6 +64,19 @@ describe('continue watching', () => {
   it('is there only without filter, search and channel', async () => {
     await open(some); await waitFor(() => expect(row()).not.toBeNull()); expect(within(row()!).getAllByRole('link')).toHaveLength(2)
     await userEvent.click(screen.getByRole('radio', { name: 'Unwatched' })); await waitFor(() => expect(row()).toBeNull())
+  })
+  it('has two arrows for a plain mouse, once not everything fits', async () => {
+    const wide = (all: number) => { vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.cont ul') ? all : 0 }); vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.matches('.cont ul') ? 1000 : 0 }) }
+    wide(1000); const s = await open(some); await waitFor(() => expect(row()).not.toBeNull()); const arrow = (n: string) => within(row()!).queryByRole('button', { name: n }); expect(arrow('Scroll right')).toBeNull()
+    wide(2600); act(() => { dispatchEvent(new Event('resize')) }); const off = (n: string) => arrow(n)!.getAttribute('aria-disabled') === 'true'; expect([off('Scroll left'), off('Scroll right')]).toEqual([true, false])
+    const ul = row()!.querySelector('ul')!, to = vi.fn(({ left }: ScrollToOptions) => { ul.scrollLeft = Math.max(0, Math.min(1600, left!)); ul.dispatchEvent(new Event('scroll')) }); ul.scrollTo = to as typeof ul.scrollTo
+    await userEvent.click(arrow('Scroll left')!); expect(to).not.toHaveBeenCalled(); expect(arrow('Scroll left')).toHaveFocus() // off, but the Tab key gets there and does not lose its place
+    ;[...ul.children].forEach((c, i) => Object.defineProperties(c, { offsetLeft: { value: 4 + i * 372 }, offsetWidth: { value: 360 } }))
+    await userEvent.click(arrow('Scroll right')!); expect(to.mock.calls.map(c => c[0].left)).toEqual([744]); await waitFor(() => expect(off('Scroll left')).toBe(false))
+    ul.scrollLeft = 900; await userEvent.click(arrow('Scroll right')!); expect(to.mock.lastCall![0].left).toBe(1488) // clicked again while it moves: still a whole card
+    // In Glass a part of the row lies behind the side menu: that part does not count.
+    ul.style.paddingLeft = '400px'; ul.scrollLeft = 0; await userEvent.click(arrow('Scroll right')!); expect(to.mock.lastCall![0].left).toBe(372); ul.style.paddingLeft = ''; ul.scrollLeft = 1488
+    await userEvent.click(arrow('Scroll right')!); await waitFor(() => expect(off('Scroll right')).toBe(true)); await userEvent.click(arrow('Scroll left')!); expect(to.mock.lastCall![0].left).toBe(744); expect(s.sent('PUT', '/api/progress/a')).toEqual([]); vi.restoreAllMocks()
   })
   it('is not on a channel page', async () => { await open(some, '#feed/a'); expect(row()).toBeNull() })
   it('marks several as watched', async () => {
@@ -150,6 +163,10 @@ describe('the header on a phone', () => {
     await open([video('a')], '#feed', { phone: true }); const add = await screen.findByRole('button', { name: 'Add' }); expect(add.closest('header')).not.toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull(); expect(add.closest('.add-top')!.nextElementSibling!.querySelector('[aria-label=View]') ?? add.closest('.add-top')!.nextElementSibling).toHaveAccessibleName('View'); expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1)
   })
   it('of one channel checks that channel', async () => { await open([video('a')], '#feed/a', { phone: true }); expect(await screen.findByRole('button', { name: 'Check this channel for new videos' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add' })).toBeNull() })
+  it('for a member checks nothing', async () => {
+    localStorage.setItem('untube_me', JSON.stringify({ id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] }))
+    try { for (const [hash, phone] of [['#feed', false], ['#feed/a', true]] as const) { cleanup(); await open([video('a')], hash, { phone }); await screen.findByRole('button', { name: 'View' }); expect(screen.queryByRole('button', { name: /for new videos/ })).toBeNull() } } finally { localStorage.removeItem('untube_me') }
+  })
   it('leaves Add out when that is chosen, on a phone only', async () => {
     const s = await open([video('a')], '#feed', { phone: true, settings: { feed_add_button: false } }); expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add' })).toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull()
     act(() => { s.lib.settings.value = { feed_add_button: true } as Settings }); expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()

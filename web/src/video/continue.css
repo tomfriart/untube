@@ -1,6 +1,10 @@
 .cont { margin-bottom: 24px }
 .cont-head { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 44px; margin-bottom: 6px }
 .cont-head h2 { font-size: 1.125rem; font-weight: 750; margin-right: auto }
+.sideways { display: flex }
+@media (pointer: coarse) { .sideways { display: none } } /* a finger moves the row itself */
+.sideways button:last-child svg { transform: rotate(180deg) }
+.sideways [aria-disabled=true] { opacity: .35; cursor: default }
 .cont ul { display: flex; gap: 12px; margin: -4px; padding: 4px }
 .cont .row { flex: 0 0 min(360px, 88%); padding: 10px 16px 10px 10px; border-radius: 22px }
 .cont .row .go::after { border-radius: 22px }

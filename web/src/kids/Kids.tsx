@@ -1,0 +1,64 @@
+import { effect } from '@preact/signals'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
+import { me } from '../data/me'
+import { settings } from '../data/library'
+import { forChild, outlines, painted } from '../theme/theme'
+import '../door/door.css'
+import { Ask } from './Ask'
+import { Hill } from './Hill'
+import './kids.css'
+import { Leave } from './Leave'
+import { Me } from './Me'
+import { Night } from './Night'
+import { Older } from './Older'
+import { Land } from './Sky'
+import { ask, film, hill, lost, startKids, words } from './state'
+import { findVoices } from './voice'
+import { Watch } from './Watch'
+
+const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
+
+/** The look belongs to the device, and a child has its own. What the device keeps stays as it is. */
+const wear = () => effect(() => {
+  void painted.value
+  const root = document.documentElement, part = hill.value?.time.part ?? 'day', sky = SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part]
+  Object.assign(root.dataset, { skin: 'expressive', theme: 'light', accent: 'blue' })
+  root.style.background = sky
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', sky)
+  outlines.value = null
+})
+
+/** All of UnTube, for a child: choosing on the hill, watching, and the night. */
+export function Kids() {
+  const who = me.value!, there = hill.value, plays = film.value, [at, setAt] = useState<'' | 'me' | 'ask' | 'leave'>(''), [own, setOwn] = useState(''), w = words.value
+  useLayoutEffect(wear, [])
+  useLayoutEffect(() => { forChild.value = true; return () => { forChild.value = false } }, [])
+  useEffect(() => {
+    document.title = 'UnTube'
+    settings.value = { ...settings.peek(), sponsorblock_enabled: true } // for a child always
+    const stops = [startKids(), findVoices()]
+    return () => stops.forEach(stop => stop())
+  }, [])
+  // Nobody stays before the door for grown-ups.
+  useEffect(() => {
+    if (!at) return undefined
+    let t: ReturnType<typeof setTimeout>
+    const again = () => { clearTimeout(t); t = setTimeout(() => setAt(''), IDLE) }
+    again(); for (const e of TOUCHES) addEventListener(e, again)
+    return () => { clearTimeout(t); for (const e of TOUCHES) removeEventListener(e, again) }
+  }, [at])
+
+  const part = there?.time.part ?? 'day'
+  return (
+    <main class="kids" lang={there?.language ?? 'en'} data-part={part} onContextMenu={e => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
+      {!there ? <><Land /><i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>
+        : plays ? <Watch key={plays.id} film={plays} who={who} />
+        : at === 'leave' ? <Leave onBack={() => setAt(part === 'night' ? '' : 'me')} />
+        : part === 'night' ? <Night who={who} onLeave={() => setAt('leave')} />
+        : at === 'me' ? <Me who={who} onBack={() => setAt('')} onLeave={() => setAt('leave')} />
+        : at === 'ask' ? <Ask who={who} own={own} onBack={() => setAt('')} />
+        : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} />
+        : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} />}
+    </main>
+  )
+}

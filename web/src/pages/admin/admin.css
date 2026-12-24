@@ -1,0 +1,73 @@
+/* Alone: a card that asks for the others. */
+.invite { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 22px; border-radius: 26px; background: var(--c2); text-align: center; text-wrap: balance }
+.invite > svg { color: var(--p) }
+/* A password that is shown once: easy to read, and selected as a whole. */
+.once { padding: 16px; border-radius: 18px; background: var(--c4); font: 600 1.125rem/1.4 var(--mono, ui-monospace, Menlo, monospace); text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
+.btn.across { align-self: stretch; justify-content: center }
+/* A table: names in front, the opened row marked. */
+.t { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 26px; overflow: clip; background: var(--c2) }
+.t th, .t td { padding: 12px 10px; border-bottom: 1px solid var(--ob); font-weight: 400; text-align: left; vertical-align: middle }
+.t thead th { padding-top: 14px; font-size: .8125rem; font-weight: 600; color: var(--ov) }
+.t tr > :first-child { padding-left: 18px }
+.t tr > :last-child { padding-right: 18px }
+.t tbody tr:last-child > * { border-bottom: 0 }
+.opens tbody tr { cursor: pointer }
+.t .now > * { background: var(--mark, var(--sc)) }
+.t .now .mut { color: inherit }
+.t .wave { width: min(96px, 100%); margin-top: 4px }
+@media (hover: hover) { .opens tbody tr:not(.now):hover > * { background: var(--c3) } }
+/* The opened person stands beside the table, and under it where that is too narrow. */
+.with-one .two-main { max-width: none }
+.one { flex: 0 0 372px; min-width: 0; position: sticky; top: 0 }
+.aside { max-width: 62ch; padding: 0 4px }
+.to-one > svg:last-child { flex: none; color: var(--ov) }
+.head .to-list { margin: 0 -6px 0 -10px }
+@media (max-width: 1180px) {
+  .with-one { flex-direction: column; align-items: stretch }
+  .one { flex: none; position: static }
+}
+/* Who uses how much: a bar in parts, and the same in words. */
+.panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 36px; align-items: center; padding: 22px 24px; border-radius: 26px; background: var(--c2) }
+.uses { display: flex; flex-direction: column; gap: 16px; min-width: 0 }
+.saved { max-width: 270px }
+.saved strong { display: block; font-size: 1.75rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em }
+.saved p + p { margin-top: 8px }
+.shares { display: flex; gap: 2px; height: 34px; border-radius: 10px; overflow: clip }
+.shares i { flex: 0 1 0; display: grid; place-items: center; min-width: 4px; border-radius: 4px; overflow: clip; container-type: inline-size; background: var(--part); color: var(--ink, #111); font-size: .8125rem; font-weight: 700; font-style: normal }
+.shares b { font-weight: inherit }
+/* Too narrow for a letter: the names stand below. */
+@container (max-width: 17px) { .shares b { display: none } }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-weight: 600 }
+.legend li { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere }
+.legend i { flex: none; width: 12px; height: 12px; border-radius: 4px; background: var(--part) }
+.legend .mut { font-weight: 500 }
+/* The colour of someone's picture, strong enough for a bar on a light or a dark page. */
+[data-part='0'] { --part: #e76624 }
+[data-part='1'] { --part: #338ced }
+[data-part='2'] { --part: #eb6263 }
+[data-part='3'] { --part: #9887ef }
+[data-part='4'] { --part: #0aac23 }
+[data-part='5'] { --part: #d28e05 }
+[data-part='6'] { --part: #00a888 }
+[data-part='7'] { --part: #e24d8b }
+:root[data-theme=light] {
+  [data-part='0'] { --part: #f47230 }
+  [data-part='1'] { --part: #257de0 }
+  [data-part='2'] { --part: #ec4647 }
+  [data-part='3'] { --part: #6a4ce2; --ink: #fff }
+  [data-part='4'] { --part: #008a17 }
+  [data-part='5'] { --part: #f2a600 }
+  [data-part='6'] { --part: #00b894 }
+  [data-part='7'] { --part: #ee7fac }
+}
+[data-part=bin] { --part: color-mix(in srgb, var(--on) 32%, var(--c2)) }
+.small-pic { flex: none; width: 92px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--c4) }
+.small-pic img { display: block; width: 100%; height: 100%; object-fit: cover }
+.show-all { margin-top: 12px; align-self: flex-start }
+.in-bin li { padding-right: 8px }
+@media (min-width: 1181px) {
+  .with-list { display: grid; grid-template-columns: minmax(0, 1fr) 372px; align-items: start; max-width: none }
+  .with-list > .panel { grid-column: 1 / -1 }
+  .with-list > [data-at=bin_rules] { grid-column: 2; grid-row: 2 / span 2 }
+}
+@media (max-width: 760px) { .panel { grid-template-columns: minmax(0, 1fr) } .saved { max-width: none } .in-bin li { justify-content: flex-end; padding: 0 8px 8px 0 } }

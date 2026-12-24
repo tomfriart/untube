@@ -22,7 +22,7 @@ interface Neighbours { next?: Video | undefined; onNext?: (() => void) | undefin
 interface Props extends Neighbours { p: Playback; video: VideoDetails; /** Another video is on its way. */ leaving?: boolean }
 
 export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
-  const own = settings.value.player_mode === 'custom'
+  const own = settings.value.player_mode !== 'default'
   const root = useRef<HTMLDivElement>(null), el = useRef<HTMLVideoElement>(null), full = useMemo(() => new Fullscreen(), [])
   useLayoutEffect(() => p.attach(el.current!), [])
   useLayoutEffect(() => p.open(video), [video])

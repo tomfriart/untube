@@ -19,14 +19,17 @@ const Failed = ({ title, text }: { title: string; text: string }) => (
 )
 const NotFetched: Page = () => <Failed title="This page could not be loaded" text="Check the connection to UnTube, then reload. This can also happen right after an update." />
 
+/** The door is not there, for example without a connection. */
+export const NotOpened = () => <div class="app"><div class="app-row"><main class="pane"><div class="page"><NotFetched route={route.peek()} /></div></main></div></div>
+
 /** A page that breaks takes nothing else down with it. */
 function Guard({ page: P, route: r }: { page: Page; route: Route }) {
   const [error] = useErrorBoundary(e => console.error(e))
   return error ? <Failed title="This page stopped working" text="The rest of UnTube still works. Reload to try this page again." /> : <P route={r} />
 }
 
-/** Pages with the same key stay in place: settings tabs, and the player. */
-const keyOf = (r: Route) => r.page === 'settings' || r.page === 'watch' ? r.page : href(r)
+/** Pages with the same key stay in place: settings tabs, and the player. On a phone one person is a page of its own. */
+const keyOf = (r: Route) => r.page === 'admin' && r.tab === 'people' && r.at && phone.value ? href(r) : r.page === 'settings' || r.page === 'admin' || r.page === 'watch' ? r.page : href(r)
 
 interface Shown { key: string; route: Route; page: Page }
 

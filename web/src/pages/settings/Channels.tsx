@@ -2,8 +2,10 @@ import { useEffect, useState } from 'preact/hooks'
 import { adding } from '../../add/AddButton'
 import { checkNow, removeChannel } from '../../data/actions'
 import { saveChannel } from '../../data/channels'
-import { useGet } from '../../data/get'
+import { useGet, useNews } from '../../data/get'
 import { channels } from '../../data/library'
+import { outcome, type Question } from '../../data/questions'
+import { mayCheck, me, rights } from '../../data/me'
 import type { Channel } from '../../data/types'
 import { api } from '../../lib/api'
 import { bytes, count } from '../../lib/format'
@@ -17,9 +19,14 @@ import { Menu, type MenuItem } from '../../ui/Menu'
 import { MORE } from '../../ui/more'
 import { Search } from '../../ui/Search'
 import { toast } from '../../ui/Toast'
+import { Subscriptions } from './Backups'
+import { LISTS, type SectionName } from './catalog'
 import { ChannelFields } from './ChannelFields'
+import { Contents } from './Contents'
+import { Cleaning, GetVideos } from './Downloads'
 import { QUALITIES } from './fields'
-import { found, Section } from './Row'
+import { found, Row, Section } from './Row'
+import { Skipped } from './Skipped'
 
 const nameOf = (c: Channel) => c.name || c.id
 /** The folder the server makes for a channel. */
@@ -48,7 +55,7 @@ function One({ c, size, open, flip }: { c: Channel; size: number | undefined; op
     if (r.ok) toast(`${name} can be reached`); else toast(`${name} cannot be reached: ${r.error ?? 'no reason given'}`, { kind: 'error' })
   })
   const items: MenuItem[] = [
-    { label: 'Check for new videos', icon: 'refresh', onSelect: () => { void checkNow(c) } },
+    ...(mayCheck() ? [{ label: 'Check for new videos', icon: 'refresh' as const, onSelect: () => { void checkNow(c) } }] : []),
     { label: 'Test the connection', icon: MORE.monitor_heart, onSelect: () => { void test() } },
     { label: c.enabled ? 'Pause' : 'Resume', icon: c.enabled ? MORE.pause : 'play_arrow', onSelect: () => { void saveChannel(c, { enabled: !c.enabled }) } },
     { label: 'Browse all videos', icon: 'search', onSelect: () => go({ page: 'browse', channel: c.id }) },
@@ -60,7 +67,7 @@ function One({ c, size, open, flip }: { c: Channel; size: number | undefined; op
         <button type="button" class="chan-head" aria-expanded={open} onClick={flip}>
           <Avatar id={c.id} name={name} src={c.thumbnail} size={44} />
           <span class="opt-text"><strong class="chan-name">{name}</strong><span class="mut">{summary(c, size)}</span>{c.error_count > 0 && <span class="bad">Failed {count(c.error_count, 'time', 'times')}{c.last_error && `: ${c.last_error}`}</span>}</span>
-          <Icon name={MORE.expand_more} />
+          <Icon name="expand_more" />
         </button>
         <Menu label={name} items={items} trigger={t => <IconButton {...t} icon="more_vert" label={`Options for ${name}`} />} />
       </div>
@@ -69,19 +76,33 @@ function One({ c, size, open, flip }: { c: Channel; size: number | undefined; op
   )
 }
 
+/** Once people sign in, what somebody chooses for their own videos stands around their channels. */
+const CONTENTS: SectionName[] = ['get', 'cleaning', 'channel_list', 'skipped', 'elsewhere']
+
+/** What waits for an admin, and what they said. */
+const Asked = ({ all }: { all: readonly Question[] }) => (
+  <Section name="asked">{all.map(q => <Row key={q.id} lead={<Avatar id={q.subject} name={q.name} src={q.picture} size={40} />} title={q.older ? `${q.name}, all videos` : q.name} text={q.answer ? outcome(q) : 'Waiting for an answer'} />)}</Section>
+)
+
 export function Channels() {
-  const sizes = useGet<Record<string, number>>('/api/storage').data.value, [q, setQ] = useState(''), [open, setOpen] = useState('')
+  const { asks } = rights(), asked = useGet<Question[]>(asks ? '/api/me/requests' : null)
+  useNews(asked, 'asked')
+  const mine = asked.data.value ?? []
+  const several = !!me.value, sizes = useGet<Record<string, number>>('/api/storage').data.value, [q, setQ] = useState(''), [open, setOpen] = useState('')
   const at = route.value.page === 'settings' ? route.value.at : undefined
   useEffect(() => { if (at && recall('jumped') !== at) { setQ(''); setOpen(at) } }, [at])
   const all = channels.value.filter(c => c.id !== 'uncategorized').sort((a, b) => Number(b.error_count > 0) - Number(a.error_count > 0) || nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: 'base' }))
   const shown = all.filter(c => plain(nameOf(c)).includes(plain(q.trim())))
   return (
     <div class="two"><div class="two-main">
+      {mine.length > 0 && <Asked all={mine} />}
+      {several && <><GetVideos /><Cleaning /></>}
       <Section name="channel_list" {...(all.length > 0 && { note: all.length.toLocaleString('en') })} acts={<Button icon="add" onClick={() => { adding.value = 'channel' }}>Add channel</Button>}>
         {all.length > 0 && <div class="opt full"><Search label="Find a channel" value={q} onChange={setQ} wait={60} /></div>}
         {!shown.length && <div class="opt"><p class="opt-text mut">{all.length ? 'No channel matches' : 'No channels yet. Add one and its new videos are downloaded by themselves.'}</p></div>}
         {shown.map(c => <One key={c.id} c={c} size={sizes?.[folder(c)]} open={open === c.id} flip={() => setOpen(open === c.id ? '' : c.id)} />)}
       </Section>
-    </div></div>
+      {several && <><Skipped />{!asks && <Section name="elsewhere"><Subscriptions /></Section>}</>}
+    </div>{several && <Contents of={[...(mine.length ? ['asked' as const] : []), ...CONTENTS.filter(c => !asks || !LISTS.includes(c))]} />}</div>
   )
 }

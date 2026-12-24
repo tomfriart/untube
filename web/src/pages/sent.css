@@ -1,0 +1,10 @@
+.sent-to { margin-bottom: 22px }
+.sent-to h2 { margin: 0 4px 10px; font-size: 1.125rem; font-weight: 750 }
+.sent-to ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px }
+.sent-to .row { padding: 10px 16px 10px 10px; border-radius: 22px }
+.sent-to .row .go::after { border-radius: 22px }
+.sent-to .row .ti { font-size: .9375rem }
+/* All of the note: it stands nowhere else. */
+.from { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--ov); font-size: .8125rem }
+.from > :last-child { min-width: 0; overflow-wrap: anywhere }
+.from b { font-weight: 600; color: var(--on) }

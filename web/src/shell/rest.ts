@@ -1,15 +1,18 @@
 /** Fetches the other pages while nothing else happens: opening one then needs no
     waiting, and works without a connection too. */
 import { PAGES } from './pages'
+import { me } from '../data/me'
 import type { Route } from './router'
 
 const START = 1500, GAP = 300
 /** What is opened most comes first. */
 const ORDER: Route['page'][] = ['watch', 'feed', 'dashboard', 'settings', 'library', 'later', 'playlist', 'browse', 'rejected']
 
+export const loadDoor = () => import('../door/Door').then(m => m.Door), loadKids = () => import('../kids/Kids').then(m => m.Kids), loadProve = () => import('./Prove').then(m => m.Prove), loadSend = () => import('../video/SendDialog').then(m => m.SendDialog), loadSent = () => import('../pages/Sent').then(m => m.Sent), loadPlaylists = () => import('../video/PlaylistDialog').then(m => m.PlaylistDialog)
+
 export function loadRest(): () => void {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {}
-  const left: (() => Promise<unknown>)[] = [...ORDER.map(name => () => PAGES[name]()), () => import('../palette/Palette')]
+  const left: (() => Promise<unknown>)[] = [...ORDER.map(name => () => PAGES[name]()), ...(me.peek()?.role === 'admin' ? [PAGES.admin] : []), ...(me.peek()?.children?.length ? [PAGES.child] : []), () => import('../palette/Palette'), loadPlaylists, ...(me.peek() ? [loadDoor, loadProve, loadSend, loadSent] : [])]
   let timer: ReturnType<typeof setTimeout>
   const plan = (ms: number) => { clearTimeout(timer); timer = setTimeout(next, ms) }
   const next = () => {

@@ -1,0 +1,304 @@
+/* The Kids look. Large, round and without a word that has to be read; the hours of the day give it its colours. */
+@property --sky { syntax: '<color>'; inherits: true; initial-value: #8edcff }
+@property --haze { syntax: '<color>'; inherits: true; initial-value: #c3eeff }
+@property --far { syntax: '<color>'; inherits: true; initial-value: #35bd76 }
+@property --front { syntax: '<color>'; inherits: true; initial-value: #5bd68b }
+.kids {
+  --sky: #8edcff; --haze: #c3eeff; --far: #35bd76; --front: #5bd68b; --text: #0e2350; --label: #053818; --sun: #ffcb2e; --glow: #fff0a6; --lines: #5a3b00;
+  /* One step of the drawing this was made on, a tablet of 1180 by 820: on a smaller screen everything is smaller by as much. */
+  --u: min(1px, 100vw / 1180, 100dvh / 820);
+  /* The room above the cards and below them, and what stands in a card besides the picture. */
+  --top: calc(146 * var(--u)); --foot: calc(216 * var(--u)); --rest: calc(116 * var(--u)); --beside: calc(36 * var(--u)); --shape: 16 / 9; --figure: calc(104 * var(--u)); --round: calc(44 * var(--u));
+  position: fixed; inset: 0; overflow: hidden; background: var(--sky); color: var(--text); font-family: 'Google Sans Flex', 'Google Sans', system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: --sky 2s, --haze 2s, --far 2s, --front 2s }
+.kids[data-part=evening] { --sky: #ffac7d; --haze: #ffd6a1; --far: #2f8f78; --front: #46ab88; --text: #33174a; --sun: #ff8b3d; --glow: #ffc27a; --lines: #5a2a00 }
+.kids[data-part=night] { --sky: #1e1c5c; --haze: #2f2d80; --far: #1f4a6b; --front: #2a6180; --text: #fff }
+.kids button { border-radius: 999px; transition: transform .35s cubic-bezier(.3, 1.35, .5, 1) }
+.kids button:active:not(:disabled) { transform: scale(.94) }
+.kids :focus-visible { outline: 5px solid #2f6bff; outline-offset: 3px; border-radius: 28px }
+
+.land, .land > svg, .meadow { position: absolute; inset: 0; width: 100% }
+.land > .haze { top: 47%; height: 53%; fill: var(--haze) }
+.land > .hills { top: auto; height: calc(var(--foot) * .91); fill: var(--front) }
+.hills .far { fill: var(--far) }
+.meadow { top: auto; height: calc(var(--foot) * .62) }
+.meadow i { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; clip-path: var(--x-c6) }
+.meadow i::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ffcb2e }
+.kids[data-part=night] .meadow { opacity: .25 }
+.star { position: absolute; aspect-ratio: 1; background: #ffe9a8; clip-path: var(--x-clover) }
+
+/* The way of the sun: a flat arch, and everything on it hangs from where it is, 0 to 1. */
+.sky { position: absolute; left: 17.1%; width: 58.2%; top: calc(64 * var(--u)); height: calc(42 * var(--u)) }
+.sky > * { position: absolute; left: calc(var(--at) * 100%); top: calc(4 * (var(--at) - .5) * (var(--at) - .5) * 100%); transition: left 1.5s, top 1.5s }
+.sky > i { width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin: calc(-4.5 * var(--u)); border-radius: 50%; background: #fff }
+.sky > .past { opacity: .4 }
+.sun { display: flex; align-items: center; gap: calc(13 * var(--u)); height: 0; transform: translateX(calc(-56 * var(--u))) }
+.sun.late { flex-direction: row-reverse; justify-content: flex-start; transform: translateX(calc(-100% + 56 * var(--u))) }
+.disc { position: relative; flex: none; width: calc(112 * var(--u)); height: calc(112 * var(--u)) }
+.disc > * { position: absolute; inset: 0 }
+.disc i { background: var(--glow); clip-path: var(--x-sun) }
+.disc i + i { background: var(--sun); clip-path: var(--x-sun); rotate: 22.5deg; scale: .9 }
+.sun-says { padding: 0 calc(18 * var(--u)); border-radius: calc(22 * var(--u)); background: #fff; font-size: clamp(.9375rem, calc(21 * var(--u)), 1.3125rem); font-weight: 750; line-height: calc(44 * var(--u)); white-space: nowrap }
+.myself { position: absolute; left: calc(30 * var(--u)); top: calc(22 * var(--u)); z-index: 2; --figure: calc(104 * var(--u)) }
+
+/* The one in the middle, and bits of its neighbours, a little lower, smaller and askew. */
+.deck { position: absolute; inset: 0; z-index: 1; pointer-events: none }
+.film { position: absolute; left: 50%; top: var(--top); display: grid; width: min(100vw - 2 * var(--beside), (100dvh - var(--top) - var(--foot) - var(--rest)) * 1.7778 + 28 * var(--u), calc(860 * var(--u))); padding: calc(14 * var(--u)); border-radius: var(--round); background: var(--c); color: var(--ink); pointer-events: auto; cursor: pointer;
+  translate: calc(-50% + var(--d) * 98.4%) calc(var(--off) * 22 * var(--u)); rotate: calc(var(--d) * 4deg); scale: calc(1 - var(--off) * .214); transition: translate .6s cubic-bezier(.3, 1.35, .5, 1), rotate .6s cubic-bezier(.3, 1.35, .5, 1), scale .6s cubic-bezier(.3, 1.35, .5, 1) }
+.held .film { transition: none }
+.still { aspect-ratio: var(--shape); border-radius: calc(var(--round) - 12 * var(--u)); overflow: hidden; background: color-mix(in srgb, var(--c) 82%, #000) }
+.still img { width: 100%; height: 100%; object-fit: cover }
+.still img[hidden] { display: none }
+.name { display: flex; align-items: center; gap: calc(12 * var(--u)); min-height: calc(88 * var(--u)); padding: calc(6 * var(--u)) calc(4 * var(--u)) 0 }
+.name strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(1.0625rem, calc(31 * var(--u)), 1.9375rem); font-weight: 800; line-height: 1.13; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere }
+.loud { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: max(44px, calc(59 * var(--u))); height: max(44px, calc(59 * var(--u))); border-radius: 50%; background: rgb(255 255 255 / .45) }
+/* From a grown-up: the letter, for who can not read the name yet. */
+.gift { position: absolute; left: calc(26 * var(--u)); top: calc(26 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); max-width: calc(100% - 52 * var(--u)); padding: calc(6 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)); border-radius: 999px; background: #fff; color: #0e2350; font-size: clamp(.875rem, calc(21 * var(--u)), 1.3125rem); font-weight: 750; white-space: nowrap; overflow: hidden }
+.gift b { display: grid; place-items: center; flex: none; width: max(28px, calc(46 * var(--u))); height: max(28px, calc(46 * var(--u))); background: #ff8ccb; color: #5a0b3b; font-weight: 850; text-transform: uppercase; clip-path: var(--x-c9) }
+/* All of the card starts the video; the sign only says so. */
+.kids .begin { position: absolute; inset: 0; --edge-of: calc(14 * var(--u)); --name: calc(88 * var(--u)); border-radius: var(--round) }
+.kids .begin:active { transform: none }
+/* In the middle of the picture. */
+.begin span { position: absolute; inset: var(--edge-of) var(--edge-of) calc(var(--edge-of) + var(--name)); display: grid; place-items: center; width: calc(116 * var(--u)); height: calc(116 * var(--u)); margin: auto; background: #fff; clip-path: var(--x-c9); transition: scale .35s cubic-bezier(.3, 1.35, .5, 1) }
+.begin span svg { width: calc(40 * var(--u)); height: auto }
+.begin:active span { scale: .88 }
+.nothing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: var(--top) 32px var(--foot); font-size: 1.75rem; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance }
+
+.makers { position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: safe center; gap: clamp(calc(8 * var(--u)), 3vw, calc(36 * var(--u))); height: var(--foot); padding: 0 calc(24 * var(--u)) env(safe-area-inset-bottom); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x }
+.makers::-webkit-scrollbar { display: none }
+.kids .makers button { display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--u)); flex: none; width: calc(152 * var(--u)); padding-top: calc(28 * var(--u)); border-radius: calc(28 * var(--u)); --figure: calc(95 * var(--u)) }
+.makers button > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; overflow: hidden; padding: 0 calc(12 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--front); color: var(--label); font-size: clamp(.875rem, calc(18 * var(--u)), 1.125rem); font-weight: 750; line-height: 1.5; text-align: center; overflow-wrap: anywhere }
+.makers .fig { transition: scale .5s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100% }
+.makers [aria-pressed=true] .fig { scale: 1.2 }
+.makers [aria-pressed=true] > span:last-child { background: #fff; color: var(--text) }
+
+.kids .big { min-height: 64px; padding: 0 36px; background: #0e2350; color: #fff; font-size: 1.25rem; font-weight: 750 }
+.kids .round { display: grid; place-items: center; flex: none; width: max(56px, calc(112 * var(--u))); height: max(56px, calc(112 * var(--u))); border-radius: 0; background: #ffcb2e; color: #453200; clip-path: var(--x-c9) }
+.kids .round.white { width: max(48px, calc(76 * var(--u))); height: max(48px, calc(76 * var(--u))); background: #fff }
+.kids .round.play-pause { width: max(64px, calc(124 * var(--u))); height: max(64px, calc(124 * var(--u))); background: #2f6bff; color: #fff }
+.round svg { width: 43%; height: auto }
+.round.white svg { width: 47% }
+/* White with a hollow star, or yellow with a full one. */
+.kids .round.fond { width: max(56px, calc(106 * var(--u))); height: max(56px, calc(106 * var(--u))); background: #fff; color: #a35c00; transition: transform .35s cubic-bezier(.3, 1.35, .5, 1), background .2s }
+.fond svg { fill: none; transition: scale .5s cubic-bezier(.3, 1.9, .5, 1), rotate .5s cubic-bezier(.3, 1.35, .5, 1) }
+.kids .fond[aria-pressed=true] { background: #ffcb2e; color: #453200 }
+.fond[aria-pressed=true] svg { fill: currentColor; scale: 1.12; rotate: 72deg }
+/* On the hill, across from the child. */
+.signs { position: absolute; right: max(calc(26 * var(--u)), env(safe-area-inset-right)); top: calc(24 * var(--u)); z-index: 2; display: flex; gap: calc(16 * var(--u)); --tool: 106 }
+.kids .signs .round.round { width: max(44px, calc(var(--tool) * var(--u))); height: max(44px, calc(var(--tool) * var(--u))) }
+.kids .signs .fond { background: #ffcb2e; color: #453200 }
+.signs .fond svg { fill: currentColor; rotate: none; scale: none }
+.kids .signs .hand { background: #ff8ccb; color: #5a0b3b }
+.kids .signs [aria-pressed=true] { background: #453200; color: #ffcb2e }
+.kids .round:focus-visible { outline: 0; background: #0e2350; color: #fff }
+
+/* Watching: the picture, and below it the way to the flag. */
+.viewing .meadow { display: none }
+.viewing { position: relative; display: flex; flex-direction: column; height: 100% }
+.screen { position: relative; flex: 1; min-height: 0; background: #000 }
+.screen video { display: block; width: 100%; height: 100%; object-fit: contain }
+.broken { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; background: #1e1c5c; color: #fff; font-size: 1.75rem; font-weight: 800; text-align: center }
+.kids .broken .big { background: #ffcb2e; color: #453200 }
+.knobs { display: flex; align-items: center; gap: calc(32 * var(--u)); height: calc(156 * var(--u)); flex: none; padding: 0 max(calc(24 * var(--u)), env(safe-area-inset-right)) 0 max(calc(24 * var(--u)), env(safe-area-inset-left)); background: linear-gradient(var(--sky) 69%, var(--front) 0) }
+.path { position: relative; flex: 1; align-self: stretch; margin-right: calc(52 * var(--u)); cursor: pointer; touch-action: none; outline-offset: calc(-8 * var(--u)) }
+.way { position: absolute; left: 0; right: 0; bottom: calc(28 * var(--u)); height: calc(40 * var(--u)) }
+.way svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: color-mix(in srgb, var(--front) 45%, #00451f); stroke-width: calc(12 * var(--u)); stroke-linecap: round; stroke-linejoin: round }
+.walked { clip-path: inset(-20px calc(100% - var(--at) * 100%) -20px -10px) }
+.walked svg { stroke: #fff }
+.flag { position: absolute; left: calc(100% - 4 * var(--u)); bottom: calc(46 * var(--u)); width: calc(52 * var(--u)); height: calc(88 * var(--u)) }
+.walker { position: absolute; left: calc(var(--at) * 100%); bottom: calc(44 * var(--u)); --figure: calc(84 * var(--u)); translate: -50% var(--y); transition: scale .3s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100% }
+.walker.up { scale: 1.15 }
+
+.night { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top) + 9vh) 32px calc(env(safe-area-inset-bottom) + 34px); text-align: center }
+.moon { flex: 0 1 164px; min-height: 60px }
+.night h1 { margin-top: 32px; font-size: 2.625rem; font-weight: 850; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance }
+.night p { max-width: 400px; margin-top: 14px; color: #dcdcff; font-size: 1.25rem; font-weight: 600; line-height: 1.35; text-wrap: balance }
+.kids .more { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 72px; margin-top: 26px; background: #ff8ccb; color: #4a0a31; font-size: 1.375rem; font-weight: 800 }
+.night .so { padding: 10px 22px; border-radius: 26px; background: rgb(255 255 255 / .16); color: #fff }
+.sleepers { display: flex; align-items: flex-end; justify-content: center; gap: 30px; margin-top: auto; --figure: 96px }
+.zz { position: relative; --figure: 108px }
+.zz::before, .zz::after { content: 'z'; position: absolute; right: 8px; top: -18px; color: #ffe9a8; font-size: 1.75rem; font-weight: 900; line-height: 1 }
+.zz::after { right: -10px; top: -46px; font-size: 1.25rem }
+.kids .quietly { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; background: rgb(255 255 255 / .18); font-size: 1.0625rem; font-weight: 700 }
+.night .quietly { margin-top: 44px }
+
+/* The child itself, and the door for grown-ups: a coloured page away from the hill, with other creatures around. */
+.own-page { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 24px; padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px); overflow-y: auto; text-align: center }
+.kids .own-page .white { color: var(--ink) }
+.own-page .white { position: absolute; z-index: 1; left: max(16px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 16px) }
+.own-page h1 { font-size: 2.625rem; font-weight: 850; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere }
+.kids .own-page .quietly { background: color-mix(in srgb, var(--on) 14%, transparent) }
+.scatter .fig { --figure: 74%; margin: 9% 13% }
+.big-me { position: relative; display: grid; place-items: center; width: min(344px, 80vw, 50dvh); aspect-ratio: 1; --figure: 58% }
+.big-me i { position: absolute; inset: 0; background: #fff; clip-path: var(--x-sun) }
+.leaving h1 { font-size: 1.875rem }
+/* Making the own figure: on the left how it looks, on the right what it is made of; upright below each other. */
+.making { display: grid; grid-template-columns: auto auto; place-content: safe center; align-items: center; justify-items: center; gap: calc(28 * var(--u)) calc(64 * var(--u)); --each: max(44px, calc(92 * var(--u))) }
+.shown { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)) }
+.making .big-me { width: calc(370 * var(--u)) }
+.making h1 { max-width: calc(420 * var(--u)); font-size: clamp(1.5rem, calc(42 * var(--u)), 2.625rem) }
+.parts { display: flex; flex-direction: column; align-items: center; gap: calc(26 * var(--u)) }
+.parts [role=radiogroup] { display: grid; grid-template-columns: repeat(4, var(--each)); gap: calc(14 * var(--u)) }
+.kids .parts [role=radio] { display: grid; place-items: center; width: var(--each); height: var(--each); color: var(--ink) }
+.parts .shape span { display: grid; place-items: center; width: 100%; height: 100%; background: #fff }
+.parts .shape[aria-checked=true] span { background: var(--c) }
+.kids .parts .colour { border: max(3px, calc(5 * var(--u))) solid #fff; background: var(--c) }
+.kids .parts .colour[aria-checked=true] { border-color: var(--on) }
+.parts svg { width: 40%; height: auto }
+.kids .parts .big { width: 100%; background: var(--p); color: var(--op) }
+.making .quietly { grid-column: 1 / -1 }
+/* Asking: nine tiles, five and four beside each other, or three. */
+.asking { --wide: calc(176 * var(--u)); --high: calc(186 * var(--u)); --between: calc(18 * var(--u)); gap: calc(26 * var(--u)) }
+.asking h1 { max-width: 15em; font-size: clamp(1.625rem, calc(46 * var(--u)), 2.875rem); text-wrap: balance }
+.wishes { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--between); width: calc(5 * var(--wide) + 4 * var(--between) + 2px); --figure: calc(var(--high) * .56) }
+.kids .wishes button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--high) * .06); width: var(--wide); height: var(--high); border-radius: calc(var(--high) * .25); background: var(--c); color: var(--ink); font-size: clamp(.875rem, calc(var(--high) * .125), 1.375rem); font-weight: 800; line-height: 1.2 }
+.kids .wishes button:focus-visible { outline-color: var(--on); border-radius: calc(var(--high) * .25) }
+.drawing { width: calc(var(--high) * .58); height: auto }
+.wishes [aria-checked=true] { box-shadow: 0 0 0 calc(var(--high) * .04) var(--on) }
+.wishes button:disabled { background: color-mix(in srgb, var(--c) 45%, var(--sf)) }
+.wishes button:disabled > :is(svg, .fig) { opacity: .6 }
+.badge { position: absolute; right: calc(var(--high) * -.05); top: calc(var(--high) * -.05); display: grid; place-items: center; width: max(30px, calc(var(--high) * .27)); height: max(30px, calc(var(--high) * .27)); background: var(--on); color: var(--sf); clip-path: var(--x-c4) }
+.badge svg { width: 50%; height: auto }
+.kids .asking .big { display: flex; align-items: center; justify-content: center; gap: 14px; flex: none; min-width: min(360px, 100%); background: var(--p); color: var(--op) }
+.asking .big:disabled { opacity: .45 }
+.leaving .keys .plain { font-size: 1.375rem; font-weight: 800 }
+.with-password { display: flex; flex-direction: column; align-items: center; gap: 20px; width: min(340px, 100%) }
+.with-password label { display: grid; gap: 8px; width: 100%; font-size: 1.0625rem; font-weight: 700; text-align: left }
+.with-password .field { user-select: text; -webkit-user-select: text; background: var(--c1) }
+.with-password .big { width: 100% }
+.whose { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
+.kids .whose button { min-height: 48px; padding: 0 22px; background: color-mix(in srgb, var(--on) 14%, transparent); font-size: 1.0625rem; font-weight: 700 }
+.kids .whose [aria-checked=true], .kids .with-password .big { background: var(--p); color: var(--op) }
+
+/* A tablet or phone upright. */
+@media (max-aspect-ratio: 1/1) {
+  .kids { --u: min(1px, 100vw / 820, 100dvh / 1180); --top: calc(268 * var(--u)); --foot: calc(224 * var(--u)); --beside: calc(76 * var(--u)) }
+  .sky { left: 11%; width: 78%; top: calc(154 * var(--u)); height: calc(50 * var(--u)) }
+  .signs { top: calc(18 * var(--u)); --tool: 92 }
+  .knobs { height: calc(230 * var(--u)); align-items: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 24 * var(--u)); background: none }
+  .making { grid-template-columns: auto; gap: calc(30 * var(--u)); --each: max(44px, calc(112 * var(--u))) }
+  .asking { --wide: calc(204 * var(--u)); --high: calc(204 * var(--u)) }
+  .wishes { width: calc(3 * var(--wide) + 2 * var(--between) + 2px) }
+  .path { align-self: flex-end; height: calc(130 * var(--u)) }
+  .screen { background: linear-gradient(#000, #000) center / 100% min(100%, 56.25vw) no-repeat }
+}
+@media (max-width: 600px) {
+  .kids { --u: min(1px, 100vw / 390, 100dvh / 844); --beside: calc(36 * var(--u)); --top: calc(max(env(safe-area-inset-top), 20 * var(--u)) + 226 * var(--u)); --rest: calc(100 * var(--u)); --shape: 11 / 8; --round: calc(40 * var(--u)) }
+  .making { gap: calc(18 * var(--u)); padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 20px); --each: max(44px, calc(70 * var(--u))) }
+  .making .big-me { width: calc(212 * var(--u)) }
+  .making h1 { font-size: clamp(1.5rem, calc(32 * var(--u)), 2rem) }
+  .parts { gap: calc(16 * var(--u)) }
+  .parts [role=radiogroup] { gap: calc(10 * var(--u)) calc(14 * var(--u)) }
+  .asking { --between: calc(10 * var(--u)); --wide: min(150px, (100vw - 32px - 2 * var(--between)) / 3 - 1px); --high: calc(142 * var(--u)); gap: calc(18 * var(--u)); padding: calc(max(env(safe-area-inset-top), 16px) + 84 * var(--u)) 16px calc(env(safe-area-inset-bottom) + 20px) }
+  .asking h1 { font-size: clamp(1.5rem, calc(34 * var(--u)), 2.125rem) }
+  .film { width: calc(100vw - 2 * var(--beside)); max-height: calc(100dvh - var(--top) - var(--foot)); grid-template-rows: minmax(0, 1fr) auto }
+  .still { height: 100%; aspect-ratio: auto; min-height: 0 }
+  .film { height: calc((100vw - 2 * var(--beside)) * 1.06) }
+  .myself { left: calc(16 * var(--u)); top: max(env(safe-area-inset-top), calc(20 * var(--u))); --figure: calc(78 * var(--u)) }
+  .signs { right: calc(16 * var(--u)); top: max(env(safe-area-inset-top), calc(20 * var(--u))); gap: calc(8 * var(--u)); --tool: 74 }
+  .gift { left: calc(24 * var(--u)); top: calc(24 * var(--u)); font-size: clamp(.875rem, calc(18 * var(--u)), 1.125rem) }
+  .gift b { width: max(28px, calc(38 * var(--u))); height: max(28px, calc(38 * var(--u))) }
+  .sky { left: 13%; width: 74%; top: calc(max(env(safe-area-inset-top), calc(20 * var(--u))) + 122 * var(--u)); height: calc(50 * var(--u)) }
+  .sky > i:nth-child(2n) { display: none }
+  .disc { width: calc(86 * var(--u)); height: calc(86 * var(--u)) }
+  .sun { gap: calc(8 * var(--u)); transform: translateX(calc(-43 * var(--u))) }
+  .sun.late { transform: translateX(calc(-100% + 43 * var(--u))) }
+  .name { min-height: calc(78 * var(--u)) }
+  .kids .begin { --name: calc(78 * var(--u)) }
+  .name strong { font-size: clamp(1.0625rem, calc(27 * var(--u)), 1.6875rem) }
+  .loud { width: max(44px, calc(50 * var(--u))); height: max(44px, calc(50 * var(--u))) }
+  .begin span { width: calc(90 * var(--u)); height: calc(90 * var(--u)) }
+  .begin span svg { width: calc(32 * var(--u)) }
+  .kids .makers { gap: calc(4 * var(--u)); padding-left: calc(8 * var(--u)); padding-right: calc(8 * var(--u)) }
+  .kids .makers button { width: calc(122 * var(--u)); --figure: calc(80 * var(--u)); padding-top: calc(44 * var(--u)) }
+  .meadow i:is(:first-child, :last-child) { display: none }
+  .makers button > span:last-child { font-size: clamp(.875rem, calc(17 * var(--u)), 1.0625rem); line-height: 1.3; padding: calc(2 * var(--u)) calc(12 * var(--u)) }
+  /* The way gets a row of its own. */
+  .knobs { flex-wrap: wrap; justify-content: space-between; gap: calc(18 * var(--u)); height: calc(260 * var(--u)); padding: 0 calc(20 * var(--u)) calc(env(safe-area-inset-bottom) + 20 * var(--u)); align-content: flex-end }
+  .kids .round { width: max(56px, calc(84 * var(--u))); height: max(56px, calc(84 * var(--u))) }
+  .kids .round.fond { width: max(56px, calc(80 * var(--u))); height: max(56px, calc(80 * var(--u))) }
+  .kids .round.play-pause { width: max(64px, calc(92 * var(--u))); height: max(64px, calc(92 * var(--u))) }
+  .path { order: -1; flex: 1 0 calc(100% - 60 * var(--u)); height: calc(100 * var(--u)); margin: 0 calc(40 * var(--u)) 0 calc(20 * var(--u)) }
+  .walker { --figure: calc(62 * var(--u)) }
+  .flag { width: calc(38 * var(--u)); height: calc(64 * var(--u)) }
+}
+/* A phone on its side: the sun is only a sign, and while watching the buttons come with a tap. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .kids { --u: min(1px, 100vw / 844, 100dvh / 390); --top: calc(58 * var(--u)); --foot: calc(106 * var(--u)); --rest: calc(62 * var(--u)); --beside: calc(90 * var(--u)); --round: calc(28 * var(--u)) }
+  .film { padding: calc(8 * var(--u)); width: min(100vw - 2 * var(--beside), (100dvh - var(--top) - var(--foot) - var(--rest)) * 1.7778 + 16 * var(--u)) }
+  .name { min-height: calc(54 * var(--u)); padding: calc(4 * var(--u)) calc(2 * var(--u)) 0; gap: calc(8 * var(--u)) }
+  .kids .begin { --edge-of: calc(8 * var(--u)); --name: calc(54 * var(--u)) }
+  .name strong { font-size: clamp(1.0625rem, calc(19 * var(--u)), 1.1875rem) }
+  .loud { width: max(44px, calc(44 * var(--u))); height: max(44px, calc(44 * var(--u))) }
+  .begin span { width: calc(74 * var(--u)); height: calc(74 * var(--u)) }
+  .begin span svg { width: calc(26 * var(--u)) }
+  .sky { left: 0; right: 0; width: auto; top: calc(30 * var(--u)); height: 0 }
+  .sky > i { display: none }
+  .sun, .sun.late { left: 50%; top: 0; flex-direction: row; transform: translateX(-50%); gap: calc(6 * var(--u)) }
+  .disc { width: calc(50 * var(--u)); height: calc(50 * var(--u)) }
+  .sun-says { font-size: clamp(.9375rem, calc(17 * var(--u)), 1.0625rem); line-height: calc(34 * var(--u)); padding: 0 calc(14 * var(--u)) }
+  .myself { left: max(calc(16 * var(--u)), env(safe-area-inset-left)); top: calc(8 * var(--u)); --figure: max(46px, calc(58 * var(--u))) }
+  .signs { right: max(calc(16 * var(--u)), env(safe-area-inset-right)); top: calc(6 * var(--u)); gap: calc(8 * var(--u)); --tool: 60 }
+  .gift { left: calc(16 * var(--u)); top: calc(16 * var(--u)); font-size: .875rem; padding: 3px 12px 3px 3px; gap: 6px }
+  .gift b { width: 26px; height: 26px }
+  .kids .makers button { width: max(116px, calc(140 * var(--u))); --figure: calc(58 * var(--u)); gap: calc(2 * var(--u)); padding-top: calc(12 * var(--u)) }
+  .makers button > span:last-child { -webkit-line-clamp: 1; padding: 0 calc(6 * var(--u)); font-size: clamp(.875rem, calc(15 * var(--u)), 0.9375rem) }
+  .meadow { display: none }
+  .screen { position: absolute; inset: 0 }
+  .knobs { position: absolute; inset: auto 0 0; height: calc(112 * var(--u)); transition: transform .4s, opacity .4s }
+  .quiet .knobs { transform: translateY(100%); opacity: 0 }
+  .kids .round { width: max(56px, calc(82 * var(--u))); height: max(56px, calc(82 * var(--u))) }
+  .kids .round.fond { width: max(56px, calc(80 * var(--u))); height: max(56px, calc(80 * var(--u))) }
+  .kids .round.play-pause { width: max(64px, calc(88 * var(--u))); height: max(64px, calc(88 * var(--u))) }
+  .way { bottom: calc(14 * var(--u)) }
+  .walker { bottom: calc(28 * var(--u)); --figure: calc(58 * var(--u)) }
+  .flag { bottom: calc(32 * var(--u)); width: calc(36 * var(--u)); height: calc(60 * var(--u)) }
+  .night { padding-top: 14px; padding-bottom: 14px }
+  .night h1 { margin-top: 8px; font-size: 2rem }
+  .night p { margin-top: 4px; font-size: 1.0625rem }
+  .sleepers, .zz { --figure: 58px }
+  .sleepers { margin: 14px 0 8px }
+  .night .quietly { margin-top: auto }
+  .own-page { gap: 12px }
+  .making { gap: calc(10 * var(--u)) calc(28 * var(--u)); --each: max(44px, calc(58 * var(--u))) }
+  .making .big-me { width: calc(166 * var(--u)); margin-top: calc(24 * var(--u)) }
+  .making h1 { font-size: 1.5rem }
+  .parts { gap: calc(14 * var(--u)) }
+  .parts [role=radiogroup] { grid-template-columns: repeat(8, var(--each)); gap: calc(8 * var(--u)) }
+  .kids .parts .big { min-height: 52px }
+  .asking { --wide: max(84px, calc(108 * var(--u))); --high: calc(96 * var(--u)); --between: calc(8 * var(--u)); gap: calc(10 * var(--u)); padding-top: 12px; padding-bottom: 12px }
+  .asking h1 { font-size: 1.5rem }
+  .kids .asking .big { min-height: 52px }
+  .kids .more { min-height: 52px; margin: 10px 0; font-size: 1.125rem }
+}
+/* Beside each other where the door has them so. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .own-page .pin > .quietly { justify-self: center }
+  .own-page .pin { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 40px }
+  .own-page .keys { grid-column: 2; grid-row: 1 / 5; gap: 8px 16px }
+  .own-page .keys button { height: 60px }
+}
+/* Too low for a dream between the words and who sleeps. */
+@media (max-height: 700px) { .zz::before, .zz::after { display: none } }
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) {
+  .night { padding-top: calc(env(safe-area-inset-top) + 24px); padding-bottom: calc(env(safe-area-inset-bottom) + 20px) }
+  .night h1 { margin-top: 18px; font-size: 2.125rem }
+  .kids .more { min-height: 60px; margin-top: 18px; padding: 0 22px; gap: 10px; font-size: 1.25rem }
+  .night .quietly { margin-top: 26px }
+  .sleepers, .zz { --figure: 72px }
+  .sleepers { gap: 22px }
+}
+@media (max-height: 600px) and (max-aspect-ratio: 1/1) { .making { gap: 8px; padding-top: 8px; padding-bottom: 8px } .kids .parts .big { min-height: 54px } }
+/* And too low for everybody. */
+@media (max-height: 340px) { .may .sleepers { display: none } }
+@media (prefers-reduced-motion: no-preference) {
+  .eyes circle, .eyes path { transform-box: fill-box }
+  .fig.awake .eyes { animation: blink 6s infinite; transform-box: fill-box; transform-origin: center }
+  .makers button:nth-child(2n) .eyes { animation-delay: -2.3s }
+  .makers button:nth-child(3n) .eyes { animation-delay: -4.1s }
+  .fig.asleep { animation: breathe 4s ease-in-out infinite; transform-origin: 50% 92% }
+  .zz::before, .zz::after { animation: drift 4s ease-in-out infinite }
+}
+@keyframes blink { 0%, 95%, 100% { scale: 1 1 } 97.5% { scale: 1 .1 } }
+@keyframes breathe { 50% { scale: 1.03 .97 } }
+@keyframes drift { 50% { translate: 5px -6px } }
+@media (prefers-reduced-motion: reduce) { .kids, .kids * { transition: none !important } }

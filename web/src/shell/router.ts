@@ -1,8 +1,11 @@
 /** Page addresses. They are the same as in version 1, so old links keep working. */
 import { signal } from '@preact/signals'
 
-export const TABS = ['downloads', 'playback', 'channels', 'tags', 'rules', 'appearance', 'system'] as const
+/** `you` is there once people sign in. */
+export const TABS = ['you', 'downloads', 'playback', 'channels', 'tags', 'rules', 'appearance', 'system'] as const
 export type Tab = typeof TABS[number]
+export const ADMIN_TABS = ['people', 'requests', 'storage', 'downloads', 'system'] as const
+export type AdminTab = typeof ADMIN_TABS[number]
 
 export type Route =
   | { page: 'dashboard' | 'rejected' | 'later' | 'library' }
@@ -10,7 +13,9 @@ export type Route =
   | { page: 'watch'; id: string; /** The playlist it plays in. */ list?: string }
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
+  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** The question that one of them will answer. */ wish?: number }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
+  | { page: 'admin'; tab: AdminTab; at?: string }
 
 export function parse(hash: string): Route {
   const [text = '', more = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), cut = text.indexOf('/')
@@ -24,11 +29,19 @@ export function parse(hash: string): Route {
       const list = new URLSearchParams(more).get('list')
       return id ? { page: 'watch', id, ...(list && { list }) } : { page: 'feed' }
     }
+    case 'child': {
+      const [, child] = /^(\d+)\/videos$/.exec(id) ?? [], wish = Number(new URLSearchParams(more).get('wish'))
+      if (child) return { page: 'child', id: child, videos: true, ...(wish && { wish }) }
+    } // falls through
     case 'playlist': return id ? { page: name, id } : { page: 'feed' }
     case 'browse': return id ? { page: 'browse', channel: id } : { page: 'feed' }
     case 'settings': {
       const at = new URLSearchParams(more).get('at')
       return { page: 'settings', tab: TABS.find(t => t === id) ?? 'downloads', ...(at && { at }) }
+    }
+    case 'admin': {
+      const at = new URLSearchParams(more).get('at')
+      return { page: 'admin', tab: ADMIN_TABS.find(t => t === id) ?? 'people', ...(at && { at }) }
     }
     default: return name === 'feed' && id ? { page: 'feed', channel: id } : { page: 'feed' }
   }
@@ -41,7 +54,8 @@ export function href(r: Route): string {
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
     case 'playlist': return `#playlist/${encodeURIComponent(r.id)}`
-    case 'settings': return `#settings/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
+    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : ''}`
+    case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }
 }
@@ -53,6 +67,8 @@ const positions = new Map<number, number>()
 let here = 0, last = 0, measure = () => 0
 /** How far down the page now being opened should start. */
 export let startAt = 0
+/** From where each address was opened. */
+const cameFrom = new Map<number, string>()
 /** Small things a page wants back when one returns to it, such as a search. */
 const memory = new Map<number, Record<string, unknown>>()
 export const recall = <T>(name: string): T | undefined => memory.get(here)?.[name] as T | undefined
@@ -76,8 +92,10 @@ function read() {
     whole app again. */
 function open(address: string) {
   if (address === location.hash) return
+  const from = location.hash
   history.pushState({ n: last + 1 }, '', address)
   read()
+  cameFrom.set(here, from)
 }
 
 function follow(e: MouseEvent) {
@@ -96,6 +114,9 @@ export function go(r: Route, { replace = false } = {}) {
   history.replaceState(history.state, '', href(r))
   read()
 }
+
+/** For an arrow that leads to the page above this one: like Back when one came from there. Without a page: to where one came from. */
+export function up(to: Route = parse(cameFrom.get(here) ?? '')) { if (cameFrom.get(here) === href(to)) history.back(); else go(to) }
 
 export function startRouter(): () => void {
   history.scrollRestoration = 'manual'

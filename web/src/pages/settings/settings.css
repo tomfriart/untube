@@ -17,6 +17,26 @@
 .arrived { box-shadow: inset 0 0 0 3px var(--p); transition: box-shadow .3s }
 section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
 
+/* Who one is, on top of the page You. */
+.me-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 0 4px; border-radius: 26px }
+.me-head > .grow > * { display: block; overflow-wrap: anywhere }
+.me-head strong { font-size: 1.375rem; line-height: 1.25; font-weight: 750 }
+.me-edit { gap: 16px }
+.me-edit > .av { align-self: center }
+/* To type over on a phone, and selected as a whole. */
+.topic { flex: 1 0 100%; padding: 14px 16px; border-radius: 18px; background: var(--c4); font: 600 1.0625rem/1.4 var(--mono, ui-monospace, Menlo, monospace); text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
+.me-edit > .opt-acts { justify-content: center }
+/* Shapes and colours to choose from. */
+.looks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px }
+.looks button { display: grid; place-items: center; min-height: 48px; border-radius: 16px }
+.looks i { width: 36px; height: 36px; transition: clip-path var(--slow), transform var(--mid) }
+.looks i:not([data-tint]) { background: var(--ov) }
+.looks [aria-checked=true] { background: var(--sc) }
+.looks [aria-checked=true] i:not([data-tint]) { background: var(--osc) }
+.to-child > svg:last-child { flex: none; color: var(--ov) }
+.picklist.biggest li { padding-right: 6px }
+@media (max-width: 760px) { .looks { grid-template-columns: repeat(4, 1fr) } .picklist.biggest li { flex-wrap: nowrap } .picklist.biggest .choice { flex: 1 1 0 } }
+
 .dial-time { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 3.25rem; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums }
 .dial-time div { display: grid; place-items: center; width: 100px; height: 80px; cursor: pointer; border-radius: 16px; background: var(--c4); transition: border-radius var(--fast), background-color .2s }
 .dial-time [data-now] { border-radius: 28px; background: var(--sc); color: var(--osc) }

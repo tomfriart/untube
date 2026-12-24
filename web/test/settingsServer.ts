@@ -11,7 +11,7 @@ export const DEFAULTS = {
   quality: '720', skip_shorts: true, check_interval: 180, max_concurrent: 1, max_video_duration: 60, new_badge_days: 2, feed_filter: 'All', feed_sort: 'date', ntfy_url: '', webhook_url: '', app_url: '', auto_delete_days: 0, check_fetch_count: 100,
   downloads_paused: false, download_rate_limit_kbps: 0, quiet_hours_enabled: false, quiet_hours_start: '23:00', quiet_hours_end: '07:00', verify_downloads: true, latest_recover_hours: 72, subtitle_langs: 'en', subtitle_backfill: true, min_free_gb: 5,
   notify_failures: true, notify_disk: true, notify_channel_errors: false, auto_pause_failed_channels: false, auto_pause_after: 5, stale_part_days: 14, auto_cleanup_parts: true, codec_preference: 'compatibility', backup_enabled: true, backup_keep: 7,
-  card_density: 'comfortable', view_mode: 'grid', thumbnail_size: 'medium', subtitle_size: 'medium', subtitle_bg: 'semi', loop_video: false, watched_style: 'dim', theme: 'auto', accent: 'blue', accent_custom: '', incognito: false, autoplay: true,
+  card_density: 'comfortable', view_mode: 'grid', thumbnail_size: 'medium', subtitle_size: 'medium', subtitle_bg: 'semi', loop_video: false, player_rounded: true, watched_style: 'dim', theme: 'auto', accent: 'blue', accent_custom: '', incognito: false, autoplay: true,
   show_subtitles: false, subtitle_lang: '', playback_rate: 1, sponsorblock_enabled: false, sponsorblock_categories: 'sponsor,selfpromo,interaction', feed_add_button: true, dearrow_enabled: false, dearrow_titles: true, dearrow_thumbnails: false, comments_enabled: false,
   smart_retention_days: 0, smart_retention_protect_liked: true, rejected_retention_days: 0, playlist_countdown: 5,
 }
@@ -26,6 +26,10 @@ export const ANSWERS: Record<string, Answer> = {
   'GET /api/version': () => ({ app: '1.5.8', schema: 14, ytdlp: '2026.12.1', loaded_ytdlp: '2026.12.1', uptime_seconds: 5000 }),
   'GET /api/ytdlp/version': () => ({ version: '2026.12.1', loaded: '2026.12.1', restart_required: false }),
   'GET /api/ytdlp/latest': () => ({ version: '2026.12.1', installed: '2026.12.1', fetched: true }),
+  // Only asked for once people sign in.
+  'GET /api/admin/settings': () => DEFAULTS, 'GET /api/admin/people': () => [], 'GET /api/admin/bin': () => [], 'GET /api/me/messages': () => ({ on: false, own: false, topic: '', server: 'https://ntfy.sh', address: '' }),
+  'GET /api/admin/downloads': () => ({ queue: [], max_attempts: 6 }),
+  'GET /api/admin/storage': () => ({ free: 600 * 1024 ** 3, total: 1000 * 1024 ** 3, days_until_full: null, people: [], bin: { bytes: 0, videos: 0 }, saved: 0, several: [{ id: 'v', title: 'A video', channel: 'A channel', size: 9, people: 3 }] }), 'GET /api/me/space': () => ({ used: 0, most: 50, full: false, videos: [] }), 'GET /api/me/devices': () => [],
   'GET /api/ytdlp/update-status': () => ({ updating: false, restart_required: false, version: '2026.12.1' }),
 }
 export const openSettings = (tab: string, settings: object = {}, answers: Record<string, Answer> = {}, more: { phone?: boolean } = {}) =>

@@ -33,6 +33,9 @@ function hash(id: string): number {
 export const shapeFor = (id: string): ShapeName => NAMES[hash(id) % NAMES.length]!
 export const tintFor = (id: string): number => (hash(id) >>> 8) % 8
 
+/** The shape somebody chose, or one by number. */
+export const shapeOf = (name: string, n: number): ShapeName => NAMES.find(s => s === name) ?? NAMES[n % NAMES.length]!
+
 /** Puts the outlines in one place; elements refer to them as var(--x-c9). */
 export function installShapes() {
   const style = document.createElement('style')

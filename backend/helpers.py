@@ -105,37 +105,7 @@ def normalize_channel_url(url):
     return 'https://www.youtube.com' + path
 
 
-# ── Download filter ──────────────────────────────────────────────────
-
-def make_match_filter(skip_shorts, max_dur_mins, log=None):
-    """Build a yt-dlp match_filter callback.
-
-    Using a callable (instead of a filter string) guarantees the duration and
-    availability checks run against the fully extracted metadata on every
-    download path.
-    """
-    max_secs = int(max_dur_mins) * 60 if max_dur_mins and int(max_dur_mins) > 0 else 0
-    log = log or (lambda _msg: None)
-
-    def _match(info, *, incomplete=False):
-        if incomplete:
-            return None
-        dur = info.get('duration')
-        title = info.get('title') or info.get('id') or 'video'
-        if max_secs and dur and dur > max_secs:
-            log(f"  SKIP (>{max_dur_mins}min): '{title}' ({int(dur) // 60}min)")
-            return f'video is longer than {max_dur_mins} minutes'
-        if skip_shorts and dur and dur < 60:
-            log(f"  SKIP (short): '{title}' ({int(dur)}s)")
-            return 'video is a Short'
-        availability = (info.get('availability') or '').lower()
-        if 'premium' in availability or 'subscriber' in availability:
-            log(f"  SKIP (paid/premium): '{title}' ({availability})")
-            return 'members-only video'
-        return None
-
-    return _match
-
+# ── Longest video ──────────────────────────────────────────────────
 
 def effective_max_duration(channel, settings):
     """Longest video to download for a channel, in minutes; 0 means no limit.
@@ -241,3 +211,8 @@ def header_value(text):
         return s
     except UnicodeEncodeError:
         return '=?UTF-8?B?' + base64.b64encode(s.encode('utf-8')).decode('ascii') + '?='
+
+
+def safe_folder(name):
+    """The folder of a channel."""
+    return ''.join(c for c in name if c.isalnum() or c in (' ', '-', '_')).strip()

@@ -1,0 +1,55 @@
+/** Messages on one's own phone, through ntfy: a topic nobody guesses, or an address an admin chose. */
+import { useRef, useState } from 'preact/hooks'
+import { useGet } from '../../data/get'
+import { saveSettings, settings } from '../../data/library'
+import { rights } from '../../data/me'
+import { api } from '../../lib/api'
+import { copy } from '../../lib/copy'
+import { useAct } from '../../ui/act'
+import { Button } from '../../ui/Button'
+import { Icon } from '../../ui/Icon'
+import { Loaded } from '../../ui/Loaded'
+import { MORE } from '../../ui/more'
+import { Switch } from '../../ui/Switch'
+import { TextField } from '../../ui/TextField'
+import { ITEMS } from './catalog'
+import { title } from './fields'
+import { Row, Section, Setting } from './Row'
+
+interface Phone { on: boolean; /** Through an address of their own. */ own: boolean; topic: string; server: string; address: string }
+const PUBLIC = 'https://ntfy.sh', PATH = '/api/me/messages'
+
+function Topic({ phone, trying, onTry }: { phone: Phone; trying: boolean; onTry: () => void }) {
+  const [copied, setCopied] = useState<{ topic: string; ok: boolean }>(), at = useRef<HTMLDivElement>(null), done = copied?.topic === phone.topic ? copied.ok : undefined
+  return (
+    <Row at="topic" wide title="Your topic" text={`Install the app ntfy and add this topic there${phone.server === PUBLIC ? '' : `, with the server ${phone.server}`}. Keep it to yourself: whoever knows it can read your messages.`}>
+      <div class="topic" ref={at}>{phone.topic}</div>
+      <div class="opt-acts">
+        <Button icon={done ? 'check' : MORE.copy} onClick={() => { void copy(phone.topic, at.current!).then(ok => setCopied({ topic: phone.topic, ok })) }}>{done ? 'Copied' : 'Copy'}</Button>
+        <a class="btn soft" href={phone.address} target="_blank" rel="noreferrer noopener"><Icon name={MORE.open_in_new} size={20} /><span>Open in ntfy</span></a>
+        <Button busy={trying} onClick={onTry}>Try it</Button>
+      </div>
+      {done === false && <p class="bad" role="alert">This browser does not let UnTube copy. Select the topic above.</p>}
+    </Row>
+  )
+}
+
+export function Messages() {
+  const got = useGet<Phone>(PATH), { act, busy } = useAct(got.reload), { admin } = rights()
+  const turn = (on: boolean) => act('turn', 'Not saved', async () => { got.data.value = await api<Phone>(PATH, { method: 'PUT', json: { on } }) })
+  const test = () => { void act('try', 'Not sent', () => api(PATH, { method: 'POST' }), 'Sent. It should be on your phone now.') }
+  const what = admin ? ITEMS.my_phone.text.replace(/\.$/, ', questions, and what goes wrong on the server.') : ITEMS.my_phone.text
+  return (
+    <Section name="my_messages">
+      <Loaded got={got} what="Your messages">{phone => <>
+        <Setting is="my_phone" text={phone.own ? 'Through your own address below.' : phone.server ? what : 'An admin has to choose a server for messages first.'}>
+          {phone.own ? <div class="opt-acts"><Button busy={busy('try')} onClick={test}>Try it</Button></div> : <Switch label={ITEMS.my_phone.title} checked={phone.on} disabled={!phone.server} onChange={on => { void turn(on) }} />}
+        </Setting>
+        {phone.topic && <Topic phone={phone} trying={busy('try')} onTry={test} />}
+      </>}</Loaded>
+      {admin && <Setting is="ntfy_url" wide >
+        <TextField type="url" label={title('ntfy_url')} placeholder={`${PUBLIC}/your-topic`} value={String(settings.value.ntfy_url ?? '')} onChange={ntfy_url => { void saveSettings({ ntfy_url }).then(() => got.reload()) }} />
+      </Setting>}
+    </Section>
+  )
+}

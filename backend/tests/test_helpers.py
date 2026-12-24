@@ -8,7 +8,6 @@ from helpers import (  # noqa: E402
     duration_limit_raised,
     effective_max_duration,
     is_permanent_error,
-    make_match_filter,
     normalize_channel_url,
     retry_delay,
     safe_filename,
@@ -76,26 +75,6 @@ class RetryTests(unittest.TestCase):
         self.assertEqual(retry_delay(2), 3600)
         self.assertEqual(retry_delay(1, base=10, cap=15), 10)
         self.assertEqual(retry_delay(5, base=10, cap=15), 15)
-
-
-class FilterTests(unittest.TestCase):
-    def test_duration_limit(self):
-        f = make_match_filter(False, 60)
-        self.assertIsNone(f({'duration': 3600, 'title': 'ok'}, incomplete=False))
-        self.assertIn('longer than 60', f({'duration': 3601, 'title': 'long'}, incomplete=False))
-
-    def test_short_filter(self):
-        f = make_match_filter(True, 0)
-        self.assertIn('Short', f({'duration': 30}, incomplete=False))
-        self.assertIsNone(f({'duration': 90}, incomplete=False))
-
-    def test_members_only(self):
-        f = make_match_filter(False, 0)
-        self.assertIsNotNone(f({'duration': 600, 'availability': 'premium'}, incomplete=False))
-
-    def test_incomplete_is_ignored(self):
-        f = make_match_filter(True, 10)
-        self.assertIsNone(f({}, incomplete=True))
 
 
 class DurationLimitTests(unittest.TestCase):

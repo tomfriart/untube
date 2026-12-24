@@ -1,11 +1,12 @@
+import { useContext } from 'preact/hooks'
 import { useGet } from '../../data/get'
-import { settings } from '../../data/library'
 import { api } from '../../lib/api'
 import { count } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { FileButton } from '../../ui/FileButton'
 import { Loaded, Some } from '../../ui/Loaded'
+import { Book } from './fields'
 import { Setting } from './Row'
 
 interface Missing { id: string; title: string; channel_name: string; subtitle_checked: number | boolean; job: { attempts: number; last_error?: string } | null }
@@ -15,11 +16,11 @@ const stateOf = (v: Missing) => [v.channel_name, v.subtitle_checked && 'none fou
 
 /** Videos without subtitles: look again, or give them a file. */
 export function MissingSubtitles() {
-  const got = useGet<Missing[]>(`/api/subtitles/missing?limit=${MOST}`), { act, busy } = useAct(got.reload), n = got.data.value?.length
+  const got = useGet<Missing[]>(`/api/subtitles/missing?limit=${MOST}`), { act, busy } = useAct(got.reload), n = got.data.value?.length, { values } = useContext(Book)
   const upload = (v: Missing, file: File) => {
     const form = new FormData()
     form.append('file', file)
-    form.append('lang', String(settings.value.subtitle_langs ?? '').split(',')[0]!.trim() || 'en')
+    form.append('lang', String(values.value.subtitle_langs ?? '').split(',')[0]!.trim() || 'en')
     void act(v.id, 'Subtitles not added', () => api(`/api/videos/${encodeURIComponent(v.id)}/subtitles`, { method: 'POST', form }), 'Subtitles added')
   }
   return <>

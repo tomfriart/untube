@@ -1,22 +1,50 @@
-import os, re, json, uuid, threading, logging, time, sqlite3, subprocess, functools, signal
-import hmac
+import os, re, json, uuid, threading, logging, time, sqlite3, subprocess, signal
 import shutil
 import glob
 from collections import deque
 from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
+from concurrent.futures import Future, ThreadPoolExecutor
 
-from flask import Flask, jsonify, request, send_from_directory, abort, Response
+from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
+from werkzeug.utils import safe_join
 import yt_dlp
 from apscheduler.schedulers.background import BackgroundScheduler
 
+import access
+import admin
+import door
 import feed
+import move7
+import asking
+import checking
+import children
+import cleaning
+import conversions
+import downloads
+import following
+import kids
+import library
+import messages
+import mine
+import people
+import playlists
+import rules
+import schema
+import settings
+import sharing
+import signing
+import subtitles
+import wastebin
+import watching
+import wishes
+from access import level
 from helpers import (
-    is_permanent_error, make_match_filter, normalize_channel_url, retry_delay,
-    safe_filename, subtitle_glob_pattern, subtitle_lang, header_value,
-    evaluate_rules, effective_max_duration, duration_limit_raised,
+    is_permanent_error, normalize_channel_url, retry_delay,
+    safe_filename, safe_folder, subtitle_glob_pattern, subtitle_lang,
+    effective_max_duration, duration_limit_raised,
 )
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
@@ -42,7 +70,8 @@ class _BufHandler(logging.Handler):
 
 
 _buf_handler = _BufHandler()
-logger.addHandler(_buf_handler)
+for _said in (logger, conversions.logger):
+    _said.addHandler(_buf_handler)
 
 
 class _YdlLogger:
@@ -60,7 +89,7 @@ class _YdlLogger:
     def error(self, msg):
         _append_log('ERROR', msg)
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None)
 # The bundled frontend is same-origin, so CORS is unnecessary by default.
 # Set UNTube_CORS_ORIGINS="https://a,https://b" only for external clients.
 _cors_origins = [o.strip() for o in os.environ.get('UNTube_CORS_ORIGINS', '').split(',') if o.strip()]
@@ -95,19 +124,6 @@ def _json_object():
     return d if isinstance(d, dict) else {}
 
 
-def require_api_key(f):
-    @functools.wraps(f)
-    def decorated(*args, **kwargs):
-        if not API_KEY:
-            return f(*args, **kwargs)
-        key = request.headers.get('X-API-Key', '')
-        if not key:
-            key = request.args.get('api_key', '')
-        if not hmac.compare_digest(str(key), str(API_KEY)):
-            return jsonify({'error': 'Unauthorized'}), 401
-        return f(*args, **kwargs)
-    return decorated
-
 DATA_DIR = Path(os.environ.get('DATA_DIR', './data'))
 DOWNLOADS_DIR = Path(os.environ.get('DOWNLOADS_DIR', './downloads'))
 DB_PATH = DATA_DIR / 'db.sqlite'
@@ -121,17 +137,14 @@ DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 scheduler = BackgroundScheduler()
 active_downloads = {}
-cancelled_downloads = set()
+cancelled_downloads = {}  # and who did
 downloads_lock = threading.Lock()
-download_executor = None
-executor_lock = threading.Lock()
 check_running = threading.Lock()
 # Checks requested while another check runs: channel ids, or None for "all".
 # They run as soon as the current check finishes instead of being dropped.
 _pending_checks = set()
 _pending_checks_lock = threading.Lock()
 metadata_refresh_running = threading.Lock()
-retry_running = threading.Lock()
 subtitle_running = threading.Lock()
 _fixperm_lock = threading.Lock()
 _subtitle_last_error = {}
@@ -139,245 +152,8 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '2.2.0'
-SCHEMA_VERSION = 6
+APP_VERSION = '3.1.0'
 START_TIME = time.time()
-
-_SCHEMA = '''
-CREATE TABLE IF NOT EXISTS channels (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL DEFAULT '',
-    url TEXT NOT NULL DEFAULT '',
-    thumbnail TEXT DEFAULT '',
-    subscriber_count INTEGER,
-    download_mode TEXT DEFAULT 'latest',
-    max_days_old INTEGER DEFAULT 0,
-    enabled INTEGER DEFAULT 1,
-    quality TEXT DEFAULT NULL,
-    notify INTEGER DEFAULT 0,
-    auto_delete_days INTEGER DEFAULT NULL,
-    playback_speed REAL DEFAULT 1.0,
-    last_checked TEXT DEFAULT '',
-    last_error TEXT DEFAULT '',
-    error_count INTEGER NOT NULL DEFAULT 0,
-    rate_limit_kbps INTEGER NOT NULL DEFAULT 0,
-    keep_last_n INTEGER NOT NULL DEFAULT 0,
-    max_storage_gb REAL NOT NULL DEFAULT 0,
-    max_video_duration INTEGER DEFAULT NULL
-);
-CREATE TABLE IF NOT EXISTS videos (
-    id TEXT PRIMARY KEY,
-    title TEXT DEFAULT '',
-    description TEXT DEFAULT '',
-    channel_id TEXT DEFAULT '',
-    channel_name TEXT DEFAULT '',
-    duration INTEGER DEFAULT 0,
-    upload_date TEXT DEFAULT '',
-    view_count INTEGER DEFAULT 0,
-    like_count INTEGER DEFAULT 0,
-    thumbnail TEXT DEFAULT '',
-    file_path TEXT DEFAULT '',
-    downloaded_at TEXT DEFAULT '',
-    is_short INTEGER DEFAULT 0,
-    height INTEGER DEFAULT 0,
-    ghost INTEGER DEFAULT 0,
-    ghost_at TEXT DEFAULT '',
-    subtitle_path TEXT DEFAULT NULL,
-    subtitle_checked INTEGER DEFAULT 0,
-    metadata_updates INTEGER DEFAULT 0,
-    metadata_updated_at TEXT DEFAULT '',
-    sort_date TEXT GENERATED ALWAYS AS (CASE WHEN upload_date != '' THEN upload_date ELSE downloaded_at END) VIRTUAL
-);
-CREATE INDEX IF NOT EXISTS idx_videos_channel ON videos(channel_id);
-CREATE INDEX IF NOT EXISTS idx_videos_sort ON videos(upload_date, downloaded_at);
-CREATE INDEX IF NOT EXISTS idx_videos_ghost ON videos(ghost, channel_id);
-CREATE INDEX IF NOT EXISTS idx_videos_channel_ghost ON videos(channel_id, ghost);
-CREATE TABLE IF NOT EXISTS watch_progress (
-    video_id TEXT PRIMARY KEY,
-    time REAL DEFAULT 0,
-    updated_at TEXT DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL DEFAULT '{}'
-);
-CREATE TABLE IF NOT EXISTS deleted_ids (
-    video_id TEXT PRIMARY KEY
-);
-CREATE TABLE IF NOT EXISTS skipped_ids (
-    video_id TEXT PRIMARY KEY,
-    reason TEXT DEFAULT '',
-    channel_id TEXT DEFAULT '',
-    created_at TEXT DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS subtitle_jobs (
-    video_id TEXT PRIMARY KEY,
-    url TEXT NOT NULL DEFAULT '',
-    attempts INTEGER NOT NULL DEFAULT 0,
-    next_attempt TEXT NOT NULL DEFAULT '',
-    last_error TEXT DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_subtitle_jobs_next ON subtitle_jobs(next_attempt);
-CREATE TABLE IF NOT EXISTS watch_stats (
-    date TEXT NOT NULL,
-    seconds_watched INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (date)
-);
-CREATE TABLE IF NOT EXISTS seen_videos (
-    video_id TEXT PRIMARY KEY
-);
-CREATE TABLE IF NOT EXISTS playlists (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL DEFAULT '',
-    description TEXT DEFAULT '',
-    created_at TEXT DEFAULT '',
-    updated_at TEXT DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS playlist_videos (
-    playlist_id TEXT NOT NULL,
-    video_id TEXT NOT NULL,
-    position INTEGER DEFAULT 0,
-    added_at TEXT DEFAULT '',
-    PRIMARY KEY (playlist_id, video_id),
-    FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE,
-    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_playlist_videos_playlist ON playlist_videos(playlist_id);
-CREATE INDEX IF NOT EXISTS idx_playlist_videos_video ON playlist_videos(video_id);
-
-CREATE TABLE IF NOT EXISTS tags (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    color TEXT NOT NULL DEFAULT '#6366f1'
-);
-CREATE TABLE IF NOT EXISTS video_tags (
-    video_id TEXT NOT NULL,
-    tag_id INTEGER NOT NULL,
-    PRIMARY KEY (video_id, tag_id),
-    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE,
-    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS channel_tags (
-    channel_id TEXT NOT NULL,
-    tag_id INTEGER NOT NULL,
-    PRIMARY KEY (channel_id, tag_id),
-    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS rules (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL DEFAULT '',
-    pattern TEXT NOT NULL,
-    match_type TEXT NOT NULL DEFAULT 'contains' CHECK (match_type IN ('contains', 'regex')),
-    field TEXT NOT NULL DEFAULT 'title' CHECK (field IN ('title', 'description', 'both')),
-    action TEXT NOT NULL DEFAULT 'tag' CHECK (action IN ('tag', 'reject', 'keep')),
-    tag_id INTEGER DEFAULT NULL,
-    enabled INTEGER DEFAULT 1,
-    created_at TEXT DEFAULT '',
-    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE SET NULL
-);
-CREATE TABLE IF NOT EXISTS watch_later (
-    video_id TEXT PRIMARY KEY,
-    bucket TEXT NOT NULL DEFAULT 'today' CHECK (bucket IN ('today', 'tonight', 'tomorrow', 'weekend')),
-    scheduled_at TEXT DEFAULT '',
-    FOREIGN KEY (video_id) REFERENCES videos(id) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS download_retries (
-    video_id TEXT PRIMARY KEY,
-    channel_id TEXT NOT NULL DEFAULT '',
-    url TEXT NOT NULL DEFAULT '',
-    title TEXT DEFAULT '',
-    duration INTEGER DEFAULT 0,
-    thumbnail TEXT DEFAULT '',
-    attempts INTEGER NOT NULL DEFAULT 0,
-    next_attempt TEXT NOT NULL DEFAULT '',
-    last_error TEXT DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT '',
-    state TEXT NOT NULL DEFAULT 'queued',
-    started_at TEXT DEFAULT '',
-    priority INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS idx_download_retries_next ON download_retries(next_attempt);
-CREATE TABLE IF NOT EXISTS activity_log (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ts TEXT NOT NULL DEFAULT '',
-    level TEXT NOT NULL DEFAULT 'info',
-    category TEXT NOT NULL DEFAULT 'general',
-    message TEXT NOT NULL DEFAULT '',
-    meta TEXT NOT NULL DEFAULT ''
-);
-CREATE INDEX IF NOT EXISTS idx_activity_ts ON activity_log(ts DESC);
-CREATE INDEX IF NOT EXISTS idx_activity_category ON activity_log(category, ts DESC);
-'''
-
-_DEFAULT_SETTINGS = {
-    'quality': '720',
-    'skip_shorts': True,
-    'check_interval': 180,
-    'max_concurrent': 1,
-    'max_video_duration': 60,
-    'new_badge_days': 2,
-    'feed_filter': 'All',
-    'feed_sort': 'date',
-    'ntfy_url': '',
-    'webhook_url': '',
-    # Where UnTube is reached from other devices; notifications link here.
-    'app_url': '',
-    'auto_delete_days': 0,
-    'check_fetch_count': 100,
-    'downloads_paused': False,
-    'download_rate_limit_kbps': 0,
-    'quiet_hours_enabled': False,
-    'quiet_hours_start': '23:00',
-    'quiet_hours_end': '07:00',
-    'verify_downloads': True,
-    'latest_recover_hours': 72,
-    'subtitle_langs': 'en',
-    'subtitle_backfill': True,
-    'min_free_gb': 5,
-    'notify_failures': True,
-    'notify_disk': True,
-    'notify_channel_errors': False,
-    'auto_pause_failed_channels': False,
-    'auto_pause_after': 5,
-    'stale_part_days': 14,
-    'auto_cleanup_parts': True,
-    'codec_preference': 'compatibility',
-    'backup_enabled': True,
-    'backup_keep': 7,
-    'card_density': 'comfortable',
-    'feed_add_button': True,
-    'view_mode': 'grid',
-    'thumbnail_size': 'medium',
-    'subtitle_size': 'medium',
-    'subtitle_bg': 'semi',
-    'loop_video': False,
-    'watched_style': 'dim',
-    'theme': 'auto',
-    'accent': 'blue',
-    'accent_custom': '',
-    'skin': 'expressive',
-    'glass_tint': 55,
-    'glass_colours': True,
-    'glass_strength': 60,
-    'dot_accent': 'none',
-    'dot_mono': False,
-    'incognito': False,
-    'autoplay': True,
-    'show_subtitles': False,
-    'subtitle_lang': '',
-    'playback_rate': 1.0,
-    'sponsorblock_enabled': False,
-    'sponsorblock_categories': 'sponsor,selfpromo,interaction',
-    'dearrow_enabled': False,
-    'dearrow_titles': True,
-    'dearrow_thumbnails': False,
-    'comments_enabled': False,
-    'smart_retention_days': 0,
-    'smart_retention_protect_liked': True,
-    'rejected_retention_days': 0,
-    'playlist_countdown': 5,
-}
 
 _local = threading.local()
 
@@ -393,24 +169,10 @@ def _get_conn():
     return _local.conn
 
 
-def _close_thread_conn():
-    conn = getattr(_local, 'conn', None)
-    if conn:
-        try:
-            conn.close()
-        except Exception:
-            pass
-        _local.conn = None
-
-
 def _cleanup_seen_videos():
-    conn = _get_conn()
-    with conn:
-        result = conn.execute(
-            'DELETE FROM seen_videos WHERE video_id NOT IN (SELECT id FROM videos)'
-        )
-    if result.rowcount:
-        logger.info(f"Cleaned {result.rowcount} stale seen_videos entries")
+    n = watching.clean(_get_conn())
+    if n:
+        logger.info(f"Cleaned {n} stale seen_videos entries")
 
 
 def _cleanup_thumb_cache():
@@ -456,23 +218,12 @@ def _free_gb():
         return -1.0
 
 
-def _normalize_hhmm(value, default='00:00'):
-    try:
-        parts = str(value or '').strip().split(':')
-        h, m = int(parts[0]), int(parts[1])
-        if 0 <= h <= 23 and 0 <= m <= 59:
-            return f'{h:02d}:{m:02d}'
-    except Exception:
-        pass
-    return default
-
-
 def _quiet_hours_active(s=None):
-    s = s or get_settings()
+    s = s or server()
     if not s.get('quiet_hours_enabled'):
         return False
-    start = _normalize_hhmm(s.get('quiet_hours_start'), '23:00')
-    end = _normalize_hhmm(s.get('quiet_hours_end'), '07:00')
+    start = settings.clock(s.get('quiet_hours_start'), '23:00')
+    end = settings.clock(s.get('quiet_hours_end'), '07:00')
     now = datetime.now().strftime('%H:%M')
     if start == end:
         return False
@@ -482,7 +233,7 @@ def _quiet_hours_active(s=None):
 
 
 def _cookie_path():
-    s = get_settings()
+    s = server()
     name = (s.get('cookie_file') or 'cookies.txt').strip() or 'cookies.txt'
     p = Path(name)
     if not p.is_absolute():
@@ -490,8 +241,8 @@ def _cookie_path():
     return p
 
 
-def _backup_db(reason='manual'):
-    """Create a consistent SQLite backup and prune old copies."""
+def _backup_db(reason='manual', spare=None):
+    """Create a consistent SQLite backup and prune old copies, but not `spare`."""
     if not DB_PATH.exists():
         return None
     backup_dir = DATA_DIR / 'backups'
@@ -506,8 +257,10 @@ def _backup_db(reason='manual'):
         with dst:
             src.backup(dst)
         _fix_ownership(dest)
-        keep = max(1, int(get_settings().get('backup_keep', 7) or 7))
-        backups = sorted(backup_dir.glob('db-*.sqlite'), key=lambda p: p.stat().st_mtime, reverse=True)
+        keep = max(1, int(server().get('backup_keep', 7) or 7))
+        # What the library was before it moved is the way back to the UnTube before: it stays.
+        backups = sorted((p for p in backup_dir.glob('db-*.sqlite') if '-before-v' not in p.name and p.name != (spare and spare.name)),
+                         key=lambda p: p.stat().st_mtime, reverse=True)
         for old in backups[keep:]:
             for p in (old, Path(f'{old}-wal'), Path(f'{old}-shm')):
                 try:
@@ -522,7 +275,7 @@ def _backup_db(reason='manual'):
                 except Exception:
                     pass
         logger.info(f"Database backup created: {dest.name}")
-        log_activity('success', 'backup', f'Database backup created: {dest.name}',
+        log_activity(None, 'success', 'backup', f'Database backup created: {dest.name}',
                      {'reason': reason, 'size': dest.stat().st_size})
         return dest
     except Exception as e:
@@ -540,8 +293,10 @@ def _backup_db(reason='manual'):
                 pass
 
 
-def log_activity(level, category, message, meta=None):
-    """Persist a short activity event for the dashboard timeline."""
+def log_activity(person, level, category, message, meta=None):
+    """Persist a short activity event for the dashboard timeline.
+
+    `person` is whose list it is about; None: about the server or a download."""
     try:
         conn = _get_conn()
         now = datetime.now(timezone.utc).isoformat()
@@ -553,9 +308,9 @@ def log_activity(level, category, message, meta=None):
                 raw_meta = str(meta)[:2000]
         with conn:
             conn.execute(
-                'INSERT INTO activity_log (ts, level, category, message, meta) '
-                'VALUES (?,?,?,?,?)',
-                (now, str(level or 'info')[:20], str(category or 'general')[:40],
+                'INSERT INTO activity_log (person, ts, level, category, message, meta) '
+                'VALUES (?,?,?,?,?,?)',
+                (person, now, str(level or 'info')[:20], str(category or 'general')[:40],
                  str(message or '')[:1000], raw_meta[:4000]))
             # Keep the timeline bounded; it is a UI convenience, not an audit log.
             conn.execute(
@@ -565,596 +320,115 @@ def log_activity(level, category, message, meta=None):
         logger.warning(f"Could not record activity: {e}")
 
 
-def _send_event_notification(event, title, message, video=None):
-    """Best-effort ntfy/webhook notification for failures and warnings."""
-    import urllib.request as _ur
-    s = get_settings()
-    ntfy_url = (s.get('ntfy_url') or '').strip()
-    webhook_url = (s.get('webhook_url') or '').strip()
-    if not ntfy_url and not webhook_url:
-        return
-    text = f'{title}: {message}' if message else title
-    if ntfy_url:
-        try:
-            headers = {'Title': header_value(f'UnTube — {title}'), 'User-Agent': 'UnTube/1.0'}
-            if video and video.get('thumbnail'):
-                headers['Attach'] = video['thumbnail']
-            _ur.urlopen(_ur.Request(ntfy_url, data=text.encode('utf-8'), headers=headers), timeout=10)
-        except Exception as e:
-            logger.warning(f"ntfy notification failed: {e}")
-    if webhook_url:
-        try:
-            data = {
-                'event': event, 'title': title, 'message': message,
-                'channel': (video or {}).get('channel_name', ''),
-                'channel_id': (video or {}).get('channel_id', ''),
-                'video_id': (video or {}).get('id', ''),
-                'thumbnail': (video or {}).get('thumbnail', ''),
-            }
-            body, headers = _webhook_payload(webhook_url, data)
-            _ur.urlopen(_ur.Request(webhook_url, data=body, headers=headers), timeout=10)
-        except Exception as e:
-            logger.warning(f"Webhook notification failed: {e}")
+def me():
+    """Who asks. Jobs and threads have nobody: they get the person handed over, or use server()."""
+    return access.person()
 
 
-def _app_link(s, fragment=''):
-    """A link into the UnTube web app, or '' while its address is not set.
-
-    `s` is the settings dict; `fragment` is an in-app route such as
-    '#watch/<id>'. An address without a scheme is taken as http, and a
-    route copied along from the address bar (…/#feed) is dropped.
-    """
-    from urllib.parse import urlparse
-    base = str(s.get('app_url') or '').strip()
-    if not base:
-        return ''
-    if '://' not in base:
-        base = 'http://' + base
-    p = urlparse(base)
-    if p.scheme not in ('http', 'https') or not p.netloc:
-        return ''
-    return f"{p.scheme}://{p.netloc}{p.path.rstrip('/')}/{fragment}"
+def server():
+    """The settings of the server."""
+    return people.server_settings(_get_conn())
 
 
-def _webhook_payload(webhook_url, data):
-    """Return (body_bytes, headers) adjusted for Discord vs generic webhooks."""
-    is_discord = 'discord.com/api/webhooks' in webhook_url
-    if is_discord:
-        # An embed's link only works on its title.
-        embed = {}
-        title = str(data.get('title') or '')[:256]
-        if title:
-            embed['title'] = title
-            if data.get('url'):
-                embed['url'] = data['url']
-        description = data.get('message') or (f"**{data['channel']}**" if data.get('channel') else '')
-        if description:
-            embed['description'] = description[:4096]
-        if data.get('thumbnail'):
-            embed['thumbnail'] = {'url': data['thumbnail']}
-        body = json.dumps({'embeds': [embed]}).encode('utf-8')
-    else:
-        body = json.dumps(data).encode('utf-8')
-    return body, {'Content-Type': 'application/json', 'User-Agent': 'UnTube/1.0'}
-
-
-def _send_notifications(video_entry, channel):
-    import urllib.request as _ur
-    s = get_settings()
-    ntfy_url = (s.get('ntfy_url') or '').strip()
-    webhook_url = (s.get('webhook_url') or '').strip()
-    thumbnail = (video_entry.get('thumbnail') or '').strip()
-    link = _app_link(s, f"#watch/{video_entry['id']}")
-
-    if ntfy_url:
-        try:
-            ntfy_headers = {
-                'Title': header_value(f"New video from {channel['name']}"),
-                'User-Agent': 'UnTube/1.0',
-            }
-            if thumbnail:
-                ntfy_headers['Attach'] = thumbnail
-            if link:
-                ntfy_headers['Click'] = link
-            req = _ur.Request(
-                ntfy_url,
-                data=video_entry['title'].encode('utf-8'),
-                headers=ntfy_headers,
-            )
-            _ur.urlopen(req, timeout=10)
-        except Exception as e:
-            logger.warning(f"ntfy notification failed: {e}")
-
-    if webhook_url:
-        try:
-            body, headers = _webhook_payload(webhook_url, {
-                'channel': channel['name'],
-                'channel_id': channel['id'],
-                'title': video_entry['title'],
-                'video_id': video_entry['id'],
-                'thumbnail': thumbnail,
-                'url': link,
-            })
-            req = _ur.Request(webhook_url, data=body, headers=headers)
-            _ur.urlopen(req, timeout=10)
-        except Exception as e:
-            logger.warning(f"Webhook notification failed: {e}")
-
-
-_disk_notify_lock = threading.Lock()
-_last_disk_notify = 0.0
-
-
-def _notify_disk_low(free_gb, minimum_gb):
-    """Notify at most once every 6 hours about low disk space."""
-    global _last_disk_notify
-    if not get_settings().get('notify_disk', True):
-        return
-    with _disk_notify_lock:
-        if time.time() - _last_disk_notify < 6 * 3600:
-            return
-        _last_disk_notify = time.time()
-    _send_event_notification(
-        'disk_low', 'Low disk space',
-        f'Only {free_gb:.1f} GB free on the downloads volume (minimum {minimum_gb:g} GB). '
-        f'Downloads are paused until space is available.')
-
-
-def _ensure_column(conn, table, col, defn):
-    try:
-        cols = {r[1] for r in conn.execute(f'PRAGMA table_info({table})')}
-        if col in cols:
-            return
-        try:
-            conn.execute(f'ALTER TABLE {table} ADD COLUMN {col} {defn}')
-            conn.commit()
-            logger.info(f"Migrated schema: {table}.{col}")
-        except sqlite3.OperationalError as e:
-            if 'duplicate column' not in str(e).lower():
-                logger.warning(f"Migration error ({table}.{col}): {e}")
-    except Exception as e:
-        logger.warning(f"Migration error ({table}.{col}): {e}")
-
-
-def _ensure_index(conn, name, sql):
-    try:
-        conn.execute(sql)
-        conn.commit()
-    except Exception as e:
-        logger.warning(f"Migration error ({name}): {e}")
+access.guard(app, lambda: _get_conn(), lambda: API_KEY, lambda: _cors_origins)
+app.register_blueprint(door.addresses)
+app.register_blueprint(admin.addresses)
+app.register_blueprint(mine.addresses)
+app.register_blueprint(sharing.addresses)
+app.register_blueprint(children.addresses)
+access.server.__dict__.update(data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
+                              wake=lambda: _wake(), stop=lambda person, vids: _stop(person, vids), tidy=lambda vids: _tidy(vids),
+                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid),
+                              waiting=lambda: _everybodys(), follow_up=lambda done: _follow_up(done), empty=lambda vids: wastebin.empty(_get_conn(), _files(), vids, in_use=_in_use))
 
 
 def init_db():
-    conn = _get_conn()
-    conn.executescript(_SCHEMA)
-    conn.commit()
-
-    # Create a pre-migration backup for populated databases. Schema changes are
-    # additive, but a rollback point is cheap insurance.
+    """Makes, moves or opens the library, and stops UnTube when that can not be done."""
+    version = schema.version(DB_PATH)
+    if version > schema.VERSION:
+        raise SystemExit(f'This library was made by a newer UnTube (version {version}). Nothing was changed. Update UnTube.')
     try:
-        version = conn.execute('PRAGMA user_version').fetchone()[0]
-        populated = conn.execute(
-            'SELECT (SELECT COUNT(*) FROM videos) + (SELECT COUNT(*) FROM channels)'
-        ).fetchone()[0]
-        if version < SCHEMA_VERSION and populated:
-            _backup_db('pre-migration')
-    except Exception as e:
-        logger.warning(f"Pre-migration backup skipped: {e}")
+        if move7.run(DB_PATH, DATA_DIR / 'backups', DATA_DIR / 'db.json', logger):
+            for backup in (DATA_DIR / 'backups').glob('*-before-v*.sqlite'):
+                _fix_ownership(backup)
+    except move7.MoveFailed as e:
+        made_by = {10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
+        raise SystemExit(f'The library could not be moved to version {schema.VERSION}: {e}. Nothing was changed. Start UnTube {made_by} again; your library is as it was.')
 
-    # Additive migrations for databases created by older UnTube versions.
-    for col, defn in [
-        ('metadata_updates', 'INTEGER DEFAULT 0'),
-        ('metadata_updated_at', "TEXT DEFAULT ''"),
-        ('sort_date', "TEXT GENERATED ALWAYS AS "
-                      "(CASE WHEN upload_date != '' THEN upload_date ELSE downloaded_at END) VIRTUAL"),
-        ('subtitle_path', 'TEXT DEFAULT NULL'),
-        ('subtitle_checked', 'INTEGER DEFAULT 0'),
-        ('status', "TEXT DEFAULT 'active'"),
-        ('rejected_at', "TEXT DEFAULT ''"),
-        # 1 once the file carries its thumbnail as cover art.
-        ('cover_embedded', 'INTEGER DEFAULT 0'),
-    ]:
-        _ensure_column(conn, 'videos', col, defn)
-    for col, defn in [
-        ('quality', 'TEXT DEFAULT NULL'),
-        ('notify', 'INTEGER DEFAULT 0'),
-        ('auto_delete_days', 'INTEGER DEFAULT NULL'),
-        ('playback_speed', 'REAL DEFAULT 1.0'),
-        ('last_checked', "TEXT DEFAULT ''"),
-        ('last_error', "TEXT DEFAULT ''"),
-        ('error_count', 'INTEGER NOT NULL DEFAULT 0'),
-        ('rate_limit_kbps', 'INTEGER NOT NULL DEFAULT 0'),
-        ('keep_last_n', 'INTEGER NOT NULL DEFAULT 0'),
-        ('max_storage_gb', 'REAL NOT NULL DEFAULT 0'),
-        # Minutes; NULL follows the global max_video_duration, 0 means no limit.
-        ('max_video_duration', 'INTEGER DEFAULT NULL'),
-    ]:
-        _ensure_column(conn, 'channels', col, defn)
-    for col, defn in [
-        ('reason', "TEXT DEFAULT ''"),
-        ('channel_id', "TEXT DEFAULT ''"),
-        ('created_at', "TEXT DEFAULT ''"),
-    ]:
-        _ensure_column(conn, 'skipped_ids', col, defn)
-    for col, defn in [
-        ('state', "TEXT NOT NULL DEFAULT 'queued'"),
-        ('started_at', "TEXT DEFAULT ''"),
-        ('priority', 'INTEGER NOT NULL DEFAULT 0'),
-    ]:
-        _ensure_column(conn, 'download_retries', col, defn)
-    _ensure_column(conn, 'watch_progress', 'updated_at', "TEXT DEFAULT ''")
-
-    _ensure_index(conn, 'idx_videos_sort_date', 'CREATE INDEX IF NOT EXISTS idx_videos_sort_date ON videos(sort_date DESC)')
-    _ensure_index(conn, 'idx_videos_status', 'CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status, ghost)')
-    _ensure_index(conn, 'idx_videos_channel_ghost', 'CREATE INDEX IF NOT EXISTS idx_videos_channel_ghost ON videos(channel_id, ghost)')
-    _ensure_index(conn, 'idx_download_retries_state', 'CREATE INDEX IF NOT EXISTS idx_download_retries_state ON download_retries(state, next_attempt)')
-    _ensure_index(conn, 'idx_download_retries_priority', 'CREATE INDEX IF NOT EXISTS idx_download_retries_priority ON download_retries(priority DESC, next_attempt)')
-    _ensure_index(conn, 'idx_subtitle_jobs_next', 'CREATE INDEX IF NOT EXISTS idx_subtitle_jobs_next ON subtitle_jobs(next_attempt)')
-
-    # Videos rejected before rejected_at existed: start their grace period now,
-    # so the rejected-retention countdown does not delete them immediately.
-    try:
-        with conn:
-            conn.execute(
-                "UPDATE videos SET rejected_at=? WHERE status='rejected' "
-                "AND (rejected_at IS NULL OR rejected_at='')",
-                (datetime.now(timezone.utc).isoformat(),))
-    except Exception as e:
-        logger.warning(f"Could not backfill rejected_at: {e}")
-
-    # A download that was in flight when the container stopped becomes due now.
-    try:
-        now = datetime.now(timezone.utc).isoformat()
-        with conn:
-            conn.execute(
-                "UPDATE download_retries SET state='queued', started_at='', next_attempt=?, "
-                "last_error=CASE WHEN last_error='' THEN 'Interrupted by restart' ELSE last_error END "
-                "WHERE state='downloading'", (now,))
-    except Exception as e:
-        logger.warning(f"Could not reset in-flight retries: {e}")
-
-    try:
-        conn.execute(f'PRAGMA user_version = {SCHEMA_VERSION}')
-        conn.commit()
-    except Exception:
-        pass
-
-    import shutil
-    legacy_data = Path('/app/internal-data')
-    if legacy_data.exists() and legacy_data.is_dir():
-        legacy_db = legacy_data / 'db.sqlite'
-        if legacy_db.exists() and not DB_PATH.exists():
-            try:
-                shutil.copy2(legacy_db, DB_PATH)
-                for suffix in ('-shm', '-wal'):
-                    src = legacy_data / f'db.sqlite{suffix}'
-                    if src.exists():
-                        shutil.copy2(src, DATA_DIR / f'db.sqlite{suffix}')
-                for subdir in ('thumbcache', 'storyboards'):
-                    src = legacy_data / subdir
-                    if src.exists() and src.is_dir():
-                        dest = DATA_DIR / subdir
-                        if not dest.exists():
-                            shutil.copytree(src, dest)
-                shutil.rmtree(legacy_data, ignore_errors=True)
-                logger.info("Migrated database from legacy internal path to data volume")
-            except Exception as e:
-                logger.warning(f"Legacy data migration failed: {e}")
+    downloads.recover(_get_conn())
+    _tidy()
     hls_dir = DATA_DIR / 'hls'
     if hls_dir.exists():
         shutil.rmtree(hls_dir, ignore_errors=True)
         logger.info("Cleaned up stale HLS temp files on startup")
-    json_file = DATA_DIR / 'db.json'
-    if json_file.exists():
-        try:
-            _import_json(json_file)
-            json_file.rename(DATA_DIR / 'db.json.imported')
-            logger.info("Migrated db.json -> SQLite, renamed to db.json.imported")
-        except Exception as e:
-            logger.error(f"Migration from db.json failed: {e}")
     _cleanup_thumb_cache()
     _cleanup_seen_videos()
 
 
-def _import_json(path):
-    with open(path) as f:
-        data = json.load(f)
-    conn = _get_conn()
-    with conn:
-        for ch in data.get('channels', []):
-            conn.execute(
-                'INSERT OR IGNORE INTO channels (id, name, url, thumbnail, subscriber_count, download_mode, max_days_old, enabled) VALUES (?,?,?,?,?,?,?,?)',
-                (ch.get('id', str(uuid.uuid4())), ch.get('name', ''), ch.get('url', ''),
-                 ch.get('thumbnail', ''), ch.get('subscriber_count'),
-                 ch.get('download_mode', 'all'), int(ch.get('max_days_old', 0) or 0),
-                 1 if ch.get('enabled', True) else 0))
-        for v in data.get('videos', []):
-            conn.execute(
-                'INSERT OR IGNORE INTO videos (id, title, description, channel_id, channel_name, duration, upload_date, view_count, like_count, thumbnail, file_path, downloaded_at, is_short, height, ghost, ghost_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (v.get('id', ''), v.get('title', ''), v.get('description', ''),
-                 v.get('channel_id', ''), v.get('channel_name', ''),
-                 int(v.get('duration', 0) or 0), v.get('upload_date', ''),
-                 int(v.get('view_count', 0) or 0), int(v.get('like_count', 0) or 0),
-                 v.get('thumbnail', ''), v.get('file_path', ''),
-                 v.get('downloaded_at', ''), 1 if v.get('is_short') else 0,
-                 int(v.get('height', 0) or 0), 1 if v.get('ghost') else 0,
-                 v.get('ghost_at', '')))
-        for vid, t in data.get('watch_progress', {}).items():
-            conn.execute('INSERT OR IGNORE INTO watch_progress (video_id, time) VALUES (?,?)',
-                         (vid, float(t or 0)))
-        s = data.get('settings', _DEFAULT_SETTINGS)
-        conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)',
-                     ('settings', json.dumps(s)))
-        for vid in data.get('deleted_ids', []):
-            conn.execute('INSERT OR IGNORE INTO deleted_ids (video_id) VALUES (?)', (vid,))
-        for vid in data.get('skipped_ids', []):
-            conn.execute('INSERT OR IGNORE INTO skipped_ids (video_id) VALUES (?)', (vid,))
-    logger.info(f"  Imported {len(data.get('channels', []))} channels, {len(data.get('videos', []))} videos")
-
-
-def _row_to_channel(row):
-    keys = row.keys()
-    return {
-        'id': row['id'], 'name': row['name'], 'url': row['url'],
-        'thumbnail': row['thumbnail'], 'subscriber_count': row['subscriber_count'],
-        'download_mode': row['download_mode'], 'max_days_old': row['max_days_old'],
-        'enabled': bool(row['enabled']),
-        'received_at': row['received_at'] if 'received_at' in keys else '',
-        'quality': row['quality'] if 'quality' in keys else None,
-        'notify': bool(row['notify']) if 'notify' in keys else False,
-        'auto_delete_days': row['auto_delete_days'] if 'auto_delete_days' in keys else None,
-        'playback_speed': row['playback_speed'] if 'playback_speed' in keys else 1.0,
-        'last_checked': row['last_checked'] if 'last_checked' in keys else '',
-        'last_error': row['last_error'] if 'last_error' in keys else '',
-        'error_count': row['error_count'] if 'error_count' in keys else 0,
-        'rate_limit_kbps': row['rate_limit_kbps'] if 'rate_limit_kbps' in keys else 0,
-        'keep_last_n': row['keep_last_n'] if 'keep_last_n' in keys else 0,
-        'max_storage_gb': row['max_storage_gb'] if 'max_storage_gb' in keys else 0,
-        'max_video_duration': row['max_video_duration'] if 'max_video_duration' in keys else None,
-    }
-
-
-def _row_to_video(row):
-    keys = row.keys()
-    d = {
-        'id': row['id'], 'title': row['title'], 'description': row['description'],
-        'channel_id': row['channel_id'], 'channel_name': row['channel_name'],
-        'duration': row['duration'], 'upload_date': row['upload_date'],
-        'view_count': row['view_count'], 'like_count': row['like_count'],
-        'thumbnail': row['thumbnail'], 'file_path': row['file_path'],
-        'downloaded_at': row['downloaded_at'], 'is_short': bool(row['is_short']),
-        'height': row['height'], 'ghost': bool(row['ghost']), 'ghost_at': row['ghost_at'],
-        'metadata_updates': row['metadata_updates'] if 'metadata_updates' in keys else 0,
-        'metadata_updated_at': row['metadata_updated_at'] if 'metadata_updated_at' in keys else '',
-        'subtitle_path': row['subtitle_path'] if 'subtitle_path' in keys else None,
-        'subtitle_checked': row['subtitle_checked'] if 'subtitle_checked' in keys else 0,
-        'status': row['status'] if 'status' in keys else 'active',
-    }
-    if 'bucket' in keys:
-        d['bucket'] = row['bucket']
-    if 'scheduled_at' in keys:
-        d['scheduled_at'] = row['scheduled_at']
-    return d
-
-
 # ── Settings ──
-
-_DEFAULT_SPONSOR_CATEGORIES = 'sponsor,selfpromo,interaction'
-
-
-def _normalize_sponsor_categories(value):
-    """Return a stable comma-separated SponsorBlock category list."""
-    if isinstance(value, (list, tuple, set)):
-        parts = list(value)
-    else:
-        raw = str(value or '').strip()
-        if raw.startswith('['):
-            try:
-                decoded = json.loads(raw)
-                parts = decoded if isinstance(decoded, list) else raw.split(',')
-            except (TypeError, ValueError):
-                parts = raw.split(',')
-        else:
-            parts = raw.split(',')
-    categories = []
-    for part in parts:
-        category = str(part).strip()
-        if category and category not in categories:
-            categories.append(category)
-    return ','.join(categories) or _DEFAULT_SPONSOR_CATEGORIES
-
-
-def _sync_sponsor_settings(s):
-    """Keep the canonical SponsorBlock keys and legacy aliases in sync."""
-    categories = _normalize_sponsor_categories(s.get('sponsorblock_categories'))
-    s['sponsorblock_categories'] = categories
-    s['sponsor_categories'] = [c for c in categories.split(',') if c]
-    s['skip_sponsors'] = bool(s.get('sponsorblock_enabled'))
-    return s
 
 
 def get_settings():
-    row = _get_conn().execute('SELECT value FROM settings WHERE key = ?', ('settings',)).fetchone()
-    if row:
-        try:
-            raw = json.loads(row['value'])
-            merged = {**_DEFAULT_SETTINGS, **raw}
-            if 'sponsorblock_enabled' not in raw and 'skip_sponsors' in raw:
-                merged['sponsorblock_enabled'] = bool(raw.get('skip_sponsors'))
-            if 'sponsorblock_categories' not in raw and 'sponsor_categories' in raw:
-                merged['sponsorblock_categories'] = _normalize_sponsor_categories(raw.get('sponsor_categories'))
-            return _sync_sponsor_settings(merged)
-        except Exception:
-            pass
-    return _sync_sponsor_settings(dict(_DEFAULT_SETTINGS))
+    """All settings as who asks has them."""
+    return people.settings(_get_conn(), me())
 
 
-def save_settings(s):
-    conn = _get_conn()
-    with conn:
-        conn.execute('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)',
-                     ('settings', json.dumps(s)))
+def save_settings(s, server=True):
+    people.save_settings(_get_conn(), me(), s, server=server)
+    _wake()
 
 
 # ── Channels ──
 
-def get_channels():
-    return [_row_to_channel(r) for r in _get_conn().execute('SELECT * FROM channels ORDER BY rowid')]
-
-
-def get_channel(cid):
-    r = _get_conn().execute('SELECT * FROM channels WHERE id = ?', (cid,)).fetchone()
-    return _row_to_channel(r) if r else None
-
-
-def channel_exists(cid):
-    return _get_conn().execute('SELECT 1 FROM channels WHERE id = ?', (cid,)).fetchone() is not None
-
-
-def add_channel(ch):
+def remove_channel(person, cid, keep=False):
+    """Takes a channel off someone's list, with its videos or without: then those become single ones."""
     conn = _get_conn()
-    with conn:
-        conn.execute(
-            'INSERT INTO channels (id, name, url, thumbnail, subscriber_count, download_mode, max_days_old, enabled) VALUES (?,?,?,?,?,?,?,?)',
-            (ch['id'], ch.get('name', ''), ch.get('url', ''), ch.get('thumbnail', ''),
-             ch.get('subscriber_count'), ch.get('download_mode', 'latest'),
-             int(ch.get('max_days_old', 0) or 0), 1 if ch.get('enabled', True) else 0))
-
-
-def update_channel(cid, updates):
-    sets, vals = [], []
-    if 'url' in updates:
-        sets.append('url = ?'); vals.append(str(updates['url'] or ''))
-    if 'name' in updates:
-        sets.append('name = ?'); vals.append(str(updates['name'] or ''))
-    if 'thumbnail' in updates:
-        sets.append('thumbnail = ?'); vals.append(str(updates['thumbnail'] or ''))
-    if 'subscriber_count' in updates:
-        sets.append('subscriber_count = ?'); vals.append(updates['subscriber_count'])
-    if 'download_mode' in updates:
-        sets.append('download_mode = ?'); vals.append(updates['download_mode'])
-    if 'max_days_old' in updates:
-        sets.append('max_days_old = ?'); vals.append(int(updates['max_days_old']))
-    if 'enabled' in updates:
-        sets.append('enabled = ?'); vals.append(1 if updates['enabled'] else 0)
-    if 'quality' in updates:
-        sets.append('quality = ?')
-        vals.append(updates['quality'] or None)
-    if 'notify' in updates:
-        sets.append('notify = ?')
-        vals.append(1 if updates['notify'] else 0)
-    if 'auto_delete_days' in updates:
-        sets.append('auto_delete_days = ?')
-        v = updates['auto_delete_days']
-        vals.append(None if v is None else int(v))
-    if 'playback_speed' in updates:
-        sets.append('playback_speed = ?')
-        vals.append(max(0.25, min(4.0, float(updates['playback_speed']))))
-    if 'rate_limit_kbps' in updates:
-        sets.append('rate_limit_kbps = ?')
-        vals.append(max(0, min(10_000_000, int(updates['rate_limit_kbps'] or 0))))
-    if 'keep_last_n' in updates:
-        sets.append('keep_last_n = ?')
-        vals.append(max(0, min(100000, int(updates['keep_last_n'] or 0))))
-    if 'max_storage_gb' in updates:
-        sets.append('max_storage_gb = ?')
-        vals.append(max(0.0, min(100000.0, float(updates['max_storage_gb'] or 0))))
-    if 'max_video_duration' in updates:
-        sets.append('max_video_duration = ?')
-        v = updates['max_video_duration']
-        vals.append(None if v is None or v == '' else max(0, min(100000, int(v))))
-    if not sets:
-        return
-    vals.append(cid)
-    conn = _get_conn()
-    with conn:
-        conn.execute(f'UPDATE channels SET {", ".join(sets)} WHERE id = ?', vals)
-
-
-def delete_channel(cid, delete_files=True):
-    """Remove a channel, its videos and its queued downloads.
-
-    The videos' files are deleted too unless `delete_files` is False. Their
-    storyboards always go: they are UnTube's own cache.
-    """
-    conn = _get_conn()
-    videos = [dict(r) for r in conn.execute(
-        'SELECT id, file_path, subtitle_path FROM videos WHERE channel_id = ?', (cid,))]
-    folders = set()
-    for v in videos:
-        if delete_files:
-            folders |= _delete_video_files(v)
-        else:
-            _delete_storyboard(v['id'])
-    _prune_empty_folders(folders)
-    with conn:
-        conn.execute('DELETE FROM channels WHERE id = ?', (cid,))
-        conn.execute('DELETE FROM videos WHERE channel_id = ?', (cid,))
-        conn.execute('DELETE FROM channel_tags WHERE channel_id = ?', (cid,))
-        conn.execute('DELETE FROM download_retries WHERE channel_id = ?', (cid,))
+    with schema.step(conn):
+        vids = list(library.states(conn, person, cid))
+        stop = library.leave(conn, person, cid, keep=keep)
+        if not library.has_channel(conn, person, cid):  # kept single videos keep their place
+            following.unfollow(conn, person, cid)
+    _stop(person, stop)
+    _tidy(vids)
 
 
 # ── Videos ──
 
-def get_videos(channel_id=None, include_ghosts=True, page=1, per_page=100, status=None):
-    conds, vals = [], []
-    if channel_id:
-        conds.append('channel_id = ?'); vals.append(channel_id)
-    if not include_ghosts:
-        conds.append('ghost = 0')
-    if status is not None:
-        conds.append('status = ?'); vals.append(status)
-    where = (' WHERE ' + ' AND '.join(conds)) if conds else ''
-    sort = 'ORDER BY downloaded_at DESC'
-    total = _get_conn().execute(f'SELECT COUNT(*) FROM videos{where}', vals).fetchone()[0]
-    rows = _get_conn().execute(
-        f'SELECT * FROM videos{where} {sort} LIMIT ? OFFSET ?',
-        vals + [per_page, (page - 1) * per_page]).fetchall()
-    return [_row_to_video(r) for r in rows], total
-
-
 def get_video(vid):
-    r = _get_conn().execute('SELECT * FROM videos WHERE id = ?', (vid,)).fetchone()
-    return _row_to_video(r) if r else None
+    """A video as it is to who asks; None when it is not in their list."""
+    return library.video(_get_conn(), me(), vid)
 
 
-def add_video(v):
+def _playable(vid):
+    """A video that who asks has a file of. For everybody else it does not exist."""
+    video = get_video(vid)
+    if not video or not video['file_path']:
+        abort(404)
+    return video
+
+
+def _files():
+    return wastebin.Files(DOWNLOADS_DIR, STORYBOARD_DIR, THUMBS_DIR)
+
+
+def _tidy(vids=None):
+    """After lists changed: what nobody keeps goes to the bin, and what was there long enough goes for real.
+
+    `vids` are videos that somebody decided on just now. Others are left alone
+    while they are being watched.
+    """
+    conn, files, decided = _get_conn(), _files(), set(vids or ())
+    for vid in library.settle(conn, vids):
+        files.forget(vid)
+    went = wastebin.sweep(conn, files, days=int(people.server_settings(conn)['bin_days']), in_use=lambda vid: vid not in decided and _in_use(vid))
+    following.forget_unused(conn)
+    return went
+
+
+def _sort_in(person, vid):
+    """What this person's rules make of a video that is in their list. Returns 1 when they rejected it just now."""
     conn = _get_conn()
-    with conn:
-        conn.execute(
-            # An upsert, not INSERT OR REPLACE: REPLACE deletes the old row
-            # first, and with foreign keys on that cascades and silently drops
-            # the video from playlists, tags and Watch Later.
-            'INSERT INTO videos '
-            '(id, title, description, channel_id, channel_name, duration, upload_date, '
-            'view_count, like_count, thumbnail, file_path, downloaded_at, is_short, height, '
-            'ghost, ghost_at, subtitle_path) '
-            'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) '
-            'ON CONFLICT(id) DO UPDATE SET '
-            'title=excluded.title, description=excluded.description, '
-            'channel_id=excluded.channel_id, channel_name=excluded.channel_name, '
-            'duration=excluded.duration, upload_date=excluded.upload_date, '
-            'view_count=excluded.view_count, like_count=excluded.like_count, '
-            'thumbnail=excluded.thumbnail, file_path=excluded.file_path, '
-            'downloaded_at=excluded.downloaded_at, is_short=excluded.is_short, '
-            'height=excluded.height, ghost=excluded.ghost, ghost_at=excluded.ghost_at, '
-            'subtitle_path=excluded.subtitle_path',
-            (v['id'], v.get('title', ''), v.get('description', ''),
-             v.get('channel_id', ''), v.get('channel_name', ''),
-             int(v.get('duration', 0) or 0), v.get('upload_date', ''),
-             int(v.get('view_count', 0) or 0), int(v.get('like_count', 0) or 0),
-             v.get('thumbnail', ''), v.get('file_path', ''),
-             v.get('downloaded_at', ''), 1 if v.get('is_short') else 0,
-             int(v.get('height', 0) or 0), 1 if v.get('ghost') else 0,
-             v.get('ghost_at', ''), v.get('subtitle_path')))
-
-
-def mark_video_ghost(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute(
-            "UPDATE videos SET ghost = 1, ghost_at = ?, file_path = '' WHERE id = ?",
-            (datetime.now(timezone.utc).isoformat(), vid))
+    return library.reject(conn, person, [vid]) if rules.apply(conn, person, vid) else 0
 
 
 def update_video_height(vid, height):
@@ -1187,566 +461,186 @@ def update_video_metadata_fields(vid, view_count, like_count, description):
              datetime.now(timezone.utc).isoformat(), vid))
 
 
-def set_video_status(vids, status, only_from=None, conn=None):
-    """Set videos to 'active' or 'rejected'.
-
-    rejected_at records when a video was rejected (rejected retention counts
-    from then) and is cleared again on un-reject. Videos already in `status`
-    keep their timestamp. With `only_from`, only videos currently in that
-    status change. Returns the number of videos changed.
-    """
-    if isinstance(vids, str):
-        vids = [vids]
-    vids = list(vids)
-    if not vids:
-        return 0
-    c = conn or _get_conn()
-    stamp = datetime.now(timezone.utc).isoformat() if status == 'rejected' else ''
-    changed = 0
-    for i in range(0, len(vids), 500):
-        chunk = vids[i:i + 500]
-        sql = (f"UPDATE videos SET status=?, rejected_at=? "
-               f"WHERE id IN ({','.join('?' * len(chunk))}) ")
-        params = [status, stamp, *chunk]
-        if only_from:
-            sql += "AND COALESCE(status, 'active') = ?"
-            params.append(only_from)
-        else:
-            sql += "AND COALESCE(status, 'active') != ?"
-            params.append(status)
-        changed += c.execute(sql, params).rowcount
-    if conn is None:
-        c.commit()
-    return changed
-
-
-def _delete_video_files(video):
-    """Delete a video's file, every subtitle next to it and its storyboard.
-
-    Only paths inside the downloads folder are touched. Returns the folders
-    files were deleted from.
-    """
-    root = DOWNLOADS_DIR.resolve()
-    targets = set()
-    for key in ('file_path', 'subtitle_path'):
-        rel = video.get(key)
-        if rel:
-            targets.add((DOWNLOADS_DIR / rel).resolve())
-    rel = video.get('file_path')
-    if rel:
-        media = (DOWNLOADS_DIR / rel).resolve()
-        stem = media.stem
-        try:
-            for vtt in glob.glob(subtitle_glob_pattern(media.with_suffix(''))):
-                p = Path(vtt).resolve()
-                if subtitle_lang(stem, p.name) is not None:
-                    targets.add(p)
-        except Exception as e:
-            logger.warning(f"Could not list subtitles for {rel}: {e}")
-    folders = set()
-    for p in targets:
-        try:
-            if p.is_relative_to(root) and p.is_file():
-                p.unlink()
-                folders.add(p.parent)
-        except Exception as e:
-            logger.warning(f"Could not delete {p}: {e}")
-    if video.get('id'):
-        _delete_storyboard(video['id'])
-    return folders
-
-
-def _delete_storyboard(vid):
-    for name in (f'{vid}.jpg', f'{vid}.json'):
-        try:
-            (STORYBOARD_DIR / name).unlink(missing_ok=True)
-        except Exception:
-            pass
-
-
-def _prune_empty_folders(folders):
-    """Remove folders under the downloads folder that are now empty, walking
-    up towards it; a folder that still holds anything is left alone."""
-    root = DOWNLOADS_DIR.resolve()
-    for folder in sorted(folders, key=lambda p: len(p.parts), reverse=True):
-        p = folder
-        while p != root and p.is_relative_to(root):
-            try:
-                p.rmdir()
-            except OSError:
-                break
-            p = p.parent
-
-
-def delete_video(vid):
-    """Delete a downloaded video. Every deletion path uses this.
-
-    Every file it owns goes (media, all subtitle languages, storyboard). The
-    row stays as a ghost so playlists and history still show it, the id is
-    never downloaded again, and its watch progress is dropped. Returns False
-    for an unknown video.
-    """
-    video = get_video(vid)
-    if not video:
-        return False
-    _delete_video_files(video)
-    mark_video_ghost(vid)
-    add_deleted_id(vid)
-    delete_watch_progress(vid)
-    return True
-
-
-def remove_video_record(vid):
-    """Forget a deleted (ghost) video entirely. Its playlist, tag and Watch
-    Later links go with the row; the id stays on the deleted list so channel
-    checks never download it again."""
-    add_deleted_id(vid)
-    conn = _get_conn()
-    with conn:
-        for table in ('watch_progress', 'seen_videos', 'subtitle_jobs', 'download_retries'):
-            conn.execute(f'DELETE FROM {table} WHERE video_id = ?', (vid,))
-        conn.execute('DELETE FROM videos WHERE id = ? AND ghost = 1', (vid,))
-    p = _local_thumb_path(vid)
-    if p:
-        try:
-            p.unlink()
-        except FileNotFoundError:
-            pass
-
-
-def get_existing_video_ids():
-    return {r[0] for r in _get_conn().execute('SELECT id FROM videos')}
-
-
-def has_channel_videos(cid):
-    return _get_conn().execute(
-        'SELECT 1 FROM videos WHERE channel_id = ? AND ghost = 0 LIMIT 1', (cid,)).fetchone() is not None
-
-
-def get_downloaded_ids_for_channel(cid):
-    # Ghosts (deleted videos) keep their row but are not on disk.
-    return {r[0] for r in _get_conn().execute(
-        'SELECT id FROM videos WHERE channel_id = ? AND ghost = 0', (cid,))}
-
-
-def get_present_video_ids():
-    """IDs of videos that are actually in the library (not deleted ghosts)."""
-    return {r[0] for r in _get_conn().execute('SELECT id FROM videos WHERE ghost = 0')}
-
-
-def search_videos(q, limit=30):
-    pattern = f'%{q}%'
-    rows = _get_conn().execute(
-        "SELECT * FROM videos WHERE ghost = 0 AND LOWER(title) LIKE LOWER(?)"
-        " ORDER BY downloaded_at DESC LIMIT ?",
-        (pattern, limit)).fetchall()
-    return [_row_to_video(r) for r in rows]
-
-
-def count_channels_and_videos():
-    conn = _get_conn()
-    ch = conn.execute('SELECT COUNT(*) FROM channels').fetchone()[0]
-    vids = conn.execute('SELECT COUNT(*) FROM videos').fetchone()[0]
-    return ch, vids
-
-
-# ── Watch progress ──
-
-def get_watch_progress(vid):
-    r = _get_conn().execute('SELECT time FROM watch_progress WHERE video_id = ?', (vid,)).fetchone()
-    return r['time'] if r else 0
-
-
-def get_all_watch_progress():
-    rows = _get_conn().execute('SELECT video_id, time FROM watch_progress').fetchall()
-    return {r['video_id']: r['time'] for r in rows}
-
-
-def set_watch_progress(vid, t):
-    conn = _get_conn()
-    with conn:
-        if t <= 0:
-            conn.execute('DELETE FROM watch_progress WHERE video_id = ?', (vid,))
-        else:
-            conn.execute(
-                'INSERT OR REPLACE INTO watch_progress (video_id, time, updated_at) VALUES (?,?,?)',
-                (vid, t, datetime.now(timezone.utc).isoformat()))
-
-
-def get_continue_watching(limit=12):
-    """Videos that are partially watched (>= 30s in, < 95% done), most recent first."""
-    rows = _get_conn().execute(
-        'SELECT v.*, wp.time AS wp_time FROM watch_progress wp'
-        ' JOIN videos v ON v.id = wp.video_id'
-        ' WHERE v.ghost = 0 AND v.file_path != \'\''
-        ' AND wp.time >= 30 AND (v.duration <= 0 OR wp.time / v.duration < 0.95)'
-        ' ORDER BY wp.updated_at DESC LIMIT ?', (limit,)).fetchall()
-    return [_row_to_video(r) for r in rows]
-
-
-def delete_watch_progress(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute('DELETE FROM watch_progress WHERE video_id = ?', (vid,))
-
-
-def add_watch_seconds(n):
-    today = date.today().isoformat()
-    conn = _get_conn()
-    with conn:
-        conn.execute(
-            'INSERT INTO watch_stats (date, seconds_watched) VALUES (?, ?) '
-            'ON CONFLICT(date) DO UPDATE SET seconds_watched = seconds_watched + excluded.seconds_watched',
-            (today, int(n))
-        )
-
-
-def get_watch_stats():
-    today = date.today()
-    week_start = (today - timedelta(days=today.weekday())).isoformat()
-    month_start = today.replace(day=1).isoformat()
-    today_str = today.isoformat()
-    row = _get_conn().execute(
-        'SELECT'
-        '  COALESCE(SUM(CASE WHEN date = ? THEN seconds_watched END), 0),'
-        '  COALESCE(SUM(CASE WHEN date >= ? THEN seconds_watched END), 0),'
-        '  COALESCE(SUM(CASE WHEN date >= ? THEN seconds_watched END), 0),'
-        '  COALESCE(SUM(seconds_watched), 0)'
-        ' FROM watch_stats',
-        (today_str, week_start, month_start)
-    ).fetchone()
-    return {
-        'today':      row[0],
-        'this_week':  row[1],
-        'this_month': row[2],
-        'all_time':   row[3],
-    }
-
-
 # ── Deleted / skipped IDs ──
 
-def get_deleted_ids():
-    return {r[0] for r in _get_conn().execute('SELECT video_id FROM deleted_ids')}
-
-
-def add_deleted_id(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute('INSERT OR IGNORE INTO deleted_ids (video_id) VALUES (?)', (vid,))
-
-
-def remove_deleted_id(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute('DELETE FROM deleted_ids WHERE video_id = ?', (vid,))
-
-
-def remove_deleted_ids(vids):
-    conn = _get_conn()
-    with conn:
-        conn.executemany('DELETE FROM deleted_ids WHERE video_id = ?', [(v,) for v in vids])
-
-
-def get_skipped_ids():
-    return {r[0] for r in _get_conn().execute('SELECT video_id FROM skipped_ids')}
-
-
-def add_skipped_id(vid, reason='', channel_id=''):
-    conn = _get_conn()
-    now = datetime.now(timezone.utc).isoformat()
-    with conn:
-        conn.execute(
-            'INSERT INTO skipped_ids (video_id, reason, channel_id, created_at) '
-            'VALUES (?,?,?,?) ON CONFLICT(video_id) DO UPDATE SET '
-            "reason=CASE WHEN excluded.reason != '' THEN excluded.reason ELSE skipped_ids.reason END, "
-            "channel_id=CASE WHEN excluded.channel_id != '' THEN excluded.channel_id ELSE skipped_ids.channel_id END, "
-            "created_at=CASE WHEN skipped_ids.created_at = '' THEN excluded.created_at ELSE skipped_ids.created_at END",
-            (vid, str(reason or '')[:500], channel_id or '', now))
-
-
-def get_skipped():
-    return [dict(r) for r in _get_conn().execute(
-        'SELECT video_id, reason, channel_id, created_at FROM skipped_ids '
-        'ORDER BY created_at DESC, video_id DESC')]
-
-
-def unskip_id(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute('DELETE FROM skipped_ids WHERE video_id = ?', (vid,))
-
-
-def unskip_reason(prefix):
-    conn = _get_conn()
-    with conn:
-        return conn.execute('DELETE FROM skipped_ids WHERE reason LIKE ?', (prefix + '%',)).rowcount
-
-
-def unskip_too_long(channel_id=None):
+def unskip_too_long(person, cid=None):
     """Re-allow videos skipped for their length, so the next check judges them again.
 
-    With a channel, only that channel's videos. Without one (the global limit
+    With a channel, only that channel's videos. Without one (the general limit
     changed), every channel's except those with their own limit, which did not change.
     """
     conn = _get_conn()
-    with conn:
-        if channel_id is not None:
-            return conn.execute(
-                "DELETE FROM skipped_ids WHERE reason LIKE 'longer than%' AND channel_id = ?",
-                (channel_id,)).rowcount
-        return conn.execute(
-            "DELETE FROM skipped_ids WHERE reason LIKE 'longer than%' AND (channel_id IS NULL "
-            "OR channel_id NOT IN (SELECT id FROM channels WHERE max_video_duration IS NOT NULL))"
-        ).rowcount
+    if cid is not None:
+        return library.unskip(conn, person, cid=cid, reason='longer than')
+    own = {c['id'] for c in following.channels(conn, person) if c['max_video_duration'] is not None}
+    return sum(library.unskip(conn, person, vid=r['video_id']) for r in library.skipped(conn, person)
+               if r['reason'].startswith('longer than') and r['channel_id'] not in own)
 
 
-# ─── Failed-download retry queue ─────────────────────────────────────
-RETRY_MAX_ATTEMPTS = 6
+# ─── The waiting list for downloads ──────────────────────────────────
+
+def _download_entry(job, status='queued'):
+    """A download as the page shows it."""
+    return {
+        'id': job['video_id'], 'title': job['title'], 'channel_name': job['channel_name'], 'channel_id': job['channel_id'],
+        'thumbnail': job['thumbnail'], 'duration': job['duration'], 'upload_date': job['upload_date'], 'view_count': 0,
+        'progress': 0, 'status': status, 'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0,
+    }
 
 
-def _retry_url(stub, vid):
-    return stub.get('url') or f'https://www.youtube.com/watch?v={vid}'
-
-
-def claim_download(vid, channel, stub, priority=None):
-    """Mark a job as in-flight *before* starting the worker.
-
-    If the container dies mid-download, init_db() resets the row to 'queued'
-    and the scheduler picks it up again. This is what makes the queue
-    crash-safe without relying on .part files alone.
-    """
-    conn = _get_conn()
-    now = datetime.now(timezone.utc)
-    prio = int(priority if priority is not None else (stub.get('priority') or 0))
-    with conn:
-        conn.execute(
-            'INSERT INTO download_retries'
-            ' (video_id, channel_id, url, title, duration, thumbnail, attempts,'
-            '  next_attempt, last_error, created_at, state, started_at, priority)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
-            ' ON CONFLICT(video_id) DO UPDATE SET'
-            '  channel_id=excluded.channel_id, url=excluded.url, title=excluded.title,'
-            '  duration=excluded.duration, thumbnail=excluded.thumbnail,'
-            '  state=\'downloading\', started_at=excluded.started_at,'
-            '  next_attempt=excluded.next_attempt',
-            (vid, channel.get('id', ''), _retry_url(stub, vid), stub.get('title', ''),
-             int(stub.get('duration') or 0), stub.get('thumbnail', ''), 0,
-             (now + timedelta(seconds=3600)).isoformat(), '', now.isoformat(),
-             'downloading', now.isoformat(), prio))
-
-
-def queue_download_retry(vid, channel, stub, error, count_attempt=True, defer_seconds=None):
-    """Persist a failed download so it is retried even if a newer video appears.
-
-    ``count_attempt=False`` is used for environmental deferrals (disk full,
-    cancelled shutdown) where the job should wait without burning an attempt.
-    """
-    if is_permanent_error(error):
-        clear_download_retry(vid)
-        return False
-    conn = _get_conn()
-    s = get_settings()
-    now = datetime.now(timezone.utc)
-    with conn:
-        row = conn.execute(
-            'SELECT attempts FROM download_retries WHERE video_id = ?', (vid,)).fetchone()
-        attempts = int(row['attempts'] if row else 0)
-        if count_attempt:
-            attempts += 1
-        if count_attempt and attempts > RETRY_MAX_ATTEMPTS:
-            conn.execute('DELETE FROM download_retries WHERE video_id = ?', (vid,))
-            logger.error(f"  Giving up on {vid} after {RETRY_MAX_ATTEMPTS} attempts: {error}")
-            log_activity('error', 'download',
-                         f"Gave up on '{stub.get('title') or vid}' after {RETRY_MAX_ATTEMPTS} attempts",
-                         {'video_id': vid, 'channel_id': channel.get('id', ''),
-                          'error': str(error)[:300]})
-            if s.get('notify_failures', True):
-                _send_event_notification(
-                    'download_failed', 'Download failed',
-                    f"{stub.get('title') or vid} gave up after {RETRY_MAX_ATTEMPTS} attempts: {str(error)[:200]}",
-                    {'id': vid, 'channel_id': channel.get('id', ''),
-                     'channel_name': channel.get('name', ''),
-                     'thumbnail': stub.get('thumbnail', '')})
-            return False
-        delay = retry_delay(attempts) if count_attempt else int(defer_seconds or 3600)
-        next_at = (now + timedelta(seconds=delay)).isoformat()
-        prio = int(stub.get('priority') or 0)
-        conn.execute(
-            'INSERT INTO download_retries'
-            ' (video_id, channel_id, url, title, duration, thumbnail, attempts,'
-            '  next_attempt, last_error, created_at, state, started_at, priority)'
-            ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
-            ' ON CONFLICT(video_id) DO UPDATE SET'
-            '  channel_id=excluded.channel_id, url=excluded.url, title=excluded.title,'
-            '  duration=excluded.duration, thumbnail=excluded.thumbnail,'
-            '  attempts=excluded.attempts, next_attempt=excluded.next_attempt,'
-            '  last_error=excluded.last_error, state=\'queued\', started_at=\'\'',
-            (vid, channel.get('id', ''), _retry_url(stub, vid), stub.get('title', ''),
-             int(stub.get('duration') or 0), stub.get('thumbnail', ''), attempts,
-             next_at, str(error)[:500], now.isoformat(), 'queued', '', prio))
-    logger.warning(f"  Queued download retry {attempts}/{RETRY_MAX_ATTEMPTS} for {vid} "
-                   f"in {delay // 60} min")
-    return True
-
-
-def defer_download_retry(vid, seconds=3600):
-    """Push the next attempt out while keeping the job queued."""
-    conn = _get_conn()
-    next_at = (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
-    with conn:
-        conn.execute("UPDATE download_retries SET next_attempt = ?, state='queued', started_at='' "
-                     "WHERE video_id = ?", (next_at, vid))
-
-
-def clear_download_retry(vid):
-    conn = _get_conn()
-    with conn:
-        conn.execute('DELETE FROM download_retries WHERE video_id = ?', (vid,))
-
-
-def get_due_retries(limit=10):
-    now = datetime.now(timezone.utc).isoformat()
-    return _get_conn().execute(
-        "SELECT * FROM download_retries WHERE next_attempt <= ? AND state != 'downloading'"
-        ' ORDER BY priority DESC, next_attempt LIMIT ?', (now, limit)).fetchall()
-
-
-def get_download_queue():
-    return [dict(r) for r in _get_conn().execute(
-        'SELECT * FROM download_retries ORDER BY '
-        "CASE state WHEN 'downloading' THEN 0 ELSE 1 END, priority DESC, next_attempt, created_at")]
-
-
-def retry_download_now(vid):
-    conn = _get_conn()
-    with conn:
-        row = conn.execute('SELECT 1 FROM download_retries WHERE video_id = ?', (vid,)).fetchone()
-        if not row:
-            return False
-        conn.execute("UPDATE download_retries SET next_attempt = ?, state='queued', "
-                     "started_at='', attempts=0 WHERE video_id = ?",
-                     (datetime.now(timezone.utc).isoformat(), vid))
-    return True
-
-
-def run_download_now(vid):
-    """Move a queued job to the front without resetting its attempt count."""
-    conn = _get_conn()
-    with conn:
-        row = conn.execute(
-            'SELECT priority FROM download_retries WHERE video_id = ?', (vid,)).fetchone()
-        if not row:
-            return False
-        conn.execute(
-            "UPDATE download_retries SET next_attempt=?, state='queued', started_at='', "
-            "priority=? WHERE video_id = ?",
-            (datetime.now(timezone.utc).isoformat(),
-             max(50, int(row['priority'] or 0)), vid))
-    return True
-
-
-def enqueue_download(stub, channel, priority=10, skip_shorts=False):
-    """Queue a manually selected video without going through the channel checker."""
-    vid = stub.get('id')
-    if not vid:
-        return False
-    with downloads_lock:
-        if vid in active_downloads:
-            return False
-        active_downloads[vid] = {
-            'id': vid, 'title': stub.get('title', ''), 'channel_name': channel.get('name', ''),
-            'channel_id': channel.get('id', ''), 'thumbnail': stub.get('thumbnail', ''),
-            'duration': stub.get('duration', 0), 'upload_date': '', 'view_count': 0,
-            'progress': 0, 'status': 'queued',
-            'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0,
-        }
-    try:
-        claim_download(vid, channel, stub, priority=priority)
-        quality = channel.get('quality') or get_settings().get('quality', '720')
-        get_executor().submit(_worker, stub, channel, quality, skip_shorts, 0)
-        return True
-    except Exception as e:
-        logger.error(f"Could not queue {vid}: {e}")
-        remove_dl(vid)
-        clear_download_retry(vid)
-        return False
-
-
-def _queue_waiting_reason(row, s, now_iso, free_gb):
-    if row.get('state') == 'downloading':
-        return 'Downloading now'
+def _why_all_wait(s):
+    """Why nothing is downloaded now; '' when nothing is in the way."""
     if s.get('downloads_paused'):
         return 'Downloads paused'
     if _quiet_hours_active(s):
         return 'Quiet hours'
-    min_free = float(s.get('min_free_gb') or 0)
-    if min_free > 0 and free_gb >= 0 and free_gb < min_free:
-        return 'Low disk space'
-    next_at = row.get('next_attempt') or ''
-    if next_at and next_at > now_iso:
-        try:
-            when = datetime.fromisoformat(next_at.replace('Z', '+00:00'))
-            return f"Retry at {when.astimezone().strftime('%H:%M')}"
-        except Exception:
-            return 'Waiting for retry'
-    return 'Queued'
+    least = float(s.get('min_free_gb') or 0)
+    return 'Low disk space' if least > 0 and 0 <= _free_gb() < least else ''
 
 
-def process_download_retries():
-    """Scheduler job: re-queue failed downloads whose backoff has elapsed."""
-    if not retry_running.acquire(blocking=False):
-        return
-    try:
-        s = get_settings()
-        if s.get('downloads_paused') or _quiet_hours_active(s):
+def _waiting_reason(row, why, now_iso):
+    if row['state'] == 'downloading':
+        return 'Downloading now'
+    if why:
+        return why
+    if row['next_attempt'] > now_iso:
+        return f"Retry at {datetime.fromisoformat(row['next_attempt']).astimezone():%H:%M}"
+    if row['turn'] is not None:
+        return 'Queued'
+    return 'Your space is full' if row['priority'] > 0 or row['channel_on'] else 'Channel paused'
+
+
+def _everybodys():
+    """The whole waiting list as admins see it: how many want each video, never who."""
+    why, now = _why_all_wait(server()), schema.now()
+    rows = downloads.rows(_get_conn())
+    for r in rows:
+        r['waiting_reason'] = _waiting_reason(r, why, now).replace('Your space is full', 'Nobody has room')
+    return rows
+
+
+def _on_the_way(person):
+    """Of someone: (what runs and what starts as soon as there is room, the rows of the queue page).
+
+    A download is only on that page when it runs, failed before, or can not start.
+    """
+    why, now = _why_all_wait(server()), schema.now()
+    with downloads_lock:  # nothing starts while this looks
+        rows = downloads.own_rows(_get_conn(), person)
+        mine = {r['video_id']: r['channel_id'] for r in rows}
+        going = [{**d, 'channel_id': mine.get(vid, d['channel_id'])} for vid, d in active_downloads.items() if vid in mine or cancelled_downloads.get(vid) == person]
+    waiting = []
+    for r in rows:
+        r['waiting_reason'] = _waiting_reason(r, why, now)
+        if r['waiting_reason'] == 'Queued' and not r['attempts']:
+            going.append(_download_entry(r))
+        else:
+            waiting.append(r)
+    return going, waiting
+
+
+_disk_was_full = False
+_hold_downloads = threading.Event()
+
+
+def _next_download():
+    """The next one to download; None when there is none or everything has to wait."""
+    global _disk_was_full
+    if _shutting_down.is_set() or _hold_downloads.is_set():
+        return None
+    s, conn = server(), _get_conn()
+    if _why_all_wait(s) == 'Low disk space' and downloads.due(conn):
+        wastebin.free_up(conn, _files(), int((float(s['min_free_gb']) - _free_gb()) * 1024 ** 3) + 1, in_use=_in_use)
+    with downloads_lock:
+        downloads.revive(conn, active_downloads)
+        why = _why_all_wait(s)
+        if not why:
+            _disk_was_full = False
+            job = downloads.take(conn, busy=list(active_downloads), turns=bool(s['take_turns']))
+            if job:
+                active_downloads[job['video_id']] = _download_entry(job, 'starting')
+            return job
+        if why != 'Low disk space' or _disk_was_full or not downloads.due(conn):
+            return None
+        _disk_was_full = True
+    free, least = _free_gb(), float(s['min_free_gb'])
+    logger.warning(f'Downloads wait: only {free:.1f} GB free (minimum {least:g} GB)')
+    log_activity(None, 'warning', 'download', f'Downloads wait: only {free:.1f} GB free (minimum {least:g} GB)')
+    messages.disk_low(conn, free, least)
+    return None
+
+
+def _wake():
+    """The workers look at the waiting list. Called after everything that can make a download start."""
+    workers.resize(int(server().get('max_concurrent') or 1))
+
+
+def _refuse(vid, reason):
+    """Nobody gets it. Those who want it now have it as skipped."""
+    conn = _get_conn()
+    with schema.step(conn):
+        for person in library.wanted_by(conn, vid):
+            downloads.refuse(conn, person, vid, reason)
+
+
+def _judge(job, video, *, done=()):
+    """Everyone's own limits, now that this much is known of a video they want. Returns who may have it; the others have it as skipped, each with the reason.
+
+    `done`: people who were judged before, by the full details.
+    """
+    conn, vid, left, reasons = _get_conn(), job['video_id'], [], {}
+    for taker in downloads.takers(conn, vid):
+        why = '' if taker['person'] in done else checking.refusal(video, taker['wish'], taker['settings'])
+        if why:
+            downloads.refuse(conn, taker['person'], vid, why)
+            reasons.setdefault(why, taker['channel'])
+        else:
+            left.append(taker)
+    if not left:
+        for why, cid in reasons.items():
+            log_activity(None, 'info', 'download', f"Skipped '{job['title'] or vid}': {why.split(' (')[0]}", {'video_id': vid, 'channel_id': cid})
+    return left
+
+
+def _try_later(job, channel, error):
+    """After a failure. When it never can work, or after the last try, it is skipped with the reason."""
+    vid, title = job['video_id'], job['title'] or job['video_id']
+    if not is_permanent_error(error):
+        if downloads.put_off(_get_conn(), vid, error):
+            logger.warning(f'  {vid} is tried again later')
             return
-        rows = get_due_retries()
-        if not rows:
-            return
-        quality = s.get('quality', '720')
-        skip_shorts = s.get('skip_shorts', True)
-        existing = get_existing_video_ids()
-        skipped = get_skipped_ids()
-        deleted = get_deleted_ids()
-        for row in rows:
-            vid = row['video_id']
-            if vid in existing or vid in skipped or vid in deleted:
-                clear_download_retry(vid)
-                continue
-            ch = get_channel(row['channel_id'])
-            if not ch:
-                clear_download_retry(vid)
-                continue
-            if ch.get('enabled') is False:
-                continue
-            with downloads_lock:
-                if vid in active_downloads:
-                    continue
-                active_downloads[vid] = {
-                    'id': vid, 'title': row['title'], 'channel_name': ch['name'],
-                    'channel_id': ch['id'], 'thumbnail': row['thumbnail'],
-                    'duration': row['duration'], 'upload_date': '', 'view_count': 0,
-                    'progress': 0, 'status': 'queued',
-                    'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0,
-                }
-            # Claim before submitting; a crash resets this on next startup.
-            stub = {'id': vid, 'url': row['url'], 'title': row['title'],
-                    'duration': row['duration'], 'thumbnail': row['thumbnail']}
-            claim_download(vid, ch, stub)
-            logger.info(f"  Retrying download ({row['attempts']}/{RETRY_MAX_ATTEMPTS}): "
-                        f"'{row['title'] or vid}'")
-            get_executor().submit(_worker, stub, ch, ch.get('quality') or quality,
-                                  skip_shorts, 0)
-    finally:
-        retry_running.release()
+        logger.error(f"  Giving up on {vid} after {downloads.TRIES} attempts: {error}")
+        log_activity(None, 'error', 'download',
+                     f"Gave up on '{title}' after {downloads.TRIES} attempts",
+                     {'video_id': vid, 'channel_id': channel['id'], 'error': str(error)[:300]})
+        if server().get('notify_failures', True):
+            messages.about_server(
+                _get_conn(), 'download_failed', 'Download failed',
+                f"{title} gave up after {downloads.TRIES} attempts: {str(error)[:200]}",
+                {'id': vid, 'channel_id': channel['id'], 'channel_name': channel['name'], 'thumbnail': job['thumbnail']})
+    downloads.give_up(_get_conn(), vid, str(error)[:300])
 
+
+def _stop(person, vids):
+    """Stops workers with downloads that nobody wants any more, now that this person does not."""
+    with downloads_lock:
+        for vid in vids:
+            if vid in active_downloads:
+                cancelled_downloads[vid] = person
+                active_downloads[vid]['status'] = 'cancelling'
+
+
+def _cancel(person, vids=None):
+    """Someone does not want these downloads any more, or none that are on their way. Returns how many."""
+    ids = [d['id'] for d in _on_the_way(person)[0] if vids is None or d['id'] in vids]
+    _stop(person, [vid for vid in ids if downloads.cancel(_get_conn(), person, vid) == 'stop'])
+    _tidy(ids)
+    return len(ids)
 
 # ─── yt-dlp ─────────────────────────────────────────────────────────
 
 _rate_lock = threading.Lock()
 _rate_last_times: dict[int, float] = {}
-
-_hls_semaphore = threading.Semaphore(8)
 
 
 def _rate_limit(min_delay=2.0):
@@ -1785,22 +679,6 @@ _age_cache_lock = threading.Lock()
 _AGE_CACHE_MAX = 500
 
 
-def get_executor():
-    global download_executor
-    with executor_lock:
-        if download_executor is None:
-            download_executor = ThreadPoolExecutor(
-                max_workers=get_settings().get('max_concurrent', 1))
-        return download_executor
-
-
-def rebuild_executor(n):
-    global download_executor
-    with executor_lock:
-        if download_executor: download_executor.shutdown(wait=False)
-        download_executor = ThreadPoolExecutor(max_workers=n)
-
-
 def set_dl(v, d):
     with downloads_lock: active_downloads[v] = d
 
@@ -1811,7 +689,7 @@ def update_dl(v, p):
 
 
 def remove_dl(v):
-    with downloads_lock: active_downloads.pop(v, None); cancelled_downloads.discard(v)
+    with downloads_lock: active_downloads.pop(v, None); cancelled_downloads.pop(v, None)
 
 
 def is_cancelled(v):
@@ -1894,6 +772,13 @@ def fetch_video_stub(vid, url=None):
     except Exception as e:
         logger.warning(f"  Could not fetch stub for {vid}: {e}")
     return {'id': vid, 'title': vid, 'url': url, 'duration': 0, 'thumbnail': ''}
+
+
+def _search_youtube(words, n):
+    """What YouTube finds, as it says it."""
+    _rate_limit(2.0)
+    with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'socket_timeout': 10, 'extractor_retries': 1}) as ydl:
+        return ydl.extract_info(f'ytsearch{n}:{words}', download=False)['entries']
 
 
 def fetch_channel_videos(channel_url, max_items=30):
@@ -1996,89 +881,40 @@ def make_postprocessor_hook(video_id):
     return hook
 
 
-def max_days_to_dateafter(max_days):
-    if not max_days or max_days <= 0:
-        return None
-    cutoff = datetime.now(timezone.utc) - timedelta(days=int(max_days))
-    return cutoff.strftime('%Y%m%d')
-
-
-def _check_video_age(url, max_days_old):
-    """Check video age via yt-dlp (no download).
-    Returns (allowed: bool, age_days: float, upload_date_str: str, info: dict|None)
-    Cache hits return None for info since the full dict wasn't re-fetched.
-    """
-    if not max_days_old or max_days_old <= 0:
-        return True, 0, '', None
-
-    import re
-    vid_match = re.search(r'[?&]v=([^&]+)', url) or re.search(r'youtu\.be/([^?&]+)', url)
-    vid_id = vid_match.group(1) if vid_match else url
-
-    with _age_cache_lock:
-        if vid_id in _age_cache:
-            cached_time, cached_age = _age_cache[vid_id]
-            if time.time() - cached_time < 3600:
-                allowed = cached_age <= max_days_old
-                logger.info(f"  Age CACHED for {vid_id}: {cached_age:.0f}d (max {max_days_old}d) -> {'OK' if allowed else 'SKIP'}")
-                return allowed, cached_age, '', None
-
-    _rate_limit(1.5)
+def _age(day):
+    """In days, of an upload date like 20261223; None when it is not one."""
     try:
-        def _fetch():
-            with yt_dlp.YoutubeDL({**base_opts(), 'skip_download': True}) as ydl:
-                return ydl.extract_info(url, download=False)
-        info = _retry(_fetch, retries=2, delay=3, label=f'age_check({vid_id})')
+        return (datetime.now(timezone.utc) - datetime.strptime(day or '', '%Y%m%d').replace(tzinfo=timezone.utc)).total_seconds() / 86400
+    except ValueError:
+        return None
 
-        upload_date = info.get('upload_date', '') if info else ''  # YYYYMMDD
-        if not upload_date or len(upload_date) != 8:
-            logger.warning(f"  Could not find upload date for {vid_id}")
-            return False, -1, '', None
 
-        dt = datetime.strptime(upload_date, '%Y%m%d').replace(tzinfo=timezone.utc)
-        age_days = (datetime.now(timezone.utc) - dt).total_seconds() / 86400
-        upload_date_str = f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
+def _look_up(stub):
+    """Asks YouTube when a video was uploaded, without downloading it. Returns (what is known of it now, its age in days or None)."""
+    vid = stub['id']
+    with _age_cache_lock:
+        asked, age = _age_cache.get(vid, (0, None))
+    if time.time() - asked < 3600:
+        return stub, age
+    _rate_limit(1.5)
 
-        with _age_cache_lock:
-            if len(_age_cache) >= _AGE_CACHE_MAX:
-                oldest = sorted(_age_cache.keys(), key=lambda k: _age_cache[k][0])
-                for k in oldest[:len(_age_cache) - _AGE_CACHE_MAX + 1]:
-                    del _age_cache[k]
-            _age_cache[vid_id] = (time.time(), age_days)
-
-        if age_days > max_days_old:
-            logger.info(f"  TOO OLD: {age_days:.0f} days > max {max_days_old} days — SKIP")
-            return False, age_days, upload_date_str, info
-        else:
-            logger.info(f"  AGE OK: {age_days:.0f} days <= max {max_days_old} days — ALLOW")
-            return True, age_days, upload_date_str, info
-
-    except Exception as e:
-        if is_permanent_error(e):
-            # Members-only, private, removed: the caller records it as
-            # skipped so it is not looked up again on every check.
-            raise
-        logger.error(f"  Age check error for {vid_id}: {e}")
-        return False, -1, '', None
+    def _fetch():
+        with yt_dlp.YoutubeDL({**base_opts(), 'skip_download': True}) as ydl:
+            return ydl.extract_info(stub['url'], download=False)
+    info = _retry(_fetch, retries=2, delay=3, label=f'age_check({vid})') or {}
+    age = _age(info.get('upload_date'))
+    if age is None:
+        logger.warning(f"  Could not find upload date for {vid}")
+        return stub, None
+    with _age_cache_lock:
+        for old in sorted(_age_cache, key=lambda k: _age_cache[k][0])[:max(0, len(_age_cache) - _AGE_CACHE_MAX + 1)]:
+            del _age_cache[old]
+        _age_cache[vid] = (time.time(), age)
+    return {**stub, **{k: info[k] for k in ('title', 'duration', 'thumbnail') if info.get(k)}}, age
 
 
 def _safe_filename(title):
     return safe_filename(title)
-
-
-def _make_match_filter(skip_shorts, max_dur_mins):
-    """Return a yt-dlp match_filter callback that rejects unwanted videos.
-
-    Using a callable instead of a filter string means the duration limit is
-    enforced against the fully extracted metadata for *every* download path
-    (scheduled check, manual browse, one-off URL), not just when the caller
-    happened to pass a duration in the stub.
-    """
-    return make_match_filter(skip_shorts, max_dur_mins, log=logger.info)
-
-
-def _is_permanent_skip_error(err):
-    return is_permanent_error(err)
 
 
 def _skip_unavailable(stub, channel, err):
@@ -2086,23 +922,23 @@ def _skip_unavailable(stub, channel, err):
     removed) so checks and the queue stop trying it."""
     vid = stub['id']
     logger.info(f"  SKIP (unavailable): '{stub.get('title') or vid}' — {err}")
-    log_activity('warning', 'download',
+    log_activity(None, 'warning', 'download',
                  f"Skipped '{stub.get('title') or vid}': {str(err)[:200]}",
                  {'video_id': vid, 'channel_id': channel.get('id', '')})
-    add_skipped_id(vid, str(err)[:300], channel.get('id', ''))
+    downloads.skip(_get_conn(), vid, str(err)[:300], channel.get('id', ''))
 
 
 SUBTITLE_MAX_ATTEMPTS = 5
 
 
 def _subtitle_langs():
-    s = get_settings()
+    s = server()
     langs = [x.strip() for x in str(s.get('subtitle_langs') or 'en').split(',') if x.strip()]
     return langs or ['en']
 
 
 def enqueue_subtitle_job(vid, url, error=''):
-    if not get_settings().get('subtitle_backfill', True):
+    if not server().get('subtitle_backfill', True):
         return
     conn = _get_conn()
     now = datetime.now(timezone.utc)
@@ -2175,7 +1011,7 @@ def _fetch_auto_subtitles(url, video_path, vid, attempts=1, enqueue_on_failure=T
 
 def seed_subtitle_jobs(limit=5):
     """Slowly queue existing videos that were downloaded before backfill existed."""
-    if not get_settings().get('subtitle_backfill', True):
+    if not server().get('subtitle_backfill', True):
         return 0
     conn = _get_conn()
     try:
@@ -2184,7 +1020,7 @@ def seed_subtitle_jobs(limit=5):
         if not room:
             return 0
         rows = conn.execute(
-            "SELECT id FROM videos WHERE ghost = 0 AND file_path != '' "
+            "SELECT id FROM videos WHERE file_path != '' "
             "AND (subtitle_path IS NULL OR subtitle_path = '') "
             "AND (subtitle_checked IS NULL OR subtitle_checked = 0) "
             'AND id NOT IN (SELECT video_id FROM subtitle_jobs) '
@@ -2207,7 +1043,7 @@ def seed_subtitle_jobs(limit=5):
 
 def process_subtitle_jobs():
     """Scheduler job: slowly backfill subtitles that were rate-limited."""
-    if not get_settings().get('subtitle_backfill', True):
+    if not server().get('subtitle_backfill', True):
         return
     seed_subtitle_jobs(limit=3)
     if not subtitle_running.acquire(blocking=False):
@@ -2346,57 +1182,61 @@ def _quarantine_file(path):
         return None
 
 
-def _worker(stub, channel, quality, skip_shorts, max_days_old):
-    vid = stub['id']
-    if is_cancelled(vid): remove_dl(vid); return None
-    update_dl(vid, {'status': 'starting'})
-    # Record the job before any network work so a crash is recoverable.
-    claim_download(vid, channel, stub)
-
-    s = get_settings()
-    if s.get('downloads_paused') or _quiet_hours_active(s):
-        reason = 'downloads are paused' if s.get('downloads_paused') else 'quiet hours'
-        logger.info(f"  Deferring '{stub.get('title','')}': {reason}")
-        queue_download_retry(vid, channel, stub, f'deferred: {reason}',
-                             count_attempt=False, defer_seconds=900)
-        log_activity('info', 'download',
-                     f"Deferred '{stub.get('title') or vid}': {reason}",
-                     {'video_id': vid, 'channel_id': channel.get('id', '')})
-        remove_dl(vid)
+def _download(job):
+    """Downloads one video; `job` is its row on the waiting list. Returns what came into the library, or None."""
+    conn, vid = _get_conn(), job['video_id']
+    channel = {'id': job['channel_id'], 'name': job['channel_name']}
+    try:
+        if is_cancelled(vid):
+            return None
+        takers = downloads.takers(conn, vid)
+        for taker in takers:
+            if not taker['wish']:
+                downloads.cancel(conn, taker['person'], vid)  # they left its channel
+        # Somebody may have asked for it by its link: then its channel comes first.
+        wish = next((t['wish'] for t in sorted(takers, key=lambda t: t['channel'] == 'uncategorized') if t['wish']), None)
+        if not wish:
+            downloads.give_up(conn, vid)
+            return None
+        channel = wish
+        wastebin.finish(conn, _files(), vid)  # nothing of an earlier file is in the way
+        return _download_one(job, channel)
+    except Exception as e:
+        logger.exception(f"  Download of {vid} stopped")
+        _try_later(job, channel, e)
         return None
-
-    min_free = float(s.get('min_free_gb') or 0)
-    free = _free_gb()
-    if min_free > 0 and free >= 0 and free < min_free:
-        msg = f'only {free:.1f} GB free (minimum {min_free:g} GB)'
-        logger.warning(f"  Disk guard: {msg}; deferring '{stub.get('title','')}'")
-        log_activity('warning', 'download',
-                     f"Deferred '{stub.get('title') or vid}': {msg}",
-                     {'video_id': vid, 'channel_id': channel.get('id', '')})
-        queue_download_retry(vid, channel, stub, f'insufficient disk space: {msg}',
-                             count_attempt=False)
-        _notify_disk_low(free, min_free)
+    finally:
         remove_dl(vid)
-        return None
 
-    stub_dur = stub.get('duration') or 0
-    max_dur_mins = effective_max_duration(channel, s)
-    if max_dur_mins > 0 and stub_dur > max_dur_mins * 60:
-        logger.info(f"  SKIP (>{max_dur_mins}min): '{stub.get('title','')}' ({stub_dur//60}min)")
-        log_activity('info', 'download',
-                     f"Skipped '{stub.get('title') or vid}': longer than {max_dur_mins} min",
-                     {'video_id': vid, 'channel_id': channel.get('id', '')})
-        remove_dl(vid)
-        add_skipped_id(vid, f'longer than {max_dur_mins} min ({stub_dur//60} min)',
-                       channel.get('id', ''))
-        clear_download_retry(vid)
+
+def _download_one(job, channel):
+    s, vid = server(), job['video_id']
+    stub = {'id': vid, 'url': job['url'], 'title': job['title'], 'duration': job['duration'], 'thumbnail': job['thumbnail']}
+    takers = _judge(job, stub)
+    if not takers:
         return None
+    quality = checking.best_quality([(t['wish'].get('quality') or t['settings'].get('quality', '720'), t['quality']) for t in takers if t['wish']], s['highest_quality'])
+    judged = set()
+
+    def match(info, *, incomplete=False):
+        """yt-dlp asks this before it downloads. The list may not say how long a video is; the full details do."""
+        if incomplete:
+            return None
+        if is_cancelled(vid):
+            raise yt_dlp.utils.DownloadCancelled('Cancelled')
+        if checking.for_members(info):
+            log_activity(None, 'info', 'download', f"Skipped '{stub.get('title') or vid}': {checking.MEMBERS}", {'video_id': vid, 'channel_id': channel['id']})
+            downloads.give_up(_get_conn(), vid, checking.MEMBERS)
+            return checking.MEMBERS
+        left = _judge(job, info, done=judged)
+        judged.update(t['person'] for t in left)
+        return None if left else 'nobody may have it'
 
     logger.info(f"Downloading: '{stub.get('title','')}'")
-    log_activity('info', 'download', f"Starting '{stub.get('title') or vid}'",
+    log_activity(None, 'info', 'download', f"Starting '{stub.get('title') or vid}'",
                  {'video_id': vid, 'channel_id': channel.get('id', '')})
     _rate_limit(2.0)
-    safe_ch = "".join(c for c in channel['name'] if c.isalnum() or c in (' ', '-', '_')).strip()
+    safe_ch = safe_folder(channel['name'])
     month_str = datetime.now(timezone.utc).strftime('%Y-%m')
     cdir = DOWNLOADS_DIR / safe_ch / month_str
     cdir.mkdir(parents=True, exist_ok=True)
@@ -2434,8 +1274,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         'fragment_retries': 10,
         'extractor_retries': 3,
         'file_access_retries': 3,
-        # Duration / Shorts / members-only are enforced by the callable filter.
-        'match_filter': _make_match_filter(skip_shorts, max_dur_mins),
+        'match_filter': match,
     }
     rate_kbps = int(channel.get('rate_limit_kbps') or s.get('download_rate_limit_kbps') or 0)
     if rate_kbps > 0:
@@ -2454,8 +1293,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
             sizes.update(stream_sizes(info))
             return [], info
 
-    # "downloading" comes with the first bytes: until then YouTube is asked what there is.
-    update_dl(vid, {'status': 'starting', 'progress': 0})
+    # The status "downloading" comes with the first bytes: until then YouTube is asked what there is.
     last_err = None
     for attempt in range(1, 4):
         if is_cancelled(vid):
@@ -2476,7 +1314,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         except Exception as e:
             last_err = e
             msg = str(e).lower()
-            if _is_permanent_skip_error(e) or 'premieres in' in msg or 'will begin in' in msg:
+            if is_permanent_error(e) or 'premieres in' in msg or 'will begin in' in msg:
                 break
             if attempt < 3:
                 wait = 20 * attempt
@@ -2488,36 +1326,28 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         if isinstance(last_err, yt_dlp.utils.DownloadCancelled):
             if _shutting_down.is_set():
                 # Keep .part files for resume and put the job back in the queue.
-                queue_download_retry(vid, channel, stub, 'Interrupted by shutdown',
-                                     count_attempt=False, defer_seconds=60)
-                log_activity('info', 'download',
+                downloads.put_off(_get_conn(), vid, 'Interrupted by shutdown', count=False, seconds=60)
+                log_activity(None, 'info', 'download',
                              f"Paused '{stub.get('title') or vid}' for shutdown",
                              {'video_id': vid, 'channel_id': channel.get('id', '')})
-                remove_dl(vid)
                 return None
             for root, dirs, files in os.walk(str(DOWNLOADS_DIR / safe_ch)):
                 for f in files:
                     if vid in f:
                         try: os.unlink(os.path.join(root, f))
                         except Exception: pass
-            log_activity('info', 'download', f"Cancelled '{stub.get('title') or vid}'",
+            log_activity(None, 'info', 'download', f"Cancelled '{stub.get('title') or vid}'",
                          {'video_id': vid, 'channel_id': channel.get('id', '')})
-            clear_download_retry(vid)
-            remove_dl(vid)
             return None
-        if _is_permanent_skip_error(last_err):
+        if is_permanent_error(last_err):
             _skip_unavailable(stub, channel, last_err)
-            clear_download_retry(vid)
-            remove_dl(vid)
+            downloads.give_up(_get_conn(), vid)
             return None
         logger.error(f"Download error {stub['url']}: {last_err}")
-        log_activity('error', 'download',
+        log_activity(None, 'error', 'download',
                      f"Download failed for '{stub.get('title') or vid}': {str(last_err)[:200]}",
                      {'video_id': vid, 'channel_id': channel.get('id', '')})
-        if not queue_download_retry(vid, channel, stub, last_err):
-            # Queue refused it (permanent error). Record why instead of losing it.
-            add_skipped_id(vid, str(last_err)[:300], channel.get('id', ''))
-        remove_dl(vid)
+        _try_later(job, channel, last_err)
         return None
 
     fp = None
@@ -2531,28 +1361,25 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         if fp:
             break
 
+    if not fp and not library.wanted_by(_get_conn(), vid):
+        return None  # skipped, and the log says why
     if not fp:
         logger.info(f"  No file produced for '{stub.get('title','')}' — skipped")
-        log_activity('warning', 'download',
+        log_activity(None, 'warning', 'download',
                      f"No file produced for '{stub.get('title') or vid}'",
                      {'video_id': vid, 'channel_id': channel.get('id', '')})
-        add_skipped_id(vid, 'no file was produced (filtered or unavailable)',
-                       channel.get('id', ''))
-        clear_download_retry(vid)
-        remove_dl(vid)
+        _refuse(vid, 'no file was produced (filtered or unavailable)')
         return None
 
     media_path = DOWNLOADS_DIR / fp
     media_probe = _probe_media(media_path)
     if s.get('verify_downloads', True) and not media_probe:
         logger.error(f"  Integrity check failed for '{stub.get('title','')}' ({fp})")
-        log_activity('error', 'download',
+        log_activity(None, 'error', 'download',
                      f"Integrity check failed for '{stub.get('title') or vid}'",
                      {'video_id': vid, 'channel_id': channel.get('id', ''), 'path': fp})
         quarantined = _quarantine_file(media_path)
-        queue_download_retry(vid, channel, stub,
-                             f'integrity check failed (quarantined {quarantined.name if quarantined else "file"})')
-        remove_dl(vid)
+        _try_later(job, channel, f'integrity check failed (quarantined {quarantined.name if quarantined else "file"})')
         return None
 
     # Subtitles are fetched only after the video is safely on disk. YouTube
@@ -2597,7 +1424,7 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
     vid_height = int((media_probe or {}).get('height') or 0)
 
     entry = {
-        'id': meta.get('id', vid),
+        'id': vid,
         'title': meta.get('title', stub.get('title', '')),
         'description': meta.get('description', ''),
         'channel_id': channel['id'],
@@ -2613,83 +1440,65 @@ def _worker(stub, channel, quality, skip_shorts, max_days_old):
         'is_short': False,
         'height': vid_height,
         'subtitle_path': vtt_fp,
+        'size': _files().size({'file_path': fp, 'subtitle_path': vtt_fp}),
+        'adult': (meta.get('age_limit') or 0) >= 18,
     }
-    try:
-        add_video(entry)
-        # Set explicitly: a re-download replaces the file, so an old mark is stale.
-        _set_cover_embedded(entry['id'], cover in ('embedded', 'already'))
-        clear_download_retry(vid)
+    _judge(job, meta, done=judged)  # who came in meanwhile
+    who = downloads.arrive(_get_conn(), entry)
+    # Set explicitly: a re-download replaces the file, so an old mark is stale.
+    _set_cover_embedded(vid, cover in ('embedded', 'already'))
+    for person in who:
         try:
-            _apply_rules_to_video(entry['id'])
+            _sort_in(person, vid)
         except Exception as e:
-            logger.warning(f"  Rules failed for {entry['id']}: {e}")
-        if channel.get('notify'):
-            threading.Thread(target=_send_notifications, args=(entry, channel), daemon=True).start()
-        logger.info(f"Done: {entry['title']} -> {fp}")
-        log_activity('success', 'download', f"Downloaded '{entry['title']}'",
-                     {'video_id': entry['id'], 'channel_id': channel.get('id', ''),
-                      'path': fp, 'height': vid_height})
-    except Exception as e:
-        # The file is safely on disk; startup scanning will register it, but
-        # never leave the job stuck in active_downloads for this process.
-        logger.error(f"  Could not register {vid} in the library: {e}")
-    finally:
-        remove_dl(vid)
+            logger.warning(f"  Rules failed for {vid}: {e}")
+    if not who:  # cancelled at the last moment, or only someone is left who may not have it
+        _tidy([vid])
+        if is_cancelled(vid): log_activity(None, 'info', 'download', f"Cancelled '{entry['title'] or vid}'", {'video_id': vid, 'channel_id': channel.get('id', '')})
+        return None
+    for person in who:
+        wish = following.channel(_get_conn(), person, library.line(_get_conn(), person, vid)['channel'])
+        if wish and wish['notify']:
+            messages.new_video(_get_conn(), person, entry, wish)
+    messages.new_ones(_get_conn())
+    logger.info(f"Done: {entry['title']} -> {fp}")
+    log_activity(None, 'success', 'download', f"Downloaded '{entry['title']}'",
+                 {'video_id': entry['id'], 'channel_id': channel.get('id', ''),
+                  'path': fp, 'height': vid_height})
     return entry
 
 
-def _check_stub(stub, max_days_old):
-    allowed, age, date_str, info = _check_video_age(stub['url'], max_days_old)
-    if info:
-        stub = {
-            **stub,
-            'title': info.get('title') or stub.get('title', ''),
-            'duration': info.get('duration') or stub.get('duration', 0),
-            'thumbnail': info.get('thumbnail') or stub.get('thumbnail', ''),
-        }
-    logger.info(f"  Pre-check '{stub.get('title','')}': allowed={allowed} age={age:.0f}d")
-    return stub, allowed, age
+workers = downloads.Workers(_next_download, _download)
 
 
 def _record_channel_result(cid, error=''):
     """Update channel health and optionally auto-pause a repeatedly failing feed."""
     if cid == 'uncategorized':
         return
-    conn = _get_conn()
-    now = datetime.now(timezone.utc).isoformat()
     try:
-        row = conn.execute('SELECT error_count, name FROM channels WHERE id = ?', (cid,)).fetchone()
+        s = server()
+        after = int(s.get('auto_pause_after', 5) or 5) if s.get('auto_pause_failed_channels') else 0
+        row = following.record(_get_conn(), cid, error, after)
         if not row:
             return
         if error:
-            count = int(row['error_count'] or 0) + 1
-            with conn:
-                conn.execute('UPDATE channels SET last_checked=?, last_error=?, error_count=? '
-                             'WHERE id=?', (now, str(error)[:300], count, cid))
-            log_activity('warning', 'channel',
+            count = row['count']
+            log_activity(None, 'warning', 'channel',
                          f"Channel check failed for '{row['name']}': {str(error)[:200]}",
                          {'channel_id': cid, 'error_count': count})
-            s = get_settings()
             if s.get('notify_channel_errors') and count in (3, 10, 25):
-                _send_event_notification('channel_error', 'Channel check failing',
-                                         f"{row['name']}: {str(error)[:200]}")
-            if s.get('auto_pause_failed_channels') and count >= int(s.get('auto_pause_after', 5) or 5):
-                with conn:
-                    conn.execute('UPDATE channels SET enabled=0 WHERE id=?', (cid,))
+                messages.about_server(_get_conn(), 'channel_error', 'Channel check failing',
+                                      f"{row['name']}: {str(error)[:200]}")
+            if row['paused']:
                 logger.warning(f"  Auto-paused '{row['name']}' after {count} consecutive errors")
-                log_activity('error', 'channel',
+                log_activity(None, 'error', 'channel',
                              f"Auto-paused '{row['name']}' after {count} failed checks",
                              {'channel_id': cid, 'error_count': count})
-                _send_event_notification('channel_paused', 'Channel paused',
-                                         f"{row['name']} was paused after {count} failed checks: {str(error)[:200]}")
-        else:
-            was_failing = bool(row['error_count'])
-            with conn:
-                conn.execute("UPDATE channels SET last_checked=?, last_error='', error_count=0 "
-                             'WHERE id=?', (now, cid))
-            if was_failing:
-                log_activity('success', 'channel', f"Channel recovered: '{row['name']}'",
-                             {'channel_id': cid})
+                messages.about_server(_get_conn(), 'channel_paused', 'Channel paused',
+                                      f"{row['name']} was paused after {count} failed checks: {str(error)[:200]}")
+        elif row['was_failing']:
+            log_activity(None, 'success', 'channel', f"Channel recovered: '{row['name']}'",
+                         {'channel_id': cid})
     except Exception as e:
         logger.warning(f"Could not record channel health for {cid}: {e}")
 
@@ -2714,17 +1523,17 @@ def _schedule_channel_retry(channel_ids, attempt):
             replace_existing=True, misfire_grace_time=300,
         )
         logger.info(f"Scheduled retry for {len(ids)} failed channel(s) in {delay} min")
-        log_activity('info', 'check',
+        log_activity(None, 'info', 'check',
                      f"Retrying {len(ids)} failed channel(s) in {delay} min",
                      {'channel_ids': ids, 'attempt': attempt})
     except Exception as e:
         logger.warning(f"Could not schedule channel check retry: {e}")
 
 
-def _queue_pending_check(channel_id):
+def _queue_pending_check(channel_id, person=None, of=None):
     with _pending_checks_lock:
-        _pending_checks.add(channel_id)
-    logger.info(f"Check already running; queued a check for {channel_id or 'all channels'}")
+        _pending_checks.add((channel_id, person, of))
+    logger.info(f"Check already running; queued a check for {channel_id or ('all channels' if of is None else 'some channels')}")
 
 
 def _run_pending_checks():
@@ -2735,232 +1544,188 @@ def _run_pending_checks():
         return
 
     def _run():
-        if None in pending:
+        if (None, None, None) in pending:
             check_for_new_videos()
         else:
-            for cid in pending:
-                check_for_new_videos(cid)
+            for cid, person, of in pending:
+                check_for_new_videos(cid, person=person, of=of)
     threading.Thread(target=_run, daemon=True).start()
 
 
-def _switch_to_latest_when_done(switch):
-    """Switch 'all'-mode channels to 'latest' once their backlog is downloaded.
+class _Looks:
+    """What YouTube says of videos during one check. Each is asked at most once, also when several people need to know."""
 
-    `switch` maps channel id -> ids queued by the check. This waits in its own
-    thread so the check lock is not held for the whole backlog (which blocked
-    every other channel's scheduled checks). If the container stops first the
-    channel stays in 'all' mode and the next check picks up the rest.
+    def __init__(self):
+        self._answers = {}
+
+    def one(self, stub, days):
+        if not self._known(stub):
+            answer = self._answers[stub['id']] = Future()
+            try:
+                answer.set_result(_look_up(stub))
+            except Exception as e:
+                answer.set_exception(e)
+        return self._looked(stub, days)
+
+    def all(self, stubs, days):
+        new = [s for s in stubs if not self._known(s)]
+        logger.info(f'  Pre-checking {len(new)} videos for age (max {days}d)...')
+        pool = ThreadPoolExecutor(max_workers=2)
+        for stub in new:
+            self._answers[stub['id']] = pool.submit(_look_up, stub)
+        pool.shutdown(wait=False)
+        return [self._looked(s, days, 30) for s in stubs]
+
+    def _known(self, stub):
+        """Asked before, or the video is here."""
+        if stub['id'] not in self._answers:
+            age = _age((_is_there(stub['id']) or {}).get('upload_date'))
+            if age is None:
+                return False
+            self._answers[stub['id']] = Future()
+            self._answers[stub['id']].set_result((stub, age))
+        return True
+
+    def _looked(self, stub, days, seconds=None):
+        try:
+            found, age = self._answers[stub['id']].result(timeout=seconds)
+        except Exception as e:
+            logger.error(f"  Pre-check of {stub['id']} failed: {e!r}")
+            return checking.Looked(stub, False, -1, (checking.NEVER if is_permanent_error(e) else '') + (str(e) or repr(e)))
+        return checking.Looked(found, age is not None and age <= days, -1 if age is None else age, '')
+
+
+def check_for_new_videos(channel_id=None, retry_ids=None, retry_attempt=0, person=None, of=None):
+    """Looks for new videos, once per channel for everybody who follows it and has not paused it.
+
+    With `channel_id` only that one. When `person` asks for it, their own pause does not count.
+    `of`: only the channels of this person.
     """
-    def _wait():
-        pending = {cid: set(ids) for cid, ids in switch.items()}
-        while pending:
-            with downloads_lock:
-                active = set(active_downloads)
-            for cid in list(pending):
-                if pending[cid] & active:
-                    continue
-                del pending[cid]
-                ch = get_channel(cid)
-                if ch and ch.get('download_mode') == 'all' and ch.get('max_days_old', 0) > 0:
-                    update_channel(cid, {'download_mode': 'latest'})
-                    logger.info(f"  Auto-switched '{ch['name']}' to 'latest' mode")
-            if pending:
-                time.sleep(5)
-    threading.Thread(target=_wait, daemon=True).start()
-
-
-def check_for_new_videos(channel_id=None, retry_ids=None, retry_attempt=0):
     if not check_running.acquire(blocking=False):
         if not retry_ids:
-            _queue_pending_check(channel_id)
+            _queue_pending_check(channel_id, person, of)
         return
     try:
         logger.info("Checking...")
-        log_activity('info', 'check',
+        log_activity(None, 'info', 'check',
                      f"Channel check started{f' for {channel_id}' if channel_id else ''}")
-        if retry_ids:
-            only_channel = False
-            check_channels = [get_channel(cid) for cid in retry_ids]
-        else:
-            only_channel = bool(channel_id)
-            check_channels = [get_channel(channel_id)] if only_channel else get_channels()
-        s = get_settings()
-        quality, skip_shorts = s.get('quality', '720'), s.get('skip_shorts', True)
-        recover_days = float(s.get('latest_recover_hours') or 0) / 24.0
-        existing = get_existing_video_ids()
-        deleted = get_deleted_ids()
-        skipped = get_skipped_ids()
-        with downloads_lock: dling = set(active_downloads.keys())
-
-        ex = get_executor()
-        channels_to_switch = {}
-        failed_ids = []
-
-        for ch in check_channels:
-            if not ch or ch.get('id') == 'uncategorized':
+        known, looks, failed = {}, _Looks(), []
+        for ch in following.to_check(_get_conn(), channel_id or None, person if channel_id else None, of):
+            if retry_ids and ch['id'] not in retry_ids:
                 continue
-            if ch.get('enabled') is False and not only_channel:
-                logger.info(f"  {ch['name']}: PAUSED — skipping")
-                continue
-            precheck_failed = 0
-            mode = ch.get('download_mode', 'all')
-            max_days = ch.get('max_days_old', 0)
-            has_videos = has_channel_videos(ch['id'])
-            logger.info(f"  {ch['name']}: mode={mode} max_days={max_days} has_videos={has_videos}")
-
-            if not ch.get('url'):
-                _record_channel_result(ch['id'], 'No URL configured')
-                continue
-
-            # Repair legacy URLs (watch links, trailing /videos) so the feed
-            # fetch does not 404 forever.
-            norm = normalize_channel_url(ch['url'])
-            if norm is None:
-                info = get_channel_info(ch['url'])
-                norm = (info or {}).get('url')
-                logger.info(f"  Resolved video URL to channel: {norm}")
-            if norm is None:
-                _record_channel_result(ch['id'], 'Not a channel URL (looks like a video link)')
-                continue
-            if norm and norm != ch['url']:
-                update_channel(ch['id'], {'url': norm})
-                ch['url'] = norm
-
-            if mode == 'latest' or (mode == 'all' and has_videos and max_days > 0):
-                fetch_count = 1
-                if mode == 'latest' and recover_days > 0:
-                    # Even when the user keeps the normal fetch count low,
-                    # look back a little so a missed upload can be recovered.
-                    fetch_count = max(5, min(10, int(s.get('check_fetch_count', 100) or 100)))
-            else:
-                fetch_count = s.get('check_fetch_count', 100)
-
-            stubs, err = fetch_channel_videos(ch['url'], fetch_count)
-            if err:
-                _record_channel_result(ch['id'], err)
-                failed_ids.append(ch['id'])
-                continue
-            _record_channel_result(ch['id'], '')
-
-            if mode == 'latest' and stubs and recover_days <= 0:
-                stubs = stubs[:1]
-
-            new_stubs = []
-            for vs in stubs:
-                if vs['id'] not in existing and vs['id'] not in dling \
-                   and vs['id'] not in deleted and vs['id'] not in skipped:
-                    new_stubs.append(vs)
-                    existing.add(vs['id'])
-
-            if not new_stubs:
-                logger.info(f"  No new videos for {ch['name']}")
-                if mode == 'all' and max_days > 0 and has_videos:
-                    channels_to_switch[ch['id']] = []
-                continue
-
-            if mode == 'latest' and recover_days > 0:
-                # Look back a few uploads and download the newest one inside the
-                # recovery window, so a missed upload is not lost forever.
-                # Uploads that can never be downloaded (members-only, private)
-                # are recorded as skipped and do not use up a look-back slot,
-                # so they cannot hide a public upload behind them.
-                check_max = recover_days if not max_days else min(max_days, recover_days)
-                if check_max <= 0:
-                    check_max = recover_days
-                allowed_stubs = []
-                looked_at = 0
-                for vs in new_stubs:
-                    if looked_at >= 3:
-                        break
-                    try:
-                        stub, allowed, age = _check_stub(vs, check_max)
-                    except Exception as e:
-                        if is_permanent_error(e):
-                            _skip_unavailable(vs, ch, e)
-                            continue
-                        looked_at += 1
-                        logger.error(f"  Pre-check failed: {e}")
-                        continue
-                    looked_at += 1
-                    if allowed:
-                        allowed_stubs.append(stub)
-                        logger.info(f"  Latest recovery: downloading '{stub.get('title','')}' "
-                                    f"({age:.0f}d old)")
-                        break
-                    if age > 0 and check_max > 0 and age > check_max:
-                        # Candidates are newest-first; everything older is also
-                        # outside the recovery window.
-                        logger.info(f"  Newest upload is {age:.0f}d old (window "
-                                    f"{check_max:.1f}d); no recovery needed")
-                        break
-                if not allowed_stubs:
-                    logger.info(f"  No recoverable recent upload for {ch['name']}")
-            elif max_days and max_days > 0:
-                logger.info(f"  Pre-checking {len(new_stubs)} videos for age (max {max_days}d)...")
-                check_pool = ThreadPoolExecutor(max_workers=min(2, len(new_stubs)))
-                check_futures = {
-                    check_pool.submit(_check_stub, vs, max_days): vs
-                    for vs in new_stubs
-                }
-                allowed_stubs = []
-                for fut, vs in check_futures.items():
-                    try:
-                        stub, allowed, _age = fut.result(timeout=30)
-                        if allowed:
-                            allowed_stubs.append(stub)
-                    except Exception as e:
-                        if is_permanent_error(e):
-                            _skip_unavailable(vs, ch, e)
-                            continue
-                        precheck_failed += 1
-                        logger.error(f"  Pre-check failed: {e!r}")
-                check_pool.shutdown(wait=False)
-                logger.info(f"  {len(allowed_stubs)}/{len(new_stubs)} passed age check")
-            else:
-                allowed_stubs = new_stubs
-
-            queued_ids = []
-            for vs in allowed_stubs:
-                with downloads_lock:
-                    if vs['id'] in active_downloads:
-                        queued_ids.append(vs['id'])
-                        continue
-                    dling.add(vs['id'])
-                    active_downloads[vs['id']] = {
-                        'id': vs['id'], 'title': vs.get('title', ''),
-                        'channel_name': ch['name'], 'channel_id': ch['id'],
-                        'thumbnail': vs.get('thumbnail', ''),
-                        'duration': vs.get('duration', 0),
-                        'upload_date': '', 'view_count': 0,
-                        'progress': 0, 'status': 'queued',
-                        'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0,
-                    }
-                ch_quality = ch.get('quality') or quality
-                ex.submit(_worker, vs, ch, ch_quality, skip_shorts, 0)
-                queued_ids.append(vs['id'])
-
-            if mode == 'all' and max_days > 0:
-                if precheck_failed:
-                    # Switching now would skip these for good ('latest' only
-                    # looks back a few days); stay in 'all' and retry next check.
-                    logger.warning(f"  {precheck_failed} age pre-check(s) failed for "
-                                   f"{ch['name']}; staying in 'all' mode")
-                else:
-                    channels_to_switch[ch['id']] = queued_ids
-
-            time.sleep(3)
-
-        if channels_to_switch:
-            _switch_to_latest_when_done(channels_to_switch)
-
-        if failed_ids and not only_channel and retry_attempt < CHANNEL_CHECK_RETRY_ATTEMPTS:
-            _schedule_channel_retry(failed_ids, retry_attempt + 1)
-
+            went = _check_channel(ch, known, looks)
+            if went == 'failed':
+                failed.append(ch['id'])
+            elif went == 'new':
+                time.sleep(3)
+        if failed and not channel_id and retry_attempt < CHANNEL_CHECK_RETRY_ATTEMPTS:
+            _schedule_channel_retry(failed, retry_attempt + 1)
+        messages.new_ones(_get_conn())
         logger.info("Check done.")
-        log_activity('info', 'check', 'Channel check finished')
+        log_activity(None, 'info', 'check', 'Channel check finished')
     finally:
         check_running.release()
         _run_pending_checks()
+
+
+def _look_soon(request_id):
+    threading.Thread(target=_look_into, args=(request_id,), daemon=True).start()
+
+
+def _look_into(request_id):
+    """How much it takes what somebody asked for, for the admin who answers. What YouTube does not say stays unknown."""
+    conn = _get_conn()
+    q = asking.one(conn, request_id)
+    s = people.settings(conn, q['who']['id'])
+    most = checking.how_many({'download_mode': 'all', 'max_days_old': 0}, s, False)
+    stubs, err = fetch_channel_videos(q['url'], most)
+
+    def age_of(stub):
+        try:
+            return _look_up(stub)[1]
+        except Exception as e:
+            logger.warning(f"Could not look up how old {stub['id']} is: {e!r}")
+    if not err:
+        asking.learn(conn, request_id, {**checking.worth(stubs, s, age_of), 'newest': len(stubs) >= most})
+
+
+def _follow_up(done):
+    """What an answer to a question sets going."""
+    for vid in done['taken']:
+        _sort_in(done['person'], vid)
+    if done['next'] == 'check':
+        _start_check(done['subject'], done['person'])
+    elif done['next'] == 'sort':
+        _sort_in(done['person'], done['subject'])
+    elif done['next'] == 'download':
+        _wake()
+
+
+def _start_check(cid, person):
+    """Looks at one channel for who asks, or after the check that runs now."""
+    threading.Thread(target=check_for_new_videos, args=(cid,), kwargs={'person': person}, daemon=True).start()
+
+
+def _check_channel(ch, known, looks):
+    """One channel for all its followers. `known`: per person what is not new to them, kept during a check. Returns 'failed', 'new' or ''."""
+    conn, cid = _get_conn(), ch['id']
+    if not ch['url']:
+        _record_channel_result(cid, 'No URL configured')
+        return ''
+    # Repair legacy URLs (watch links, trailing /videos) so the feed
+    # fetch does not 404 forever.
+    url = normalize_channel_url(ch['url'])
+    if url is None:
+        url = (get_channel_info(ch['url']) or {}).get('url')
+        logger.info(f"  Resolved video URL to channel: {url}")
+    if url is None:
+        _record_channel_result(cid, 'Not a channel URL (looks like a video link)')
+        return ''
+    if url != ch['url']:
+        following.change(conn, ch['followers'][0]['person'], cid, {'url': url})
+    for f in ch['followers']:
+        f['settings'], f['has'] = people.settings(conn, f['person']), library.has_channel(conn, f['person'], cid)
+        f['most'] = checking.how_many(f['wish'], f['settings'], f['has'])
+    stubs, err = fetch_channel_videos(url, max(f['most'] for f in ch['followers']))
+    _record_channel_result(cid, err)
+    if err:
+        return 'failed'
+    went = ''
+    for f in ch['followers']:
+        person, mine = f['person'], stubs[:f['most']]
+        if not following.channel(conn, person, cid):
+            continue  # they left while YouTube was asked
+        if person not in known:
+            known[person] = library.known(conn, person)
+        seen = known[person]
+        choice = checking.choose(f['wish'], mine, seen, f['settings'], f['has'], looks.one, looks.all)
+        if any(s['id'] not in seen for s in mine):
+            went = 'new'
+        seen.update(s['id'] for s in mine)
+        logger.info(f"  {ch['name']}: {f['wish']['download_mode']}, {len(choice.take)} wanted")
+        for stub, why in choice.never:
+            _skip_unavailable(stub, ch, why)
+            for others in known.values():
+                others.add(stub['id'])
+        for stub in choice.take:
+            _take(person, stub, f)
+        if choice.done:
+            # Its videos are on the waiting list, so from now on the latest are enough.
+            following.change(conn, person, cid, {'download_mode': 'latest'})
+            logger.info(f"  Auto-switched '{ch['name']}' to 'latest' mode")
+    _wake()
+    return went
+
+
+def _take(person, stub, f):
+    """A check found this for someone. What is here already they have at once, when their limits allow it; no message then."""
+    conn, wish, there = _get_conn(), f['wish'], _is_there(stub['id'])
+    why = checking.refusal(there, wish, f['settings']) if there else ''
+    if why:
+        library.skip(conn, person, stub['id'], wish['id'], why)
+    # A paused channel is only checked by hand; what is found then does not wait for it to be on.
+    elif downloads.want(conn, person, stub, wish['id'], 0 if wish['enabled'] else 1) == 'active':
+        _sort_in(person, stub['id'])
 
 
 def fetch_video_metadata(vid):
@@ -2990,7 +1755,7 @@ def refresh_all_metadata():
         return
     try:
         rows = _get_conn().execute(
-            'SELECT id, title FROM videos WHERE ghost = 0'
+            "SELECT id, title FROM videos WHERE file_path != ''"
             ' AND COALESCE(metadata_updates, 0) < 4'
             ' ORDER BY COALESCE(metadata_updated_at, \'\') ASC'
         ).fetchall()
@@ -3022,16 +1787,17 @@ def too_large(e):
 
 
 @app.route('/api/channels', methods=['GET'])
+@level('member')
 def r_channels():
-    channels = get_channels()
+    channels = following.channels(_get_conn(), me())
     if request.args.get('latest') == '1':
-        latest = feed.latest_uploads(_get_conn())
+        latest = feed.latest_uploads(_get_conn(), me())
         channels = [{**c, 'latest_upload': latest.get(c['id'], '')} for c in channels]
     return jsonify(channels)
 
 
 @app.route('/api/channels', methods=['POST'])
-@require_api_key
+@level('member')
 def r_add():
     d = _json_object(); url = str(d.get('url') or '').strip()
     if not url: return jsonify({'error': 'URL required'}), 400
@@ -3048,29 +1814,51 @@ def r_add():
     _yt_hosts = ('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com', 'music.youtube.com')
     if _host not in _yt_hosts:
         return jsonify({'error': 'Only YouTube URLs are supported'}), 400
-    info = get_channel_info(url)
+    take, conn, s = d.get('take'), _get_conn(), get_settings()
+    if take not in (None, 'there', 'new', 'older'):
+        return jsonify({'error': 'Unknown choice'}), 400
+    info = following.by_link(conn, url) if access.signing_in() else None
+    if not (info and (take or library.ready(conn, me(), info['id'], s))):
+        info = get_channel_info(url)
     if not info: return jsonify({'error': 'Could not fetch channel.'}), 400
-    info['download_mode'] = d.get('download_mode', 'all')
+    if following.channel(conn, me(), info['id']):
+        return jsonify({'error': 'Already added'}), 409
+    info = {k: info.get(k) for k in ('id', 'name', 'url', 'thumbnail', 'subscriber_count')}
+    if access.asks() and not following.followers(conn, info['id']):  # also when some of its videos are still here
+        return _ask('channel', info['id'], info)
+    ready = library.ready(conn, me(), info['id'], s) if access.signing_in() else []
+    if ready and not take:
+        return jsonify({'error': 'Already on this server', 'there': len(ready), 'channel': sharing.on_the_card(info)}), 409
+    info['download_mode'] = {'there': 'latest', 'new': 'latest', 'older': 'all'}.get(take) or d.get('download_mode', 'latest')
     try:
         info['max_days_old'] = max(0, int(d.get('max_days_old', 0) or 0))
     except (TypeError, ValueError):
         info['max_days_old'] = 0
+    older = access.asks() and info['download_mode'] != 'latest'
+    if not access.is_admin():
+        info['download_mode'] = 'latest'
     info['enabled'] = True
-    if channel_exists(info['id']):
-        return jsonify({'error': 'Already added'}), 409
-    add_channel(info)
-    # Check just the new channel (queued if another check is running).
-    threading.Thread(target=check_for_new_videos, args=(info['id'],), daemon=True).start()
-    return jsonify(info), 201
+    with schema.step(conn):
+        if not following.follow(conn, me(), info):
+            return jsonify({'error': 'Already added'}), 409
+        taken = library.take(conn, me(), info['id'], ready if take != 'new' else [])
+        for vid in taken:
+            _sort_in(me(), vid)
+    _start_check(info['id'], me())
+    if older:
+        _ask('channel', info['id'], {**info, 'older': True})
+    return jsonify({**info, **({'taken': len(taken)} if take else {}), **({'asked': True} if older else {})}), 201
 
 
 @app.route('/api/channels/<cid>', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_upd(cid):
-    ch = get_channel(cid)
+    ch = following.channel(_get_conn(), me(), cid)
     if not ch:
         return jsonify({'error': 'Not found'}), 404
     updates = dict(request.json or {})
+    if not access.is_admin():  # the rest is the same for everybody
+        updates = {k: v for k, v in updates.items() if k in following.WISHES}
     if 'url' in updates:
         raw = str(updates.get('url') or '').strip()
         if raw:
@@ -3078,40 +1866,40 @@ def r_upd(cid):
             if norm is None:
                 return jsonify({'error': 'That is a video URL; enter the channel URL instead'}), 400
             updates['url'] = norm or raw
+    if not access.is_admin() and 'max_video_duration' in updates and updates['max_video_duration'] != ch['max_video_duration']:
+        return access.no(403, 'This is for admins.')
+    if not access.sure() and any(updates[k] != ch[k] for k in following.FACTS if k in updates):
+        return access.ask_again()
     try:
-        update_channel(cid, updates)
+        more = not access.is_admin() and checking.reach({**ch, **updates}) > checking.reach(ch)
+        if more and not access.asks():
+            return access.no(403, 'Only an admin can have all videos of a channel.')
+        older = more  # an admin looks at those first
+        if older:
+            updates = {k: v for k, v in updates.items() if k not in ('download_mode', 'max_days_old')}
+        following.change(_get_conn(), me(), cid, updates)
     except (TypeError, ValueError) as e:
         return jsonify({'error': f'Invalid channel setting: {e}'}), 400
-    updated = get_channel(cid)
+    updated = following.channel(_get_conn(), me(), cid)
     if 'max_video_duration' in updates:
         s = get_settings()
         if duration_limit_raised(effective_max_duration(ch, s), effective_max_duration(updated, s)):
-            removed = unskip_too_long(cid)
+            removed = unskip_too_long(me(), cid)
             if removed:
                 logger.info(f"Raised the duration limit of '{updated['name']}'; "
                             f"re-queued {removed} previously skipped videos")
+    if older:
+        _ask('channel', cid, {**{k: ch[k] for k in ('name', 'url', 'thumbnail')}, 'older': True})
+        return jsonify({**updated, 'asked': True}), 202
     return jsonify(updated)
 
 
 @app.route('/api/channels/<cid>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_del(cid):
     keep_files = request.args.get('keep_files', '').lower() in ('1', 'true', 'yes')
-    delete_channel(cid, delete_files=not keep_files)
+    remove_channel(me(), cid, keep_files)
     return jsonify({'ok': True})
-
-
-@app.route('/api/videos', methods=['GET'])
-def r_vids():
-    cid = request.args.get('channel_id')
-    include_ghosts = request.args.get('include_ghosts', 'true') == 'true'
-    status = request.args.get('status')
-    page = max(1, _qint('page', 1))
-    # The feed refreshes everything it has loaded (up to 1000) in one request.
-    per_page = max(1, min(1000, _qint('per_page', 100)))
-    vids, total = get_videos(channel_id=cid, include_ghosts=include_ghosts, page=page, per_page=per_page, status=status)
-    return jsonify({'videos': vids, 'total': total, 'page': page, 'per_page': per_page,
-                    'pages': max(1, -(-total // per_page))})
 
 
 def _feed_filters(given):
@@ -3128,11 +1916,12 @@ def _feed_filters(given):
 
 
 @app.route('/api/feed', methods=['GET'])
+@level('member')
 def r_feed():
     """A list of videos as light cards, filtered and sorted over the whole library."""
     try:
         return jsonify(feed.feed_page(
-            _get_conn(), **_feed_filters(request.args),
+            _get_conn(), me(), **_feed_filters(request.args),
             sort=request.args.get('sort', 'date'),
             watched=request.args.get('watched', '1') != '0',
             ghosts=request.args.get('ghosts', '1') != '0',
@@ -3143,51 +1932,39 @@ def r_feed():
 
 
 @app.route('/api/feed/watched', methods=['POST'])
-@require_api_key
+@level('member')
 def r_feed_watched():
     """Marks everything a feed request covers as watched."""
     given = request.get_json(silent=True)
     if not isinstance(given, dict):  # never "everything" by mistake
         return jsonify({'error': 'Say which videos'}), 400
     try:
-        return jsonify({'marked': feed.mark_watched(_get_conn(), **_feed_filters(given))})
+        return jsonify({'marked': feed.mark_watched(_get_conn(), me(), **_feed_filters(given))})
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
 
 
 @app.route('/api/watch/<vid>', methods=['GET'])
+@level('member')
 def r_watch(vid):
-    v = feed.video_page(_get_conn(), vid, int(get_settings().get('new_badge_days', 2)))
+    v = feed.video_page(_get_conn(), me(), vid, int(get_settings().get('new_badge_days', 2)))
+    if v and v['file_path'] and g.device:  # for a TV, which plays by itself and has no cookie
+        v['pass'] = signing.make_pass(g.device, me(), vid, signing.now())
     return jsonify(v) if v else (jsonify({'error': 'This video is not in your library.'}), 404)
 
 
 @app.route('/api/changes', methods=['GET'])
+@level('member')
 def r_changes():
     """One cheap request that tells the page which lists to load again."""
     conn, s = _get_conn(), get_settings()
-    return jsonify({'topics': feed.signatures(conn, s),
-                    'counts': feed.counts(conn, int(s.get('new_badge_days', 2))),
-                    'downloads': list(get_all_dl().values())})
-
-
-@app.route('/api/videos/<vid>', methods=['GET'])
-def r_vid(vid):
-    v = get_video(vid)
-    if not v: return jsonify({'error': 'Not found'}), 404
-    return jsonify(v)
-
-
-@app.route('/api/videos/<vid>/subtitle')
-def r_subtitle(vid):
-    v = get_video(vid)
-    if not v or not v.get('subtitle_path'):
-        return '', 404
-    fp = (DOWNLOADS_DIR / v['subtitle_path']).resolve()
-    if not fp.is_relative_to(DOWNLOADS_DIR.resolve()):
-        return '', 404
-    if not fp.exists():
-        return '', 404
-    return send_from_directory(str(fp.parent), fp.name, mimetype='text/vtt')
+    if access.signing_in():
+        s['mine_at_most'] = people.highest(conn, me())  # an admin can change that for one person
+    changes = {'topics': feed.signatures(conn, me(), s), 'counts': feed.counts(conn, me(), int(s.get('new_badge_days', 2))), 'downloads': _on_the_way(me())[0]}
+    if access.signing_in():
+        changes['topics'].update(me=mine.signature(), asked=asking.signature(conn, me()) + wishes.signature(conn, me(), kids.now()))
+        changes['counts'].update(requests=asking.how_many(conn) if access.is_admin() else 0, wishes=wishes.count(conn, me(), kids.now()))
+    return jsonify(changes)
 
 
 def _subtitle_tracks(video):
@@ -3211,6 +1988,7 @@ def _subtitle_tracks(video):
 
 
 @app.route('/api/videos/<vid>/subtitles', methods=['GET'])
+@level('member')
 def r_subtitle_tracks(vid):
     tracks = _subtitle_tracks(get_video(vid))
     return jsonify([{'lang': t['lang'], 'default': t['default'],
@@ -3218,6 +1996,7 @@ def r_subtitle_tracks(vid):
 
 
 @app.route('/api/videos/<vid>/subtitles/<lang>', methods=['GET'])
+@level('member')
 def r_subtitle_track(vid, lang):
     video = get_video(vid)
     for t in _subtitle_tracks(video):
@@ -3225,12 +2004,18 @@ def r_subtitle_track(vid, lang):
             folder = (DOWNLOADS_DIR / video['file_path']).parent.resolve()
             if not folder.is_relative_to(DOWNLOADS_DIR.resolve()):
                 break
-            return send_from_directory(str(folder), t['file'], mimetype='text/vtt')
+            calm = subtitles.readable((folder / t['file']).read_text(encoding='utf-8', errors='replace'))
+            if calm is None:
+                return send_from_directory(str(folder), t['file'], mimetype='text/vtt')
+            r = Response(calm, mimetype='text/vtt')
+            r.add_etag()  # another one than that of the file, or a browser would keep what it had
+            r.cache_control.no_cache = True
+            return r.make_conditional(request)
     return '', 404
 
 
 @app.route('/api/videos/<vid>/subtitles', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_subtitle_upload(vid):
     video = get_video(vid)
     if not video or not video.get('file_path'):
@@ -3282,80 +2067,48 @@ def r_subtitle_upload(vid):
         else:
             conn.execute('UPDATE videos SET subtitle_checked=1 WHERE id=?', (vid,))
         conn.execute('DELETE FROM subtitle_jobs WHERE video_id = ?', (vid,))
-    log_activity('success', 'subtitle', f"Uploaded subtitles for '{video['title']}'",
+    log_activity(None, 'success', 'subtitle', f"Uploaded subtitles for '{video['title']}'",
                  {'video_id': vid, 'path': rel})
     return jsonify({'ok': True, 'subtitle_path': rel, 'default': make_default})
 
 
-@app.route('/api/downloads', methods=['GET'])
-def r_dls():
-    r = list(get_all_dl().values())
-    cid = request.args.get('channel_id')
-    if cid: r = [d for d in r if d.get('channel_id') == cid]
-    return jsonify(r)
-
-
 @app.route('/api/downloads/<vid>/cancel', methods=['POST'])
-@require_api_key
+@level('member')
 def r_cancel(vid):
-    with downloads_lock:
-        if vid in active_downloads:
-            cancelled_downloads.add(vid); active_downloads[vid]['status'] = 'cancelling'
-            return jsonify({'ok': True})
-    return jsonify({'error': 'Not found'}), 404
+    return jsonify({'ok': True}) if _cancel(me(), {vid}) else (jsonify({'error': 'Not found'}), 404)
 
 
 @app.route('/api/downloads/cancel-all', methods=['POST'])
-@require_api_key
+@level('member')
 def r_cancel_all():
-    with downloads_lock:
-        for vid in active_downloads:
-            cancelled_downloads.add(vid); active_downloads[vid]['status'] = 'cancelling'
+    _cancel(me())
     return jsonify({'ok': True})
 
 
-@app.route('/api/downloads/control', methods=['GET'])
-def r_download_control():
-    s = get_settings()
-    return jsonify({
-        'paused': bool(s.get('downloads_paused')),
-        'quiet_hours_enabled': bool(s.get('quiet_hours_enabled')),
-        'quiet_hours_start': s.get('quiet_hours_start', '23:00'),
-        'quiet_hours_end': s.get('quiet_hours_end', '07:00'),
-        'quiet_hours_active': _quiet_hours_active(s),
-        'rate_limit_kbps': int(s.get('download_rate_limit_kbps') or 0),
-    })
-
-
 @app.route('/api/downloads/pause', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_downloads_pause():
-    s = get_settings(); s['downloads_paused'] = True; save_settings(s)
-    log_activity('info', 'download', 'Downloads paused from the web UI')
+    people.save_server(_get_conn(), {'downloads_paused': True}); _wake()
+    log_activity(None, 'info', 'download', 'Downloads paused from the web UI')
     return jsonify({'ok': True, 'paused': True})
 
 
 @app.route('/api/downloads/resume', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_downloads_resume():
-    s = get_settings(); s['downloads_paused'] = False; save_settings(s)
-    log_activity('info', 'download', 'Downloads resumed from the web UI')
-    threading.Thread(target=process_download_retries, daemon=True).start()
+    people.save_server(_get_conn(), {'downloads_paused': False}); _wake()
+    log_activity(None, 'info', 'download', 'Downloads resumed from the web UI')
     return jsonify({'ok': True, 'paused': False})
 
 
 @app.route('/api/downloads/queue', methods=['GET'])
+@level('member')
 def r_dl_queue():
-    rows = get_download_queue()
-    s = get_settings()
-    now_iso = datetime.now(timezone.utc).isoformat()
-    free = _free_gb()
-    for row in rows:
-        row['waiting_reason'] = _queue_waiting_reason(row, s, now_iso, free)
+    s, rows = get_settings(), _on_the_way(me())[1]
     return jsonify({
         'queue': rows,
         'count': len(rows),
-        'max_attempts': RETRY_MAX_ATTEMPTS,
+        'max_attempts': downloads.TRIES,
         'paused': bool(s.get('downloads_paused')),
         'quiet_hours_enabled': bool(s.get('quiet_hours_enabled')),
         'quiet_hours_active': _quiet_hours_active(s),
@@ -3364,73 +2117,66 @@ def r_dl_queue():
 
 
 @app.route('/api/downloads/queue/<vid>/priority', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_dl_queue_priority(vid):
     try:
         priority = max(0, min(100, int((request.json or {}).get('priority', 0))))
     except Exception:
         return jsonify({'error': 'Invalid priority'}), 400
-    conn = _get_conn()
-    with conn:
-        n = conn.execute('UPDATE download_retries SET priority=? WHERE video_id=?',
-                         (priority, vid)).rowcount
-    if not n:
+    if not downloads.prioritise(_get_conn(), me(), vid, priority):
         return jsonify({'error': 'Not found'}), 404
+    _wake()
     return jsonify({'ok': True, 'priority': priority})
 
 
 @app.route('/api/downloads/queue/<vid>/run', methods=['POST'])
-@require_api_key
+@level('member')
 def r_dl_queue_run(vid):
     with downloads_lock:
         if vid in active_downloads:
             return jsonify({'error': 'Already downloading'}), 409
-    if not run_download_now(vid):
+    if not downloads.hurry(_get_conn(), me(), vid):
         return jsonify({'error': 'Not found'}), 404
-    threading.Thread(target=process_download_retries, daemon=True).start()
+    _wake()
     return jsonify({'ok': True})
 
 
 @app.route('/api/downloads/queue/<vid>/retry', methods=['POST'])
-@require_api_key
+@level('member')
 def r_dl_queue_retry(vid):
     with downloads_lock:
         if vid in active_downloads:
             return jsonify({'error': 'Already downloading'}), 409
-    if not retry_download_now(vid):
+    if not downloads.hurry(_get_conn(), me(), vid, again=True):
         return jsonify({'error': 'Not found'}), 404
-    threading.Thread(target=process_download_retries, daemon=True).start()
+    _wake()
     return jsonify({'ok': True})
 
 
 @app.route('/api/downloads/queue/<vid>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_dl_queue_remove(vid):
-    clear_download_retry(vid)
+    if not _cancel(me(), {vid}):  # one that failed before is not on its way
+        downloads.cancel(_get_conn(), me(), vid)
     return jsonify({'ok': True})
 
 
 @app.route('/api/downloads/queue/retry-all', methods=['POST'])
-@require_api_key
+@level('member')
 def r_dl_queue_retry_all():
-    conn = _get_conn()
-    now = datetime.now(timezone.utc).isoformat()
-    with conn:
-        n = conn.execute(
-            "UPDATE download_retries SET next_attempt=?, state='queued', started_at='', attempts=0 "
-            "WHERE state != 'downloading'",
-            (now,)).rowcount
-    threading.Thread(target=process_download_retries, daemon=True).start()
+    n = downloads.retry_all(_get_conn(), me())
+    _wake()
     return jsonify({'ok': True, 'queued': n})
 
 
 @app.route('/api/subtitles/missing', methods=['GET'])
+@level('admin')
 def r_missing_subtitles():
     limit = max(1, min(200, _qint('limit', 50)))
     rows = _get_conn().execute(
-        "SELECT id, title, channel_id, channel_name, file_path, subtitle_checked FROM videos "
-        "WHERE ghost = 0 AND file_path != '' AND (subtitle_path IS NULL OR subtitle_path = '') "
-        'ORDER BY downloaded_at DESC LIMIT ?', (limit,)).fetchall()
+        f"SELECT id, title, channel_id, channel_name, file_path, subtitle_checked FROM {library.MINE} "
+        "WHERE file_path != '' AND (subtitle_path IS NULL OR subtitle_path = '') "
+        'ORDER BY downloaded_at DESC LIMIT :limit', {'person': me(), 'limit': limit}).fetchall()
     jobs = {r['video_id']: dict(r) for r in _get_conn().execute('SELECT * FROM subtitle_jobs')}
     out = []
     for r in rows:
@@ -3441,7 +2187,7 @@ def r_missing_subtitles():
 
 
 @app.route('/api/subtitles/<vid>/retry', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_subtitle_retry(vid):
     v = get_video(vid)
     if not v:
@@ -3461,36 +2207,75 @@ def r_subtitle_retry(vid):
 
 
 @app.route('/api/skipped/details', methods=['GET'])
+@level('member')
 def r_skipped_details():
-    return jsonify(get_skipped())
+    return jsonify(library.skipped(_get_conn(), me()))
 
 
 @app.route('/api/skipped/<vid>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_unskip(vid):
-    unskip_id(vid)
-    clear_download_retry(vid)
+    library.unskip(_get_conn(), me(), vid=vid)
     return jsonify({'ok': True})
 
 
+def _of_whom():
+    sent = request.get_json(silent=True)
+    return sent.get('of', '') if isinstance(sent, dict) else ''
+
+
 @app.route('/api/skipped/unskip-duration', methods=['POST'])
-@require_api_key
+@level('member')
 def r_unskip_duration():
-    n = unskip_reason('longer than')
+    n = library.unskip(_get_conn(), me(), reason='longer than', of=_of_whom())
     return jsonify({'ok': True, 'removed': n})
 
 
 @app.route('/api/skipped/clear', methods=['POST'])
-@require_api_key
+@level('member')
 def r_clear_skipped():
-    conn = _get_conn()
-    with conn:
-        n = conn.execute('DELETE FROM skipped_ids').rowcount
+    n = library.unskip(_get_conn(), me(), of=_of_whom())
     return jsonify({'ok': True, 'removed': n})
 
 
+def _ask(kind, subject, facts):
+    """Somebody who asks first wants this: the admins say whether."""
+    request_id = asking.ask(_get_conn(), me(), kind, subject, facts)
+    if request_id:
+        messages.question(_get_conn(), me(), kind, facts)
+        if kind == 'channel':
+            _look_soon(request_id)
+    return jsonify({'asked': True, 'name': facts.get('name') or subject}), 202
+
+
+def _no_lists():
+    return access.no(403, 'Importing lists is not possible for you: an admin looks at what you add first.') if access.asks() else None
+
+
+def _get(vid, cid, stub=None):
+    """Who asks wants this video now, also when they deleted it before.
+
+    Returns 'there' when it was here already, for they have it at once; 'wanted';
+    or the answer to send when an admin has to say yes first.
+    """
+    conn, there = _get_conn(), _is_there(vid)
+    stub = {'id': vid} if there else stub or fetch_video_stub(vid)
+    if not there and access.asks() and not library.wanted_by(conn, vid):
+        return _ask('video', vid, {'name': stub.get('title') or vid, 'channel': cid, **{k: stub.get(k) for k in ('duration', 'thumbnail', 'url')}})
+    wanted = downloads.want(conn, me(), stub, cid, downloads.BY_HAND) == 'wanted'
+    if not wanted:
+        _sort_in(me(), vid)
+    _wake()
+    return 'wanted' if wanted else 'there'
+
+
+def _is_there(vid):
+    facts = library.facts(_get_conn(), vid)
+    return facts if facts and facts['file_path'] else None
+
+
 @app.route('/api/downloads/oneoff', methods=['POST'])
-@require_api_key
+@level('member')
 def r_oneoff():
     import re
     url = (request.json or {}).get('url', '').strip()
@@ -3509,18 +2294,15 @@ def r_oneoff():
     if existing and not existing.get('ghost'):
         return jsonify({'error': 'This video is already in your library',
                         'video_id': vid_id}), 409
-    with downloads_lock:
-        if vid_id in active_downloads:
-            return jsonify({'error': 'This video is already downloading',
-                            'video_id': vid_id}), 409
-    remove_deleted_id(vid_id)
+    if any(d['id'] == vid_id for d in _on_the_way(me())[0]):
+        return jsonify({'error': 'This video is already downloading',
+                        'video_id': vid_id}), 409
 
     s = get_settings()
     # Fetch metadata up front so the duration limit (and the title/thumbnail)
     # apply to one-off downloads too. Previously the stub had no duration, so
     # the limit was silently bypassed on this path.
-    stub = fetch_video_stub(vid_id, url)
-    stub['priority'] = 10
+    stub = _is_there(vid_id) or fetch_video_stub(vid_id, url)
     max_dur = int(s.get('max_video_duration', 60) or 0)
     dur = int(stub.get('duration') or 0)
     if max_dur > 0 and dur > max_dur * 60:
@@ -3529,31 +2311,21 @@ def r_oneoff():
             'error': f"Video is {dur // 60} min long; the limit is {max_dur} min"
         }), 400
 
-    if not channel_exists('uncategorized'):
-        add_channel({'id': 'uncategorized', 'name': 'Uncategorized', 'url': '',
-                     'thumbnail': '', 'download_mode': 'all', 'enabled': 1})
-    channel = get_channel('uncategorized')
-    quality = channel.get('quality') or s.get('quality', '720')
-    set_dl(vid_id, {'video_id': vid_id, 'id': vid_id, 'title': stub.get('title', vid_id),
-                    'channel_name': 'Uncategorized', 'channel_id': 'uncategorized',
-                    'thumbnail': stub.get('thumbnail', ''),
-                    'duration': stub.get('duration', 0),
-                    'upload_date': '', 'view_count': 0,
-                    'status': 'queued', 'progress': 0,
-                    'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0})
-    get_executor().submit(_worker, stub, channel, quality, False, 0)
-    return jsonify({'ok': True, 'video_id': vid_id, 'title': stub.get('title', vid_id)})
+    got = _get(vid_id, following.singles(_get_conn(), me())['id'], stub)
+    if got not in ('there', 'wanted'):
+        return got
+    return jsonify({'ok': True, 'video_id': vid_id, 'title': stub.get('title', vid_id), **({'there': True} if got == 'there' else {})})
 
 
 @app.route('/api/export', methods=['GET'])
-@require_api_key
+@level('admin', key=True)
 def r_export():
     data = {
         'version': 1,
         'exported_at': datetime.now(timezone.utc).isoformat(),
-        'channels': [c for c in get_channels() if c['id'] != 'uncategorized'],
+        'channels': [c for c in following.channels(_get_conn(), me()) if c['id'] != 'uncategorized'],
         'settings': get_settings(),
-        'watch_progress': get_all_watch_progress(),
+        'watch_progress': watching.times(_get_conn(), me()),
     }
     date_str = datetime.now().strftime('%Y-%m-%d')
     from flask import Response
@@ -3565,7 +2337,7 @@ def r_export():
 
 
 @app.route('/api/import', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_import():
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
@@ -3577,8 +2349,7 @@ def r_import():
         return jsonify({'error': 'Unsupported backup version'}), 400
     imported_channels = 0
     for ch in data.get('channels', []):
-        if ch.get('id') and not channel_exists(ch['id']):
-            add_channel(ch)
+        if ch.get('id') and following.follow(_get_conn(), me(), ch):
             imported_channels += 1
     if isinstance(data.get('settings'), dict):
         # Same validation as the settings page (an unchecked update allowed
@@ -3587,18 +2358,15 @@ def r_import():
             save_settings(_apply_settings(data['settings'], get_settings()))
         except (TypeError, ValueError) as e:
             return jsonify({'error': f'Invalid setting in backup: {e}'}), 400
-    imported_wp = 0
-    conn = _get_conn()
-    with conn:
-        for vid_id, t in (data.get('watch_progress') or {}).items():
-            conn.execute('INSERT OR IGNORE INTO watch_progress (video_id, time) VALUES (?, ?)', (vid_id, t))
-            imported_wp += 1
+    imported_wp = watching.import_times(_get_conn(), me(), data.get('watch_progress') or {})
     return jsonify({'ok': True, 'imported_channels': imported_channels, 'imported_watch_progress': imported_wp})
 
 
 @app.route('/api/import/opml', methods=['POST'])
-@require_api_key
+@level('member')
 def r_import_opml():
+    if refused := _no_lists():
+        return refused
     import xml.etree.ElementTree as ET
     import re
     if 'file' not in request.files:
@@ -3622,9 +2390,6 @@ def r_import_opml():
     imported = 0
     skipped = 0
     for cid in channel_ids:
-        if channel_exists(cid):
-            skipped += 1
-            continue
         name = cid
         for outline in root.iter('outline'):
             xml_url = outline.get('xmlUrl', '')
@@ -3632,17 +2397,15 @@ def r_import_opml():
             if m and m.group(1) == cid:
                 name = outline.get('text', '') or outline.get('title', '') or cid
                 break
-        add_channel({'id': cid, 'name': name, 'url': f'https://www.youtube.com/channel/{cid}'})
-        imported += 1
+        if following.follow(_get_conn(), me(), {'id': cid, 'name': name, 'url': f'https://www.youtube.com/channel/{cid}'}):
+            imported += 1
+        else:
+            skipped += 1
     return jsonify({'ok': True, 'imported': imported, 'skipped': skipped, 'total_found': len(channel_ids)})
 
 
-@app.route('/api/progress/<vid>', methods=['GET'])
-def r_wp(vid): return jsonify({'video_id': vid, 'time': get_watch_progress(vid)})
-
-
 @app.route('/api/progress/<vid>', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_wp_set(vid):
     try:
         t = float(_json_object().get('time', 0) or 0)
@@ -3650,263 +2413,89 @@ def r_wp_set(vid):
         return jsonify({'error': 'time must be a number'}), 400
     if t != t or t in (float('inf'), float('-inf')):
         return jsonify({'error': 'time must be a number'}), 400
-    set_watch_progress(vid, t)
+    watching.set_time(_get_conn(), me(), vid, t)
     return jsonify({'ok': True})
-
-
-@app.route('/api/progress', methods=['GET'])
-def r_wp_all(): return jsonify(get_all_watch_progress())
-
-
-@app.route('/api/continue', methods=['GET'])
-def r_continue(): return jsonify(get_continue_watching())
-
-
-@app.route('/api/seen', methods=['GET'])
-def r_seen_get():
-    rows = _get_conn().execute('SELECT video_id FROM seen_videos').fetchall()
-    return jsonify([r['video_id'] for r in rows])
 
 
 @app.route('/api/seen', methods=['POST'])
-@require_api_key
+@level('member')
 def r_seen_post():
     body = request.get_json(silent=True)
     ids = body if isinstance(body, list) else [(body or {}).get('video_id') if isinstance(body, dict) else None]
-    ids = [str(i) for i in ids if i]
-    conn = _get_conn()
-    with conn:
-        for vid in ids:
-            if vid:
-                conn.execute('INSERT OR IGNORE INTO seen_videos (video_id) VALUES (?)', (vid,))
+    watching.saw(_get_conn(), me(), *[str(i) for i in ids if i])
     return jsonify({'ok': True})
 
 
-@app.route('/api/new-counts', methods=['GET'])
-def r_new_counts():
-    s = get_settings()
-    days = int(s.get('new_badge_days', 2))
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    rows = _get_conn().execute(
-        'SELECT channel_id, COUNT(*) AS cnt FROM videos '
-        'WHERE ghost = 0 AND downloaded_at > ? '
-        'AND id NOT IN (SELECT video_id FROM seen_videos) '
-        'GROUP BY channel_id',
-        (cutoff,)
-    ).fetchall()
-    return jsonify({r['channel_id']: r['cnt'] for r in rows})
-
-
-# Settings that may hold tokens (ntfy topics, Discord/Slack webhook secrets).
-SECRET_SETTINGS = ('ntfy_url', 'webhook_url')
-
-
 def _has_valid_api_key():
-    if not API_KEY:
-        return True
-    key = request.headers.get('X-API-Key', '') or request.args.get('api_key', '')
-    return hmac.compare_digest(str(key), str(API_KEY))
+    return not API_KEY or access.signing_in() or access.key_fits(API_KEY)
 
 
 @app.route('/api/settings', methods=['GET'])
+@level('member')
 def r_settings():
+    if access.signing_in():
+        return jsonify(_own_settings())
     s = get_settings()
     if not _has_valid_api_key():
         # Without the key nothing can be changed anyway, so hide the URLs.
         # The flag tells the save route to ignore these fields if a client
         # sends the masked object back after the key is entered.
-        for k in SECRET_SETTINGS:
+        for k in settings.SECRET:
             if s.get(k):
                 s[k] = ''
         s['secrets_hidden'] = True
     return jsonify(s)
 
 
+def _own_settings():
+    """Once people sign in: one's own, and what a page needs to know of the server."""
+    s = get_settings()
+    return {**people.split(s)[1], 'highest_quality': people.highest(_get_conn(), me()), **{k: s[k] for k in ('downloads_paused', 'quiet_hours_end', 'bin_days', 'skip_shorts', 'max_video_duration')}}
+
+
 @app.route('/api/settings', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_upd_settings():
     d = request.get_json(silent=True)
     if not isinstance(d, dict):
         return jsonify({'error': 'JSON object required'}), 400
+    if access.signing_in():
+        d = people.split(d)[1]  # the server's have a page of their own
+        if not access.is_admin():
+            d.pop('ntfy_url', None)  # the server opens it
     try:
         s = _apply_settings(d, get_settings())
     except (TypeError, ValueError) as e:
         return jsonify({'error': f'Invalid setting value: {e}'}), 400
-    save_settings(s)
-    return jsonify(s)
-
-
-ACCENTS = ('blue', 'red', 'teal', 'amber', 'violet', 'green', 'pink', 'none', 'custom')
+    save_settings(s, server=not access.signing_in())
+    return jsonify(_own_settings() if access.signing_in() else s)
 
 
 def _apply_settings(d, s):
-    """Validate the known keys of `d` into settings `s` (also used by import).
-
-    Unknown keys are ignored. Changing the check interval or concurrency takes
-    effect immediately.
-    """
-    if d.get('secrets_hidden'):
-        d = {k: v for k, v in d.items() if k not in SECRET_SETTINGS}
-    if 'quality' in d and str(d['quality']) in ('2160', '1440', '1080', '720', '480', '360', 'best'):
-        s['quality'] = str(d['quality'])
-    if 'skip_shorts' in d: s['skip_shorts'] = bool(d['skip_shorts'])
+    """The settings `s` with those of `d` (also used by import). What they change right away happens here."""
+    new = settings.checked(d, s)
     if 'check_interval' in d:
-        s['check_interval'] = max(1, int(d['check_interval'])); reschedule(s['check_interval'])
-    if 'max_concurrent' in d:
-        s['max_concurrent'] = max(1, min(10, int(d['max_concurrent']))); rebuild_executor(s['max_concurrent'])
-    if 'max_video_duration' in d:
-        new_dur = max(0, int(d['max_video_duration']))
-        old_dur = int(s.get('max_video_duration', 60) or 0)
-        s['max_video_duration'] = new_dur
-        if duration_limit_raised(old_dur, new_dur):
-            # A higher limit (or none) should re-allow videos that were only
-            # skipped for being too long; the next check picks them up.
-            removed = unskip_too_long()
-            if removed:
-                logger.info(f"Raised duration limit; re-queued {removed} previously skipped videos")
-    if 'volume' in d:
-        s['volume'] = max(0.0, min(1.0, float(d['volume'])))
-    if 'autoplay' in d:
-        s['autoplay'] = bool(d['autoplay'])
-    if 'show_subtitles' in d:
-        s['show_subtitles'] = bool(d['show_subtitles'])
-    if 'subtitle_lang' in d:
-        lang = str(d['subtitle_lang'] or '')[:32]
-        s['subtitle_lang'] = ''.join(c for c in lang if c.isalnum() or c in '-_')
-    if 'playback_rate' in d:
-        try:
-            s['playback_rate'] = max(0.25, min(3.0, float(d['playback_rate'])))
-        except (TypeError, ValueError):
-            pass
-    sponsor_enabled = d.get('sponsorblock_enabled', d.get('skip_sponsors'))
-    if sponsor_enabled is not None:
-        s['sponsorblock_enabled'] = bool(sponsor_enabled)
-    sponsor_categories = d.get('sponsorblock_categories', d.get('sponsor_categories'))
-    if sponsor_categories is not None:
-        s['sponsorblock_categories'] = _normalize_sponsor_categories(sponsor_categories)
-    if 'playback_quality' in d:
-        s['playback_quality'] = d['playback_quality']
-    if 'player_mode' in d and d['player_mode'] in ('default', 'custom'):
-        s['player_mode'] = d['player_mode']
-    if 'new_badge_days' in d:
-        s['new_badge_days'] = max(0, int(d['new_badge_days']))
-    if 'feed_filter' in d and d['feed_filter'] in ('All', 'New', 'Today', 'This week', 'Unwatched', 'In progress'):
-        s['feed_filter'] = d['feed_filter']
-    if 'feed_sort' in d and d['feed_sort'] in ('date', 'views', 'channel'):
-        s['feed_sort'] = d['feed_sort']
-    if 'ntfy_url' in d:
-        s['ntfy_url'] = str(d['ntfy_url']).strip()
-    if 'webhook_url' in d:
-        s['webhook_url'] = str(d['webhook_url']).strip()
-    if 'app_url' in d:
-        s['app_url'] = str(d['app_url'] or '').strip()[:300]
-    if 'auto_delete_days' in d:
-        s['auto_delete_days'] = max(0, int(d['auto_delete_days']))
-    if 'feed_add_button' in d:
-        s['feed_add_button'] = bool(d['feed_add_button'])
-    if 'card_density' in d and d['card_density'] in ('compact', 'comfortable', 'spacious'):
-        s['card_density'] = d['card_density']
-    if 'view_mode' in d and d['view_mode'] in ('grid', 'list'):
-        s['view_mode'] = d['view_mode']
-    if 'thumbnail_size' in d and d['thumbnail_size'] in ('small', 'medium', 'large'):
-        s['thumbnail_size'] = d['thumbnail_size']
-    if 'subtitle_size' in d and d['subtitle_size'] in ('small', 'medium', 'large'):
-        s['subtitle_size'] = d['subtitle_size']
-    if 'subtitle_bg' in d and d['subtitle_bg'] in ('none', 'semi', 'solid'):
-        s['subtitle_bg'] = d['subtitle_bg']
-    if 'loop_video' in d:
-        s['loop_video'] = bool(d['loop_video'])
-    if 'watched_style' in d and d['watched_style'] in ('dim', 'strikethrough', 'normal', 'hidden'):
-        s['watched_style'] = d['watched_style']
-    if d.get('theme') in ('auto', 'light', 'dark'):
-        s['theme'] = d['theme']
-    if d.get('accent') in ACCENTS:
-        s['accent'] = d['accent']
-    if 'accent_custom' in d and re.fullmatch(r'(#[0-9a-fA-F]{6})?', str(d['accent_custom'])):
-        s['accent_custom'] = str(d['accent_custom']).lower()
-    if d.get('skin') in ('expressive', 'glass', 'dot'):
-        s['skin'] = d['skin']
-    if 'glass_tint' in d:
-        s['glass_tint'] = max(0, min(100, int(d['glass_tint'])))
-    if 'glass_colours' in d:
-        s['glass_colours'] = bool(d['glass_colours'])
-    if 'glass_strength' in d:
-        s['glass_strength'] = max(0, min(100, int(d['glass_strength'])))
-    if d.get('dot_accent') in ACCENTS:
-        s['dot_accent'] = d['dot_accent']
-    if 'dot_mono' in d:
-        s['dot_mono'] = bool(d['dot_mono'])
-    if 'incognito' in d:
-        s['incognito'] = bool(d['incognito'])
-    if 'check_fetch_count' in d:
-        s['check_fetch_count'] = max(1, min(200, int(d['check_fetch_count'])))
-    if 'dearrow_enabled' in d:
-        s['dearrow_enabled'] = bool(d['dearrow_enabled'])
-    if 'dearrow_titles' in d:
-        s['dearrow_titles'] = bool(d['dearrow_titles'])
-    if 'dearrow_thumbnails' in d:
-        s['dearrow_thumbnails'] = bool(d['dearrow_thumbnails'])
-    if 'comments_enabled' in d:
-        s['comments_enabled'] = bool(d['comments_enabled'])
-    if 'smart_retention_days' in d:
-        s['smart_retention_days'] = max(0, int(d['smart_retention_days']))
-    if 'smart_retention_protect_liked' in d:
-        s['smart_retention_protect_liked'] = bool(d['smart_retention_protect_liked'])
-    if 'rejected_retention_days' in d:
-        s['rejected_retention_days'] = max(0, int(d['rejected_retention_days']))
-    if 'playlist_countdown' in d:
-        s['playlist_countdown'] = max(0, min(30, int(d['playlist_countdown'])))
-    if 'subtitle_langs' in d:
-        langs = ','.join(x.strip() for x in str(d['subtitle_langs']).split(',') if x.strip())
-        s['subtitle_langs'] = langs or 'en'
-    if 'subtitle_backfill' in d:
-        s['subtitle_backfill'] = bool(d['subtitle_backfill'])
-    if 'latest_recover_hours' in d:
-        s['latest_recover_hours'] = max(0, min(24 * 30, int(d['latest_recover_hours'])))
-    if 'min_free_gb' in d:
-        s['min_free_gb'] = max(0.0, min(10000.0, float(d['min_free_gb'])))
-    if 'notify_failures' in d:
-        s['notify_failures'] = bool(d['notify_failures'])
-    if 'notify_disk' in d:
-        s['notify_disk'] = bool(d['notify_disk'])
-    if 'notify_channel_errors' in d:
-        s['notify_channel_errors'] = bool(d['notify_channel_errors'])
-    if 'auto_pause_failed_channels' in d:
-        s['auto_pause_failed_channels'] = bool(d['auto_pause_failed_channels'])
-    if 'auto_pause_after' in d:
-        s['auto_pause_after'] = max(1, min(100, int(d['auto_pause_after'])))
-    if 'stale_part_days' in d:
-        s['stale_part_days'] = max(0, min(3650, int(d['stale_part_days'])))
-    if 'auto_cleanup_parts' in d:
-        s['auto_cleanup_parts'] = bool(d['auto_cleanup_parts'])
-    if 'codec_preference' in d and d['codec_preference'] in ('compatibility', 'efficiency'):
-        s['codec_preference'] = d['codec_preference']
-    if 'backup_enabled' in d:
-        s['backup_enabled'] = bool(d['backup_enabled'])
-    if 'backup_keep' in d:
-        s['backup_keep'] = max(1, min(100, int(d['backup_keep'])))
-    if 'cookie_file' in d:
-        s['cookie_file'] = Path(str(d['cookie_file'])).name or 'cookies.txt'
-    if 'downloads_paused' in d:
-        s['downloads_paused'] = bool(d['downloads_paused'])
-    if 'download_rate_limit_kbps' in d:
-        s['download_rate_limit_kbps'] = max(0, min(10_000_000, int(d['download_rate_limit_kbps'] or 0)))
-    if 'quiet_hours_enabled' in d:
-        s['quiet_hours_enabled'] = bool(d['quiet_hours_enabled'])
-    if 'quiet_hours_start' in d:
-        s['quiet_hours_start'] = _normalize_hhmm(d['quiet_hours_start'], s.get('quiet_hours_start', '23:00'))
-    if 'quiet_hours_end' in d:
-        s['quiet_hours_end'] = _normalize_hhmm(d['quiet_hours_end'], s.get('quiet_hours_end', '07:00'))
-    if 'verify_downloads' in d:
-        s['verify_downloads'] = bool(d['verify_downloads'])
-    s.pop('secrets_hidden', None)
-    _sync_sponsor_settings(s)
-    return s
+        reschedule(new['check_interval'])
+    # A higher limit (or none) should re-allow videos that were only skipped
+    # for being too long; the next check picks them up.
+    if 'max_video_duration' in d and duration_limit_raised(int(s.get('max_video_duration', 60) or 0), new['max_video_duration']):
+        removed = sum(unskip_too_long(person) for person in people.everyone(_get_conn()))
+        if removed:
+            logger.info(f"Raised duration limit; re-queued {removed} previously skipped videos")
+    return new
+
+
+def _change_server(d):
+    """New settings of the server, from an admin page."""
+    new = _apply_settings(d, server())
+    people.save_server(_get_conn(), {k: new[k] for k in d if k in new})
+    _wake()
 
 
 # ─── Cookies ─────────────────────────────────────────────────────────
 
 @app.route('/api/settings/cookies', methods=['GET'])
+@level('admin')
 def r_cookies_status():
     p = _cookie_path()
     present = False
@@ -3924,7 +2513,7 @@ def r_cookies_status():
 
 
 @app.route('/api/settings/cookies', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_cookies_upload():
     f = request.files.get('file')
     if f is None:
@@ -3951,12 +2540,12 @@ def r_cookies_upload():
     except Exception as e:
         return jsonify({'error': f'Could not save cookies: {e}'}), 500
     logger.info('Cookies file updated from the web UI')
-    log_activity('success', 'settings', 'Cookies file uploaded', {'size': len(raw)})
+    log_activity(None, 'success', 'settings', 'Cookies file uploaded', {'size': len(raw)})
     return jsonify({'ok': True, 'size': len(raw)})
 
 
 @app.route('/api/settings/cookies', methods=['DELETE'])
-@require_api_key
+@level('admin')
 def r_cookies_delete():
     p = _cookie_path()
     try:
@@ -3964,20 +2553,33 @@ def r_cookies_delete():
             p.unlink()
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-    log_activity('info', 'settings', 'Cookies file removed')
+    log_activity(None, 'info', 'settings', 'Cookies file removed')
     return jsonify({'ok': True})
 
 
 # ─── Storage, cleanup and backups ────────────────────────────────────
 
-@app.route('/api/storage/status', methods=['GET'])
-def r_storage_status():
+def _disk(media):
+    """The disk with the downloads, and when it is full if this many bytes of videos came at an even pace."""
     try:
         usage = shutil.disk_usage(str(DOWNLOADS_DIR))
         total, used, free = usage.total, usage.used, usage.free
     except Exception:
-        total = used = 0
-        free = 0
+        total = used = free = 0
+    days_until_full = None
+    try:
+        oldest = _get_conn().execute("SELECT MIN(downloaded_at) FROM videos WHERE file_path != '' AND downloaded_at != ''").fetchone()[0]
+        if oldest and media > 0:
+            age_days = max(1, (datetime.now(timezone.utc) - datetime.fromisoformat(oldest.replace('Z', '+00:00'))).days)
+            days_until_full = round(free / (media / age_days))
+    except Exception:
+        pass
+    return {'free': free, 'total': total, 'used': used, 'days_until_full': days_until_full}
+
+
+@app.route('/api/storage/status', methods=['GET'])
+@level('admin')
+def r_storage_status():
     s = get_settings()
     media_bytes = 0
     try:
@@ -3986,19 +2588,8 @@ def r_storage_status():
                 media_bytes += sum(f.stat().st_size for f in ch_dir.rglob('*') if f.is_file())
     except Exception:
         pass
-    days_until_full = None
-    try:
-        oldest = _get_conn().execute(
-            "SELECT MIN(downloaded_at) FROM videos WHERE ghost = 0 AND downloaded_at != ''"
-        ).fetchone()[0]
-        if oldest and media_bytes > 0:
-            age_days = max(1, (datetime.now(timezone.utc) -
-                               datetime.fromisoformat(oldest.replace('Z', '+00:00'))).days)
-            per_day = media_bytes / age_days
-            if per_day > 0:
-                days_until_full = round(free / per_day)
-    except Exception:
-        pass
+    disk = _disk(media_bytes)
+    total, used, free = disk['total'], disk['used'], disk['free']
     return jsonify({
         'total_gb': round(total / 1024 ** 3, 2),
         'used_gb': round(used / 1024 ** 3, 2),
@@ -4006,16 +2597,16 @@ def r_storage_status():
         'used_pct': round((used / total * 100) if total else 0, 1),
         'media_gb': round(media_bytes / 1024 ** 3, 2),
         'min_free_gb': float(s.get('min_free_gb') or 0),
-        'days_until_full': days_until_full,
+        'days_until_full': disk['days_until_full'],
         'puid': PUID, 'pgid': PGID,
     })
 
 
 @app.route('/api/storage/retention', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_storage_retention():
     _enforce_channel_retention()
-    log_activity('info', 'storage', 'Per-channel retention enforced manually')
+    log_activity(None, 'info', 'storage', 'Per-channel retention enforced manually')
     return jsonify({'ok': True})
 
 
@@ -4026,17 +2617,13 @@ def _extract_video_id_from_name(name):
 
 
 def _scan_cleanup_candidates():
-    s = get_settings()
+    s = server()
     stale_days = int(s.get('stale_part_days', 14) or 0)
     cutoff = time.time() - stale_days * 86400
     parts = []
     orphans = []
     try:
-        db_ids = get_existing_video_ids()
-        queued_ids = {r['video_id'] for r in _get_conn().execute('SELECT video_id FROM download_retries')}
-        with downloads_lock:
-            active = set(active_downloads.keys())
-        referenced = db_ids | queued_ids | active
+        referenced = {r[0] for r in _get_conn().execute('SELECT id FROM videos UNION SELECT video_id FROM downloads')}
         for f in DOWNLOADS_DIR.rglob('*'):
             if not f.is_file():
                 continue
@@ -4059,7 +2646,7 @@ def _scan_library_reconcile():
     conn = _get_conn()
     rows = conn.execute(
         "SELECT id, title, channel_name, file_path, subtitle_path FROM videos "
-        "WHERE ghost = 0 AND file_path != ''"
+        "WHERE file_path != ''"
     ).fetchall()
     db_paths = {r['file_path']: r for r in rows}
     missing = []
@@ -4102,6 +2689,7 @@ def _scan_library_reconcile():
 
 
 @app.route('/api/library/reconcile', methods=['GET'])
+@level('admin')
 def r_library_reconcile():
     missing, untracked, duplicates = _scan_library_reconcile()
     return jsonify({
@@ -4112,16 +2700,18 @@ def r_library_reconcile():
 
 
 @app.route('/api/library/reconcile', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_library_reconcile_action():
     action = str((request.json or {}).get('action') or '')
     missing, untracked, duplicates = _scan_library_reconcile()
     if action == 'mark_missing_ghost':
-        # The media file is gone; this also clears its leftover subtitles
-        # and storyboard the same way every other deletion does.
+        # The media file is gone, for everybody who had it; its leftover
+        # subtitles and storyboard go too.
         for row in missing:
-            delete_video(row['id'])
-        log_activity('warning', 'storage',
+            library.remove_for_all(_get_conn(), row['id'])
+            _files().delete({**row, 'video': row['id']})
+        _tidy([row['id'] for row in missing])
+        log_activity(None, 'warning', 'storage',
                      f"Marked {len(missing)} missing video(s) as ghost entries")
         return jsonify({'ok': True, 'affected': len(missing)})
     if action == 'delete_duplicates':
@@ -4142,13 +2732,14 @@ def r_library_reconcile_action():
                     removed += 1
                 except Exception as e:
                     logger.warning(f"Could not remove duplicate {item['path']}: {e}")
-        log_activity('success', 'storage',
+        log_activity(None, 'success', 'storage',
                      f"Removed {removed} duplicate file(s), freed {round(freed / 1024 ** 3, 2)} GB")
         return jsonify({'ok': True, 'removed': removed, 'freed_bytes': freed})
     return jsonify({'error': 'Unknown action'}), 400
 
 
 @app.route('/api/storage/cleanup', methods=['GET'])
+@level('admin')
 def r_cleanup_preview():
     parts, orphans = _scan_cleanup_candidates()
     return jsonify({'parts': parts, 'orphans': orphans,
@@ -4157,7 +2748,7 @@ def r_cleanup_preview():
 
 
 @app.route('/api/storage/cleanup', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_cleanup_run():
     d = request.json or {}
     do_parts = bool(d.get('parts'))
@@ -4187,14 +2778,14 @@ def r_cleanup_run():
         except Exception as e:
             logger.warning(f"Cleanup could not delete {rel}: {e}")
     if removed:
-        log_activity('success', 'storage',
+        log_activity(None, 'success', 'storage',
                      f"Cleanup removed {removed} file(s), freed {round(freed / 1024 ** 3, 2)} GB",
                      {'removed': removed, 'freed_bytes': freed})
     return jsonify({'ok': True, 'removed': removed, 'freed_bytes': freed})
 
 
 @app.route('/api/storage/fix-permissions', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_fix_permissions():
     if not PUID and not PGID:
         return jsonify({'error': 'Set PUID and/or PGID to use this'}), 400
@@ -4222,6 +2813,23 @@ def r_fix_permissions():
     return jsonify({'ok': True, 'started': True})
 
 
+def _open_backup(path):
+    """For reading. A standalone backup is opened immutable, so that leaves no -wal/-shm files behind (backups keep WAL mode).
+
+    A database with a live WAL (e.g. the running one) must read its WAL too.
+    """
+    mode = 'mode=ro' if Path(f'{path}-wal').exists() else 'immutable=1'
+    return sqlite3.connect(f'file:{path.resolve().as_posix()}?{mode}', uri=True)
+
+
+def _signs_in(path):
+    conn = _open_backup(path)
+    try:
+        return access.on(conn)
+    finally:
+        conn.close()
+
+
 def _validate_backup_db(path):
     try:
         if not path.exists() or path.stat().st_size < 4096:
@@ -4229,12 +2837,7 @@ def _validate_backup_db(path):
         with open(path, 'rb') as f:
             if f.read(16) != b'SQLite format 3\x00':
                 return 'Not a SQLite database'
-        # A standalone backup is opened immutable, so checking it does not
-        # leave -wal/-shm files behind (backups keep WAL mode). A database
-        # with a live WAL (e.g. the running one) must read its WAL too.
-        uri = path.resolve().as_posix()
-        mode = 'mode=ro' if Path(f'{path}-wal').exists() else 'immutable=1'
-        conn = sqlite3.connect(f'file:{uri}?{mode}', uri=True)
+        conn = _open_backup(path)
         try:
             ok = conn.execute('PRAGMA integrity_check').fetchone()[0]
             if ok != 'ok':
@@ -4244,6 +2847,9 @@ def _validate_backup_db(path):
             missing = {'channels', 'videos', 'settings'} - tables
             if missing:
                 return f"Not an UnTube database (missing: {', '.join(sorted(missing))})"
+            version = conn.execute('PRAGMA user_version').fetchone()[0]
+            if version > schema.VERSION:
+                return f'This backup was made by a newer UnTube (version {version}). Update UnTube first.'
         finally:
             conn.close()
         return ''
@@ -4252,6 +2858,7 @@ def _validate_backup_db(path):
 
 
 @app.route('/api/backups', methods=['GET'])
+@level('admin')
 def r_backups():
     backup_dir = DATA_DIR / 'backups'
     out = []
@@ -4263,7 +2870,7 @@ def r_backups():
 
 
 @app.route('/api/backups', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_backup_now():
     dest = _backup_db('manual')
     if not dest:
@@ -4272,20 +2879,29 @@ def r_backup_now():
 
 
 @app.route('/api/backups/restore', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_backup_restore():
-    with downloads_lock:
-        if active_downloads:
-            return jsonify({'error': 'Finish or cancel active downloads first'}), 409
-    upload = request.files.get('file')
+    _hold_downloads.set()
+    restarting = False
+    try:
+        with downloads_lock:
+            if active_downloads:
+                return jsonify({'error': 'Finish or cancel active downloads first'}), 409
+        answer = _restore_backup()
+        restarting = not isinstance(answer, tuple)  # then nothing starts before the restart
+        return answer
+    finally:
+        if not restarting:
+            _hold_downloads.clear()
+
+
+def _restore_backup():
     payload = request.get_json(silent=True) or {}
-    name = str(payload.get('name') or request.form.get('name') or '').strip()
-    source = None
-    uploaded_tmp = None
+    given = lambda key: str(payload.get(key) or request.form.get(key) or '').strip()  # noqa: E731
+    upload, name, sent = request.files.get('file'), given('name'), None
     if upload is not None:
-        uploaded_tmp = DATA_DIR / f'restore-upload-{int(time.time())}.sqlite'
-        upload.save(uploaded_tmp)
-        source = uploaded_tmp
+        source = sent = DATA_DIR / f'restore-upload-{int(time.time())}.sqlite'
+        upload.save(sent)
     elif name:
         if not name.startswith('db-') or not name.endswith('.sqlite') or '/' in name or '\\' in name:
             return jsonify({'error': 'Invalid backup name'}), 400
@@ -4295,17 +2911,22 @@ def r_backup_restore():
             return jsonify({'error': 'Backup not found'}), 404
     else:
         return jsonify({'error': 'Choose a backup or upload a database'}), 400
+    try:
+        err = _validate_backup_db(source)
+        if err:
+            return jsonify({'error': err}), 400
+        if access.signing_in() and given('confirm') != 'nobody-signs-in' and not _signs_in(source):
+            return jsonify({'error': 'In this backup nobody signs in. Once it is restored, everybody who can open UnTube is the admin.', 'ask': 'nobody-signs-in'}), 409
+        safety = _backup_db('pre-restore', spare=source)
+        if not safety:
+            return jsonify({'error': 'Could not create a safety backup'}), 500
+        return _put_back(source, safety)
+    finally:
+        if sent:
+            sent.unlink(missing_ok=True)
 
-    err = _validate_backup_db(source)
-    if err:
-        if uploaded_tmp:
-            uploaded_tmp.unlink(missing_ok=True)
-        return jsonify({'error': err}), 400
-    safety = _backup_db('pre-restore')
-    if not safety:
-        if uploaded_tmp:
-            uploaded_tmp.unlink(missing_ok=True)
-        return jsonify({'error': 'Could not create a safety backup'}), 500
+
+def _put_back(source, safety):
     try:
         try:
             scheduler.pause()
@@ -4316,9 +2937,12 @@ def r_backup_restore():
         try:
             with dst:
                 src.backup(dst)
+            with dst:  # it may know devices that were signed out since
+                if dst.execute("SELECT 1 FROM sqlite_master WHERE name = 'devices'").fetchone():
+                    signing.nobody_in(dst)
         finally:
             src.close(); dst.close()
-        log_activity('warning', 'backup',
+        log_activity(None, 'warning', 'backup',
                      f'Database restored from {source.name}; restarting',
                      {'safety_backup': safety.name})
     except Exception as e:
@@ -4329,9 +2953,6 @@ def r_backup_restore():
             pass
         return jsonify({'error': f'Restore failed: {e}',
                         'safety_backup': safety.name}), 500
-    finally:
-        if uploaded_tmp:
-            uploaded_tmp.unlink(missing_ok=True)
 
     def _restart():
         time.sleep(1.5)
@@ -4342,7 +2963,7 @@ def r_backup_restore():
 
 
 @app.route('/api/backups/<name>', methods=['GET'])
-@require_api_key
+@level('admin', key=True)
 def r_backup_download(name):
     if not name.startswith('db-') or not name.endswith('.sqlite') or '/' in name or '\\' in name:
         abort(404)
@@ -4354,7 +2975,7 @@ def r_backup_download(name):
 
 
 @app.route('/api/backups/<name>', methods=['DELETE'])
-@require_api_key
+@level('admin')
 def r_backup_delete(name):
     if not name.startswith('db-') or not name.endswith('.sqlite') or '/' in name:
         abort(404)
@@ -4397,7 +3018,7 @@ def _playlist_stub(entry, fallback_channel=''):
 
 
 @app.route('/api/playlists/import/preview', methods=['POST'])
-@require_api_key
+@level('member')
 def r_playlist_import_preview():
     d = request.json or {}
     url = str(d.get('url') or '').strip()
@@ -4431,23 +3052,18 @@ def r_playlist_import_preview():
 
 
 @app.route('/api/playlists/import', methods=['POST'])
-@require_api_key
+@level('member')
 def r_playlist_import():
+    if refused := _no_lists():
+        return refused
     d = request.json or {}
     videos = d.get('videos') or []
     if not isinstance(videos, list) or not videos:
         return jsonify({'error': 'Select at least one video'}), 400
-    if not channel_exists('uncategorized'):
-        add_channel({'id': 'uncategorized', 'name': 'Uncategorized', 'url': '',
-                     'thumbnail': '', 'download_mode': 'all', 'enabled': 1})
-    channel = get_channel('uncategorized')
+    channel = following.singles(_get_conn(), me())
     s = get_settings()
     max_dur = int(s.get('max_video_duration', 60) or 0)
-    existing = get_existing_video_ids()
-    skipped_ids = get_skipped_ids()
-    deleted = get_deleted_ids()
-    queued_ids = {r['video_id'] for r in _get_conn().execute(
-        'SELECT video_id FROM download_retries')}
+    known = library.known(_get_conn(), me())
     queued = skipped = failed = 0
     for item in videos[:100]:
         if not isinstance(item, dict):
@@ -4455,11 +3071,11 @@ def r_playlist_import():
         vid = str(item.get('id') or '').strip()
         if not vid or not all(c.isalnum() or c in '_-' for c in vid) or len(vid) != 11:
             failed += 1; continue
-        if vid in existing or vid in skipped_ids or vid in deleted or vid in queued_ids:
+        if vid in known:
             skipped += 1; continue
         dur = int(item.get('duration') or 0)
         if max_dur > 0 and dur > max_dur * 60:
-            add_skipped_id(vid, f'longer than {max_dur} min ({dur // 60} min)', 'uncategorized')
+            library.skip(_get_conn(), me(), vid, 'uncategorized', f'longer than {max_dur} min ({dur // 60} min)')
             skipped += 1; continue
         stub = {
             'id': vid,
@@ -4467,449 +3083,206 @@ def r_playlist_import():
             'duration': dur,
             'thumbnail': str(item.get('thumbnail') or ''),
             'url': str(item.get('url') or f'https://www.youtube.com/watch?v={vid}'),
-            'priority': 10,
         }
-        if enqueue_download(stub, channel, priority=10, skip_shorts=False):
-            queued += 1
-            queued_ids.add(vid)
-        else:
-            skipped += 1
-    log_activity('success' if queued else 'info', 'download',
+        _get(vid, channel['id'], stub)
+        queued += 1
+        known.add(vid)
+    log_activity(None, 'success' if queued else 'info', 'download',
                  f"Playlist import queued {queued} video(s)",
                  {'queued': queued, 'skipped': skipped, 'failed': failed})
     return jsonify({'ok': True, 'queued': queued, 'skipped': skipped, 'failed': failed})
 
 
 @app.route('/api/playlists', methods=['GET'])
+@level('member')
 def r_playlists():
-    conn = _get_conn()
-    rows = conn.execute('SELECT * FROM playlists ORDER BY updated_at DESC, name').fetchall()
-    result = []
-    for row in rows:
-        pl = dict(row)
-        count = conn.execute('SELECT COUNT(*) FROM playlist_videos WHERE playlist_id = ?', (pl['id'],)).fetchone()[0]
-        pl['video_count'] = count
-        result.append(pl)
-    return jsonify(result)
+    return jsonify(playlists.all_of(_get_conn(), me()))
 
 
 @app.route('/api/playlists', methods=['POST'])
-@require_api_key
+@level('member')
 def r_create_playlist():
     d = request.json or {}
     name = (d.get('name') or '').strip()
     if not name:
         return jsonify({'error': 'Name is required'}), 400
-    pl_id = f'pl_{int(time.time() * 1000)}'
-    now = datetime.now(timezone.utc).isoformat()
-    conn = _get_conn()
-    conn.execute('INSERT INTO playlists (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-                 (pl_id, name, d.get('description', ''), now, now))
-    conn.commit()
-    pl = conn.execute('SELECT * FROM playlists WHERE id = ?', (pl_id,)).fetchone()
-    return jsonify(dict(pl)), 201
+    return jsonify(playlists.make(_get_conn(), me(), name, d.get('description', ''))), 201
 
 
 @app.route('/api/playlists/<pl_id>', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_update_playlist(pl_id):
     d = request.json or {}
-    conn = _get_conn()
-    pl = conn.execute('SELECT * FROM playlists WHERE id = ?', (pl_id,)).fetchone()
-    if not pl:
-        return jsonify({'error': 'Playlist not found'}), 404
-    name = (d.get('name') or pl['name']).strip()
-    desc = d.get('description', pl['description'])
-    now = datetime.now(timezone.utc).isoformat()
-    conn.execute('UPDATE playlists SET name = ?, description = ?, updated_at = ? WHERE id = ?',
-                 (name, desc, now, pl_id))
-    conn.commit()
-    pl = conn.execute('SELECT * FROM playlists WHERE id = ?', (pl_id,)).fetchone()
-    return jsonify(dict(pl))
+    changed = playlists.change(_get_conn(), me(), pl_id, name=d.get('name'), description=d.get('description'))
+    return jsonify(changed) if changed else (jsonify({'error': 'Playlist not found'}), 404)
 
 
 @app.route('/api/playlists/<pl_id>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_delete_playlist(pl_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM playlists WHERE id = ?', (pl_id,))
-    conn.execute('DELETE FROM playlist_videos WHERE playlist_id = ?', (pl_id,))
-    conn.commit()
+    playlists.delete(_get_conn(), me(), pl_id)
     return jsonify({'ok': True})
 
 
-@app.route('/api/playlists/<pl_id>/videos', methods=['GET'])
-def r_playlist_videos(pl_id):
-    conn = _get_conn()
-    pl = conn.execute('SELECT * FROM playlists WHERE id = ?', (pl_id,)).fetchone()
-    if not pl:
-        return jsonify({'error': 'Playlist not found'}), 404
-    rows = conn.execute('''
-        SELECT v.*, pv.position, pv.added_at
-        FROM playlist_videos pv
-        JOIN videos v ON v.id = pv.video_id
-        WHERE pv.playlist_id = ?
-        ORDER BY pv.position, pv.added_at
-    ''', (pl_id,)).fetchall()
-    videos = [dict(r) for r in rows]
-    return jsonify({'playlist': dict(pl), 'videos': videos})
-
-
 @app.route('/api/playlists/<pl_id>/videos', methods=['POST'])
-@require_api_key
+@level('member')
 def r_add_to_playlist(pl_id):
-    d = request.json or {}
-    video_ids = d.get('video_ids', [])
+    video_ids = (request.json or {}).get('video_ids', [])
     if not video_ids:
         return jsonify({'error': 'No video IDs provided'}), 400
-    conn = _get_conn()
-    pl = conn.execute('SELECT * FROM playlists WHERE id = ?', (pl_id,)).fetchone()
-    if not pl:
+    added = playlists.put_in(_get_conn(), me(), pl_id, video_ids)
+    if added is None:
         return jsonify({'error': 'Playlist not found'}), 404
-    now = datetime.now(timezone.utc).isoformat()
-    max_pos = conn.execute('SELECT COALESCE(MAX(position), -1) FROM playlist_videos WHERE playlist_id = ?', (pl_id,)).fetchone()[0]
-    added = 0
-    for i, vid in enumerate(video_ids):
-        try:
-            cur = conn.execute('INSERT OR IGNORE INTO playlist_videos (playlist_id, video_id, position, added_at) VALUES (?, ?, ?, ?)',
-                         (pl_id, vid, max_pos + 1 + i, now))
-            if cur.rowcount > 0:
-                added += 1
-        except Exception:
-            pass
-    conn.execute('UPDATE playlists SET updated_at = ? WHERE id = ?', (now, pl_id))
-    conn.commit()
     return jsonify({'ok': True, 'added': added})
 
 
 @app.route('/api/playlists/<pl_id>/videos/<video_id>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_remove_from_playlist(pl_id, video_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM playlist_videos WHERE playlist_id = ? AND video_id = ?', (pl_id, video_id))
-    conn.execute('UPDATE playlists SET updated_at = ? WHERE id = ?', (datetime.now(timezone.utc).isoformat(), pl_id))
-    conn.commit()
+    playlists.take_out(_get_conn(), me(), pl_id, video_id)
     return jsonify({'ok': True})
 
 
 @app.route('/api/playlists/<pl_id>/reorder', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_reorder_playlist(pl_id):
-    d = request.json or {}
-    order = d.get('order', [])
+    order = (request.json or {}).get('order', [])
     if not order:
         return jsonify({'error': 'No order provided'}), 400
-    conn = _get_conn()
-    now = datetime.now(timezone.utc).isoformat()
-    for i, vid in enumerate(order):
-        conn.execute('UPDATE playlist_videos SET position = ? WHERE playlist_id = ? AND video_id = ?', (i, pl_id, vid))
-    conn.execute('UPDATE playlists SET updated_at = ? WHERE id = ?', (now, pl_id))
-    conn.commit()
+    playlists.order(_get_conn(), me(), pl_id, order)
     return jsonify({'ok': True})
 
 
 @app.route('/api/playlists/for-video/<video_id>', methods=['GET'])
+@level('member')
 def r_playlists_for_video(video_id):
-    conn = _get_conn()
-    rows = conn.execute('''
-        SELECT p.* FROM playlists p
-        JOIN playlist_videos pv ON pv.playlist_id = p.id
-        WHERE pv.video_id = ?
-        ORDER BY p.name
-    ''', (video_id,)).fetchall()
-    return jsonify([dict(r) for r in rows])
+    return jsonify(playlists.holding(_get_conn(), me(), video_id))
 
 
 # ─── Tags ────────────────────────────────────────────────────────────
 
 @app.route('/api/tags', methods=['GET'])
+@level('member')
 def r_tags():
-    conn = _get_conn()
-    rows = conn.execute('SELECT * FROM tags ORDER BY name').fetchall()
-    result = []
-    for row in rows:
-        t = dict(row)
-        t['video_count'] = conn.execute('SELECT COUNT(*) FROM video_tags WHERE tag_id = ?', (t['id'],)).fetchone()[0]
-        t['channel_count'] = conn.execute('SELECT COUNT(*) FROM channel_tags WHERE tag_id = ?', (t['id'],)).fetchone()[0]
-        result.append(t)
-    return jsonify(result)
+    return jsonify(rules.tags(_get_conn(), me()))
 
 
 @app.route('/api/tags', methods=['POST'])
-@require_api_key
+@level('member')
 def r_create_tag():
     d = request.json or {}
     name = (d.get('name') or '').strip()
     if not name:
         return jsonify({'error': 'Name is required'}), 400
     color = (d.get('color') or '#6366f1').strip()
-    conn = _get_conn()
-    try:
-        conn.execute('INSERT INTO tags (name, color) VALUES (?, ?)', (name, color))
-        conn.commit()
-        tag_id = conn.execute('SELECT last_insert_rowid()').fetchone()[0]
-        return jsonify({'ok': True, 'id': tag_id, 'name': name, 'color': color})
-    except sqlite3.IntegrityError:
+    tag_id = rules.make_tag(_get_conn(), me(), name, color)
+    if tag_id is None:
         return jsonify({'error': 'Tag already exists'}), 409
+    return jsonify({'ok': True, 'id': tag_id, 'name': name, 'color': color})
 
 
 @app.route('/api/tags/<int:tag_id>', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_update_tag(tag_id):
     d = request.json or {}
-    conn = _get_conn()
-    if 'name' in d:
-        conn.execute('UPDATE tags SET name = ? WHERE id = ?', ((d['name'] or '').strip(), tag_id))
-    if 'color' in d:
-        conn.execute('UPDATE tags SET color = ? WHERE id = ?', ((d['color'] or '').strip(), tag_id))
-    conn.commit()
+    if not rules.change_tag(_get_conn(), me(), tag_id, **{k: d[k] or '' for k in ('name', 'color') if k in d}):
+        return jsonify({'error': 'Tag already exists'}), 409
     return jsonify({'ok': True})
 
 
 @app.route('/api/tags/<int:tag_id>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_delete_tag(tag_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM tags WHERE id = ?', (tag_id,))
-    conn.commit()
-    return jsonify({'ok': True})
-
-
-@app.route('/api/videos/<vid>/tags', methods=['GET'])
-def r_video_tags(vid):
-    conn = _get_conn()
-    rows = conn.execute('''
-        SELECT t.* FROM tags t
-        JOIN video_tags vt ON vt.tag_id = t.id
-        WHERE vt.video_id = ?
-        ORDER BY t.name
-    ''', (vid,)).fetchall()
-    return jsonify([dict(r) for r in rows])
-
-
-@app.route('/api/videos/<vid>/tags', methods=['POST'])
-@require_api_key
-def r_add_video_tag(vid):
-    tag_id = (request.json or {}).get('tag_id')
-    if not tag_id:
-        return jsonify({'error': 'tag_id required'}), 400
-    conn = _get_conn()
-    conn.execute('INSERT OR IGNORE INTO video_tags (video_id, tag_id) VALUES (?, ?)', (vid, tag_id))
-    conn.commit()
-    return jsonify({'ok': True})
-
-
-@app.route('/api/videos/<vid>/tags/<int:tag_id>', methods=['DELETE'])
-@require_api_key
-def r_remove_video_tag(vid, tag_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM video_tags WHERE video_id = ? AND tag_id = ?', (vid, tag_id))
-    conn.commit()
+    rules.delete_tag(_get_conn(), me(), tag_id)
     return jsonify({'ok': True})
 
 
 @app.route('/api/channels/<cid>/tags', methods=['GET'])
+@level('member')
 def r_channel_tags(cid):
-    conn = _get_conn()
-    rows = conn.execute('''
-        SELECT t.* FROM tags t
-        JOIN channel_tags ct ON ct.tag_id = t.id
-        WHERE ct.channel_id = ?
-        ORDER BY t.name
-    ''', (cid,)).fetchall()
-    return jsonify([dict(r) for r in rows])
+    return jsonify(rules.channel_tags(_get_conn(), me(), cid))
 
 
 @app.route('/api/channels/<cid>/tags', methods=['POST'])
-@require_api_key
+@level('member')
 def r_add_channel_tag(cid):
     tag_id = (request.json or {}).get('tag_id')
     if not tag_id:
         return jsonify({'error': 'tag_id required'}), 400
-    conn = _get_conn()
-    conn.execute('INSERT OR IGNORE INTO channel_tags (channel_id, tag_id) VALUES (?, ?)', (cid, tag_id))
-    conn.commit()
+    if not rules.tag_channel(_get_conn(), me(), cid, tag_id):
+        return jsonify({'error': 'Not found'}), 404
     return jsonify({'ok': True})
 
 
 @app.route('/api/channels/<cid>/tags/<int:tag_id>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_remove_channel_tag(cid, tag_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM channel_tags WHERE channel_id = ? AND tag_id = ?', (cid, tag_id))
-    conn.commit()
+    rules.untag_channel(_get_conn(), me(), cid, tag_id)
     return jsonify({'ok': True})
-
-
-@app.route('/api/tags/<int:tag_id>/videos', methods=['GET'])
-def r_videos_by_tag(tag_id):
-    page = max(1, _qint('page', 1))
-    per_page = max(1, min(200, _qint('per_page', 100)))
-    conn = _get_conn()
-    total = conn.execute('SELECT COUNT(*) FROM video_tags WHERE tag_id = ?', (tag_id,)).fetchone()[0]
-    rows = conn.execute('''
-        SELECT v.* FROM videos v
-        JOIN video_tags vt ON vt.video_id = v.id
-        WHERE vt.tag_id = ?
-        ORDER BY v.downloaded_at DESC
-        LIMIT ? OFFSET ?
-    ''', (tag_id, per_page, (page - 1) * per_page)).fetchall()
-    return jsonify({'videos': [_row_to_video(r) for r in rows], 'total': total})
 
 
 # ─── Rules ───────────────────────────────────────────────────────────
 
 @app.route('/api/rules', methods=['GET'])
+@level('member')
 def r_rules():
-    conn = _get_conn()
-    rows = conn.execute('SELECT * FROM rules ORDER BY id').fetchall()
-    return jsonify([dict(r) for r in rows])
+    return jsonify(rules.all_of(_get_conn(), me()))
 
 
 @app.route('/api/rules', methods=['POST'])
-@require_api_key
+@level('member')
 def r_create_rule():
     d = request.json or {}
-    name = (d.get('name') or '').strip()
-    pattern = (d.get('pattern') or '').strip()
-    if not pattern:
+    if not (d.get('pattern') or '').strip():
         return jsonify({'error': 'Pattern is required'}), 400
-    match_type = d.get('match_type', 'contains')
-    field = d.get('field', 'title')
-    action = d.get('action', 'tag')
-    tag_id = d.get('tag_id')
-    conn = _get_conn()
-    conn.execute(
-        'INSERT INTO rules (name, pattern, match_type, field, action, tag_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        (name, pattern, match_type, field, action, tag_id, datetime.now(timezone.utc).isoformat()))
-    conn.commit()
-    rule_id = conn.execute('SELECT last_insert_rowid()').fetchone()[0]
+    try:
+        rule_id = rules.make_rule(_get_conn(), me(), name=d.get('name'), pattern=d['pattern'], match_type=d.get('match_type', 'contains'),
+                                  field=d.get('field', 'title'), action=d.get('action', 'tag'), tag_id=d.get('tag_id'))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
     return jsonify({'ok': True, 'id': rule_id})
 
 
 @app.route('/api/rules/<int:rule_id>', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_update_rule(rule_id):
     d = request.json or {}
-    conn = _get_conn()
-    if 'name' in d:
-        conn.execute('UPDATE rules SET name = ? WHERE id = ?', ((d['name'] or '').strip(), rule_id))
-    if 'pattern' in d:
-        conn.execute('UPDATE rules SET pattern = ? WHERE id = ?', ((d['pattern'] or '').strip(), rule_id))
-    if 'match_type' in d:
-        conn.execute('UPDATE rules SET match_type = ? WHERE id = ?', (d['match_type'], rule_id))
-    if 'field' in d:
-        conn.execute('UPDATE rules SET field = ? WHERE id = ?', (d['field'], rule_id))
-    if 'action' in d:
-        conn.execute('UPDATE rules SET action = ? WHERE id = ?', (d['action'], rule_id))
-    if 'tag_id' in d:
-        conn.execute('UPDATE rules SET tag_id = ? WHERE id = ?', (d['tag_id'], rule_id))
-    if 'enabled' in d:
-        conn.execute('UPDATE rules SET enabled = ? WHERE id = ?', (1 if d['enabled'] else 0, rule_id))
-    conn.commit()
+    try:
+        rules.change_rule(_get_conn(), me(), rule_id, **{k: d[k] for k in ('name', 'pattern', 'match_type', 'field', 'action', 'tag_id', 'enabled') if k in d})
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
     return jsonify({'ok': True})
 
 
 @app.route('/api/rules/<int:rule_id>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_delete_rule(rule_id):
-    conn = _get_conn()
-    conn.execute('DELETE FROM rules WHERE id = ?', (rule_id,))
-    conn.commit()
+    rules.delete_rule(_get_conn(), me(), rule_id)
     return jsonify({'ok': True})
 
 
-def _apply_rules_to_video(vid):
-    conn = _get_conn()
-    v = conn.execute('SELECT * FROM videos WHERE id = ?', (vid,)).fetchone()
-    if not v:
-        return
-    rules = conn.execute('SELECT * FROM rules WHERE enabled = 1').fetchall()
-    tag_ids, decision = evaluate_rules(rules, v['title'], v['description'])
-    for tag_id in tag_ids:
-        conn.execute('INSERT OR IGNORE INTO video_tags (video_id, tag_id) VALUES (?, ?)', (vid, tag_id))
-    # "keep" beats "reject"; a kept video is simply never rejected by a rule.
-    # It does not undo a manual archive.
-    if decision == 'reject':
-        set_video_status(vid, 'rejected', only_from='active', conn=conn)
-    conn.commit()
-
-
-def _kept_by_rules(rows):
-    """IDs among `rows` (with id/title/description) that a "keep" rule protects."""
-    rules = _get_conn().execute(
-        "SELECT * FROM rules WHERE enabled = 1 AND action = 'keep'").fetchall()
-    if not rules:
-        return set()
-    return {r['id'] for r in rows
-            if evaluate_rules(rules, r['title'], r['description'])[1] == 'keep'}
-
-
 @app.route('/api/rules/apply', methods=['POST'])
-@require_api_key
+@level('member')
 def r_apply_rules():
-    conn = _get_conn()
-    vids = conn.execute('SELECT id FROM videos WHERE status = ? OR status IS NULL', ('active',)).fetchall()
-    count = 0
-    for row in vids:
-        old_status = conn.execute('SELECT status FROM videos WHERE id = ?', (row['id'],)).fetchone()
-        _apply_rules_to_video(row['id'])
-        new_status = conn.execute('SELECT status FROM videos WHERE id = ?', (row['id'],)).fetchone()
-        if old_status and new_status and old_status['status'] != new_status['status']:
-            count += 1
-    return jsonify({'ok': True, 'affected': count})
+    vids = _get_conn().execute(f"SELECT id FROM {library.MINE} WHERE status = 'active'", {'person': me()}).fetchall()
+    return jsonify({'ok': True, 'affected': sum(_sort_in(me(), row['id']) for row in vids)})
 
 
 # ─── Archive / Reject ────────────────────────────────────────────────
 
 @app.route('/api/videos/<vid>/archive', methods=['POST'])
-@require_api_key
+@level('member')
 def r_archive_video(vid):
     if not get_video(vid):
         return jsonify({'error': 'Not found'}), 404
-    set_video_status(vid, 'rejected')
+    library.reject(_get_conn(), me(), [vid])
     return jsonify({'ok': True})
-
-
-@app.route('/api/videos/rejected', methods=['GET'])
-def r_rejected_videos():
-    page = max(1, _qint('page', 1))
-    per_page = max(1, min(200, _qint('per_page', 100)))
-    conn = _get_conn()
-    # Deleted (ghost) videos are gone from disk: they cannot be un-rejected
-    # or played, so they do not belong in the Rejected list.
-    total = conn.execute("SELECT COUNT(*) FROM videos WHERE status = 'rejected' AND ghost = 0").fetchone()[0]
-    rows = conn.execute(
-        "SELECT * FROM videos WHERE status = 'rejected' AND ghost = 0 "
-        "ORDER BY COALESCE(NULLIF(rejected_at, ''), downloaded_at) DESC LIMIT ? OFFSET ?",
-        (per_page, (page - 1) * per_page)).fetchall()
-    return jsonify({'videos': [_row_to_video(r) for r in rows], 'total': total})
 
 
 # ─── Watch Later ─────────────────────────────────────────────────────
 
-@app.route('/api/watch-later', methods=['GET'])
-def r_watch_later():
-    bucket = request.args.get('bucket')
-    conn = _get_conn()
-    if bucket:
-        rows = conn.execute('''
-            SELECT v.*, wl.bucket, wl.scheduled_at FROM videos v
-            JOIN watch_later wl ON wl.video_id = v.id
-            WHERE wl.bucket = ?
-            ORDER BY wl.scheduled_at
-        ''', (bucket,)).fetchall()
-    else:
-        rows = conn.execute('''
-            SELECT v.*, wl.bucket, wl.scheduled_at FROM videos v
-            JOIN watch_later wl ON wl.video_id = v.id
-            ORDER BY wl.bucket, wl.scheduled_at
-        ''').fetchall()
-    return jsonify({'videos': [_row_to_video(r) for r in rows]})
-
-
 @app.route('/api/watch-later', methods=['POST'])
-@require_api_key
+@level('member')
 def r_add_watch_later():
     d = request.json or {}
     video_id = d.get('video_id', '').strip()
@@ -4918,45 +3291,31 @@ def r_add_watch_later():
         return jsonify({'error': 'video_id required'}), 400
     if bucket not in ('today', 'tonight', 'tomorrow', 'weekend'):
         return jsonify({'error': 'Invalid bucket'}), 400
-    conn = _get_conn()
-    conn.execute('INSERT OR REPLACE INTO watch_later (video_id, bucket, scheduled_at) VALUES (?, ?, ?)',
-                 (video_id, bucket, datetime.now(timezone.utc).isoformat()))
-    conn.commit()
+    if not watching.later(_get_conn(), me(), video_id, bucket):
+        return jsonify({'error': 'Not found'}), 404
     return jsonify({'ok': True})
 
 
 @app.route('/api/watch-later/<vid>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_remove_watch_later(vid):
-    conn = _get_conn()
-    conn.execute('DELETE FROM watch_later WHERE video_id = ?', (vid,))
-    conn.commit()
-    return jsonify({'ok': True})
-
-
-@app.route('/api/watch-later/clear', methods=['POST'])
-@require_api_key
-def r_clear_watch_later():
-    bucket = (request.json or {}).get('bucket')
-    conn = _get_conn()
-    if bucket:
-        conn.execute('DELETE FROM watch_later WHERE bucket = ?', (bucket,))
-    else:
-        conn.execute('DELETE FROM watch_later')
-    conn.commit()
+    watching.not_later(_get_conn(), me(), vid)
     return jsonify({'ok': True})
 
 
 # ─── SponsorBlock ────────────────────────────────────────────────────
 
 @app.route('/api/sponsorblock/<vid>', methods=['GET'])
+@level('child')
 def r_sponsorblock(vid):
     import urllib.request as _ur
     import urllib.error
     import urllib.parse
     import hashlib
-    s = get_settings()
-    if not s.get('sponsorblock_enabled'):
+    s, child = get_settings(), g.role == 'child'
+    if child and not kids.theirs(_get_conn(), me(), vid):
+        abort(404)
+    if not child and not s.get('sponsorblock_enabled'):  # for a child they are always skipped
         return jsonify([])
     categories = (s.get('sponsorblock_categories') or 'sponsor,selfpromo,interaction').split(',')
     try:
@@ -4982,52 +3341,17 @@ def r_sponsorblock(vid):
 
 
 @app.route('/api/notifications/test', methods=['POST'])
-@require_api_key
+@level('member')
 def r_test_notifications():
-    import urllib.request as _ur
-    s = get_settings()
-    ntfy_url = (s.get('ntfy_url') or '').strip()
-    webhook_url = (s.get('webhook_url') or '').strip()
-    # Tapping the test notification should open UnTube, which checks the address.
-    link = _app_link(s)
-    results = {}
-
-    if ntfy_url:
-        try:
-            headers = {'Title': 'UnTube test', 'User-Agent': 'UnTube/1.0'}
-            if link:
-                headers['Click'] = link
-            req = _ur.Request(
-                ntfy_url,
-                data='UnTube test notification'.encode('utf-8'),
-                headers=headers,
-            )
-            _ur.urlopen(req, timeout=10)
-            results['ntfy'] = 'ok'
-        except Exception as e:
-            results['ntfy'] = str(e)
-
-    if webhook_url:
-        try:
-            body, headers = _webhook_payload(webhook_url, {
-                'channel': 'UnTube',
-                'title': 'Test notification',
-                'type': 'test',
-                'url': link,
-            })
-            req = _ur.Request(webhook_url, data=body, headers=headers)
-            _ur.urlopen(req, timeout=10)
-            results['webhook'] = 'ok'
-        except Exception as e:
-            results['webhook'] = str(e)
-
+    tried = {'ntfy': messages.try_it(_get_conn(), me()), 'webhook': messages.try_webhook(_get_conn()) if access.is_admin() else ''}
+    results = {to: result for to, result in tried.items() if result}
     if not results:
-        return jsonify({'error': 'No notification URLs configured'}), 400
+        return jsonify({'error': 'Turn on messages under You, or fill in a webhook.' if access.signing_in() else 'No notification URLs configured'}), 400
     return jsonify(results)
 
 
 @app.route('/api/watch-stats', methods=['POST'])
-@require_api_key
+@level('member')
 def r_add_watch_stats():
     body = request.json or {}
     try:
@@ -5035,50 +3359,56 @@ def r_add_watch_stats():
     except (TypeError, ValueError):
         return jsonify({'error': 'seconds must be a number'}), 400
     if 0 < n <= 86400:
-        add_watch_seconds(n)
+        watching.add_seconds(_get_conn(), me(), n)
     return jsonify({'ok': True})
 
 
 @app.route('/api/watch-stats', methods=['GET'])
+@level('member')
 def r_get_watch_stats():
-    return jsonify(get_watch_stats())
+    return jsonify(watching.stats(_get_conn(), me()))
 
 
 @app.route('/api/check-now', methods=['POST'])
-@require_api_key
+@level('admin', again=False)
 def r_check():
+    """The channels of the admin who asks, or with `all` those of everybody."""
+    everybody = not access.signing_in() or bool(_json_object().get('all'))
+    if everybody and not access.sure():
+        return access.ask_again()
     if check_running.locked():
         return jsonify({'ok': True, 'note': 'check already in progress'})
-    threading.Thread(target=check_for_new_videos, daemon=True).start()
+    threading.Thread(target=check_for_new_videos, kwargs={} if everybody else {'of': me()}, name='check-now', daemon=True).start()
     return jsonify({'ok': True})
 
 
 @app.route('/api/metadata-refresh', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_metadata_refresh():
     threading.Thread(target=refresh_all_metadata, daemon=True).start()
     return jsonify({'ok': True})
 
 
 @app.route('/api/channels/<cid>/check', methods=['POST'])
-@require_api_key
+@level('admin', again=False)
 def r_channel_check(cid):
     if cid == 'uncategorized':
         return jsonify({'error': 'Uncategorized is not a channel'}), 400
-    ch = get_channel(cid)
+    ch = following.channel(_get_conn(), me(), cid)
     if not ch:
         return jsonify({'error': 'Not found'}), 404
-    log_activity('info', 'check', f"Channel check requested for '{ch['name']}'",
+    log_activity(None, 'info', 'check', f"Channel check requested for '{ch['name']}'",
                  {'channel_id': cid})
-    threading.Thread(target=check_for_new_videos, args=(cid,), daemon=True).start()
+    _start_check(cid, me())
     return jsonify({'ok': True, 'channel_id': cid})
 
 
 @app.route('/api/channels/<cid>/health', methods=['GET'])
+@level('member')
 def r_channel_health(cid):
     if cid == 'uncategorized':
         return jsonify({'ok': False, 'error': 'Uncategorized is not a channel'}), 400
-    ch = get_channel(cid)
+    ch = following.channel(_get_conn(), me(), cid)
     if not ch:
         return jsonify({'error': 'Not found'}), 404
     try:
@@ -5088,16 +3418,16 @@ def r_channel_health(cid):
             info = get_channel_info(url)
         else:
             if norm and norm != url:
-                update_channel(cid, {'url': norm})
+                following.change(_get_conn(), me(), cid, {'url': norm})
             info = get_channel_info(ch['url'])
         if not info:
             _record_channel_result(cid, 'Could not reach channel')
             return jsonify({'ok': False, 'error': 'Could not reach channel'})
         if info.get('url') and info['url'] != ch['url']:
-            update_channel(cid, {'url': info['url'], 'name': info.get('name') or ch['name'],
+            following.change(_get_conn(), me(), cid, {'url': info['url'], 'name': info.get('name') or ch['name'],
                                  'thumbnail': info.get('thumbnail') or ch.get('thumbnail', '')})
         _record_channel_result(cid, '')
-        fresh = get_channel(cid) or ch
+        fresh = following.channel(_get_conn(), me(), cid) or ch
         return jsonify({'ok': True, 'name': info.get('name'),
                         'subscriber_count': info.get('subscriber_count'),
                         'url': fresh.get('url'), 'last_checked': fresh.get('last_checked'),
@@ -5108,36 +3438,36 @@ def r_channel_health(cid):
 
 
 @app.route('/api/channels/<cid>/browse', methods=['GET'])
+@level('member')
 def r_browse(cid):
-    ch = get_channel(cid)
+    ch = following.channel(_get_conn(), me(), cid)
     if not ch:
         return jsonify({'error': 'Channel not found'}), 404
 
     max_items = max(1, min(200, _qint('max', 50)))
 
     if cid == 'uncategorized':
-        conn = _get_conn()
-        cur = conn.execute('SELECT * FROM videos WHERE channel_id = "uncategorized" AND status != "rejected" ORDER BY upload_date DESC, downloaded_at DESC LIMIT ?', (max_items,))
-        videos = [_row_to_video(r) for r in cur.fetchall()]
+        videos = library.singles(_get_conn(), me(), max_items)
         for v in videos:
             v['status'] = 'deleted' if v.get('ghost') else 'downloaded'
         return jsonify(videos)
 
     stubs, _err = fetch_channel_videos(ch['url'], max_items)
 
-    downloaded_ids = get_downloaded_ids_for_channel(cid)
-    deleted_ids = get_deleted_ids()
-    with downloads_lock:
-        downloading_ids = {k for k, v in active_downloads.items() if v.get('channel_id') == cid}
+    mine, of_channel = library.states(_get_conn(), me()), library.states(_get_conn(), me(), cid)
+    downloading_ids = {d['id'] for d in _on_the_way(me())[0] if d['channel_id'] == cid}
+    asked = asking.videos(_get_conn(), me()) if access.asks() else ()
 
     result = []
     for s in stubs:
         status = 'available'
         if s['id'] in downloading_ids:
             status = 'downloading'
-        elif s['id'] in downloaded_ids:
+        elif of_channel.get(s['id']) in library.THERE:
             status = 'downloaded'
-        elif s['id'] in deleted_ids:
+        elif s['id'] in asked:
+            status = 'asked'
+        elif mine.get(s['id']) in ('removed', 'gone'):
             status = 'deleted'
         result.append({**s, 'status': status})
 
@@ -5145,15 +3475,17 @@ def r_browse(cid):
 
 
 @app.route('/api/videos/<vid>', methods=['DELETE'])
-@require_api_key
+@level('member')
 def r_del_video(vid):
-    if not delete_video(vid):
+    if not get_video(vid):
         return jsonify({'error': 'Not found'}), 404
+    library.remove(_get_conn(), me(), [vid])
+    _tidy([vid])
     return jsonify({'ok': True})
 
 
 @app.route('/api/videos/<vid>/remove', methods=['POST'])
-@require_api_key
+@level('member')
 def r_remove_video(vid):
     """Remove a deleted video for good (its grey "Deleted" card goes too)."""
     video = get_video(vid)
@@ -5161,74 +3493,49 @@ def r_remove_video(vid):
         return jsonify({'error': 'Not found'}), 404
     if not video.get('ghost'):
         return jsonify({'error': 'Only deleted videos can be removed'}), 409
-    remove_video_record(vid)
-    log_activity('info', 'storage', f"Removed '{video.get('title') or vid}' for good",
+    _cancel(me(), {vid})  # it may be on its way back
+    downloads.cancel(_get_conn(), me(), vid)
+    library.forget(_get_conn(), me(), vid)
+    _tidy([vid])
+    log_activity(me(), 'info', 'storage', f"Removed '{video.get('title') or vid}' for good",
                  {'video_id': vid, 'channel_id': video.get('channel_id', '')})
     return jsonify({'ok': True})
 
 
 @app.route('/api/videos/<vid>/restore', methods=['POST'])
-@require_api_key
+@level('member')
 def r_restore_video(vid):
     """Un-reject a rejected video, or re-download a deleted (ghost) one."""
     video = get_video(vid)
     if not video:
         return jsonify({'error': 'Not found'}), 404
-    if video.get('status') == 'rejected' and not video.get('ghost'):
-        set_video_status(vid, 'active')
+    if library.unreject(_get_conn(), me(), [vid]):
         return jsonify({'ok': True})
     if not video.get('ghost'):
         # Still on disk: re-downloading would only create a duplicate file.
-        if video.get('status') == 'rejected':
-            set_video_status(vid, 'active')
         return jsonify({'ok': True, 'already_downloaded': True})
+    if library.take_back(_get_conn(), me(), vid):
+        return jsonify({'ok': True, 'there': True})
 
     # Videos added with "Download URL" live in the Uncategorized channel,
     # which exists only once something was downloaded that way.
     oneoff = video.get('channel_id') == 'uncategorized'
-    if oneoff and not channel_exists('uncategorized'):
-        add_channel({'id': 'uncategorized', 'name': 'Uncategorized', 'url': '',
-                     'thumbnail': '', 'download_mode': 'all', 'enabled': 1})
-    ch = get_channel(video.get('channel_id', ''))
+    ch = following.singles(_get_conn(), me()) if oneoff else following.channel(_get_conn(), me(), video.get('channel_id', ''))
     if not ch:
         # Check before changing anything, so a failed restore loses nothing.
         return jsonify({'error': 'Channel not found'}), 404
-    with downloads_lock:
-        if vid in active_downloads:
-            return jsonify({'ok': True, 'already_queued': True})
+    if any(d['id'] == vid for d in _on_the_way(me())[0]):
+        return jsonify({'ok': True, 'already_queued': True})
 
-    # Keep the row (and its playlist/tag/Watch Later links): the download
-    # worker upserts it again once the file is back.
-    remove_deleted_id(vid)
-    if video.get('status') == 'rejected':
-        set_video_status(vid, 'active')
+    got = _get(vid, ch['id'], {k: video[k] for k in ('id', 'title', 'duration', 'thumbnail')})
+    return jsonify({'ok': True}) if got in ('there', 'wanted') else got
 
-    s = get_settings()
-    quality = s.get('quality', '720')
-    # Like "Download URL", a one-off is downloaded even when it is a Short.
-    skip_shorts = False if oneoff else s.get('skip_shorts', True)
-    stub = {'id': vid, 'title': video.get('title', vid),
-            'url': f"https://www.youtube.com/watch?v={vid}",
-            'duration': video.get('duration', 0),
-            'thumbnail': video.get('thumbnail', '')}
 
-    set_dl(vid, {
-        'id': vid, 'title': stub['title'],
-        'channel_name': (video.get('channel_name') or ch['name']) if oneoff else ch['name'],
-        'channel_id': ch['id'],
-        'thumbnail': stub['thumbnail'], 'duration': stub['duration'],
-        'upload_date': video.get('upload_date', ''), 'view_count': 0,
-        'progress': 0, 'status': 'queued',
-        'speed': 0, 'eta': 0, 'downloaded_bytes': 0, 'total_bytes': 0,
-    })
-    ch_quality = ch.get('quality') or quality
-    get_executor().submit(_worker, stub, ch, ch_quality, skip_shorts, 0)
-
-    return jsonify({'ok': True})
+ASK_AT_ONCE = 10  # questions, so that the admins keep an overview
 
 
 @app.route('/api/videos/download', methods=['POST'])
-@require_api_key
+@level('member')
 def r_manual_download():
     d = _json_object()
     video_ids = [str(v) for v in (d.get('video_ids') or []) if v] if isinstance(d.get('video_ids'), list) else []
@@ -5237,51 +3544,32 @@ def r_manual_download():
     if not video_ids or not channel_id:
         return jsonify({'error': 'video_ids and channel_id required'}), 400
 
-    ch = get_channel(channel_id)
+    ch = following.channel(_get_conn(), me(), channel_id)
     if not ch:
         return jsonify({'error': 'Channel not found'}), 404
+    if access.asks() and len(video_ids) > ASK_AT_ONCE:
+        return jsonify({'error': f'Ask for at most {ASK_AT_ONCE} videos at a time.'}), 400
 
-    remove_deleted_ids(video_ids)
-
-    # Only videos still on disk count as existing: the user picked these in
-    # Browse, so a deleted (ghost) video is downloaded again.
-    existing = get_present_video_ids()
-    skipped = get_skipped_ids()
-    with downloads_lock:
-        active = set(active_downloads)
-    s = get_settings()
-    skip_shorts = s.get('skip_shorts', True)
-    queued = 0
+    # Only what is there counts as existing: the user picked these in Browse,
+    # so a deleted video is downloaded again.
+    mine = library.states(_get_conn(), me())
+    skipped = {r['video_id'] for r in library.skipped(_get_conn(), me())}
+    active = {d['id'] for d in _on_the_way(me())[0]}
+    queued = asked = 0
 
     for vid in video_ids:
-        if vid in existing or vid in skipped or vid in active:
+        if mine.get(vid) in library.THERE or vid in skipped or vid in active:
             continue
-        stub = fetch_video_stub(vid)
-        stub['priority'] = 10
-        if enqueue_download(stub, ch, priority=10, skip_shorts=skip_shorts):
+        if _get(vid, ch['id']) in ('there', 'wanted'):
             queued += 1
+        else:
+            asked += 1
 
-    return jsonify({'ok': True, 'queued': queued})
-
-
-@app.route('/api/deleted', methods=['GET'])
-def r_deleted():
-    return jsonify(list(get_deleted_ids()))
-
-
-@app.route('/api/skipped', methods=['GET'])
-def r_skipped():
-    return jsonify(list(get_skipped_ids()))
-
-
-@app.route('/api/videos/search', methods=['GET'])
-def r_search():
-    q = request.args.get('q', '').lower().strip()
-    if not q: return jsonify([])
-    return jsonify(search_videos(q))
+    return jsonify({'ok': True, 'queued': queued, **({'asked': asked} if asked else {})})
 
 
 @app.route('/api/videos/<vid>/resolution', methods=['GET'])
+@level('member')
 def r_resolution(vid):
     import subprocess
     video = get_video(vid)
@@ -5309,6 +3597,7 @@ def r_resolution(vid):
 # ─── DeArrow ─────────────────────────────────────────────────────
 
 @app.route('/api/dearrow/<vid>', methods=['GET'])
+@level('member')
 def r_dearrow(vid):
     import urllib.request, urllib.error
     import hashlib
@@ -5336,6 +3625,7 @@ def r_dearrow(vid):
 # ─── Comments ────────────────────────────────────────────────────
 
 @app.route('/api/comments/<vid>', methods=['GET'])
+@level('member')
 def r_comments(vid):
     import urllib.request, urllib.error
     comments = []
@@ -5357,8 +3647,10 @@ def r_comments(vid):
 # ─── Google Takeout Import ──────────────────────────────────────
 
 @app.route('/api/import/takeout', methods=['POST'])
-@require_api_key
+@level('member')
 def r_import_takeout():
+    if refused := _no_lists():
+        return refused
     import csv
     import io
     import re
@@ -5380,362 +3672,124 @@ def r_import_takeout():
     imported = 0
     skipped = 0
     for cid in channel_ids:
-        if channel_exists(cid):
+        if following.follow(_get_conn(), me(), {'id': cid, 'name': cid, 'url': f'https://www.youtube.com/channel/{cid}'}):
+            imported += 1
+        else:
             skipped += 1
-            continue
-        add_channel({'id': cid, 'name': cid, 'url': f'https://www.youtube.com/channel/{cid}'})
-        imported += 1
     return jsonify({'ok': True, 'imported': imported, 'skipped': skipped, 'total_found': len(channel_ids)})
 
 
 # ─── Smart Retention ────────────────────────────────────────────
 
 def _smart_retention():
-    """Archive (reject) videos you finished watching more than N days ago.
-
-    "Watched" matches the feed: progress at 95% or more of the duration, and
-    the N days count from when you last watched it. With "protect saved
-    videos" on, videos in a playlist or in Watch Later are never archived.
-    Videos a "keep" rule matches are never archived either.
-    """
-    s = get_settings()
-    days = s.get('smart_retention_days', 0)
-    if not days or days <= 0:
-        return
+    """Archives (rejects) videos that someone finished watching more than N days ago."""
     conn = _get_conn()
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    query = ("SELECT v.id, v.title, v.description FROM videos v "
-             "JOIN watch_progress wp ON wp.video_id = v.id "
-             "WHERE COALESCE(v.status, 'active') = 'active' AND v.ghost = 0 "
-             "AND v.duration > 0 AND wp.time >= v.duration * 0.95 "
-             "AND wp.updated_at != '' AND wp.updated_at < ?")
-    if s.get('smart_retention_protect_liked', True):
-        query += (" AND v.id NOT IN (SELECT video_id FROM playlist_videos)"
-                  " AND v.id NOT IN (SELECT video_id FROM watch_later)")
-    rows = conn.execute(query, (cutoff,)).fetchall()
-    kept = _kept_by_rules(rows)
-    ids = [r['id'] for r in rows if r['id'] not in kept]
-    if ids:
-        n = set_video_status(ids, 'rejected', only_from='active')
-        logger.info(f"Smart retention: archived {n} video(s) watched more than {days} days ago")
-        log_activity('info', 'retention', f'Smart retention archived {n} watched video(s)')
+    for person in people.everyone(conn):
+        s = people.settings(conn, person)
+        n = library.reject(conn, person, cleaning.watched(conn, person, s))
+        if n:
+            logger.info(f"Smart retention: archived {n} video(s) watched more than {s['smart_retention_days']} days ago")
+            log_activity(person, 'info', 'retention', f'Smart retention archived {n} watched video(s)')
+
+
+def _let_go(person, vids, why):
+    """A job deletes videos from someone's list, except what is being watched right now. Returns how many."""
+    conn, vids = _get_conn(), [vid for vid in vids if not _in_use(vid)]
+    n = library.remove(conn, person, vids)
+    _tidy(vids)
+    if n:
+        logger.info(f'{why}: {n} video(s) removed')
+    return n
 
 
 def _auto_delete_rejected():
-    s = get_settings()
-    days = s.get('rejected_retention_days', 0)
-    if not days or days <= 0:
-        return
     conn = _get_conn()
-    # Count from when the video was rejected, not from its upload date, so a
-    # freshly archived video always gets the full grace period.
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    rows = conn.execute(
-        "SELECT id, title FROM videos WHERE status = 'rejected' "
-        "AND ghost = 0 AND rejected_at != '' AND rejected_at < ?",
-        (cutoff,)
-    ).fetchall()
-    if not rows:
-        return
-    deleted = 0
-    for row in rows:
-        if not delete_video(row['id']):
-            continue
-        logger.info(f"Rejected retention: deleted '{row['title']}' (rejected more than {days} days ago)")
-        deleted += 1
-    if deleted:
-        logger.info(f"Rejected retention complete: {deleted} video(s) removed")
+    asking.expire(conn)
+    _tidy(wishes.expire(conn, kids.now()))
+    for person in people.everyone(conn):
+        _let_go(person, cleaning.long_rejected(conn, person, people.settings(conn, person)), 'Rejected retention')
+
+
+def _auto_delete_old_videos():
+    conn = _get_conn()
+    for person in people.everyone(conn):
+        _let_go(person, cleaning.old(conn, person, people.settings(conn, person)), 'Auto-delete')
+
+
+def _enforce_channel_retention():
+    """Daily per-channel keep-last-N and max-storage enforcement."""
+    def size(path):
+        try:
+            return (DOWNLOADS_DIR / path).stat().st_size
+        except OSError:
+            return 0
+    conn = _get_conn()
+    for person in people.everyone(conn):
+        for cid, vids in cleaning.over_limit(conn, person, size).items():
+            ch = following.channel(conn, person, cid)
+            removed = _let_go(person, vids, f"Retention of '{ch['name']}'")
+            if removed:
+                log_activity(person, 'info', 'storage',
+                             f"Retention removed {removed} video(s) from '{ch['name']}'",
+                             {'channel_id': cid, 'removed': removed,
+                              'keep_last_n': int(ch['keep_last_n'] or 0), 'max_storage_gb': float(ch['max_storage_gb'] or 0)})
 
 
 # ─── Channel Playback Speed ────────────────────────────────────
 
 @app.route('/api/channels/<cid>/speed', methods=['PUT'])
-@require_api_key
+@level('member')
 def r_set_channel_speed(cid):
     d = request.json or {}
     speed = float(d.get('speed', 1.0))
     speed = max(0.25, min(4.0, speed))
-    conn = _get_conn()
-    conn.execute('UPDATE channels SET playback_speed = ? WHERE id = ?', (speed, cid))
-    conn.commit()
+    following.change(_get_conn(), me(), cid, {'playback_speed': speed})
     return jsonify({'ok': True, 'speed': speed})
-
-
-@app.route('/api/channels/<cid>/speed', methods=['GET'])
-def r_get_channel_speed(cid):
-    ch = get_channel(cid)
-    if not ch:
-        return jsonify({'speed': 1.0})
-    return jsonify({'speed': ch.get('playback_speed', 1.0)})
 
 
 # ─── Live HLS Transcoding ─────────────────────────────────────────
 
-_hls_procs = {}
-_hls_lock = threading.Lock()
-
-HLS_SEG_DURATION = 4
-# How far past the encode frontier a request may be before we restart the
-# session at the requested segment instead of waiting for ffmpeg to reach it.
-HLS_WAIT_AHEAD = 12
-# Cached renditions are garbage-collected after this many seconds idle.
-HLS_CACHE_TTL = 3 * 3600
-
-
-def _cleanup_hls():
-    import shutil
-    now = time.time()
-    with _hls_lock:
-        for k in list(_hls_procs):
-            info = _hls_procs[k]
-            # The slot in _hls_semaphore is freed by the session's stderr
-            # reader (_drain) when ffmpeg exits; releasing it here as well
-            # counted every finished session twice and slowly raised the limit.
-            if info['proc'].poll() is not None:
-                del _hls_procs[k]          # finished — keep segments as cache
-            elif now - info['started'] > 4 * 3600:
-                _kill_hls_proc(info['proc'])   # runaway safety net
-                del _hls_procs[k]
-        active_dirs = {v['dir'] for v in _hls_procs.values()}
-    hls_root = DATA_DIR / 'hls'
-    if hls_root.exists():
-        for d in hls_root.iterdir():
-            if str(d) in active_dirs or not d.is_dir():
-                continue
-            try:
-                if now - d.stat().st_mtime > HLS_CACHE_TTL:
-                    shutil.rmtree(d, ignore_errors=True)
-            except OSError:
-                pass
-
-
-def _kill_hls_proc(proc):
-    try:
-        proc.kill()
-        try:
-            proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait(timeout=3)
-    except Exception:
-        pass
-
-
-def _hls_seg_ready(hls_dir, seg_num):
-    p = Path(hls_dir) / f'seg_{seg_num:05d}.ts'
-    try:
-        return p.stat().st_size > 0 and not p.with_suffix('.ts.tmp').exists()
-    except OSError:
-        return False
-
-
-def _hls_frontier(hls_dir, start_seg):
-    """Highest contiguous segment number produced from start_seg onward."""
-    n = start_seg
-    while _hls_seg_ready(hls_dir, n):
-        n += 1
-    return n - 1
-
-
-class HlsBusy(Exception):
-    pass
-
-
-def _start_hls_session(key, src, q, hls_dir, start_seg):
-    """(Re)start the transcode session at start_seg. Caller holds _hls_lock."""
-    import subprocess
-    old = _hls_procs.pop(key, None)
-    if old:
-        _kill_hls_proc(old['proc'])
-    hls_dir.mkdir(parents=True, exist_ok=True)
-    start_time = start_seg * HLS_SEG_DURATION
-    crf = '23' if q >= 720 else '28'
-    cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error']
-    if start_time > 0:
-        cmd += ['-ss', str(start_time)]
-    cmd += [
-        '-i', str(src),
-        # Cap at source height so a stale higher-than-source quality
-        # setting degrades to a same-size transcode instead of upscaling.
-        '-vf', f'scale=-2:min({q}\\,ih)',
-        '-c:v', 'libx264', '-preset', 'ultrafast',
-        '-tune', 'zerolatency',
-        '-force_key_frames', f'expr:gte(t,n_forced*{HLS_SEG_DURATION})',
-        '-crf', crf, '-threads', '0',
-        '-c:a', 'aac', '-b:a', '96k' if q <= 480 else '128k', '-ac', '2',
-        '-f', 'hls',
-        '-hls_time', str(HLS_SEG_DURATION),
-        '-hls_list_size', '0',
-        '-hls_flags', 'independent_segments+temp_file',
-        '-hls_segment_filename', str(hls_dir / 'seg_%05d.ts'),
-        '-start_number', str(start_seg),
-        '-output_ts_offset', str(start_time),
-        str(hls_dir / '_live.m3u8')
-    ]
-    logger.info(f"HLS session [{key}] start at seg {start_seg} (t={start_time}s)")
-    # Bounded wait: the caller holds _hls_lock, so blocking here would stall
-    # every HLS request (including stop) until some transcode ended. A slot
-    # freed by killing the old session above comes back within moments.
-    if not _hls_semaphore.acquire(timeout=5):
-        raise HlsBusy('Too many transcodes running')
-    try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    except Exception:
-        _hls_semaphore.release()
-        raise
-    _hls_procs[key] = {'proc': proc, 'dir': str(hls_dir), 'started': time.time(),
-                       'start_seg': start_seg}
-
-    def _drain(p, k, sem):
-        for line in p.stderr:
-            msg = line.decode('utf-8', errors='replace').rstrip()
-            if msg:
-                logger.warning(f"HLS [{k}] {msg}")
-        sem.release()
-    threading.Thread(target=_drain, args=(proc, key, _hls_semaphore), daemon=True).start()
-    return proc
+NOT_KEPT = {'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache', 'Expires': '0'}
 
 
 @app.route('/api/hls/<vid>/<int:q>/index.m3u8')
+@level('member', passes=lambda vid, **_: [vid])
 def r_hls_playlist(vid, q):
-    import subprocess, math
-    _cleanup_hls()
-
-    if q not in (360, 480, 720, 1080):
+    if q not in conversions.SIZES:
         abort(400)
-
-    video = get_video(vid)
-    if not video or not video.get('file_path'):
-        abort(404)
+    video = _playable(vid)
     src = DOWNLOADS_DIR / video['file_path']
     if not src.exists():
         abort(404)
-
-    duration = video.get('duration', 0)
-    if not duration or duration <= 0:
+    conversions.clean(DATA_DIR / 'hls')
+    duration = video['duration'] or 0
+    if duration <= 0:
         try:
-            probe = subprocess.run(
-                ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                 '-of', 'csv=p=0', str(src)],
-                capture_output=True, timeout=10)
+            probe = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(src)], capture_output=True, timeout=10)
             duration = float(probe.stdout.decode().strip())
         except Exception:
             duration = 3600
-
-    num_segments = math.ceil(duration / HLS_SEG_DURATION)
-    m3u8 = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:{}\n'.format(HLS_SEG_DURATION + 1)
-    m3u8 += '#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n'
-    for i in range(num_segments):
-        seg_len = min(HLS_SEG_DURATION, duration - i * HLS_SEG_DURATION)
-        m3u8 += f'#EXTINF:{seg_len:.3f},\nseg_{i:05d}.ts\n'
-    m3u8 += '#EXT-X-ENDLIST\n'
-
-    # The transcode session starts lazily on the first segment request, so a
-    # resume at t=600s spawns ffmpeg directly at that position instead of
-    # transcoding from 0. Existing segments are reused as cache.
-    from flask import Response
-    return Response(m3u8, mimetype='application/vnd.apple.mpegurl', headers={
-        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
-        'Pragma': 'no-cache',
-    })
-
-
-def _serve_segment(hls_dir, segment):
-    from flask import Response
-    seg_path = Path(hls_dir) / segment
-    if not seg_path.exists() or seg_path.stat().st_size == 0:
-        abort(404)
-    data = seg_path.read_bytes()
-    return Response(data, mimetype='video/mp2t', headers={
-        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
-        'Pragma': 'no-cache',
-        'Expires': '0',
-        'Content-Length': str(len(data)),
-    })
+    given = request.args.get('pass')
+    return Response(conversions.playlist(duration, f'?pass={quote(given)}' if given else ''), mimetype='application/vnd.apple.mpegurl', headers=NOT_KEPT)
 
 
 @app.route('/api/hls/<vid>/<int:q>/<segment>')
+@level('member', passes=lambda vid, **_: [vid])
 def r_hls_segment(vid, q, segment):
-    key = f"{vid}_{q}"
-    hls_dir = DATA_DIR / 'hls' / key
-
-    if not segment.endswith('.ts'):
+    n = re.fullmatch(r'seg_([0-9]{1,6})\.ts', segment)
+    if not n or q not in conversions.SIZES:
         abort(400)
     try:
-        seg_num = int(segment.replace('seg_', '').replace('.ts', ''))
-    except ValueError:
-        abort(400)
-
-    if _hls_seg_ready(hls_dir, seg_num):
-        return _serve_segment(str(hls_dir), segment)
-
-    video = get_video(vid)
-    if not video or not video.get('file_path'):
-        abort(404)
-    src = DOWNLOADS_DIR / video['file_path']
-    if not src.exists():
-        abort(404)
-
-    # Wait for the running session if it will reach this segment soon;
-    # otherwise (re)start the session right at the requested segment.
-    with _hls_lock:
-        pi = _hls_procs.get(key)
-        restart = True
-        if pi and pi['proc'].poll() is None:
-            frontier = _hls_frontier(hls_dir, pi['start_seg'])
-            head = frontier if frontier >= pi['start_seg'] else pi['start_seg'] - 1
-            if pi['start_seg'] <= seg_num <= head + HLS_WAIT_AHEAD:
-                restart = False
-        if restart:
-            try:
-                _start_hls_session(key, src, q, hls_dir, seg_num)
-            except HlsBusy:
-                logger.warning(f"HLS [{key}]: transcode limit reached")
-                abort(503)
-            except Exception as e:
-                logger.error(f"HLS session start failed [{key}]: {e}")
-                abort(500)
-        waiting_on = _hls_procs[key]['proc']
-
-    deadline = time.time() + 60
-    while time.time() < deadline:
-        if _hls_seg_ready(hls_dir, seg_num):
-            return _serve_segment(str(hls_dir), segment)
-        with _hls_lock:
-            pi = _hls_procs.get(key)
-            alive = pi is not None and pi['proc'].poll() is None
-        if alive and pi['proc'] is not waiting_on:
-            # A newer seek replaced the session while we waited. Keep waiting
-            # only if the new session will still produce our segment;
-            # otherwise the client has abandoned this request — bail out
-            # instead of holding the worker for 60s.
-            frontier = _hls_frontier(hls_dir, pi['start_seg'])
-            head = frontier if frontier >= pi['start_seg'] else pi['start_seg'] - 1
-            if pi['start_seg'] <= seg_num <= head + HLS_WAIT_AHEAD:
-                waiting_on = pi['proc']
-            else:
-                abort(409)
-        if not alive:
-            # Session ended — segment may have been flushed on exit.
-            if _hls_seg_ready(hls_dir, seg_num):
-                return _serve_segment(str(hls_dir), segment)
-            logger.error(f"HLS session died before producing {segment} [{key}]")
-            abort(404)
-        time.sleep(0.05)
-
-    logger.error(f"HLS timeout waiting for {segment} [{key}]")
-    abort(504)
+        piece = conversions.piece(DATA_DIR / 'hls', vid, q, me(), DOWNLOADS_DIR / _playable(vid)['file_path'], int(n[1]))
+        return Response(piece.read_bytes(), mimetype='video/mp2t', headers=NOT_KEPT)
+    except conversions.No as e:
+        abort(e.code)
 
 
 @app.route('/api/hls/<vid>/<int:q>/stop', methods=['POST'])
-@require_api_key
+@level('member')
 def r_hls_stop(vid, q):
-    key = f"{vid}_{q}"
-    with _hls_lock:
-        info = _hls_procs.pop(key, None)
-    if info:
-        _kill_hls_proc(info['proc'])
-    # Segments stay on disk as cache; _cleanup_hls GCs idle renditions.
+    conversions.stop(vid, q, me())
     return jsonify({'ok': True})
 
 
@@ -5789,8 +3843,11 @@ def _generate_storyboard(vid, src, duration):
 
 
 @app.route('/api/videos/<vid>/storyboard')
+@level('member')
 def r_storyboard_meta(vid):
     import json as _json
+    if access.signing_in():
+        _playable(vid)
     meta_file = STORYBOARD_DIR / f'{vid}.json'
     if meta_file.exists() and (STORYBOARD_DIR / f'{vid}.jpg').exists():
         meta = _json.loads(meta_file.read_text())
@@ -5816,8 +3873,11 @@ def r_storyboard_meta(vid):
 
 
 @app.route('/api/videos/<vid>/storyboard.jpg')
+@level('member')
 def r_storyboard_img(vid):
     from flask import send_file
+    if access.signing_in():
+        _playable(vid)
     jpg = STORYBOARD_DIR / f'{vid}.jpg'
     if not jpg.exists():
         abort(404)
@@ -5873,10 +3933,15 @@ def _fetch_remote_image(url):
 
 
 @app.route('/api/thumb')
+@level('member')
 def r_thumb():
+    return _remote_picture(request.args.get('url', '').strip())
+
+
+def _remote_picture(url):
+    """A picture of YouTube, from UnTube's own copy when there is one."""
     import urllib.error
     from flask import send_file
-    url = request.args.get('url', '').strip()
     if not url or not url.startswith('http'):
         abort(400)
     if not _thumb_host_allowed(url):
@@ -6126,6 +4191,24 @@ def _set_cover_embedded(vid, done):
     conn = _get_conn()
     with conn:
         conn.execute('UPDATE videos SET cover_embedded = ? WHERE id = ?', (1 if done else 0, vid))
+    if done:
+        _measure(vid)
+
+
+def _measure(vid):
+    """How much a video takes on the disk, with its subtitles."""
+    conn, facts = _get_conn(), library.facts(_get_conn(), vid)
+    if facts:
+        with conn:
+            conn.execute('UPDATE videos SET size = ? WHERE id = ?', (_files().size(facts), vid))
+
+
+def _fill_sizes():
+    """In the background after the start: videos from before UnTube kept their size."""
+    for row in _get_conn().execute("SELECT id FROM videos WHERE size = 0 AND file_path != ''").fetchall():
+        if _shutting_down.is_set():
+            return
+        _measure(row[0])
 
 
 def _thumbnail_and_cover(video, may_replace=None):
@@ -6147,29 +4230,14 @@ def _thumbnail_and_cover(video, may_replace=None):
     return result
 
 
-def _recently_watched(vid, minutes=10):
-    row = _get_conn().execute('SELECT updated_at FROM watch_progress WHERE video_id = ?',
-                              (vid,)).fetchone()
-    if not row or not row[0]:
-        return False
-    try:
-        when = datetime.fromisoformat(row[0])
-        if when.tzinfo is None:
-            when = when.replace(tzinfo=timezone.utc)
-        return datetime.now(timezone.utc) - when < timedelta(minutes=minutes)
-    except ValueError:
-        return False
-
-
 def _in_use(vid):
     """Being played, streamed or downloaded right now: leave its file alone."""
-    with _hls_lock:
-        if any(k.startswith(f'{vid}_') for k in _hls_procs):
-            return True
+    if conversions.busy_with(vid):
+        return True
     with downloads_lock:
         if vid in active_downloads:
             return True
-    return _recently_watched(vid)
+    return watching.recently(_get_conn(), vid)
 
 
 _cover_backfill_lock = threading.Lock()
@@ -6177,7 +4245,7 @@ _cover_backfill_lock = threading.Lock()
 
 def _cover_todo():
     return [dict(r) for r in _get_conn().execute(
-        "SELECT id FROM videos WHERE ghost = 0 AND file_path != '' "
+        "SELECT id FROM videos WHERE file_path != '' "
         "AND cover_embedded = 0 ORDER BY downloaded_at DESC").fetchall()]
 
 
@@ -6209,15 +4277,15 @@ def run_cover_backfill():
         if not rows:
             return
         logger.info(f"Thumbnails: adding to {len(rows)} videos")
-        log_activity('info', 'storage', f'Adding thumbnails to {len(rows)} videos')
+        log_activity(None, 'info', 'storage', f'Adding thumbnails to {len(rows)} videos')
         done = failed = later = 0
         for i, row in enumerate(rows, 1):
             if _shutting_down.is_set():
                 later += len(rows) - i + 1
                 break
             # Re-read: the video may have been deleted since the list was made.
-            v = get_video(row['id'])
-            if not v or v.get('ghost') or not v.get('file_path'):
+            v = library.facts(_get_conn(), row['id'])
+            if not v or not v['file_path']:
                 continue
             vid = v['id']
             if _in_use(vid):
@@ -6242,19 +4310,28 @@ def run_cover_backfill():
         if later:
             msg += f', {later} left for later'
         logger.info(f"Thumbnails: {msg}")
-        log_activity('warning' if failed else 'success', 'storage', msg)
+        log_activity(None, 'warning' if failed else 'success', 'storage', msg)
     finally:
         _cover_backfill_lock.release()
 
 
 @app.route('/api/videos/<vid>/thumb')
+@level('member')
 def r_video_thumb(vid):
     """A library video's thumbnail: UnTube's own copy, else the YouTube proxy."""
+    if access.signing_in() and not get_video(vid):
+        abort(404)
+    return _picture(vid)
+
+
+def _picture(vid, to_child=False):
     from flask import send_file, redirect, url_for
     p = _local_thumb_path(vid)
     if p and p.is_file():
         return send_file(p, mimetype='image/jpeg', max_age=86400)
-    video = get_video(vid) if p else None
+    video = library.facts(_get_conn(), vid) if p else None
+    if to_child and video and video.get('thumbnail'):  # which may not open the other address
+        return _remote_picture(video['thumbnail'])
     if video and video.get('thumbnail'):
         return redirect(url_for('r_thumb', url=video['thumbnail']))
     abort(404)
@@ -6273,6 +4350,7 @@ def _installed_ytdlp_version():
 
 
 @app.route('/api/ytdlp/version', methods=['GET'])
+@level('admin')
 def r_ytdlp_version():
     return jsonify({'version': _installed_ytdlp_version(),
                     'loaded': getattr(yt_dlp.version, '__version__', 'unknown'),
@@ -6280,6 +4358,7 @@ def r_ytdlp_version():
 
 
 @app.route('/api/ytdlp/logs', methods=['GET'])
+@level('admin')
 def r_ytdlp_logs():
     since = _qint('since', 0)
     with _log_lock:
@@ -6293,7 +4372,7 @@ _ytdlp_update_lock = threading.Lock()
 
 
 @app.route('/api/ytdlp/update', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_ytdlp_update():
     global _ytdlp_updating
     with downloads_lock:
@@ -6326,12 +4405,12 @@ def r_ytdlp_update():
                     _ytdlp_restart_required = True
                 _append_log('INFO', f'=== yt-dlp update complete — installed {installed} '
                                     f'(loaded {loaded}); restart UnTube to apply ===')
-                log_activity('success', 'system',
+                log_activity(None, 'success', 'system',
                              f'yt-dlp updated to {installed} (loaded {loaded})',
                              {'installed': installed, 'loaded': loaded})
             else:
                 _append_log('ERROR', f'=== yt-dlp update failed (exit {result.returncode}) ===')
-                log_activity('error', 'system',
+                log_activity(None, 'error', 'system',
                              f'yt-dlp update failed (exit {result.returncode})')
         except subprocess.TimeoutExpired:
             _append_log('ERROR', '=== yt-dlp update timed out ===')
@@ -6346,6 +4425,7 @@ def r_ytdlp_update():
 
 
 @app.route('/api/ytdlp/update-status', methods=['GET'])
+@level('admin')
 def r_ytdlp_update_status():
     with _ytdlp_update_lock:
         return jsonify({'updating': _ytdlp_updating,
@@ -6354,6 +4434,7 @@ def r_ytdlp_update_status():
 
 
 @app.route('/healthz')
+@level('open')
 def r_healthz():
     ok = True
     db_ok = True
@@ -6367,10 +4448,11 @@ def r_healthz():
 
 
 @app.route('/api/version', methods=['GET'])
+@level('admin')
 def r_version():
     return jsonify({
         'app': APP_VERSION,
-        'schema': SCHEMA_VERSION,
+        'schema': schema.VERSION,
         'ytdlp': _installed_ytdlp_version(),
         'loaded_ytdlp': getattr(yt_dlp.version, '__version__', 'unknown'),
         'uptime_seconds': int(time.time() - START_TIME),
@@ -6378,6 +4460,7 @@ def r_version():
 
 
 @app.route('/metrics', methods=['GET'])
+@level('open')
 def r_metrics():
     if os.environ.get('UNTube_METRICS', '0') != '1':
         abort(404)
@@ -6387,10 +4470,13 @@ def r_metrics():
             return conn.execute(sql, params).fetchone()[0] or 0
         except Exception:
             return 0
-    videos_active = scalar("SELECT COUNT(*) FROM videos WHERE ghost = 0")
-    queue_depth = scalar("SELECT COUNT(*) FROM download_retries WHERE state != 'downloading'")
-    active_downloads = len(get_all_dl())
-    channel_count = scalar("SELECT COUNT(*) FROM channels WHERE id != 'uncategorized'")
+    videos_active = scalar("SELECT COUNT(*) FROM videos WHERE file_path != ''")
+    going, waiting = set(), set()
+    for person in people.everyone(conn):
+        runs, waits = _on_the_way(person)
+        going |= {d['id'] for d in runs}
+        waiting |= {r['video_id'] for r in waits if r['state'] == 'queued'}
+    channel_count = scalar("SELECT COUNT(DISTINCT channel) FROM subscriptions WHERE channel != 'uncategorized'")
     subtitle_jobs = scalar("SELECT COUNT(*) FROM subtitle_jobs")
     lines = [
         '# HELP untube_videos_active Active library videos',
@@ -6398,10 +4484,10 @@ def r_metrics():
         f'untube_videos_active {videos_active}',
         '# HELP untube_queue_depth Queued download jobs',
         '# TYPE untube_queue_depth gauge',
-        f'untube_queue_depth {queue_depth}',
+        f'untube_queue_depth {len(waiting - going)}',
         '# HELP untube_active_downloads Active downloads',
         '# TYPE untube_active_downloads gauge',
-        f'untube_active_downloads {active_downloads}',
+        f'untube_active_downloads {len(going)}',
         '# HELP untube_channels_total Configured channels',
         '# TYPE untube_channels_total gauge',
         f'untube_channels_total {channel_count}',
@@ -6416,6 +4502,7 @@ def r_metrics():
 
 
 @app.route('/api/status', methods=['GET'])
+@level('member')
 def r_status():
     """One aggregate payload for the dashboard."""
     conn = _get_conn()
@@ -6432,23 +4519,16 @@ def r_status():
     except Exception:
         disk = {'total_gb': 0, 'used_gb': 0, 'free_gb': 0,
                 'used_pct': 0, 'min_free_gb': float(s.get('min_free_gb') or 0)}
-    channels = [dict(r) for r in conn.execute(
-        "SELECT id, name, enabled, last_checked, last_error, error_count "
-        "FROM channels WHERE id != 'uncategorized' ORDER BY name")]
+    channels = [{**{k: c[k] for k in ('id', 'name', 'last_checked', 'last_error', 'error_count')}, 'enabled': int(c['enabled'])}
+                for c in sorted(following.channels(conn, me()), key=lambda c: c['name']) if c['id'] != 'uncategorized']
     counts = conn.execute(
-        "SELECT "
-        "(SELECT COUNT(*) FROM videos WHERE ghost = 0) AS videos, "
-        "(SELECT COUNT(*) FROM videos WHERE ghost = 1) AS ghosts, "
-        "(SELECT COUNT(*) FROM videos WHERE ghost = 0 AND file_path != '' "
-        " AND (subtitle_path IS NULL OR subtitle_path = '')) AS missing_subtitles, "
-        "(SELECT COUNT(*) FROM skipped_ids) AS skipped, "
-        "(SELECT COUNT(*) FROM download_retries WHERE state != 'downloading') AS queue, "
-        "(SELECT COUNT(*) FROM subtitle_jobs) AS subtitle_jobs"
-    ).fetchone()
-    active = list(get_all_dl().values())
+        "SELECT COALESCE(SUM(NOT ghost), 0) AS videos, COALESCE(SUM(ghost), 0) AS ghosts, "
+        "COALESCE(SUM(file_path != '' AND COALESCE(subtitle_path, '') = ''), 0) AS missing_subtitles, "
+        f"(SELECT COUNT(*) FROM subtitle_jobs) AS subtitle_jobs FROM {library.MINE}", {'person': me()}).fetchone()
+    active, waiting = _on_the_way(me())
     last_check = max((c.get('last_checked') or '' for c in channels), default='')
     last_activity = conn.execute(
-        'SELECT id, ts, level, category, message FROM activity_log ORDER BY id DESC LIMIT 1'
+        f"SELECT id, ts, level, category, message FROM activity_log WHERE {_OWN_LINES if access.is_admin() else 'person = ?'} ORDER BY id DESC LIMIT 1", (me(),)
     ).fetchone()
     jobs = []
     try:
@@ -6461,15 +4541,13 @@ def r_status():
     except Exception:
         pass
     errors = [c for c in channels if c.get('last_error')]
-    return jsonify({
+    status = {
         'ok': True,
         'generated_at': datetime.now(timezone.utc).isoformat(),
         'channels': {
             'total': len(channels),
-            # SQLite returns enabled as 0/1, so use truthiness rather than
-            # identity checks (0 is not False).
-            'enabled': sum(1 for c in channels if bool(c.get('enabled'))),
-            'paused': sum(1 for c in channels if not bool(c.get('enabled'))),
+            'enabled': sum(c['enabled'] for c in channels),
+            'paused': sum(not c['enabled'] for c in channels),
             'with_errors': len(errors),
             'errors': errors[:10],
         },
@@ -6480,8 +4558,8 @@ def r_status():
         },
         'downloads': {
             'active': len(active),
-            'queue': counts['queue'] if counts else 0,
-            'skipped': counts['skipped'] if counts else 0,
+            'queue': sum(r['state'] == 'queued' for r in waiting),
+            'skipped': len(library.skipped(conn, me())),
             'active_items': active[:20],
         },
         'subtitles': {'jobs': counts['subtitle_jobs'] if counts else 0,
@@ -6495,10 +4573,21 @@ def r_status():
         },
         'scheduler': jobs,
         'last_activity': dict(last_activity) if last_activity else None,
-    })
+    }
+    if access.signing_in():
+        status['space'] = library.room(conn, me())
+    if not access.is_admin():
+        for of_the_server in ('subtitles', 'storage', 'ytdlp', 'scheduler'):
+            del status[of_the_server]
+        del status['videos']['missing_subtitles']
+    return jsonify(status)
+
+
+_OWN_LINES = '(person IS NULL OR person = ?)'  # and those of the server, for admins
 
 
 @app.route('/api/activity', methods=['GET'])
+@level('member')
 def r_activity():
     try:
         limit = max(1, min(200, _qint('limit', 50)))
@@ -6506,16 +4595,15 @@ def r_activity():
         limit = 50
     category = (request.args.get('category') or '').strip()
     level = (request.args.get('level') or '').strip()
-    clauses, params = [], []
+    clauses, params = [_OWN_LINES if access.is_admin() else 'person = ?'], [me()]
     if category:
         clauses.append('category = ?')
         params.append(category)
     if level:
         clauses.append('level = ?')
         params.append(level)
-    where = (' WHERE ' + ' AND '.join(clauses)) if clauses else ''
     rows = _get_conn().execute(
-        f'SELECT id, ts, level, category, message, meta FROM activity_log{where} '
+        f"SELECT id, ts, level, category, message, meta FROM activity_log WHERE {' AND '.join(clauses)} "
         'ORDER BY id DESC LIMIT ?', (*params, limit)).fetchall()
     out = []
     for row in rows:
@@ -6532,6 +4620,7 @@ _ytdlp_latest_cache = {'checked': 0.0, 'version': ''}
 
 
 @app.route('/api/ytdlp/latest', methods=['GET'])
+@level('admin')
 def r_ytdlp_latest():
     """Check PyPI for the newest yt-dlp release (cached for an hour)."""
     now = time.time()
@@ -6556,14 +4645,14 @@ def r_ytdlp_latest():
 
 
 @app.route('/api/app/restart', methods=['POST'])
-@require_api_key
+@level('admin')
 def r_app_restart():
     with downloads_lock:
         active = len(active_downloads)
     if active:
         return jsonify({'error': f'{active} download(s) in progress; try again when idle'}), 409
     logger.info('Restart requested from the web UI; supervisor will bring the app back up')
-    log_activity('info', 'system', 'Restart requested from the web UI')
+    log_activity(None, 'info', 'system', 'Restart requested from the web UI')
 
     def _do_restart():
         time.sleep(1.5)
@@ -6574,6 +4663,7 @@ def r_app_restart():
 
 
 @app.route('/api/storage', methods=['GET'])
+@level('member')
 def r_storage():
     sizes = {}
     if DOWNLOADS_DIR.exists():
@@ -6581,34 +4671,36 @@ def r_storage():
             if ch_dir.is_dir():
                 total = sum(f.stat().st_size for f in ch_dir.rglob('*') if f.is_file())
                 sizes[ch_dir.name] = total
+    conn = _get_conn()
+    if len(people.everyone(conn)) > 1:  # the names of channels say what somebody watches
+        mine = {safe_folder(c['name']) for c in following.channels(conn, me())}
+        sizes = {name: size for name, size in sizes.items() if name in mine}
     return jsonify(sizes)
 
 
 @app.route('/media/<path:fp>')
+@level('child', passes=lambda fp: library.at(_get_conn(), fp))
 def serve(fp):
-    p = (DOWNLOADS_DIR / fp).resolve()
-    if not p.is_relative_to(DOWNLOADS_DIR.resolve()):
-        abort(403)
-    if not p.exists():
+    """Says whether; nginx in this container, which asks with X-Files-At, sends the file itself."""
+    conn = _get_conn()
+    if g.role == 'child':
+        if not any(kids.may_play(conn, me(), vid, kids.now()) for vid in library.at(conn, fp)):
+            abort(404)
+    elif access.signing_in() and not library.may_open(conn, me(), fp):
         abort(404)
-    return send_from_directory(str(p.parent), p.name)
+    path = safe_join(str(DOWNLOADS_DIR.absolute()), fp)
+    if not path or not os.path.isfile(path):
+        abort(404)
+    if 'X-Files-At' in request.headers:
+        answer = Response(headers={'X-Accel-Redirect': '/files/' + quote(fp)})
+        del answer.headers['Content-Type']  # nginx knows what kind of file it is
+    else:
+        answer = send_file(path)
+    answer.headers['Cache-Control'] = 'private, no-cache' if access.signing_in() else 'private, max-age=3600'
+    return answer
 
 
 import atexit
-
-
-def _shutdown_hls():
-    import shutil
-    with _hls_lock:
-        for key, info in list(_hls_procs.items()):
-            try: info['proc'].kill()
-            except: pass
-            try: info['proc'].wait(timeout=3)
-            except: pass
-            try: shutil.rmtree(info['dir'], ignore_errors=True)
-            except: pass
-        _hls_procs.clear()
-    logger.info("HLS sessions cleaned up on shutdown.")
 
 
 def _shutdown_db():
@@ -6621,104 +4713,8 @@ def _shutdown_db():
         _local.conn = None
 
 
-atexit.register(_shutdown_hls)
+atexit.register(conversions.stop_all)
 atexit.register(_shutdown_db)
-
-
-def _enforce_channel_retention():
-    """Daily per-channel keep-last-N and max-storage enforcement."""
-    for ch in get_channels():
-        if ch.get('id') == 'uncategorized':
-            continue
-        keep = int(ch.get('keep_last_n') or 0)
-        quota_gb = float(ch.get('max_storage_gb') or 0)
-        if keep <= 0 and quota_gb <= 0:
-            continue
-        rows = _get_conn().execute(
-            "SELECT id, title, file_path, subtitle_path, upload_date, downloaded_at "
-            "FROM videos WHERE channel_id = ? AND ghost = 0", (ch['id'],)
-        ).fetchall()
-        if not rows:
-            continue
-        # Newest first. upload_date is YYYYMMDD and downloaded_at ISO; compare
-        # both as YYYYMMDD so videos without an upload date sort correctly
-        # (a mixed comparison put them first in line for deletion).
-        def _age_key(r):
-            if r['upload_date']:
-                return str(r['upload_date'])[:8]
-            return str(r['downloaded_at'] or '')[:10].replace('-', '')
-        rows = sorted(rows, key=_age_key, reverse=True)
-        victims = []
-        remaining = rows
-        if keep > 0:
-            victims.extend(rows[keep:])
-            remaining = rows[:keep]
-        if quota_gb > 0:
-            def _size(r):
-                try:
-                    p = DOWNLOADS_DIR / r['file_path']
-                    return p.stat().st_size if p.exists() else 0
-                except Exception:
-                    return 0
-            total = sum(_size(r) for r in remaining)
-            for row in reversed(remaining):
-                if total <= quota_gb * 1024 ** 3:
-                    break
-                victims.append(row)
-                total -= _size(row)
-        removed = 0
-        for row in victims:
-            if delete_video(row['id']):
-                removed += 1
-        if removed:
-            logger.info(f"Retention removed {removed} video(s) from '{ch['name']}'")
-            log_activity('info', 'storage',
-                         f"Retention removed {removed} video(s) from '{ch['name']}'",
-                         {'channel_id': ch['id'], 'removed': removed,
-                          'keep_last_n': keep, 'max_storage_gb': quota_gb})
-
-
-def _auto_delete_old_videos():
-    """Daily job: ghost videos whose downloaded_at age exceeds the effective auto_delete_days threshold."""
-    s = get_settings()
-    global_days = int(s.get('auto_delete_days', 0) or 0)
-
-    rows = _get_conn().execute(
-        'SELECT v.id, v.title, v.downloaded_at, v.channel_id,'
-        ' c.auto_delete_days AS ch_days'
-        ' FROM videos v LEFT JOIN channels c ON v.channel_id = c.id'
-        ' WHERE v.ghost = 0 AND v.file_path != \'\''
-    ).fetchall()
-
-    now = datetime.now(timezone.utc)
-    deleted = 0
-    for row in rows:
-        ch_days = row['ch_days']
-        effective_days = int(ch_days) if ch_days is not None else global_days
-        if effective_days <= 0:
-            continue
-
-        dl_at_str = row['downloaded_at']
-        if not dl_at_str:
-            continue
-        try:
-            dl_at = datetime.fromisoformat(dl_at_str)
-            if dl_at.tzinfo is None:
-                dl_at = dl_at.replace(tzinfo=timezone.utc)
-        except Exception:
-            continue
-
-        age_days = (now - dl_at).total_seconds() / 86400
-        if age_days < effective_days:
-            continue
-
-        if not delete_video(row['id']):
-            continue
-        logger.info(f"Auto-deleted '{row['title']}' (age {age_days:.0f}d >= {effective_days}d)")
-        deleted += 1
-
-    if deleted:
-        logger.info(f"Auto-delete complete: {deleted} video(s) removed")
 
 
 def _run_analyze():
@@ -6771,7 +4767,8 @@ def _enrich_scan_videos(vids):
                 like_count=int(info.get('like_count') or 0),
                 description=info.get('description', ''),
             )
-            _apply_rules_to_video(vid)
+            for person in library.owners(_get_conn(), vid):
+                _sort_in(person, vid)
             logger.info(f"  Enriched '{info.get('title', vid)}' ({ud})")
             updated += 1
         except Exception as e:
@@ -6788,13 +4785,13 @@ def _scan_downloads():
     """
     import re
 
-    def _safe_ch(name):
-        return "".join(c for c in name if c.isalnum() or c in (' ', '-', '_')).strip()
 
-    ch_map = {_safe_ch(ch['name']): ch for ch in get_channels()}
-    rows = _get_conn().execute('SELECT id, file_path FROM videos').fetchall()
-    existing_ids = {r[0] for r in rows}
-    known_paths = {r[1] for r in rows if r[1]}
+    conn = _get_conn()
+    ch_map = {safe_folder(ch['name']): ch for ch in conn.execute('SELECT id, name FROM channels ORDER BY rowid')}
+    running = {r['video_id'] for r in downloads.rows(conn) if r['state'] == 'downloading'}
+    rows = conn.execute('SELECT id, file_path FROM videos').fetchall()
+    existing_ids = {r[0] for r in rows} | running  # a file that is still being written is not one to find
+    known_paths = {r[1] for r in rows if r[1]} | {r[0] for r in conn.execute('SELECT file_path FROM leftovers')}
 
     added = no_channel = 0
     needs_enrichment = []
@@ -6812,6 +4809,8 @@ def _scan_downloads():
 
         # Almost every file is already in the library. Recognise it by its
         # path or by the "[VID_ID]" in its name before running ffprobe on it.
+        if re.search(r'(^[\w-]{11}|\])\.(temp|f[\w-]+)$', mp4.stem):
+            continue  # one half of a download that was cut short; yt-dlp goes on with it
         m = re.search(r'\[([A-Za-z0-9_-]+)\]$', mp4.stem)
         name_vid = m.group(1) if m else ''
         if str(rel) in known_paths or (name_vid and name_vid in existing_ids):
@@ -6822,6 +4821,13 @@ def _scan_downloads():
         vid = tags.get('youtube_id', '').strip() or name_vid or mp4.stem
 
         if not vid or vid in existing_ids:
+            continue
+
+        # For who follows the channel, else for the first admin; never again for who removed it.
+        finders = following.followers(conn, ch['id'])
+        cid = ch['id'] if finders else 'uncategorized'
+        takers = [p for p in finders or [people.first_admin(conn)] if (library.line(conn, p, vid) or {}).get('state') not in ('removed', 'gone')]
+        if not takers and not library.wanted_by(conn, vid):
             continue
 
         # Title: prefer tag, then filename, then empty
@@ -6857,14 +4863,20 @@ def _scan_downloads():
         downloaded_at = datetime.fromtimestamp(mp4.stat().st_mtime, tz=timezone.utc).isoformat()
         thumbnail = f'https://i.ytimg.com/vi/{vid}/hqdefault.jpg'
 
-        add_video({
+        facts = {
             'id': vid, 'title': title, 'description': '',
             'channel_id': ch['id'], 'channel_name': ch['name'],
             'duration': 0, 'upload_date': upload_date,
             'view_count': 0, 'like_count': 0, 'thumbnail': thumbnail,
             'file_path': str(rel), 'downloaded_at': downloaded_at,
             'is_short': False, 'height': height, 'subtitle_path': vtt_fp,
-        })
+        }
+        with schema.step(conn):
+            for person in takers:
+                if cid == 'uncategorized':
+                    following.singles(conn, person)
+                library.give(conn, person, vid, cid, added=downloaded_at, placed=downloaded_at)
+            downloads.arrive(conn, facts)
         existing_ids.add(vid)
         added += 1
         needs_enrichment.append(vid)
@@ -6872,19 +4884,20 @@ def _scan_downloads():
 
     logger.info(f"Download scan complete: {added} registered, {no_channel} skipped (no channel match)")
 
+    _fill_sizes()
     if needs_enrichment:
         threading.Thread(target=_enrich_scan_videos, args=(needs_enrichment,), daemon=True).start()
 
 
 def _scheduled_backup():
-    if not get_settings().get('backup_enabled', True):
+    if not server().get('backup_enabled', True):
         return
     _backup_db('daily')
 
 
 def _auto_cleanup_parts():
     """Delete stale .part files so a full disk does not fill with dead fragments."""
-    if not get_settings().get('auto_cleanup_parts', True):
+    if not server().get('auto_cleanup_parts', True):
         return
     parts, _orphans = _scan_cleanup_candidates()
     removed = 0
@@ -6903,7 +4916,7 @@ def _auto_cleanup_parts():
     # removed them afterwards. Keep them for a while for inspection only.
     corrupt_dir = DOWNLOADS_DIR / '.corrupt'
     if corrupt_dir.is_dir():
-        days = max(7, int(get_settings().get('stale_part_days') or 0))
+        days = max(7, int(server().get('stale_part_days') or 0))
         cutoff = time.time() - days * 86400
         purged = 0
         for p in corrupt_dir.iterdir():
@@ -6923,24 +4936,19 @@ def _handle_shutdown(signum, frame):
     _shutting_down.set()
     logger.info(f"Received signal {signum}; stopping gracefully")
     try:
-        log_activity('info', 'system', 'Graceful shutdown started')
+        log_activity(None, 'info', 'system', 'Graceful shutdown started')
     except Exception:
         pass
     with downloads_lock:
         for vid in list(active_downloads.keys()):
-            cancelled_downloads.add(vid)
+            cancelled_downloads[vid] = None
     try:
         scheduler.shutdown(wait=False)
     except Exception:
         pass
-    deadline = time.time() + 8
-    while time.time() < deadline:
-        with downloads_lock:
-            if not active_downloads:
-                break
-        time.sleep(0.25)
+    workers.stop(8)
     try:
-        _shutdown_hls()
+        conversions.stop_all()
     except Exception:
         pass
     os._exit(0)
@@ -6950,12 +4958,11 @@ if __name__ == '__main__':
     signal.signal(signal.SIGTERM, _handle_shutdown)
     signal.signal(signal.SIGINT, _handle_shutdown)
     init_db()
-    s = get_settings()
-    log_activity('info', 'system', 'UnTube started')
-    if not API_KEY:
+    s = server()
+    log_activity(None, 'info', 'system', 'UnTube started')
+    if access.open_to_all(_get_conn(), API_KEY):
         logger.warning("UNTube_API_KEY is not set — the API is unauthenticated. "
                        "Set it (or enable nginx basic auth) if this is exposed beyond your LAN.")
-    rebuild_executor(s.get('max_concurrent', 1))
     threading.Thread(target=_scan_downloads, daemon=True).start()
     scheduler.start()
     reschedule(s.get('check_interval', 180))
@@ -6970,10 +4977,11 @@ if __name__ == '__main__':
     scheduler.add_job(_enforce_channel_retention, 'interval', days=1, id='channel_retention', replace_existing=True)
     scheduler.add_job(_smart_retention, 'interval', days=1, id='smart_retention', replace_existing=True)
     scheduler.add_job(_auto_delete_rejected, 'interval', days=1, id='rejected_retention', replace_existing=True)
-    scheduler.add_job(_cleanup_hls, 'interval', hours=1, id='hls_gc', replace_existing=True)
-    scheduler.add_job(process_download_retries, 'interval', minutes=15,
-                      id='download_retries', replace_existing=True,
-                      next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45))
+    scheduler.add_job(_tidy, 'interval', hours=1, id='bin', replace_existing=True)
+    scheduler.add_job(lambda: messages.new_ones(_get_conn()), 'interval', minutes=20, id='new_ones', replace_existing=True)
+    scheduler.add_job(conversions.clean, 'interval', hours=1, args=[DATA_DIR / 'hls'], id='hls_gc', replace_existing=True)
+    # Not at once: the network may not be there yet when the server just started.
+    scheduler.add_job(_wake, 'date', run_date=datetime.now(timezone.utc) + timedelta(seconds=45), id='downloads', replace_existing=True)
     scheduler.add_job(process_subtitle_jobs, 'interval', minutes=10,
                       id='subtitle_backfill', replace_existing=True,
                       next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2))
@@ -6984,4 +4992,7 @@ if __name__ == '__main__':
                       replace_existing=True)
     from waitress import serve as waitress_serve
     logger.info("Serving on 0.0.0.0:5000 (waitress)")
-    waitress_serve(app, host='0.0.0.0', port=5000, threads=16, channel_timeout=120)
+    # Only nginx in this container is asked whether a page came over https.
+    # A piece of a conversion can keep a thread for a minute, and with 16 threads
+    # 16 of those kept every film waiting. 32 cost 45 MB more when all are busy.
+    waitress_serve(app, host='0.0.0.0', port=5000, threads=32, channel_timeout=120, trusted_proxy='127.0.0.1', trusted_proxy_headers='x-forwarded-proto')

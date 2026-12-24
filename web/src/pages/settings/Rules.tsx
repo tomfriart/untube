@@ -9,6 +9,7 @@ import { ButtonGroup } from '../../ui/ButtonGroup'
 import { confirm } from '../../ui/Confirm'
 import { Dialog } from '../../ui/Dialog'
 import { Loaded } from '../../ui/Loaded'
+import { MORE } from '../../ui/more'
 import { Select } from '../../ui/Select'
 import { Switch } from '../../ui/Switch'
 import { Section } from './Row'
@@ -57,12 +58,12 @@ export function Rules() {
   const got = useGet<Rule[]>('/api/rules'), tags = useGet<Tag[]>('/api/tags').data.value ?? [], { act, busy } = useAct(got.reload), [editing, setEditing] = useState<Rule | 'new' | null>(null)
   const remove = async (r: Rule, name: string) => { if (await confirm({ title: 'Delete this rule?', text: `${name}\nWhat it did to videos stays.`, action: 'Delete', danger: true })) void act(`delete ${r.id}`, 'Not deleted', () => api(`/api/rules/${r.id}`, { method: 'DELETE' }), 'Rule deleted') }
   const apply = async () => {
-    if (await confirm({ icon: 'playlist_add_check', title: 'Apply the rules to all videos?', text: 'New videos already go through them. This also tags, or moves to Rejected, the videos you have.', action: 'Apply' }))
+    if (await confirm({ icon: MORE.playlist_add_check, title: 'Apply the rules to all videos?', text: 'New videos already go through them. This also tags, or moves to Rejected, the videos you have.', action: 'Apply' }))
       void act('apply', 'Not applied', () => api<{ affected: number }>('/api/rules/apply', { method: 'POST' }), r => `Rules applied, ${count(r.affected, 'video', 'videos')} moved to Rejected`)
   }
   return (
     <div class="two"><div class="two-main">
-      <Section name="rule_list" acts={<>{!!got.data.value?.length && <Button icon="playlist_add_check" busy={busy('apply')} onClick={() => { void apply() }}>Apply to all videos</Button>}<Button icon="add" onClick={() => setEditing('new')}>New rule</Button></>}>
+      <Section name="rule_list" acts={<>{!!got.data.value?.length && <Button icon={MORE.playlist_add_check} busy={busy('apply')} onClick={() => { void apply() }}>Apply to all videos</Button>}<Button icon="add" onClick={() => setEditing('new')}>New rule</Button></>}>
         <Loaded got={got} what="Your rules">{rules => !rules.length ? <div class="opt"><p class="opt-text mut">No rules yet. A rule tags or rejects new videos by the words in their title or description.</p></div> : rules.map(r => {
           const words = say(r, tags), name = r.name || words
           return (

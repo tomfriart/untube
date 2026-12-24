@@ -5,6 +5,8 @@
 /* Stays within reach at the end of a long list. */
 .browse-go { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: center; margin-top: 16px; pointer-events: none }
 .browse-go .btn { min-height: 56px; padding: 0 28px; border-radius: 28px; pointer-events: auto; box-shadow: 0 6px 24px rgb(0 0 0 / .4) }
+/* The list runs below it, so it does not let that through. */
+.browse-go .btn.fill:disabled { opacity: 1; background: var(--c4); color: var(--on) }
 @media (max-width: 760px) {
   .browse-bar .mut { flex: 1 0 100% }
   /* Below the title, which needs the width. */

@@ -24,7 +24,8 @@ function Line({ v, running, label, width = `${v}%`, rest = `${v + 2}%`, style = 
     <div class="wave" {...aria(v, label)}>
       <svg width="100%" height="10">
         <defs><pattern id={id} width="28" height="10" patternUnits="userSpaceOnUse"><path d="M-7 5Q0 0 7 5T21 5T35 5" fill="none" stroke="currentColor" stroke-width="3.6" /></pattern></defs>
-        <svg width={width} height="10"><rect class={running ? 'run' : ''} x="-28" width="200%" height="10" fill={`url(#${id})`} /></svg>
+        {/* Longer than any bar: in percent it would end too early in a short part. */}
+        <svg width={width} height="10"><rect class={running ? 'run' : ''} x="-28" width="4000" height="10" fill={`url(#${id})`} /></svg>
         {(running || v < 97) && <line x1={rest} x2="99%" y1="5" y2="5" />}
       </svg>
     </div>

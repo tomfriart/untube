@@ -3,22 +3,24 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon, type IconSource } from './Icon'
 
 export interface MenuItem {
-  label: string; icon?: IconSource; danger?: boolean; onSelect: () => void
+  label: string; icon?: IconSource; /** A picture instead of an icon. */ face?: ComponentChildren; danger?: boolean; onSelect: () => void
   /** One of several choices: chosen or not. */
   checked?: boolean
   /** Shown above this item. */
   heading?: string
   /** What is chosen now, at the end of the line. */
   value?: string
+  /** How many wait there. */
+  waiting?: number
   /** Leads to other items in the same menu, which stays open. */
   stays?: boolean
 }
 /** Without the Popover API the menu is an ordinary fixed box. */
 const POPOVER = 'showPopover' in HTMLElement.prototype ? 'manual' as const : undefined
 interface TriggerProps { onClick: () => void; 'aria-haspopup': 'menu' | 'listbox'; 'aria-expanded': boolean }
-interface Props { label: string; items: MenuItem[]; trigger: (p: TriggerProps) => ComponentChildren; onClose?: () => void; /** A list to choose from, at least as wide as its button. */ pick?: boolean }
+interface Props { label: string; items: MenuItem[]; /** Whose menu it is, above the items. */ head?: ComponentChildren; trigger: (p: TriggerProps) => ComponentChildren; onClose?: () => void; /** A list to choose from, at least as wide as its button. */ pick?: boolean }
 
-export function Menu({ label, items, trigger, onClose, pick }: Props) {
+export function Menu({ label, items, head, trigger, onClose, pick }: Props) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLSpanElement>(null), menu = useRef<HTMLDivElement>(null)
   const opener = () => wrap.current?.firstElementChild as HTMLElement | null
@@ -65,10 +67,11 @@ export function Menu({ label, items, trigger, onClose, pick }: Props) {
       {trigger({ onClick: () => open ? close() : setOpen(true), 'aria-haspopup': pick ? 'listbox' : 'menu', 'aria-expanded': open })}
       {open && (
         <div ref={menu} class="menu" role={pick ? 'listbox' : 'menu'} aria-label={label} popover={POPOVER} onKeyDown={keys}>
+          {head && <div class="menu-me" role="presentation">{head}</div>}
           {items.map(i => <Fragment key={(i.heading ?? '') + i.label}>
             {i.heading && <span class="menu-head" role="presentation">{i.heading}</span>}
             <button type="button" role={pick ? 'option' : i.checked === undefined ? 'menuitem' : 'menuitemradio'} {...{ [pick ? 'aria-selected' : 'aria-checked']: i.checked }} tabIndex={-1} class={i.danger ? 'danger' : ''} onClick={() => { if (!i.stays) close(); i.onSelect() }}>
-              {i.checked !== undefined ? <span class="dot">{i.checked && <Icon name="check" size={20} />}</span> : i.icon && <Icon name={i.icon} size={20} />}{i.label}{i.value && <span class="val">{i.value}</span>}
+              {i.checked !== undefined ? <span class="dot">{i.checked && <Icon name="check" size={20} />}</span> : i.face ?? (i.icon && <Icon name={i.icon} size={20} />)}{i.label}{i.value && <span class="val">{i.value}</span>}{!!i.waiting && <> <span class="val num">{i.waiting}</span></>}
             </button>
           </Fragment>)}
         </div>

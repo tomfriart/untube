@@ -55,6 +55,10 @@ it('the generated motion css is up to date', async () => {
 })
 
 describe('sizes and moments', () => {
+  it('writes how much of their space somebody uses', async () => {
+    const { ofSpace } = await import('../src/lib/format'), GB = 1024 ** 3
+    expect([ofSpace(12.5 * GB, 50), ofSpace(0, 25), ofSpace(640 * 1024 ** 2, 50), ofSpace(14 * GB, 0), ofSpace(0, 0), ofSpace(1200 * GB, 2000)]).toEqual(['12.5 of 50 GB', '0 of 25 GB', '640 MB of 50 GB', '14 GB', '0 GB', '1.2 TB of 2,000 GB'])
+  })
   it('writes sizes', async () => { const { bytes } = await import('../src/lib/format'); expect([0, 900, 2048, 5.5 * 1024 ** 2, 1.234 * 1024 ** 3, 3 * 1024 ** 4].map(bytes)).toEqual(['0 B', '900 B', '2 KB', '5.5 MB', '1.2 GB', '3 TB']) })
   it('writes watch time', async () => { const { watchTime } = await import('../src/lib/format'); expect([0, 59, 60, 3600, 3700, 360000].map(watchTime)).toEqual(['0 min', '0 min', '1 min', '1 h', '1 h 1 min', '100 h']) })
   it('writes moments', async () => {

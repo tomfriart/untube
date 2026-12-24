@@ -16,6 +16,10 @@ describe('video page', () => {
     await watch({ videos: [video('x', { view_count: 1_200_000, upload_date: '20261221' })], more: { like_count: 5305 } }); expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Title of x'); expect(screen.getByText('1.2M views, 21 December 2026, 5,305 likes')).toBeInTheDocument()
     expect(screen.getAllByRole('link').some(a => a.getAttribute('href') === '#feed/a' && a.closest('.w-by'))).toBe(true); await waitFor(() => expect(document.title).toBe('Title of x - UnTube')); expect(screen.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=x')
   })
+  it('has round corners, or square ones for who wants that', async () => {
+    const s = await watch(), stage = () => document.querySelector<HTMLElement>('.stage')!; expect(stage().style.borderRadius).toBe('')
+    act(() => { s.lib.settings.value = { ...s.lib.settings.value, player_rounded: false } }); expect(stage().style.borderRadius).toMatch(/^0(px)?$/); expect(stage().style.backgroundImage).toContain('url(')
+  })
   it('takes the New badge off', async () => { const s = await watch({ videos: [video('x', { fresh: true })] }); await waitFor(() => expect(s.sent('POST', '/api/seen')[0]!.body).toEqual({ video_id: 'x' })) })
   it('shows a calmer title when that is switched on', async () => { await watch({ settings: { dearrow_enabled: true }, answers: { 'GET /api/dearrow/x': () => ({ title: 'A boat', thumbnail: null }) } }); await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('A boat')) })
   it('shows what was done with the video', async () => {

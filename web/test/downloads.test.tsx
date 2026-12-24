@@ -47,6 +47,10 @@ describe('waiting downloads', () => {
     await open(Q); const lines = await waitFor(() => { const all = [...row('queue').querySelectorAll('.opt')].map(e => e.textContent!); expect(all).toHaveLength(3); return all })
     expect(lines[0]).toContain('Downloading now'); expect(lines[1]).toMatch(/Tried 2 of 6 times, again (today|tomorrow) at \d\d:\d\d/); expect(lines[1]).toContain('429'); expect(lines[2]).toContain('v3'); expect(lines[2]).toContain('Waits for free space'); expect(lines[2]).toContain('Urgent')
   })
+  it('says it when only this one waits', async () => {
+    await open({ 'GET /api/downloads/queue': () => ({ queue: ['Channel paused', 'Your space is full'].map((waiting_reason, n) => ({ ...queue[2]!, video_id: `w${n}`, attempts: n, waiting_reason })), max_attempts: 6 }) })
+    await waitFor(() => expect(row('queue')).toHaveTextContent('Waits because its channel is paused')); expect(row('queue')).toHaveTextContent('Tried 1 of 6 times, waits because your space is full')
+  })
   it('moves, retries, orders and removes one', async () => {
     const s = await open(Q), of = 'Options for Failed one'; await pick(of, 'Download first'); await pick(of, 'Try again now'); await pick(of, 'High'); await pick(of, 'Remove from the list')
     await waitFor(() => expect(s.sent('DELETE', '/api/downloads/queue/v2')).toHaveLength(1)); expect(s.sent('POST', '/api/downloads/queue/v2/run')).toHaveLength(1); expect(s.sent('POST', '/api/downloads/queue/v2/retry')).toHaveLength(1); expect(s.sent('PUT', '/api/downloads/queue/v2/priority')[0]!.body).toEqual({ priority: 50 })

@@ -5,6 +5,7 @@ import * as act from '../src/data/actions'
 import { laterCount, playlists, rejectedCount, settings } from '../src/data/library'
 import { forgetLists, listFor, type VideoList } from '../src/data/list'
 import type { Channel, Playlist, Video } from '../src/data/types'
+import { me, type Me } from '../src/data/me'
 import { cancelKey, needsKey } from '../src/lib/api'
 import { Confirms } from '../src/ui/Confirm'
 import { clearToasts, Toasts } from '../src/ui/Toast'
@@ -23,7 +24,8 @@ async function start(videos: Video[], answers = {}) {
   return s
 }
 const answer = async (button: string) => userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: button }))
-beforeEach(() => { forgetLists(); clearToasts(); laterCount.value = 3; rejectedCount.value = 1; settings.value = {}; playlists.value = [{ id: 'p1', name: 'Trains' }, { id: 'p2', name: 'Boats' }] as Playlist[] })
+const NOOR: Me = { id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] }
+beforeEach(() => { forgetLists(); clearToasts(); me.value = null; laterCount.value = 3; rejectedCount.value = 1; settings.value = {}; playlists.value = [{ id: 'p1', name: 'Trains' }, { id: 'p2', name: 'Boats' }] as Playlist[] })
 const refuse = () => new Error('Disk is read-only')
 
 describe('actions on a video', () => {
@@ -72,6 +74,25 @@ describe('actions on a video', () => {
     await start([video('a')], { 'DELETE /api/videos/a': refuse })
     const asked = act.remove(first()); await answer('Delete'); expect(await asked).toBe(false); expect(first().ghost).toBe(false); expect(screen.getByRole('alert')).toHaveTextContent('Could not delete the video: Disk is read-only')
   })
+  it.each([
+    [{ others: true, days: 7 }, 'Someone else still has this video, so the file stays. You can take it back at any time, without a download.', true],
+    [{ others: false, days: 7 }, 'Nobody else has this video. Its file goes to the bin and is deleted after 7 days. Until then you can take it back without a download.', true],
+    [{ others: false, days: 1 }, 'Nobody else has this video. Its file goes to the bin and is deleted after 1 day. Until then you can take it back without a download.', true],
+    [{ others: false, days: 0 }, 'The video file is deleted from disk.', false],
+  ])('once people sign in it says what happens to the file: %o', async (kept, text, there) => {
+    me.value = NOOR; const s = await start([video('a'), video('b')], { 'GET /api/videos/a/kept': () => kept }), asked = act.remove(first())
+    const d = await screen.findByRole('dialog', { name: 'Remove from your videos?' }); expect([...d.querySelectorAll('p')].map(p => p.textContent)).toEqual(['Title of a', text])
+    await answer('Remove'); expect(await asked).toBe(true); expect(s.sent('DELETE', '/api/videos/a')).toHaveLength(1); expect(first()).toMatchObject({ id: 'a', ghost: true, there }); expect(screen.getByRole('status')).toHaveTextContent('Video removed')
+  })
+  it('alone it asks the server nothing first', async () => { const s = await start([video('a')]), asked = act.remove(first()); await answer('Cancel'); await asked; expect(s.calls).toHaveLength(0) })
+  it('does not ask blindly when it cannot be known what happens to the file', async () => {
+    me.value = NOOR; const s = await start([video('a')], { 'GET /api/videos/a/kept': refuse }); expect(await act.remove(first())).toBe(false)
+    expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByRole('alert')).toHaveTextContent('Could not remove the video: Disk is read-only'); expect(s.sent('DELETE', '/api/videos/a')).toHaveLength(0)
+  })
+  it('takes back what is still there, at once', async () => {
+    me.value = NOOR; await start([video('a', { ghost: true, there: true }), video('b')], { 'POST /api/videos/a/restore': () => ({ ok: true, there: true }) })
+    expect(await act.redownload(first())).toBe(true); expect(first()).toMatchObject({ id: 'a', ghost: false, there: false }); expect(screen.getByRole('status')).toHaveTextContent('Back in your videos')
+  })
   it('removes a deleted video for good', async () => {
     const s = await start([video('a', { ghost: true })]), asked = act.forget(first()); await answer('Remove'); expect(await asked).toBe(true)
     expect(got('feed')).toEqual([]); expect(s.sent('POST', '/api/videos/a/remove')).toHaveLength(1)
@@ -102,7 +123,7 @@ describe('actions on more than one video', () => {
   })
   it('removes a channel, keeping the files when asked', async () => {
     const s = await start([]); const c = { id: 'c1', name: 'Slow Rails' } as Channel
-    let asked = act.removeChannel(c); await userEvent.click(await screen.findByLabelText('Keep the video files on disk')); await answer('Remove channel'); expect(await asked).toBe(true)
+    let asked = act.removeChannel(c); await screen.findByText('This removes the channel from UnTube and deletes its downloaded videos from disk.'); await userEvent.click(await screen.findByLabelText('Keep its videos, under Uncategorized')); await answer('Remove channel'); expect(await asked).toBe(true)
     expect(s.calls[0]).toMatchObject({ method: 'DELETE', path: '/api/channels/c1', query: { keep_files: '1' } })
     asked = act.removeChannel(c); await answer('Remove channel'); await asked; expect(s.sent('DELETE', '/api/channels/c1')[1]!.query).toEqual({})
   })

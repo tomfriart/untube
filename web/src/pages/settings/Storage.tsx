@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { useGet } from '../../data/get'
 import { api } from '../../lib/api'
+import { rights } from '../../data/me'
 import { bytes, count } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
@@ -16,11 +17,15 @@ interface Cleanup { parts: FileInfo[]; orphans: FileInfo[]; parts_bytes: number;
 interface Scan { missing: { id: string; title: string; file_path: string }[]; untracked: FileInfo[]; duplicates: { video_id: string; title: string; keep: string; files: FileInfo[] }[] }
 
 const gb = (n: number) => `${Math.round(n * 10 ** (n < 10 ? 1 : 0)) / 10 ** (n < 10 ? 1 : 0)}`.replace(/\B(?=(\d{3})+$)/g, ',') + ' GB'
-const MOST = 50, FAR = 3650
+const MOST = 50
+/** More days than this and the end is too far away to mention. */
+export const FAR = 3650
 /** Names of files, so one can see what a button is about. */
 const Files = ({ files, name = 'Show the files' }: { files: string[]; name?: string }) => files.length ? <details class="files"><summary>{name}</summary><ul>{files.slice(0, MOST).map(f => <li key={f}>{f}</li>)}{files.length > MOST && <li>and {(files.length - MOST).toLocaleString('en')} more</li>}</ul></details> : null
 
+/** Once people sign in, the page with everybody's space says how full the disk is. */
 export function Storage() {
+  const { several } = rights()
   const disk = useGet<Disk>('/api/storage/status'), mess = useGet<Cleanup>('/api/storage/cleanup')
   const { act, busy } = useAct(() => { void mess.reload(); void disk.reload() }), m = mess.data.value, d = disk.data.value
   const clean = async (what: 'parts' | 'orphans', n: number) => {
@@ -34,10 +39,10 @@ export function Storage() {
   const line = (files: FileInfo[] | undefined, size = 0) => !files ? 'Looking' : files.length ? `${count(files.length, 'file', 'files')}, ${bytes(size)}` : 'None'
   const owner = !d || d.puid || d.pgid
   return (
-    <Section name="storage">
-      <Loaded got={disk} what="The disk">{s => (
+    <Section name={several ? 'disk_files' : 'storage'}>
+      {!several && <><Loaded got={disk} what="The disk">{s => (
         <div class="opt full"><div class="opt-text"><strong>{gb(s.free_gb)} free of {gb(s.total_gb)}</strong><p class="mut">Videos take {gb(s.media_gb)}.{s.days_until_full != null && s.days_until_full < FAR && ` At this pace it is full in about ${s.days_until_full > 730 ? count(Math.round(s.days_until_full / 365), 'year', 'years') : count(s.days_until_full, 'day', 'days')}.`}</p></div><Wave value={s.used_pct} label="Space in use" /></div>)}</Loaded>
-      <Num is="min_free_gb" max={10000} step={.5} unit={GB} none="Off" />
+      <Free /></>}
       <Num is="stale_part_days" max={3650} unit={DAYS} none="Never" />
       <Toggle is="auto_cleanup_parts" />
       <Setting is="unfinished_files" text={<>{line(m?.parts, m?.parts_bytes)}<Files files={m?.parts.map(p => p.path) ?? []} /></>}><Button busy={busy('parts')} disabled={!m?.parts.length} onClick={() => { void clean('parts', m!.parts.length) }}>Delete</Button></Setting>
@@ -48,6 +53,8 @@ export function Storage() {
     </Section>
   )
 }
+
+export const Free = () => <Num is="min_free_gb" max={10000} step={.5} unit={GB} none="Off" />
 
 /** Compares the library with the files. Only on request: it reads the whole folder. */
 function Health({ changed }: { changed: () => void }) {

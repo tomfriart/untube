@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { pictureUrl } from '../lib/images'
-import { shapeFor, tintFor } from '../lib/shapes'
+import { shapeFor, tintFor, type ShapeName } from '../lib/shapes'
 
 const firstLetter = (name: string) => {
   const text = name.trim()
@@ -9,13 +9,14 @@ const firstLetter = (name: string) => {
   return first ? first.segment.toUpperCase() : '?'
 }
 
-/** A channel's picture cut to the channel's own shape, or its first letter. */
-export function Avatar({ id, name, src, size = 40 }: { id: string; name: string; src?: string; size?: number }) {
+/** A picture cut to a shape, or the first letter of the name. */
+export function Cut({ shape, tint, name, src, size }: { shape: ShapeName; tint: number; name: string; src?: string | undefined; size: number }) {
   const [broken, setBroken] = useState<string>()
-  const shape = shapeFor(id)
   return (
-    <span class="av" aria-hidden="true" data-tint={tintFor(id)} style={{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px`, clipPath: `var(--x-${shape})` }}>
+    <span class="av" aria-hidden="true" data-tint={tint} style={{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px`, clipPath: `var(--x-${shape})` }}>
       {src && broken !== src ? <img src={pictureUrl(src)} alt="" loading="lazy" decoding="async" width={size} height={size} onError={() => setBroken(src)} /> : firstLetter(name)}
     </span>
   )
 }
+/** A channel, in a shape of its own. */
+export const Avatar = ({ id, size = 40, ...rest }: { id: string; name: string; src?: string; size?: number }) => <Cut shape={shapeFor(id)} tint={tintFor(id)} size={size} {...rest} />

@@ -1,0 +1,19 @@
+/* A coloured page: signing in, in the Expressive theme, and the child's own page. coat.ts has the colours, scatter.ts says where everything lies. */
+.coat { isolation: isolate; background: var(--sf); color: var(--on) }
+.scatter { position: absolute; z-index: -1; left: 0; right: 0; top: 0; overflow: hidden; overflow: clip; pointer-events: none }
+.scatter > i { position: absolute; left: 0; top: 0 }
+.scatter > i > svg { display: block; width: 100%; height: 100%; overflow: visible }
+.scatter > i > img { display: block; max-width: none; width: 124%; height: 124%; margin: -12% } /* with the edge of drawn.ts */
+@media (prefers-reduced-motion: no-preference) {
+  .scatter > i { transition: transform var(--slow), width var(--slow), height var(--slow) }
+  .scatter.calm > i { transition: transform var(--slow) }
+  .scatter > i:not(.still) > * { animation: pop .7s cubic-bezier(.3, 1.5, .5, 1) calc(var(--i) * 28ms) backwards }
+}
+@keyframes pop { from { transform: scale(0) } }
+
+/* What one types in or taps never has the colour of the page. */
+.coat .field { box-shadow: inset 0 0 0 2px var(--ol); color: var(--ink) }
+.coat .peek .ib { color: var(--ink) }
+.coat .halo.else, .coat .keys button:not(.plain, :active) { color: var(--key-ink) }
+/* A face can have the colour of the page, so in light all of them have a white edge, like a sticker. */
+:root[data-theme=light] .door.coat .halo:not(.else) { filter: drop-shadow(3px 0 #fff) drop-shadow(-3px 0 #fff) drop-shadow(0 3px #fff) drop-shadow(0 -3px #fff) }

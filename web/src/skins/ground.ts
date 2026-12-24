@@ -1,13 +1,14 @@
-/** The page of Glass in the colours of the video in view: its picture, shrunk to a few dots of colour, mixed, and
+/** The page in the colours of the video in view: its picture, shrunk to a few dots of colour, mixed, and
     stretched over the whole screen. That looks like a very strong blur and costs almost nothing. */
 import { effect } from '@preact/signals'
 import { read, write } from '../lib/storage'
-import { glassColours, glassStrength, painted, skin } from '../theme/theme'
+import { colours as wanted, glassStrength, guests, painted } from '../theme/theme'
+import './ground.css'
 import { blur, N, tone } from './hues'
 
 const small = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
 const root = document.documentElement
-const on = () => skin.value === 'glass' && glassColours.value
+const on = () => wanted.value
 
 /** Each picture as 16 x 9 dots, made once, and as early as possible: while scrolling there is no time for it. */
 const [ACROSS, DOWN] = [16, 9], known = new Map<string, HTMLCanvasElement>(), asked = new Set<string>()
@@ -68,8 +69,23 @@ function colours(d: HTMLCanvasElement) {
   // The middle of the picture, so it is zoomed in as well.
   pen.imageSmoothingQuality = 'high'; pen.drawImage(d, 2, 1, ACROSS - 4, DOWN - 2, 0, 0, N, N)
   const p = Float32Array.from(pen.getImageData(0, 0, N, N).data.filter((_, i) => i % 4 < 3))
-  blur(p, 6); tone(p, root.dataset.theme === 'dark', glassStrength.peek() / 100)
+  blur(p, 6); tone(p, root.dataset.theme === 'dark', guests.peek().length ? 1 : glassStrength.peek() / 100)
   return p
+}
+
+/** At the door the page has the colours of who can go in, or the three of who was tapped. None becomes wine red in the dark. */
+const HUES = [[28, 46, 20], [217, 188, 246], [20, 40, 262], [254, 222, 264], [133, 168, 100], [43, 26, 80], [180, 146, 214], [282, 252, 222]] as const
+const PLACES = [[.2, .14], [.84, .42], [.24, .88], [.82, .9]] as const
+function people(tints: readonly number[]) {
+  const c = small(ACROSS, DOWN), x = c.getContext('2d')!
+  x.fillStyle = '#08080c'; x.fillRect(0, 0, ACROSS, DOWN)
+  x.scale(ACROSS, DOWN)
+  const all = tints.length > 1 ? tints.map(t => HUES[t]![0]) : HUES[tints[0]!]!
+  all.slice(0, PLACES.length).forEach((hue, i) => {
+    const [a, b] = PLACES[i]!, g = x.createRadialGradient(a!, b!, 0, a!, b!, .62)
+    g.addColorStop(0, `hsl(${hue} 80% 58%)`); g.addColorStop(1, `hsl(${hue} 80% 58% / 0)`); x.fillStyle = g; x.fillRect(0, 0, 1, 1)
+  })
+  return c
 }
 
 let ofStage: HTMLImageElement | null = null
@@ -88,6 +104,14 @@ function pictures(): { img: HTMLImageElement; box: DOMRect }[] {
 
 function look() {
   if (!on()) return
+  if (guests.peek().length) {
+    const name = `people ${guests.peek().join()}`
+    if (name === leading) return
+    const d = people(guests.peek())
+    if (performance.now() - begunAt < GAP || !cover(colours(d))) return soon()
+    shown = d; leading = name
+    return
+  }
   const all = pictures()
   if (!all.length) return // a page without videos keeps the colours it was reached with
   for (const a of all) dots(a.img)
@@ -108,7 +132,7 @@ function soon() {
 /** The last colours, so that the app opens with them. */
 const KEY = 'untube_glass_colours', LENGTH = ACROSS * DOWN * 4
 const isDots = (v: unknown): v is number[] => Array.isArray(v) && v.length === LENGTH && v.every(n => Number.isInteger(n) && n >= 0 && n <= 255)
-function remember() { if (shown) write(KEY, [...shown.getContext('2d')!.getImageData(0, 0, ACROSS, DOWN).data]) }
+function remember() { if (shown && !guests.peek().length) write(KEY, [...shown.getContext('2d')!.getImageData(0, 0, ACROSS, DOWN).data]) }
 function recall() {
   const v = read<number[] | null>(KEY, null, isDots)
   if (!v) return
@@ -136,5 +160,6 @@ export function startGround() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) remember() })
   // For what nothing tells of, such as another page coming on screen with pictures that were already there.
   setInterval(() => { if (!document.hidden) look() }, 500)
+  effect(() => { if (guests.value.length) look() })
   effect(() => { painted.value; const now = on(); root.toggleAttribute('data-ground', now); page.hidden = top.hidden = !now; if (!now) return; if (shown && newest) replace(newest, colours(shown)); soon() })
 }

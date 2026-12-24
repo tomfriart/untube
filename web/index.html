@@ -10,11 +10,16 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
+  <style>@keyframes curtain-gone { to { visibility: hidden } }</style>
   <script id="boot">
     // Sets the saved colours before the first paint. theme.ts takes over later.
     (function () {
       var root = document.documentElement, s = null
-      try { s = JSON.parse(localStorage.getItem('untube_theme')) } catch (e) {}
+      try {
+        s = JSON.parse(localStorage.getItem('untube_theme'))
+        var look = localStorage.getItem('untube_door') && JSON.parse(localStorage.getItem('untube_door_look'))
+        if (look) s = { theme: look.theme, skin: look.skin, accent: look.accent, dot: look.accent, tint: s && s.tint }
+      } catch (e) {}
       s = s && typeof s === 'object' ? s : {}
       var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
       root.dataset.theme = dark ? 'dark' : 'light'
@@ -26,6 +31,22 @@
       var own = accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
       if (own && typeof own === 'object') for (var k in own) if (/^#[0-9a-f]{6}$/.test(own[k])) root.style.setProperty('--' + k, own[k])
     })()
+    // The page one came in through, before the first paint. shell/curtain.ts opens it; without that it goes by itself.
+    window.drawCurtain = function (c) {
+      var box = document.createElement('div'), fill = 'position:absolute;inset:0;background:'
+      var add = function (to, tag, css, src) { var e = document.createElement(tag); e.style.cssText = css; if (src) { e.alt = ''; e.src = src } return to.appendChild(e) }
+      box.id = 'curtain'; box.of = c; box.setAttribute('aria-hidden', 'true')
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:hidden;animation:curtain-gone 0s 6s forwards'
+      add(box, 'div', fill + c.tint)
+      var page = add(box, 'div', fill + c.back + ';clip-path:' + c.hole)
+      c.things.forEach(function (t) { add(t.under ? page : box, 'img', 'position:absolute;left:0;top:0;max-width:none;width:' + t.w + 'px;height:' + t.w + 'px;transform:translate(' + t.x + 'px,' + t.y + 'px) rotate(' + t.turn + 'deg)', t.src) })
+      return document.documentElement.appendChild(box)
+    }
+    try {
+      var kept = JSON.parse(sessionStorage.getItem('untube_curtain'))
+      sessionStorage.removeItem('untube_curtain')
+      if (kept && kept.things) window.drawCurtain(kept)
+    } catch (e) {}
   </script>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/fonts/google-sans-flex-latin.woff2">
 </head>

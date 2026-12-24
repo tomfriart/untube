@@ -37,6 +37,8 @@
 
 @media (max-width: 760px) {
   .feed .head { gap: 4px 10px; flex-wrap: nowrap }
+  /* Without room for all of it the name goes first: it wraps to a second line, which is not shown. */
+  .feed .head .logo { flex: 0 1 auto; flex-wrap: wrap; min-width: 44px; height: 44px; overflow: hidden }
   .feed .head h1:not(.sr) { font-size: 1.5rem; min-width: 0 }
   .feed .head .mut { display: none }
   .feed .head-acts { gap: 0; margin-right: -10px }
@@ -49,3 +51,7 @@
   .picksbar { margin: 0 -16px 16px }
   .picksbar .scroll { padding: 4px 16px }
 }
+
+/* With everything in it at once there is no room for the logo either. */
+@media (max-width: 389px) { .feed .head:has(.incognito):has(.dl-chip):has(.own) .logo { display: none } }
+@media (max-width: 350px) { .feed .head:has(.own):has(.incognito, .dl-chip) .logo { display: none } }

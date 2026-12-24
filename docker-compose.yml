@@ -1,6 +1,6 @@
 services:
   untube:
-    # Prebuilt image for linux/amd64 and linux/arm64, rebuilt from main.
+    # Prebuilt image for linux/amd64 and linux/arm64, one for each release.
     # `docker compose up -d --build` builds it from this folder instead.
     image: ghcr.io/tomfriart/untube:latest
     build: .

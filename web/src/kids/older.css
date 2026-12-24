@@ -1,0 +1,71 @@
+/* Sizes as drawn: one rem is 14 pixels here.
+   The older look: dark, more at once, and with words. The night, watching and the own page are those of kids.css. */
+.older { position: absolute; inset: 0; display: flex; flex-direction: column; background: #17184a; color: #fff; font-size: 1.1429rem; --box: #282a6e; --soft: #d9dbff; --marg: 16px }
+.kids .older button { transition: transform .2s, background .2s, color .2s }
+.kids .older :focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+.o-page { flex: 1; min-height: 0; padding: calc(env(safe-area-inset-top) + 14px) max(var(--marg), env(safe-area-inset-right)) 24px max(var(--marg), env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none }
+.o-page::-webkit-scrollbar { display: none }
+.o-page > * { max-width: 1240px; margin-inline: auto }
+
+.o-head { display: flex; align-items: center; gap: 12px; min-height: 64px }
+.kids .o-me { flex: none; padding: 0 2px; border-radius: 22px; --figure: 58px }
+.o-head h1 { display: -webkit-box; flex: 1; min-width: 0; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(1.5714rem, 7.6vw, 2.1429rem); font-weight: 850; line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere }
+.o-left { display: flex; align-items: center; gap: 10px; flex: none; height: 48px; padding: 0 18px 0 12px; border-radius: 24px; background: #ffcb2e; color: #453200; font-size: 1.2143rem; font-weight: 800; white-space: nowrap }
+.o-left::before { content: ''; width: 28px; height: 28px; background: #fff0a6; clip-path: var(--x-sun) }
+.o-left.last { background: #ff9d42; color: #3f1f07 }
+
+.o-find { position: relative; display: flex; align-items: center; height: 52px; margin-block: 14px; border-radius: 26px; background: var(--box); color: var(--soft) }
+.o-find > svg { position: absolute; left: 18px; pointer-events: none }
+.kids .o-find input { flex: 1; min-width: 0; height: 100%; padding: 0 52px; border: 0; border-radius: 26px; background: none; color: #fff; font: inherit; font-size: 1.2143rem; font-weight: 600; user-select: text; -webkit-user-select: text; appearance: none }
+.o-find input::placeholder { color: var(--soft); opacity: 1 }
+.o-find input::-webkit-search-cancel-button { display: none }
+.o-find button { position: absolute; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; color: var(--soft) }
+
+.o-chips { display: flex; gap: 8px; margin-inline: calc(-1 * var(--marg)); padding-inline: var(--marg); overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y }
+.o-chips::-webkit-scrollbar { display: none }
+.kids .o-chips button { flex: none; height: 46px; padding: 0 17px; background: var(--box); color: var(--soft); font-size: 1.1429rem; font-weight: 750 }
+.kids .o-chips [aria-pressed=true] { background: #fff; color: #17184a }
+.older h2 { margin-top: 16px; font-size: 1.7143rem; font-weight: 850; line-height: 1.2; overflow-wrap: anywhere }
+.o-note { margin-top: 16px; color: var(--soft); font-weight: 650; line-height: 1.35 }
+
+.o-cards, .o-makers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px }
+.kids .o-card { display: flex; flex-direction: column; min-width: 0; min-height: 178px; padding: 7px; border-radius: 26px; background: var(--c); color: var(--ink); text-align: left; content-visibility: auto; contain-intrinsic-size: auto 178px }
+.o-still { position: relative; display: block; width: 100%; aspect-ratio: 5 / 3; border-radius: 20px; overflow: hidden; background: color-mix(in srgb, var(--c) 80%, #000) }
+.o-still img { display: block; width: 100%; height: 100%; object-fit: cover }
+.o-still img[hidden] { display: none }
+.o-still > span { position: absolute; display: flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: rgb(14 14 30 / .82); color: #fff; font-size: 0.9286rem; font-weight: 750 }
+.o-still > .o-long { right: 7px; bottom: 9px }
+.o-still > .o-from { left: 7px; top: 7px; max-width: calc(100% - 14px); background: #ff8ccb; color: #5a0b3b }
+.o-still > .o-star { left: 7px; bottom: 9px; padding: 0 5px; color: #ffcb2e }
+.o-far { position: absolute; inset: auto 0 0; height: 5px; background: rgb(14 14 30 / .55) }
+.o-far::after { content: ''; display: block; width: calc(var(--at) * 100%); height: 100%; background: #fff }
+.o-card strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin: 7px 6px 5px; overflow: hidden; font-size: 1.1429rem; font-weight: 800; line-height: 1.19; overflow-wrap: anywhere }
+.kids .o-makers button { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; padding: 18px 10px 14px; border-radius: 26px; background: var(--box); color: #fff; --figure: 84px }
+.o-makers button > span:last-child { max-width: 100%; font-size: 1.1429rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere }
+.o-none { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 56px 16px; font-size: 1.4286rem; font-weight: 750; line-height: 1.3; text-align: center; text-wrap: balance; overflow-wrap: anywhere }
+.kids .o-none .big { display: flex; align-items: center; gap: 12px; min-height: 56px; background: #ff8ccb; color: #4a0a31; font-size: 1.2857rem }
+.kids .o-more { display: block; min-height: 48px; margin: 18px auto 0; padding: 0 24px; background: var(--box); color: var(--soft); font-weight: 750 }
+
+.o-bar { display: flex; justify-content: space-around; flex: none; padding: 9px 12px calc(env(safe-area-inset-bottom) + 9px); background: #17184a }
+.kids .o-bar button { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 88px; color: var(--soft); font-size: 1.0714rem; font-weight: 750 }
+.o-bar i { display: grid; place-items: center; width: 76px; height: 40px; border-radius: 20px; transition: background .25s }
+.kids .o-bar [aria-current] { color: #fff }
+.o-bar [aria-current] i { background: #ff8ccb; color: #5a0b3b }
+
+@media (min-width: 600px) { .older { --marg: 24px } .o-cards, .o-makers { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px } .o-card strong { font-size: 1.2857rem } }
+@media (min-width: 1000px) { .o-cards, .o-makers { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+/* A phone held sideways: the bar stands beside the page. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .older { flex-direction: row-reverse }
+  .o-bar { flex-direction: column; justify-content: center; gap: 10px; padding: 8px 4px 8px max(8px, env(safe-area-inset-left)) }
+  .o-page { padding-left: 12px }
+}
+
+/* Own words, under the pictures of what one can ask for. */
+.telling { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(520px, 100%); font-size: 1.1429rem }
+.telling label { display: flex; flex-direction: column; gap: 8px; width: 100%; font-weight: 750 }
+.kids .telling input { width: 100%; height: 52px; padding: 0 20px; border: 0; border-radius: 26px; background: var(--c1); color: var(--ink); font: inherit; font-size: 1.2143rem; font-weight: 650; text-align: center; user-select: text; -webkit-user-select: text; appearance: none }
+.telling ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; list-style: none }
+.telling li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 14px; border-radius: 18px; background: color-mix(in srgb, var(--on) 14%, var(--sf)); font-size: 1.0714rem; font-weight: 650; overflow-wrap: anywhere }
+.telling svg { flex: none }
+.sees { grid-column: 1 / -1; justify-self: center; max-width: 26em; color: var(--ov); font-size: 1.1429rem; font-weight: 650; line-height: 1.35; text-wrap: balance }

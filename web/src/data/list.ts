@@ -3,14 +3,15 @@ import { batch, computed, effect, signal } from '@preact/signals'
 import { useEffect, useMemo } from 'preact/hooks'
 import { api } from '../lib/api'
 import { viewerDay } from '../lib/dates'
-import { put, topics } from './library'
+import { put } from './book'
+import { topics } from './library'
 import type { Filter, Sort, Topic, Video, VideoDetails, VideoPage } from './types'
 
 export interface Query { list?: string; filter?: Filter; sort?: Sort; q?: string; channel?: string; ghosts?: boolean; watched?: boolean }
 
 export const PAGE = 100
 const LARGEST = 200, REMEMBERED = 12, RETRY = 5000
-const TOPICS: Topic[] = ['videos', 'progress', 'later', 'seen']
+const TOPICS: Topic[] = ['videos', 'progress', 'later', 'seen', 'sent']
 
 /** The part of a request that says which videos are meant. */
 export function filters({ list, filter, q, channel }: Query): Record<string, string> {

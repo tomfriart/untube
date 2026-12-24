@@ -1,0 +1,29 @@
+/* The page in the colours of the video in view (ground.ts), for all themes. */
+:root[data-ground] {
+  .ground, .ground-top { position: fixed; pointer-events: none; overflow: hidden }
+  .ground { inset: 0; z-index: -1; background: var(--sf) }
+  .ground canvas, .ground-top canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; will-change: opacity }
+  .ground::after, .ground-top::after { content: ''; position: absolute; inset: 0; z-index: 1000000000; background: var(--grain) 0 0 / 128px 128px }
+  /* The strip along the top of an iPhone shows the same piece of the page as lies behind it. */
+  .ground-top { inset: 0 0 auto; z-index: 61; height: max(12px, env(safe-area-inset-top)) }
+  body:not(:has(.roof)) .ground-top, body:has(.page:not([data-coming]) .stage) .ground-top { display: none }
+  .roof { background: var(--roof, var(--sf)); transition: background-color 1.4s ease-in-out }
+  .roof:has(~ .app-row .page:not([data-coming]) .stage) { background: #000; transition: none }
+  .pane { background: none }
+}
+
+/* Expressive: what lies on the page lets some of the colours through. What lies over other things, and the bar at the bottom, stays as it is. */
+:root[data-ground][data-skin=expressive] {
+  --k1: var(--c1); --k2: var(--c2); --k3: var(--c3); --k4: var(--c4);
+  .page, .rail { --c1: color-mix(in srgb, var(--k1) 56%, transparent); --c2: color-mix(in srgb, var(--k2) 56%, transparent); --c3: color-mix(in srgb, var(--k3) 62%, transparent); --c4: color-mix(in srgb, var(--k4) 66%, transparent) }
+  :is(.page, .rail) :is(.dlg, .palette, .menu, .toast, .dragged, .pull-in) { --c1: var(--k1); --c2: var(--k2); --c3: var(--k3); --c4: var(--k4) }
+}
+@media (min-width: 761px) {
+  :root[data-ground][data-skin=expressive] .pane { background: color-mix(in srgb, var(--sf) 48%, transparent) }
+}
+
+/* Dot: a sheet full of small holes lies over them. */
+:root[data-ground][data-skin=dot] {
+  .ground::after, .ground-top::after { background: radial-gradient(circle, transparent 1.5px, var(--sf) 2.1px) 0 0 / 7px 7px }
+  .roof { background: var(--sf) }
+}

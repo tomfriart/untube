@@ -1,0 +1,7 @@
+.picked .th { flex: none; width: 112px; border-radius: 14px }
+.picked .len { right: 5px; bottom: 5px; padding: 1px 6px }
+.pick-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px }
+.pick-who button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 14px 6px 12px; border-radius: 22px; background: var(--c4); font-weight: 600 }
+.pick-who button > :last-child { max-width: 100%; overflow-wrap: anywhere }
+.pick-who [aria-checked=true] { background: var(--sc); color: var(--osc); box-shadow: inset 0 0 0 2px var(--p) }
+@media (hover: hover) { .pick-who button:not([aria-checked=true]):hover { box-shadow: inset 0 0 0 99px color-mix(in srgb, currentColor 8%, transparent) } }

@@ -24,6 +24,19 @@
    and pages would find their old place while it is still moving. */
 /* relative: the hidden words beside its numbers scroll along instead of making the app taller. */
 .rail { position: relative; display: flex; flex-direction: column; gap: 2px; flex: none; width: 264px; padding: 20px 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ob) transparent }
+.rail-in { display: contents }
+/* Signed in: one's own picture stays at the bottom while everything above it scrolls. */
+.rail:has(.rail-me) { overflow: hidden }
+.rail:has(.rail-me) > .rail-in { position: relative; display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; margin: -12px -6px 0; padding: 12px 6px 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ob) transparent }
+.rail-me { display: flex; align-items: center; gap: 12px; flex: none; width: 100%; min-height: 56px; margin-top: 6px; padding: 8px 14px 8px 8px; border-radius: 24px; background: var(--mark, var(--c4)); text-align: left }
+.rail-me > .t1 { flex: 1; min-width: 0 }
+.rail-me .t1 > * { display: block; overflow: hidden; text-overflow: ellipsis }
+.rail-me strong { font-weight: 650 }
+.rail-me small { font-size: .75rem; color: var(--ov) }
+.rail-me svg { flex: none; color: var(--ov) }
+.me-pic { position: relative; display: grid; flex: none }
+.own { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 22px }
+@media (hover: hover) { .own:hover .av, .rail-me:hover .av { transform: scale(1.06) } }
 .rail ul { display: flex; flex-direction: column; gap: 2px }
 .rail-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 16px }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 1.375rem; font-weight: 800; letter-spacing: -.02em; border-radius: 22px }
@@ -34,7 +47,7 @@
 
 .incognito { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; margin: 0 0 12px; padding: 0 14px; border-radius: 20px; background: var(--sc); color: var(--osc); font-size: .875rem; font-weight: 650 }
 .incognito svg { flex: none }
-.head .incognito { width: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 22px }
+.head .incognito { flex: none; width: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 22px }
 .mini .incognito { padding: 0 }
 .head .incognito .t1, .mini .incognito .t1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .nv { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px 0 16px; border-radius: 22px; font-weight: 600; color: var(--ov); transition: border-radius var(--fast), background-color .2s }
@@ -54,6 +67,8 @@
 
 /* Collapsed: icons with a small label, lists as pictures only. */
 .mini { width: 96px; padding: 20px 8px }
+.mini .rail-me { justify-content: center; padding: 8px }
+.mini .rail-me > :not(.me-pic) { display: none }
 .mini .rail-top { flex-direction: column; padding: 0 0 8px }
 .mini .logo .t1, .mini h2, .mini .nv:not(.main) .t1, .mini .none, .mini .paused { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .mini section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ob) }
@@ -61,6 +76,8 @@
 .mini .main { flex-direction: column; gap: 4px; min-height: 60px; padding: 6px 0; font-size: .75rem; border-radius: 18px }
 .mini .ct { position: absolute; left: calc(50% + 6px); top: 0; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin: 0; border-radius: 10px; font-size: .6875rem; background: var(--c4); color: var(--on) }
 .mini .ch .ct { background: var(--t); color: var(--ot) }
+/* Over the own picture, also in the narrow menu. */
+.me-pic .ct { position: absolute; left: auto; margin: 0; right: -5px; top: -5px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--t); color: var(--ot); font-size: .75rem }
 
 .lib { max-width: 760px }
 .lib h2 { padding: 24px 4px 10px; font-size: 1.125rem; font-weight: 750; color: var(--on) }

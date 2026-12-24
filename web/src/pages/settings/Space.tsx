@@ -1,0 +1,51 @@
+/** What one's own videos take. */
+import { useState } from 'preact/hooks'
+import { thumbFor } from '../../data/dearrow'
+import { useGet } from '../../data/get'
+import { askForVideo } from '../../data/kept'
+import { refreshNow } from '../../data/sync'
+import { api } from '../../lib/api'
+import { bytes, ofSpace } from '../../lib/format'
+import { useAct } from '../../ui/act'
+import { Button, IconButton } from '../../ui/Button'
+import { Dialog } from '../../ui/Dialog'
+import { Loaded } from '../../ui/Loaded'
+import { Wave } from '../../ui/Progress'
+import { toast } from '../../ui/Toast'
+import { Section, Setting } from './Row'
+import '../../video/picklist.css'
+
+interface Big { id: string; title: string; channel_name: string; part: number }
+/** In bytes, and the most in GB; 0 is no limit. */
+export interface Room { used: number; most: number; full: boolean }
+interface Mine extends Room { videos: Big[] }
+
+function Biggest({ videos, changed, onClose }: { videos: Big[]; changed: () => unknown; onClose: () => void }) {
+  const { act, busy } = useAct(changed)
+  const remove = async (v: Big) => {
+    if (!await askForVideo(v).catch((e: Error) => { toast(`Could not remove the video: ${e.message}`, { kind: 'error' }) })) return
+    void act(v.id, 'Not removed', async () => { await api(`/api/videos/${encodeURIComponent(v.id)}`, { method: 'DELETE' }); refreshNow() }, 'Video removed')
+  }
+  return (
+    <Dialog open broad title="What takes most" onClose={onClose}>
+      {videos.length ? <ul class="picklist biggest">{videos.map(v => (
+        <li key={v.id}><div class="choice"><span class="pic"><img src={thumbFor(v)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></span><span class="what"><span class="t2">{v.title}</span> <span class="mut">{[v.channel_name, bytes(v.part)].filter(Boolean).join(', ')}</span></span></div>
+          <IconButton icon="delete" label={`Remove ${v.title}`} disabled={busy(v.id)} onClick={() => { void remove(v) }} /></li>
+      ))}</ul> : <p class="mut">You have no videos left.</p>}
+      <div class="dlg-acts"><Button kind="fill" onClick={onClose}>Done</Button></div>
+    </Dialog>
+  )
+}
+
+export function Space() {
+  const got = useGet<Mine>('/api/me/space'), [open, setOpen] = useState(false)
+  return (
+    <Section name="your_space">
+      <Loaded got={got} what="Your space">{s => <>
+        <div class="opt full"><div class="opt-text"><strong>{ofSpace(s.used, s.most)}</strong><p class="mut">A video that others have too counts only for your part.</p>{s.full && <p class="bad">Your space is full. New downloads wait until there is room.</p>}</div>{!!s.most && <Wave value={s.used / 1024 ** 3 / s.most * 100} label="Your space in use" />}</div>
+        <Setting is="biggest"><Button disabled={!s.videos.length} onClick={() => setOpen(true)}>Show</Button></Setting>
+        {open && <Biggest videos={s.videos} changed={got.reload} onClose={() => setOpen(false)} />}
+      </>}</Loaded>
+    </Section>
+  )
+}

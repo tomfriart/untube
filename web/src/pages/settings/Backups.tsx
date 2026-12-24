@@ -1,7 +1,9 @@
 import { useGet } from '../../data/get'
 import { settings } from '../../data/library'
+import { me } from '../../data/me'
 import { refreshNow } from '../../data/sync'
-import { api, hasKey, needsKey, withKey } from '../../lib/api'
+import { api, askAgain, hasKey, needsKey, type ApiError } from '../../lib/api'
+import { download } from '../../lib/download'
 import { bytes, count, moment } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button, IconButton } from '../../ui/Button'
@@ -14,32 +16,42 @@ import { Num, Toggle } from './fields'
 import { awaitRestart } from './restart'
 import { Section, Setting } from './Row'
 
+/** What the server asks to be sure of, in its own word. */
+const NOBODY = 'nobody-signs-in'
 interface Backup { name: string; size: number; created_at: string }
-const WHY: Record<string, string> = { daily: 'Nightly', manual: 'Made by hand', 'pre-restore': 'Before a restore', 'pre-migration': 'Before an update' }
-const why = (b: Backup) => { const r = /^db-\d+-\d+-(.+)\.sqlite$/.exec(b.name)?.[1] ?? ''; return WHY[r] ?? (r || 'Backup') }
+const WHY: Record<string, string> = { daily: 'Nightly', manual: 'Made by hand', 'pre-restore': 'Before a restore', 'pre-migration': 'Before an update', 'before-v7': 'Before 2.3, kept until you delete it', 'before-v8': 'Before 3.0, kept until you delete it' }
+const why = (b: Backup) => { const r = /^db-\d+-\d+-(.+?)(?:-\d+)?\.sqlite$/.exec(b.name)?.[1] ?? ''; return WHY[r] ?? (r || 'Backup') }
 const when = (b: Backup) => { const m = moment(b.created_at); return m ? m[0]!.toUpperCase() + m.slice(1) : b.name }
 
-/** The browser does the downloading, so the key must be known before. */
-function download(path: string) {
+/** The browser does the downloading, so the key must be known before, and a password that is asked for typed. */
+async function fetchFile(path: string) {
   if (settings.peek().secrets_hidden && !hasKey()) { needsKey.value = 'missing'; return }
-  const a = document.createElement('a')
-  a.href = withKey(path)
-  a.download = ''
-  document.body.append(a); a.click(); a.remove()
+  if (me.peek()) { askAgain(); await api('/api/backups') }
+  download(path)
 }
 
 export function Backups() {
   const got = useGet<Backup[]>('/api/backups'), { act, busy } = useAct(got.reload)
   const restore = async (what: { name: string } | { file: File }, title: string) => {
-    if (!await confirm({ icon: 'history', title: 'Restore this backup?', text: `${title}\nIt replaces your channels, settings, history and playlists. The current ones are backed up first, and UnTube restarts. Video files are not touched.`, action: 'Restore', danger: true })) return
-    const form = new FormData()
-    if ('file' in what) form.append('file', what.file)
-    if (await act('restore', 'Not restored', () => api('/api/backups/restore', { method: 'POST', ...('file' in what ? { form } : { json: what }) }))) awaitRestart()
+    if (!await confirm({ icon: MORE.history, title: 'Restore this backup?', text: `${title}\nIt replaces ${me.peek() ? 'the channels, settings, history and playlists of everybody' : 'your channels, settings, history and playlists'}. The current ones are backed up first, and UnTube restarts. Video files are not touched.${me.peek() ? ' Everybody has to sign in again.' : ''}`, action: 'Restore', danger: true })) return
+    const send = (more?: { confirm: string }) => {
+      const form = new FormData()
+      for (const [k, v] of Object.entries({ ...what, ...more })) form.append(k, v)
+      return api('/api/backups/restore', { method: 'POST', ...('file' in what ? { form } : { json: { ...what, ...more } }) })
+    }
+    await act('restore', 'Not restored', async () => {
+      try { await send() } catch (e) {
+        if ((e as ApiError).more?.ask !== NOBODY) throw e
+        if (!await confirm({ icon: MORE.group, title: 'Nobody signs in in this backup', text: 'It is from before people signed in here. Once it is back, everybody who can open UnTube is the admin, and what the others have here is gone.', action: 'Restore anyway', danger: true })) return
+        await send({ confirm: NOBODY })
+      }
+      awaitRestart()
+    })
   }
   const remove = async (b: Backup) => { if (await confirm({ title: 'Delete this backup?', text: `${when(b)}, ${why(b).toLowerCase()}`, action: 'Delete', danger: true })) void act(b.name, 'Not deleted', () => api(`/api/backups/${encodeURIComponent(b.name)}`, { method: 'DELETE' }), 'Backup deleted') }
   const items = (b: Backup): MenuItem[] => [
-    { label: 'Download', icon: 'download', onSelect: () => download(`/api/backups/${encodeURIComponent(b.name)}`) },
-    { label: 'Restore', icon: 'history', onSelect: () => { void restore({ name: b.name }, `${when(b)}, ${why(b).toLowerCase()}`) } },
+    { label: 'Download', icon: 'download', onSelect: () => { void act('download', 'Not downloaded', () => fetchFile(`/api/backups/${encodeURIComponent(b.name)}`)) } },
+    { label: 'Restore', icon: MORE.history, onSelect: () => { void restore({ name: b.name }, `${when(b)}, ${why(b).toLowerCase()}`) } },
     { label: 'Delete', icon: 'delete', danger: true, onSelect: () => { void remove(b) } },
   ]
   return (
@@ -55,16 +67,30 @@ export function Backups() {
   )
 }
 
-export function Transfer() {
+function useUpload() {
   const { act, busy } = useAct(refreshNow)
   const send = <T,>(path: string, file: File, done: (got: T) => string) => { const form = new FormData(); form.append('file', file); void act(path, 'Not imported', () => api<T>(path, { method: 'POST', form }), done) }
+  return { act, busy, send }
+}
+
+/** Subscriptions out of another program. */
+export function Subscriptions() {
+  const { busy, send } = useUpload()
   const channelsFrom = (r: { imported: number; skipped: number; total_found: number }) => !r.total_found ? 'No channels were found in this file' : `Imported ${count(r.imported, 'channel', 'channels')}${r.skipped ? `, ${r.skipped.toLocaleString('en')} ${r.skipped === 1 ? 'was' : 'were'} already here` : ''}`
+  return <>
+    <Setting is="import_opml"><FileButton accept=".opml,.xml" busy={busy('/api/import/opml')} onFile={f => send('/api/import/opml', f, channelsFrom)}>Choose an OPML file</FileButton></Setting>
+    <Setting is="import_takeout"><FileButton accept=".html,.htm,.csv,.txt" busy={busy('/api/import/takeout')} onFile={f => send('/api/import/takeout', f, channelsFrom)}>Choose subscriptions.html</FileButton></Setting>
+  </>
+}
+
+/** Everything of this UnTube in one file. */
+export function Transfer() {
+  const { act, busy, send } = useUpload()
   return (
     <Section name="transfer">
-      <Setting is="export"><Button icon="download" onClick={() => download('/api/export')}>Export</Button></Setting>
+      <Setting is="export"><Button icon="download" busy={busy('download')} onClick={() => { void act('download', 'Not downloaded', () => fetchFile('/api/export')) }}>Export</Button></Setting>
       <Setting is="import"><FileButton accept=".json" busy={busy('/api/import')} onFile={f => send<{ imported_channels: number; imported_watch_progress: number }>('/api/import', f, r => `Imported ${count(r.imported_channels, 'channel', 'channels')} and the progress of ${count(r.imported_watch_progress, 'video', 'videos')}`)}>Choose a file</FileButton></Setting>
-      <Setting is="import_opml"><FileButton accept=".opml,.xml" busy={busy('/api/import/opml')} onFile={f => send('/api/import/opml', f, channelsFrom)}>Choose an OPML file</FileButton></Setting>
-      <Setting is="import_takeout"><FileButton accept=".html,.htm,.csv,.txt" busy={busy('/api/import/takeout')} onFile={f => send('/api/import/takeout', f, channelsFrom)}>Choose subscriptions.html</FileButton></Setting>
+      {!me.value && <Subscriptions />}
     </Section>
   )
 }

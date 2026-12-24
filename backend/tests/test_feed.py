@@ -1,24 +1,15 @@
-import json
-import os
-import sys
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
-BASE = tempfile.mkdtemp(prefix='untube-feed-test-')
-os.environ.setdefault('DATA_DIR', os.path.join(BASE, 'data'))
-os.environ.setdefault('DOWNLOADS_DIR', os.path.join(BASE, 'downloads'))
-os.environ.setdefault('UNTube_API_KEY', 'testkey')
-os.environ.setdefault('PUID', '0')
-os.environ.setdefault('PGID', '0')
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import app as backend  # noqa: E402
-import feed  # noqa: E402
+import kit
+from kit import backend
+import feed
+import people
+import playlists
+import watching
 
 CARD_FIELDS = {'id', 'title', 'channel_id', 'channel_name', 'duration', 'view_count',
-               'upload_date', 'downloaded_at', 'height', 'ghost', 'time', 'watched', 'fresh', 'later'}
+               'upload_date', 'downloaded_at', 'height', 'ghost', 'there', 'time', 'watched', 'fresh', 'later'}
 
 
 class FeedTestBase(unittest.TestCase):
@@ -30,31 +21,86 @@ class FeedTestBase(unittest.TestCase):
 
     def clear(self):
         with self.conn:
-            for t in ('videos', 'watch_progress', 'seen_videos', 'playlists', 'playlist_videos',
+            for t in ('videos', 'library', 'watch_progress', 'seen_videos', 'playlists', 'playlist_videos',
                       'watch_later', 'channels'):
                 self.conn.execute(f'DELETE FROM {t}')
 
     def video(self, vid, *, title=None, channel='c1', name='Slow Rails', duration=100, days=30,
-              uploaded='', views=0, watched=None, seen=False, ghost=0, status='', downloaded_at=None):
+              uploaded='', views=0, watched=None, seen=False, state='active', downloaded_at=None, person=1):
         when = downloaded_at or (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        kit.video(self.conn, vid, person, state, file=False, title=title or vid, description='long text', channel_id=channel, channel_name=name,
+                  duration=duration, upload_date=uploaded, view_count=views, downloaded_at=when, since='')
         with self.conn:
-            self.conn.execute(
-                'INSERT INTO videos (id, title, description, channel_id, channel_name, duration, '
-                'upload_date, view_count, downloaded_at, ghost, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                (vid, title or vid, 'long text', channel, name, duration, uploaded, views, when, ghost, status))
             if watched is not None:
-                self.conn.execute('INSERT INTO watch_progress VALUES (?,?,?)', (vid, watched, when))
+                self.conn.execute('INSERT INTO watch_progress VALUES (1,?,?,?)', (vid, watched, when))
             if seen:
-                self.conn.execute('INSERT INTO seen_videos VALUES (?)', (vid,))
+                self.conn.execute('INSERT INTO seen_videos VALUES (1,?)', (vid,))
+
+    def sql(self, *statement):
+        with self.conn:
+            self.conn.execute(*statement)
 
     def ids(self, **kw):
-        return [v['id'] for v in feed.feed_page(self.conn, **kw)['videos']]
+        return [v['id'] for v in feed.feed_page(self.conn, 1, **kw)['videos']]
+
+
+class TwoPeopleTests(FeedTestBase):
+    def test_two_people_two_lists(self):
+        noor = people.add(self.conn, 'Noor')
+        self.addCleanup(self.sql, 'DELETE FROM people WHERE id = ?', (noor,))
+        kit.follow({'id': 'c1', 'name': 'Slow Rails', 'url': 'https://example.com/c1'})
+        days = {'both': 1, 'mine': 2, 'hers': 3, 'i-deleted': 4, 'i-rejected': 5}
+        for vid, n in days.items():
+            self.video(vid, days=n, state={'i-deleted': 'removed', 'i-rejected': 'rejected'}.get(vid, 'active'), person=None if vid == 'hers' else 1)
+            if vid != 'mine':
+                self.video(vid, person=noor, channel='uncategorized' if vid == 'both' else 'c1', downloaded_at=kit.ago(days=9 + n))
+        self.sql("UPDATE videos SET file_path = 'x/' || id || '.mp4'")
+        page = lambda who, **kw: [(v['id'], v['channel_id'], v['ghost']) for v in feed.feed_page(self.conn, who, **kw)['videos']]  # noqa: E731
+        self.assertEqual(page(1), [('both', 'c1', False), ('mine', 'c1', False), ('i-deleted', 'c1', True)])
+        self.assertEqual(page(noor), [('both', 'uncategorized', False), ('hers', 'c1', False), ('i-deleted', 'c1', False), ('i-rejected', 'c1', False)])
+        self.assertEqual((page(1, within='rejected'), page(noor, within='rejected')), ([('i-rejected', 'c1', False)], []))
+        self.assertEqual([feed.counts(self.conn, who, 30)[k] for who in (1, noor) for k in ('new', 'rejected')], [{'c1': 2}, 1, {'uncategorized': 1, 'c1': 3}, 0])
+        self.assertEqual([feed.video_page(self.conn, who, 'i-deleted')['file_path'] for who in (1, noor)], ['', 'x/i-deleted.mp4'])  # a file is there, but not for me
+        self.assertEqual([feed.video_page(self.conn, 1, vid) for vid in ('hers', 'none')], [None, None])
+        before = [feed.signatures(self.conn, who, {})['videos'] for who in (1, noor)]
+        self.sql("UPDATE library SET state = 'removed' WHERE video = 'both' AND person = ?", (noor,))
+        self.assertEqual([feed.signatures(self.conn, who, {})['videos'] == b for who, b in zip((1, noor), before)], [True, False])
+
+    def test_two_people_see_their_own_marks(self):
+        noor = people.add(self.conn, 'Noor')
+        self.addCleanup(self.sql, f'DELETE FROM people WHERE id = {noor}')
+        for who in (1, noor):
+            self.video('a', days=1, person=who); self.video('b', days=1, person=who)
+        card = lambda who: {k: v for k, v in next(c for c in feed.feed_page(self.conn, who)['videos'] if c['id'] == 'a').items() if k in ('watched', 'fresh', 'later', 'time')}  # noqa: E731
+        topics = lambda who: feed.signatures(self.conn, who, {})  # noqa: E731
+        untouched, was = card(1), (topics(1), topics(noor), feed.counts(self.conn, 1))
+        self.assertEqual(untouched, {'watched': False, 'fresh': True, 'later': False, 'time': 0})
+        for topic, act, field in (('later', lambda: watching.later(self.conn, noor, 'a', 'today'), {'later': True}),
+                                  ('seen', lambda: watching.saw(self.conn, noor, 'a'), {'fresh': False}),
+                                  ('progress', lambda: watching.set_time(self.conn, noor, 'a', 96), {'watched': True, 'time': 96})):
+            with self.subTest(topic):
+                before = topics(noor); act(); after = topics(noor)
+                self.assertEqual({t for t in after if after[t] != before[t]}, {topic})
+                self.assertEqual({k: card(noor)[k] for k in field}, field)
+                self.assertEqual((card(1), topics(1), feed.counts(self.conn, 1)), (untouched, was[0], was[2]))
+        hers = []
+        for act in (lambda: hers.append(playlists.make(self.conn, noor, 'Hers')['id']), lambda: playlists.put_in(self.conn, noor, hers[0], ['a'])):
+            before = topics(noor); act(); after = topics(noor)
+            self.assertEqual({t for t in after if after[t] != before[t]}, {'playlists'})
+            self.assertEqual(topics(1), was[0])
+        self.assertEqual([len(feed.feed_page(self.conn, who, within=f'playlist:{hers[0]}')['videos']) for who in (noor, 1)], [1, 0])
+        self.assertEqual([feed.video_page(self.conn, who, 'a')['playlists'] for who in (noor, 1)], [hers, []])
+        self.assertEqual(feed.counts(self.conn, noor)['new'], {'c1': 1})  # the other one was opened
+        self.assertEqual(feed.counts(self.conn, noor)['later'], 1)
+        self.assertEqual(feed.mark_watched(self.conn, 1), 2)
+        self.assertEqual(watching.times(self.conn, noor), {'a': 96})
+        self.assertEqual((feed.video_page(self.conn, 1, 'a')['time'], feed.video_page(self.conn, noor, 'a')['time']), (100, 96))
 
 
 class FeedPageTests(FeedTestBase):
     def test_card_fields_only(self):
         self.video('a', watched=95, duration=100)
-        page = feed.feed_page(self.conn)
+        page = feed.feed_page(self.conn, 1)
         self.assertEqual(set(page), {'videos', 'total', 'ghosts', 'unwatched', 'page', 'pages'})
         v = page['videos'][0]
         self.assertEqual(set(v), CARD_FIELDS)
@@ -75,7 +121,7 @@ class FeedPageTests(FeedTestBase):
         self.video('old', days=2.1)
         self.video('seen', days=1, seen=True)
         self.video('watched', days=1, watched=96)
-        self.video('deleted', days=1, ghost=1)
+        self.video('deleted', days=1, state='removed')
         self.assertEqual(self.ids(flt='New', new_days=2), ['new'])
         self.assertEqual(self.ids(flt='New', new_days=0), [])
 
@@ -84,8 +130,8 @@ class FeedPageTests(FeedTestBase):
         self.video('opened', seen=True)
         self.video('done', watched=100, duration=100)
         self.video('started', watched=50, duration=100)
-        self.video('gone', ghost=1)
-        self.video('no', status='rejected')
+        self.video('gone', state='removed')
+        self.video('no', state='rejected')
         self.video('no-length', duration=0)
         self.assertEqual(set(self.ids(flt='Unseen')), {'plain', 'started', 'no-length'})
 
@@ -113,12 +159,15 @@ class FeedPageTests(FeedTestBase):
 
     def test_rejected_never_shown_and_ghosts_optional(self):
         self.video('ok')
-        self.video('rejected', status='rejected')
-        self.video('ghost', ghost=1)
-        self.video('no-status', status=None, ghost=1)
-        self.assertEqual(set(self.ids()), {'ok', 'ghost', 'no-status'})
+        self.video('rejected', state='rejected')
+        self.video('ghost', state='removed')
+        self.video('coming-back', state='wanted'); self.sql("UPDATE library SET was = 'removed' WHERE video = 'coming-back'")
+        self.video('rejected-ghost', state='removed'); self.sql("UPDATE library SET was = 'rejected' WHERE video = 'rejected-ghost'")
+        for state in ('wanted', 'gone', 'skipped', 'waiting'):
+            self.video(state, state=state)
+        self.assertEqual(set(self.ids()), {'ok', 'ghost', 'coming-back'})
         self.assertEqual(self.ids(ghosts=False), ['ok'])
-        self.assertEqual(feed.feed_page(self.conn, ghosts=False)['ghosts'], 2)
+        self.assertEqual(feed.feed_page(self.conn, 1, ghosts=False)['ghosts'], 2)
 
     def test_sorting(self):
         self.video('a', name='zeta', views=5, days=1)
@@ -136,7 +185,7 @@ class FeedPageTests(FeedTestBase):
     def test_filters_cover_the_whole_library(self):
         for i in range(250):
             self.video(f'v{i}', days=i + 1, watched=None if i == 249 else 100)
-        page = feed.feed_page(self.conn, flt='Unwatched', per_page=100)
+        page = feed.feed_page(self.conn, 1, flt='Unwatched', per_page=100)
         self.assertEqual([v['id'] for v in page['videos']], ['v249'])
         self.assertEqual((page['total'], page['pages']), (1, 1))
 
@@ -169,27 +218,23 @@ class FeedRouteTests(FeedTestBase):
 
     def test_route_uses_the_badge_setting(self):
         self.video('a', days=5)
-        saved = backend.get_settings()
-        self.addCleanup(backend.save_settings, saved)
-        backend.save_settings(dict(saved, new_badge_days=7))
+        saved = kit.settings()
+        self.addCleanup(kit.save_settings, saved)
+        kit.save_settings(dict(saved, new_badge_days=7))
         self.assertTrue(self.get()[1]['videos'][0]['fresh'])
 
 
 class SignatureTests(FeedTestBase):
-    TOPICS = {'videos', 'channels', 'progress', 'playlists', 'later', 'seen', 'settings'}
+    TOPICS = {'videos', 'channels', 'progress', 'playlists', 'later', 'seen', 'sent', 'settings'}
 
     def sig(self):
-        return feed.signatures(self.conn, backend.get_settings())
+        return feed.signatures(self.conn, 1, kit.settings())
 
     def changed_by(self, action):
         before = self.sig()
         action()
         after = self.sig()
         return {k for k in after if after[k] != before[k]}
-
-    def sql(self, *statement):
-        with self.conn:
-            self.conn.execute(*statement)
 
     def test_signatures_stay_equal_without_changes(self):
         self.video('a')
@@ -198,41 +243,42 @@ class SignatureTests(FeedTestBase):
         self.assertEqual(first, self.sig())
 
     def test_signature_changes_only_for_its_topic(self):
-        backend.add_channel({'id': 'c1', 'name': 'Slow Rails', 'url': 'https://example.com/c1'})
-        self.sql("INSERT INTO playlists VALUES ('p1', 'Trains', '', '2026-01-01', '2026-01-01')")
+        kit.follow({'id': 'c1', 'name': 'Slow Rails', 'url': 'https://example.com/c1'})
+        self.sql("INSERT INTO playlists VALUES ('p1', 1, 'Trains', '', '2026-01-01', '2026-01-01')")
         for v in ('a', 'b'):
             self.video(v)
         self.sql("INSERT INTO playlist_videos (playlist_id, video_id, position) VALUES ('p1', 'a', 0), ('p1', 'b', 1)")
         cases = [
             ('add video', {'videos'}, lambda: self.video('c')),
             ('delete to ghost', {'videos'}, lambda: self.sql(
-                "UPDATE videos SET ghost = 1, ghost_at = '2026-12-22' WHERE id = 'c'")),
-            ('reject', {'videos'}, lambda: self.sql("UPDATE videos SET status = 'rejected' WHERE id = 'a'")),
+                "UPDATE library SET state = 'removed', since = '2026-12-22' WHERE video = 'c'")),
+            ('reject', {'videos'}, lambda: self.sql("UPDATE library SET state = 'rejected' WHERE video = 'a'")),
             ('new title', {'videos'}, lambda: self.sql("UPDATE videos SET title = 'Longer title' WHERE id = 'b'")),
-            ('progress', {'progress'}, lambda: backend.set_watch_progress('a', 12)),
-            ('progress again', {'progress'}, lambda: backend.set_watch_progress('a', 15)),
+            ('progress', {'progress'}, lambda: watching.set_time(self.conn, 1, 'a', 12)),
+            ('progress again', {'progress'}, lambda: watching.set_time(self.conn, 1, 'a', 15)),
             ('reorder', {'playlists'}, lambda: self.sql(
                 "UPDATE playlist_videos SET position = 1 - position WHERE playlist_id = 'p1'")),
             ('later', {'later'}, lambda: self.sql(
-                "INSERT INTO watch_later (video_id) VALUES ('b')")),
-            ('seen', {'seen'}, lambda: self.sql("INSERT INTO seen_videos VALUES ('b')")),
-            ('pause channel', {'channels'}, lambda: self.sql("UPDATE channels SET enabled = 0 WHERE id = 'c1'")),
-            ('setting', {'settings'}, lambda: backend.save_settings(
-                dict(backend.get_settings(), loop_video=not backend.get_settings()['loop_video']))),
-            ('volume', set(), lambda: backend.save_settings(dict(backend.get_settings(), volume=0.123))),
+                "INSERT INTO watch_later (person, video_id) VALUES (1, 'b')")),
+            ('seen', {'seen'}, lambda: self.sql("INSERT INTO seen_videos VALUES (1, 'b')")),
+            ('pause channel', {'channels'}, lambda: self.sql("UPDATE subscriptions SET enabled = 0 WHERE channel = 'c1'")),
+            ('setting', {'settings'}, lambda: kit.save_settings(
+                dict(kit.settings(), loop_video=not kit.settings()['loop_video']))),
+            ('volume', set(), lambda: kit.save_settings(dict(kit.settings(), volume=0.123))),
         ]
-        saved = backend.get_settings()
-        self.addCleanup(backend.save_settings, saved)
+        saved = kit.settings()
+        self.addCleanup(kit.save_settings, saved)
         for name, topics, action in cases:
             with self.subTest(name):
                 self.assertEqual(self.changed_by(action), topics)
 
     def test_changes_route(self):
-        backend.set_dl('v1', {'id': 'v1', 'status': 'downloading', 'progress': 50})
-        self.addCleanup(backend.remove_dl, 'v1')
+        kit.want({'id': 'v1'}, 'c1'); self.addCleanup(kit.forget, 'v1')
+        backend.set_dl('v1', {'id': 'v1', 'status': 'downloading', 'progress': 50, 'channel_id': 'c1'})
+        backend.set_dl('v2', {'id': 'v2', 'status': 'downloading', 'progress': 50, 'channel_id': 'c1'}); self.addCleanup(backend.remove_dl, 'v2')  # somebody else's
         body = backend.app.test_client().get('/api/changes').get_json()
         self.assertEqual(set(body), {'topics', 'downloads', 'counts'})
-        self.assertEqual(set(body['counts']), {'new', 'later', 'rejected'})
+        self.assertEqual(set(body['counts']), {'new', 'later', 'rejected', 'sent'})
         self.assertEqual(set(body['topics']), self.TOPICS)
         self.assertEqual([d['id'] for d in body['downloads']], ['v1'])
 
@@ -240,29 +286,29 @@ class SignatureTests(FeedTestBase):
 class CountTests(FeedTestBase):
     def test_counts_match_the_lists_they_stand_for(self):
         for c in ('c1', 'c2'):
-            backend.add_channel({'id': c, 'name': c, 'url': f'https://example.com/{c}'})
+            kit.follow({'id': c, 'name': c, 'url': f'https://example.com/{c}'})
         for v in ('new', 'seen', 'watched', 'rejected', 'gone'):
             self.video(v, days=1)
         with self.conn:
-            self.conn.execute("INSERT INTO seen_videos VALUES ('seen')")
-            self.conn.execute("UPDATE videos SET status = 'rejected' WHERE id = 'rejected'")
-            self.conn.execute("UPDATE videos SET ghost = 1 WHERE id = 'gone'")
-            self.conn.execute("INSERT INTO watch_later (video_id) VALUES ('new'), ('seen')")
-        backend.set_watch_progress('watched', 100000)
-        got = feed.counts(self.conn, new_days=2)
-        listed = feed.feed_page(self.conn, flt='New')['videos']
+            self.conn.execute("INSERT INTO seen_videos VALUES (1, 'seen')")
+            self.conn.execute("UPDATE library SET state = 'rejected' WHERE video = 'rejected'")
+            self.conn.execute("UPDATE library SET state = 'removed' WHERE video = 'gone'")
+            self.conn.execute("INSERT INTO watch_later (person, video_id) VALUES (1, 'new'), (1, 'seen')")
+        watching.set_time(self.conn, 1, 'watched', 100000)
+        got = feed.counts(self.conn, 1, new_days=2)
+        listed = feed.feed_page(self.conn, 1, flt='New')['videos']
         self.assertEqual([v['id'] for v in listed], ['new'])
-        self.assertEqual(got, {'new': {listed[0]['channel_id']: 1}, 'later': 2, 'rejected': 1})
-        self.assertEqual(feed.counts(self.conn, new_days=0)['new'], {})
+        self.assertEqual(got, {'new': {listed[0]['channel_id']: 1}, 'later': 2, 'rejected': 1, 'sent': 0})
+        self.assertEqual(feed.counts(self.conn, 1, new_days=0)['new'], {})
 
 
 class ChannelOrderTests(FeedTestBase):
     def test_latest_upload_only_on_request(self):
         for c in ('c1', 'c2'):
-            backend.add_channel({'id': c, 'name': c, 'url': f'https://example.com/{c}'})
+            kit.follow({'id': c, 'name': c, 'url': f'https://example.com/{c}'})
         self.video('a', uploaded='20261201')
         self.video('b', uploaded='20261215')
-        self.video('gone', uploaded='20261220', ghost=1)
+        self.video('gone', uploaded='20261220', state='removed')
         client = backend.app.test_client()
         self.assertNotIn('latest_upload', client.get('/api/channels').get_json()[0])
         got = {c['id']: c['latest_upload'] for c in client.get('/api/channels?latest=1').get_json()}
@@ -272,7 +318,7 @@ class ChannelOrderTests(FeedTestBase):
 class ThemeSettingTests(FeedTestBase):
     def setUp(self):
         super().setUp()
-        self.addCleanup(backend.save_settings, backend.get_settings())
+        self.addCleanup(kit.save_settings, kit.settings())
 
     def put(self, **values):
         r = backend.app.test_client().put('/api/settings', json=values, headers={'X-API-Key': 'testkey'})
@@ -280,7 +326,7 @@ class ThemeSettingTests(FeedTestBase):
         return r.get_json()
 
     def test_defaults(self):
-        d = backend._DEFAULT_SETTINGS
+        d = people.DEFAULTS
         self.assertEqual((d['theme'], d['accent'], d['accent_custom']), ('auto', 'blue', ''))
 
     def test_theme_settings_are_validated(self):
@@ -292,7 +338,7 @@ class ThemeSettingTests(FeedTestBase):
 
     def test_themes(self):
         def of(s): return s['skin'], s['glass_tint'], s['dot_accent'], s['dot_mono']
-        self.assertEqual(of(backend._DEFAULT_SETTINGS), ('expressive', 55, 'none', False))
+        self.assertEqual(of(people.DEFAULTS), ('expressive', 55, 'none', False))
         self.assertEqual(of(self.put(skin='dot', glass_tint=0, dot_accent='blue', dot_mono=True)), ('dot', 0, 'blue', True))
         self.assertEqual(of(self.put(skin='ios', glass_tint=500, dot_accent='bordeaux')), ('dot', 100, 'blue', True))
         self.assertEqual(self.put(glass_tint=-3)['glass_tint'], 0)
@@ -300,10 +346,21 @@ class ThemeSettingTests(FeedTestBase):
 
     def test_colours_of_glass(self):
         def of(s): return s['glass_colours'], s['glass_strength']
-        self.assertEqual(of(backend._DEFAULT_SETTINGS), (True, 60))
+        self.assertEqual(of(people.DEFAULTS), (True, 60))
         self.assertEqual(of(self.put(glass_colours=False, glass_strength=0)), (False, 0))
         self.assertEqual(of(self.put(glass_strength=500)), (False, 100))
         self.assertEqual(of(self.put(glass_colours=True, glass_strength=-3)), (True, 0))
+
+    def test_the_corners_of_the_player_are_round_until_somebody_wants_them_square(self):
+        self.assertIs(people.DEFAULTS['player_rounded'], True)
+        self.assertIs(self.put(player_rounded=False)['player_rounded'], False)
+        self.assertIs(self.put(glass_strength=60)['player_rounded'], False)
+
+    def test_the_other_themes_have_their_own_switch_which_is_off_at_first(self):
+        def of(s): return s['expressive_colours'], s['dot_colours'], s['glass_colours']
+        self.assertEqual(of(self.put(glass_strength=60)), (False, False, True))
+        self.assertEqual(of(self.put(expressive_colours=1)), (True, False, True))
+        self.assertEqual(of(self.put(dot_colours=True, expressive_colours=False)), (False, True, True))
 
     def test_watched_style_normal_is_saved(self):
         for style in ('strikethrough', 'normal', 'dim'):
@@ -318,31 +375,25 @@ class ListTests(FeedTestBase):
 
     def later(self, vid, bucket, at):
         with self.conn:
-            self.conn.execute('INSERT INTO watch_later VALUES (?,?,?)', (vid, bucket, at))
+            self.conn.execute('INSERT INTO watch_later VALUES (1,?,?,?)', (vid, bucket, at))
 
     def in_list(self, name):
         return [v['id'] for v in self.client.get(f'/api/feed?list={name}').get_json()['videos']]
 
-    def old(self, path):
-        d = self.client.get(path).get_json()
-        return [v['id'] for v in (d if isinstance(d, list) else d['videos'])]
-
-    def test_later_rejected_continue_and_playlist_match_version_1(self):
+    def test_later_rejected_continue_and_playlist(self):
         for n in range(8):
             self.video(f'v{n}', days=n + 1, duration=200, watched=[None, 40, 100, 199, 20, 60, None, None][n],
-                       status='rejected' if n in (5, 6) else '', ghost=int(n == 7))
+                       state={5: 'rejected', 6: 'rejected', 7: 'removed'}.get(n, 'active'))
         with self.conn:
-            self.conn.execute("UPDATE videos SET file_path = 'x.mp4' WHERE ghost = 0")
-            self.conn.execute("UPDATE videos SET rejected_at = '2026-01-01' WHERE id = 'v5'")
-            self.conn.execute("INSERT INTO playlists VALUES ('p1','Evenings','','','')")
+            self.conn.execute("UPDATE videos SET file_path = 'x.mp4'")
+            self.conn.execute("UPDATE library SET since = '2026-01-01' WHERE video = 'v5'")
+            self.conn.execute("INSERT INTO playlists VALUES ('p1',1,'Evenings','','','')")
             self.conn.executemany("INSERT INTO playlist_videos VALUES ('p1',?,?,?)",
                                   [('v3', 1, 'b'), ('v7', 0, 'a'), ('v0', 1, 'a'), ('v5', 2, 'a')])
         self.later('v2', 'tomorrow', '2026-01-01'); self.later('v1', 'today', '2026-01-03'); self.later('v7', 'today', '2026-01-02')
-        for name, path in (('later', '/api/watch-later'), ('rejected', '/api/videos/rejected'),
-                           ('continue', '/api/continue'), ('playlist:p1', '/api/playlists/p1/videos')):
+        for name, ids in (('later', ['v7', 'v1', 'v2']), ('rejected', ['v6', 'v5']), ('continue', ['v1', 'v2', 'v5']), ('playlist:p1', ['v7', 'v0', 'v3', 'v5'])):
             with self.subTest(name):
-                self.assertTrue(self.old(path))
-                self.assertEqual(self.in_list(name), self.old(path))
+                self.assertEqual(self.in_list(name), ids)
 
     def test_continue_holds_at_most_twelve(self):
         for n in range(15):
@@ -359,7 +410,7 @@ class ListTests(FeedTestBase):
     def test_card_says_when_it_is_in_watch_later(self):
         self.video('a'); self.video('b')
         self.later('a', 'today', '')
-        self.assertEqual({v['id']: v['later'] for v in feed.feed_page(self.conn)['videos']}, {'a': True, 'b': False})
+        self.assertEqual({v['id']: v['later'] for v in feed.feed_page(self.conn, 1)['videos']}, {'a': True, 'b': False})
 
     def test_watched_can_be_left_out(self):
         self.video('seen', watched=99); self.video('half', watched=50); self.video('new')
@@ -367,9 +418,9 @@ class ListTests(FeedTestBase):
         self.assertEqual({v['id'] for v in self.client.get('/api/feed?watched=0').get_json()['videos']}, {'half', 'new'})
 
     def test_unwatched_counts_only_playable_videos_of_known_length(self):
-        self.video('a'); self.video('b', watched=99); self.video('c', ghost=1); self.video('d', duration=0); self.video('e', status='rejected')
-        self.assertEqual(feed.feed_page(self.conn)['unwatched'], 1)
-        self.assertEqual(feed.feed_page(self.conn, ghosts=False)['unwatched'], 1)
+        self.video('a'); self.video('b', watched=99); self.video('c', state='removed'); self.video('d', duration=0); self.video('e', state='rejected')
+        self.assertEqual(feed.feed_page(self.conn, 1)['unwatched'], 1)
+        self.assertEqual(feed.feed_page(self.conn, 1, ghosts=False)['unwatched'], 1)
 
 
 class MarkWatchedTests(FeedTestBase):
@@ -385,7 +436,7 @@ class MarkWatchedTests(FeedTestBase):
 
     def test_mark_watched_follows_the_filter_and_leaves_the_rest(self):
         self.video('a', title='Boat keel', watched=10); self.video('b', title='Boat oars'); self.video('c', title='Train')
-        self.video('d', title='Boat gone', ghost=1); self.video('e', title='Boat live', duration=0); self.video('f', title='Boat done', watched=97)
+        self.video('d', title='Boat gone', state='removed'); self.video('e', title='Boat live', duration=0); self.video('f', title='Boat done', watched=97)
         r = self.post(q='boat')
         self.assertEqual((r.status_code, r.get_json()), (200, {'marked': 2}))
         self.assertEqual(self.times(), {'a': 100, 'b': 100, 'f': 97})
@@ -412,10 +463,10 @@ class VideoPageTests(FeedTestBase):
     def test_video_page_has_description_and_playlists(self):
         self.video('a', watched=95)
         with self.conn:
-            self.conn.execute("INSERT INTO playlists VALUES ('p1','Evenings','','','')")
+            self.conn.execute("INSERT INTO playlists VALUES ('p1',1,'Evenings','','','')")
             self.conn.execute("INSERT INTO playlist_videos VALUES ('p1','a',0,'')")
         v = backend.app.test_client().get('/api/watch/a').get_json()
-        self.assertEqual(set(v), CARD_FIELDS | {'description', 'like_count', 'file_path', 'status', 'playlists'})
+        self.assertEqual(set(v), CARD_FIELDS | {'description', 'like_count', 'file_path', 'status', 'playlists', 'sent'})
         self.assertEqual((v['description'], v['playlists'], v['watched'], v['ghost']), ('long text', ['p1'], True, False))
 
     def test_video_page_of_unknown_video(self):

@@ -5,6 +5,7 @@
 .dash h2 { font-size: 1.125rem; font-weight: 750 }
 .dash-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 44px; margin-bottom: 8px }
 .dash-head > :last-child:not(h2) { margin-left: auto }
+.dash section > header { padding-left: 0; padding-right: 0 }
 .ways { display: flex; gap: 8px; width: max-content }
 .dash > .ways, .dash > nav { margin-top: -8px }
 .attention h2 { margin-bottom: 10px }
@@ -19,8 +20,13 @@
 
 /* Two wide figures above four small ones, joined into one shape. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; border-radius: 28px; overflow: hidden }
+/* A member has five: two wide ones above three. */
+.tiles.five { grid-template-columns: repeat(6, minmax(0, 1fr)) }
+.five .tile { grid-column: span 2 }
+.five .tile.big { grid-column: span 3 }
 .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; min-height: 148px; padding: 20px; border-radius: 8px; background: var(--c2); text-align: left; transition: border-radius var(--fast) }
 .tile:active { border-radius: 28px }
+div.tile { pointer-events: none } /* only says something */
 .tile:focus-visible { outline-offset: -4px; border-radius: 28px }
 .tile.big { grid-column: span 2; flex-direction: row; align-items: center; justify-content: flex-start; gap: 20px }
 .tile-mark { flex: none; display: grid; place-items: center; width: 48px; height: 48px; transition: transform var(--slow) }
@@ -38,7 +44,11 @@
 .activity .opt > svg { flex: none; color: var(--ov) }
 .activity [data-level=error] > svg, .activity [data-level=warning] > svg { color: var(--e) }
 .activity time { flex: none; font-size: .8125rem }
-@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 1000px) {
+  .tiles, .tiles.five { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .five .tile { grid-column: auto }
+  .five .tile:is(.big, :last-child) { grid-column: span 2 }
+}
 @media (max-width: 760px) {
   .dash { gap: 24px }
   .dash .scroll { margin: 0 -16px; padding: 0 16px }

@@ -67,7 +67,7 @@
   .btn.fill, .add-to button { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35) }
   .btn.soft, .ib.soft { background: var(--c2) }
   .btn.soft .lines { color: var(--p) }
-  .btn.soft[aria-label], .ib.soft { box-shadow: var(--shine) }
+  .btn.soft[aria-label], .acts-row .btn.soft, .ib.soft { box-shadow: var(--shine) }
   .btn.soft[aria-label] .lines { color: inherit }
   .opt .btn.soft, .dlg .btn.soft, .found-row .ib.soft, .btn.danger { background: var(--c4) }
   .over-all .btn.soft { background: rgb(255 255 255 / .2) }
@@ -113,7 +113,7 @@
   .dlg .picklist, .picks { border-radius: 18px }
   .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist li:first-child, .cards.rows .card:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px }
   .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px }
-  .opts > :only-child { border-radius: 24px }
+  .opts > :only-child, .panel, .t, .ask { border-radius: 24px }
   .opt strong { font-size: 1rem; font-weight: 600 }
   .list > [data-now], .chapters [data-now] { background: var(--sc) }
   .list > [data-now] { border-radius: 0 }
@@ -153,7 +153,7 @@
   .card .ti { font-size: 1rem }
   .size-small .card .ti, .rows .card .ti { font-size: .9375rem }
   .len { right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 12px; background: rgb(16 18 24 / .78); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .28); font-weight: 600 }
-  .row .len, .rows .len { right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 9px }
+  .row .len, .rows .len, .picked .len { right: 5px; bottom: 5px; padding: 1px 6px; border-radius: 9px }
   .new, .rows .new { left: 10px; top: 10px; width: auto; height: auto; padding: 4px 10px; border-radius: 13px; clip-path: none; font-size: .75rem; font-weight: 600 }
   .rows .new { left: 6px; top: 6px; padding: 2px 7px }
   .done { left: 10px; top: 10px; background: rgb(16 18 24 / .78) }
@@ -166,7 +166,7 @@
   .menu button { border-radius: 18px; font-weight: 500 }
   &[data-theme=dark] .menu, &[data-theme=dark] .toast { --e: #ff9a92 !important }
   &[data-theme=light] .menu, &[data-theme=light] .toast { --e: #a81810 !important }
-  .menu .val, .menu-head { color: color-mix(in srgb, var(--on) 78%, transparent) }
+  .menu .val, .menu-head, .menu-me small { color: color-mix(in srgb, var(--on) 78%, transparent) }
   .menu [aria-checked=true], .menu [aria-selected=true] { background: var(--mark); color: var(--on); font-weight: 600 }
   .toast { border-radius: 24px; background: var(--thick); color: var(--on); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
   .toast.error { outline: 1.5px solid var(--e) }
@@ -199,7 +199,7 @@
   .tile { min-height: 156px; padding: 16px }
   .tile-mark, .big .tile-mark { width: 46px; height: 46px; background: color-mix(in srgb, var(--p) 20%, transparent); color: var(--p) }
   .big .tile-mark svg { width: 24px; height: 24px }
-  .tile:hover .tile-mark { transform: none }
+  .tile:hover .tile-mark, .logo:hover .mark, .nv.ch:hover .av { transform: none } /* pictures turn in Expressive only */
   .tile strong, .big strong { font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em }
 
   /* The player: the same places, buttons of glass. */
@@ -237,8 +237,6 @@
     .rail .mini .main { min-height: 58px }
     .rail .nv[aria-current] { background: var(--mark); color: var(--on); font-weight: 600 }
     .rail .nv[aria-current] svg { color: var(--near) }
-    .rail:not(.mini) .mark { display: none }
-    .rail:not(.mini) .logo { padding-left: 8px }
     .rail .add { color: var(--near) }
     .pane { margin: 0; border-radius: 0 }
     .page { padding-left: var(--side) }
@@ -256,7 +254,6 @@
     .bar a[aria-current] { background: var(--mark); color: var(--near) }
     .head h1 { font-size: 2rem }
     .feed .head .logo { min-height: 44px; font-size: 2rem; font-weight: 700; letter-spacing: -.025em }
-    .feed .head .logo .mark { display: none }
     .head-acts > .ib.plain, .w-acts .ib, .feed .head-acts { border-radius: 22px; background: var(--c2); box-shadow: var(--shine) }
     .feed .head-acts { margin-right: 0 }
     .feed .head-acts .ib { background: none; box-shadow: none }
@@ -276,22 +273,11 @@
   :root[data-skin=glass] { --glass: rgb(var(--tone)); --thick: rgb(var(--tone)); --clear: rgb(16 18 24); --blur: none; --clear-blur: none; .rail { background: rgb(var(--tone)) } }
 }
 
-/* The page in the colours of the video in view (ground.ts). What lies on it lets some of them through. */
+/* The page in the colours of the video in view (ground.css). What lies on it lets some of them through. */
 :root[data-skin=glass] {
-  .ground, .ground-top { position: fixed; pointer-events: none; overflow: hidden; display: none }
-  .ground { inset: 0; z-index: -1; background: var(--sf) }
-  .ground canvas, .ground-top canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; will-change: opacity }
-  .ground::after, .ground-top::after { content: ''; position: absolute; inset: 0; z-index: 1000000000; background: var(--grain) 0 0 / 128px 128px }
-  /* The strip along the top of an iPhone shows the same piece of the page as lies behind it. */
-  .ground-top { inset: 0 0 auto; z-index: 61; height: max(12px, env(safe-area-inset-top)) }
   &[data-ground] {
     /* What is chosen stays solid, as on a plain page. */
     --sc: color-mix(in srgb, var(--p) 20%, var(--solid)) !important; --tc: color-mix(in srgb, var(--p) 16%, var(--solid)) !important; --inv: var(--solid-2) !important;
-    .ground { display: block }
-    body:has(.roof):not(:has(.page:not([data-coming]) .stage)) .ground-top { display: block }
-    .roof { background: var(--roof, var(--sf)); transition: background-color 1.4s ease-in-out }
-    .roof:has(~ .app-row .page:not([data-coming]) .stage) { background: #000; transition: none }
-    .pane { background: none }
     .strip .ct { box-shadow: 0 0 0 2px rgb(0 0 0 / .25) }
     .dlg, .palette { --c2: var(--solid) !important; --c4: var(--solid-2) !important }
   }
@@ -299,4 +285,25 @@
   &[data-ground][data-theme=light] { --solid: #fff; --solid-2: #ebebf0; --c2: rgb(255 255 255 / .62) !important; --c4: rgb(60 60 80 / .08) !important; --ov: #4c4c54 !important; .grp, .tabs { background: rgb(60 60 80 / .1) !important }
     /* Coloured letters lie on a coloured page here, so they are a little darker. */
     .btn.text, .add:not(.rail *), .dl-chip { color: color-mix(in oklab, var(--p) 82%, #000) } }
+}
+
+/* The door: keys and frames are glass too. */
+:root[data-skin=glass] {
+  --pane: rgb(255 255 255 / .13); --lit-pane: rgb(255 255 255 / .34);
+  &[data-theme=light] { --pane: rgb(255 255 255 / .6); --lit-pane: rgb(255 255 255 / .98) }
+  .door h1 { font-size: 2.125rem; font-weight: 700; letter-spacing: -.02em }
+  .pin-who h1 { font-size: 1.625rem }
+  .halo { box-sizing: content-box; padding: 6px; background: var(--pane); box-shadow: var(--shine), 0 14px 40px rgb(0 0 0 / .28) }
+  .halo .av { font-weight: 600 }
+  .halo.else { clip-path: none }
+  .pin-dots { gap: 20px }
+  .pin-dots i { width: 16px; height: 16px; box-shadow: inset 0 0 0 1.5px var(--on); opacity: .75 }
+  .pin-dots i.on, .pin-dots i:nth-child(n).on { clip-path: none; border-radius: 50%; background: var(--on); opacity: 1; transform: scale(1.1) }
+  .pin-dots.bad i { background: var(--e); box-shadow: none; opacity: 1 }
+  .keys button { border-radius: 50%; background: var(--pane); box-shadow: var(--shine); font-weight: 500 }
+  .keys button:active:not(:disabled) { border-radius: 50%; background: var(--lit-pane); color: var(--on) }
+  .keys .plain, .keys .plain:active:not(:disabled) { background: none; box-shadow: none; font-weight: 600 }
+  .door .field, .door-back { background: var(--pane); box-shadow: var(--shine) }
+  @media (min-width: 761px) { .door h1 { font-size: 3rem } .pin-who h1 { font-size: 2rem } }
+  &[data-ground] .door { background: none; .mut { color: color-mix(in srgb, var(--on) 78%, transparent) } }
 }

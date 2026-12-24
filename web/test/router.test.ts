@@ -6,7 +6,9 @@ const ROUTES: [Route, string][] = [
   [{ page: 'watch', id: 'dQw4w9WgXcQ' }, '#watch/dQw4w9WgXcQ'], [{ page: 'browse', channel: 'UC1' }, '#browse/UC1'], [{ page: 'playlist', id: 'p1' }, '#playlist/p1'],
   [{ page: 'rejected' }, '#rejected'], [{ page: 'later' }, '#watch-later'], [{ page: 'library' }, '#library'],
   [{ page: 'settings', tab: 'downloads' }, '#settings/downloads'], [{ page: 'settings', tab: 'appearance' }, '#settings/appearance'],
-  [{ page: 'settings', tab: 'channels', at: 'UC-a_1' }, '#settings/channels?at=UC-a_1'],
+  [{ page: 'settings', tab: 'channels', at: 'UC-a_1' }, '#settings/channels?at=UC-a_1'], [{ page: 'settings', tab: 'you' }, '#settings/you'],
+  [{ page: 'child', id: '4' }, '#child/4'], [{ page: 'child', id: '4', videos: true }, '#child/4/videos'], [{ page: 'child', id: '4', videos: true, wish: 12 }, '#child/4/videos?wish=12'],
+  [{ page: 'admin', tab: 'people' }, '#admin/people'], [{ page: 'admin', tab: 'people', at: '2' }, '#admin/people?at=2'],
 ]
 describe('addresses', () => {
   it.each(ROUTES)('%o', (r, hash) => { expect(href(r)).toBe(hash); expect(parse(hash)).toEqual(r) })
@@ -17,6 +19,7 @@ describe('addresses', () => {
   it('fall back to the feed when they mean nothing', () => {
     for (const h of ['', '#', '#nonsense', '#watch', '#watch/', '#playlist/', '#browse/', '#feed/', '#watch/%E0%A4%A', '#constructor', '#__proto__']) expect(parse(h), h).toEqual({ page: 'feed' })
   })
+  it('lead to the first page for admins', () => { for (const h of ['#admin', '#admin/', '#admin/bogus', '#admin/people?at=']) expect(parse(h), h).toEqual({ page: 'admin', tab: 'people' }) })
   it('accept the settings addresses of version 1', () => {
     for (const h of ['#settings', '#settings/', '#settings/bogus', '#settings/downloads?at=', '#settings/downloads?x=1']) expect(parse(h), h).toEqual({ page: 'settings', tab: 'downloads' })
   })

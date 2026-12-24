@@ -27,6 +27,7 @@ export function server(videos: Video[], answers: Record<string, Answer> = {}) {
     const answer = answers[`${call.method} ${call.path}`] ?? (call.path === '/api/feed' && call.method === 'GET' ? feed : call.method === 'GET' ? undefined : () => ({ ok: true }))
     if (!answer) return new Response('{"error":"Not found"}', { status: 404 })
     const got = await answer(call)
+    if (got instanceof Response) return got
     if (got instanceof Error) return new Response(JSON.stringify({ error: got.message }), { status: got.name === 'Error' ? 400 : Number(got.name) })
     return new Response(JSON.stringify(got))
   }))
@@ -35,4 +36,6 @@ export function server(videos: Video[], answers: Record<string, Answer> = {}) {
     feeds: () => calls.filter(c => c.path === '/api/feed' && c.method === 'GET'),
   })
 }
+/** A refusal with more than words, such as how many tries are left. */
+export const refuse = (status: number, body: object) => new Response(JSON.stringify(body), { status })
 export const many = (n: number, more: Partial<Video> = {}) => Array.from({ length: n }, (_, i) => video(`v${i}`, more))

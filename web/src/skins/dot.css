@@ -80,6 +80,19 @@
   .list > [data-now] { border-radius: 0 }
   .list > [data-now]:first-child { border-radius: 20px 20px 0 0 }
   .list > [data-now]:last-child { border-radius: 0 0 20px 20px }
+  /* The opened row of a table: white would leave its words unread. */
+  .t .now > * { background: var(--c4) }
+  /* No colours here: a shade for each, far apart for the first people. */
+  [data-part] { --shade: 100%; background: color-mix(in srgb, var(--on) var(--shade), var(--c2)); color: var(--sf) }
+  [data-part='6'] { --shade: 56% }
+  [data-part='1'] { --shade: 74% }
+  [data-part='4'] { --shade: 36%; color: var(--on) }
+  [data-part='7'] { --shade: 84% }
+  [data-part='2'] { --shade: 28%; color: var(--on) }
+  [data-part='5'] { --shade: 90% }
+  [data-part='0'] { --shade: 63% }
+  [data-part=bin] { background: radial-gradient(circle, var(--off) 2px, transparent 2.6px) 0 0 / 7px 7px }
+  .panel, .t, .ask { border-radius: 20px }
   .queue, .chapters, .box { border-radius: 20px }
   .chan-more .opt { background: var(--c4) }
   .chan-more .opt:first-child { border-radius: 14px 14px 0 0 }
@@ -132,7 +145,7 @@
   .at .wave { height: 24px; border: solid #000; border-width: 0 10px; border-radius: 12px; background-color: #000; color: #fff; --off: #666; --lit: #ff3b30 }
   .row .len, .rows .len, .row .at .wave, .rows .at .wave { height: 19px; padding: 0 6px; border-radius: 10px; font-size: .6875rem }
   .row .at .wave, .rows .at .wave { padding: 0; border-width: 0 6px }
-  .row .len, .rows .len { right: 5px; bottom: 5px }
+  .row .len, .rows .len, .picked .len { right: 5px; bottom: 5px }
   .row .at, .rows .at { inset: auto 5px 5px; padding: 0; gap: 4px }
   .cont .row { border-radius: 16px }
   .cont .row .th { border-radius: 8px }
@@ -159,8 +172,7 @@
   .rail .ch .ct, .strip .ct { font-family: var(--mono) }
   .rail:not(.mini) .ch .ct { display: flex; align-items: center; gap: 6px; padding: 0; background: none; color: inherit; font-size: .8125rem }
   .rail:not(.mini) .ch .ct::before { content: ''; width: 7px; height: 7px; border-radius: 4px; background: var(--lit) }
-  .rail:not(.mini) .mark, .feed .head .mark { display: none }
-  .rail:not(.mini) .logo { padding-left: 10px }
+  .logo:hover .mark, .nv.ch:hover .av { transform: none } /* pictures turn in Expressive only */
   .nv { font-weight: 500 }
   .nv:not([aria-current], .off) { color: var(--on) }
   .rail h2 { font-weight: 500 }
@@ -242,3 +254,19 @@
   }
 }
 @keyframes blink { 50% { opacity: .2 } }
+
+/* The door. */
+:root[data-skin=dot] {
+  .door h1 { font-family: var(--dots); font-weight: 900; font-variation-settings: 'ROND' 100; font-size: 2.75rem; line-height: 1; letter-spacing: -.04em }
+  .pin-who h1 { font-size: 2.25rem }
+  .halo .av { font-weight: 900 }
+  .halo.else { clip-path: none; background: none; box-shadow: inset 0 0 0 1px var(--ob) }
+  .pin-dots i { width: 12px; height: 12px; background: var(--off); box-shadow: none }
+  .pin-dots i.on, .pin-dots i:nth-child(n).on { clip-path: none; border-radius: 50%; background: var(--on); transform: none }
+  .pin-dots.bad i { background: #ff3b30 }
+  .keys button { border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--ob); font-family: var(--dots); font-weight: 900; font-variation-settings: 'ROND' 100; font-size: 2.5rem }
+  .keys button:active:not(:disabled) { border-radius: 50%; background: var(--on); color: var(--sf) }
+  .keys .plain, .keys .plain:active:not(:disabled) { background: none; box-shadow: none; color: var(--on); font-family: inherit; font-size: .9375rem; font-weight: 500 }
+  @media (min-width: 761px) { .door h1 { font-size: 4rem } .pin-who h1 { font-size: 3rem } }
+}
+@media (max-width: 350px) { :root[data-skin=dot] .feed .head-acts { gap: 0 } }

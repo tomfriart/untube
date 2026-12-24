@@ -1,0 +1,49 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import type { Me } from '../data/me'
+import { Figure } from './Figure'
+import { ofChild } from './looks'
+import { Path } from './Path'
+import { Pic } from './Pic'
+import { Land } from './Sky'
+import { Reel } from './reel'
+import { home, star, words, type Film } from './state'
+
+/** On a phone on its side the buttons lie over the picture, for so long. */
+const SHOWN = 3000
+const low = () => matchMedia('(max-height: 500px)').matches
+
+export function Watch({ film, who }: { film: Film; who: Me }) {
+  const el = useRef<HTMLVideoElement>(null), [reel, setReel] = useState<Reel>(), [touched, touch] = useState(0), [quiet, setQuiet] = useState(false), w = words.value
+  useEffect(() => { const r = new Reel(film, el.current!); setReel(r); return r.start() }, [film.id])
+  const playing = !!reel?.playing.value
+  useEffect(() => {
+    setQuiet(false)
+    if (!playing) return undefined
+    const t = setTimeout(() => setQuiet(true), SHOWN)
+    return () => clearTimeout(t)
+  }, [playing, touched])
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === ' ' && !(e.target as Element).closest?.('button')) { e.preventDefault(); reel?.toggle() } }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [reel])
+  const own = useMemo(() => <Figure look={ofChild(who)} glad />, [who.id])
+  const press = () => { if (low() && quiet) touch(n => n + 1); else reel?.toggle() }
+
+  return (
+    <div class={`viewing ${quiet ? 'quiet' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
+      <Land />
+      <h1 class="sr">{film.title}</h1>
+      <div class="screen">
+        <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={press} onContextMenu={e => e.preventDefault()} />
+        {reel?.broken.value && <div class="broken" role="alert"><p>{w.broken}</p><button type="button" class="big" onClick={reel.retry}>{w.again}</button></div>}
+      </div>
+      <div class="knobs">
+        <button type="button" class="round home" aria-label={w.home} onClick={home}><Pic name="home" size={48} /></button>
+        {reel ? <Path reel={reel}>{own}</Path> : <span class="path" />}
+        <button type="button" class="round fond" aria-label={w.star} aria-pressed={film.star} onClick={() => star(film, !film.star)}><Pic name="star" size={48} /></button>
+        <button type="button" class="round play-pause" aria-label={playing ? w.pause : w.resume} onClick={reel?.toggle}><Pic name={playing ? 'pause' : 'play'} size={52} /></button>
+      </div>
+    </div>
+  )
+}

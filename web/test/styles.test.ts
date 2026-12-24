@@ -27,6 +27,14 @@ it('no class is styled by two files', () => {
   expect(clash.map(([name]) => `${name}: ${[...users.get(name)!].join(' and ')}`)).toEqual([])
 })
 
+it('a state does not have the name of something another page draws', () => {
+  const rules = files.filter(f => !themes.includes(f)).flatMap(f => [...readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').matchAll(/([^{}]+)\{/g)].flatMap(m => m[1]!.split(/,(?![^(]*\))/)).map(s => ({ f, s: s.trim() })))
+  const alone = new Map(rules.filter(r => !base(r.f) && /^\.[a-z][\w-]*$/.test(r.s)).map(r => [r.s.slice(1), r.f])), here = (f: string, c: string) => rules.some(r => r.f === f && new RegExp(`\\.${c}(?![\\w-])`).test(r.s))
+  // ".today.over": what is said about ".over" somewhere else counts here too, once both pages were open.
+  const clash = rules.flatMap(({ f, s }) => [...s.matchAll(/(?:\.[a-z][\w-]*){2,}/g)].flatMap(m => { const all = m[0].slice(1).split('.'); return all.slice(1).filter(c => alone.has(c) && alone.get(c) !== f && !here(alone.get(c)!, all[0]!)).map(c => `${f}: ${m[0]} is also ${alone.get(c)}`) }))
+  expect([...new Set(clash)]).toEqual([])
+})
+
 it('the player covers the screen without a height that iPhones get wrong', () => { const css = readFileSync('src/player/player.css', 'utf8'), rule = /\.pseudo \{[^}]*\}/.exec(css)![0]; expect(rule).toContain('0px)) 0 0;'); expect(rule).not.toMatch(/\d(d|s|l)?v[hw]/) })
 
 it('the picture on phones has no padding of its own: Safari would add it to the player', () => {
@@ -35,9 +43,10 @@ it('the picture on phones has no padding of its own: Safari would add it to the 
 
 it('no box to type in has letters so small that iOS zooms in', () => {
   const css = readFileSync('src/styles/ui.css', 'utf8'), rule = /@media \(pointer: coarse\) \{ ([^{]*)\{ font-size: 16px \} \}/.exec(css)?.[1] ?? ''; for (const s of ['.field', '.find input', '.step input']) expect(rule).toContain(s)
-  // Every box in the app is one of these three.
+  // Every box in the app is one of these three, but for the two of the older look of Kids.
+  const own = readFileSync('src/kids/older.css', 'utf8'); for (const s of ['.o-find input', '.telling input']) expect(own).toMatch(new RegExp(`\\.kids ${s.replace('.', '\\.')} \\{[^}]*font-size: 1\\.2143rem`))
   const all = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.tsx')).flatMap(f => readFileSync(join('src', f), 'utf8').match(/<(input|select|textarea)\b[^\n]*/g) ?? []).filter(t => !/type="(checkbox|radio|range|file|color)"/.test(t)); expect(all.length).toBeGreaterThan(10)
-  expect(all.filter(t => !/class="field"/.test(t) && !/enterKeyHint="search"|role="(combobox|spinbutton)"/.test(t))).toEqual([])
+  expect(all.filter(t => !/class="field"/.test(t) && !/enterKeyHint="(search|send)"|role="(combobox|spinbutton)"/.test(t))).toEqual([])
 })
 
 it('every window and list is the app\'s own, none the browser\'s', () => {
@@ -55,10 +64,10 @@ function outermost(css: string): string[] {
   return found
 }
 it('a theme only styles the app while it is the one chosen', () => {
-  expect(themes.length).toBe(2)
+  expect(themes.length).toBe(3) // Glass, Dot, and the colours of the videos, which all themes can have
   for (const f of themes) {
-    const own = `:root[data-skin=${/(\w+)\.css$/.exec(f)![1]}]`, all = outermost(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).filter(s => !/^@(font-face|keyframes)/.test(s))
-    expect(all.length, f).toBeGreaterThan(5); expect(all.filter(s => !s.split(/,(?![^(]*\))/).every(x => x.trim().startsWith(own))), f).toEqual([])
+    const name = /(\w+)\.css$/.exec(f)![1], own = name === 'ground' ? ':root[data-ground]' : `:root[data-skin=${name}]`, all = outermost(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).filter(s => !/^@(font-face|keyframes)/.test(s))
+    expect(all.length, f).toBeGreaterThan(3); expect(all.filter(s => !s.split(/,(?![^(]*\))/).every(x => x.trim().startsWith(own))), f).toEqual([])
   }
 })
 
@@ -69,4 +78,14 @@ it('a theme gives its own variables names that the app does not use', () => {
   expect(roles.size).toBeGreaterThan(10); expect(app.size).toBeGreaterThan(5)
   // --back is the track of a slider, set for one slider at a time.
   for (const f of themes) expect(names(f).filter(n => app.has(n) && n !== '--back'), f).toEqual([])
+})
+
+it('the screens of a child wear no name that means something in the rest of the app', () => {
+  // ".run" was the loading line of the app, so the pause button ran along with it.
+  const bare = new Map(files.filter(base).flatMap(f => [...readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{/g, '').matchAll(/([^{}]+)\{/g)].flatMap(m => m[1]!.split(/,(?![^(]*\))/).map(s => s.trim())).filter(s => /^\.[a-z][\w-]*$/.test(s)).map(s => [s.slice(1), f] as const)))
+  const worn = readdirSync('src/kids').filter(f => f.endsWith('.tsx')).flatMap(f => [...readFileSync(join('src/kids', f), 'utf8').matchAll(/class=(?:"([^"]*)"|\{`([^`]*)`\})/g)].flatMap(m => (m[1] ?? m[2]!).replace(/\$\{|\}|[?:'()]/g, ' ').split(/\s+/)).map(c => [f, c] as const))
+  const shared = ['sr', 'lbl', 'bad', 'mut', 'field'] // meant to be the same everywhere
+  // Nor one of the page in the colours of the videos: the bar below a film had the same, and lay behind it.
+  const behind = [...readFileSync(join('src', 'skins', 'ground.css'), 'utf8').matchAll(/\.(ground[\w-]*)/g)].map(m => m[1]!); expect(behind).toContain('ground'); expect(worn.filter(([, c]) => behind.includes(c))).toEqual([])
+  expect([...new Set(worn.filter(([, c]) => bare.has(c) && !shared.includes(c)).map(([f, c]) => `${f}: .${c} is also ${bare.get(c)}`))]).toEqual([])
 })

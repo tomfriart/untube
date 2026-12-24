@@ -14,7 +14,9 @@ import { Sponsor } from './sponsor'
 const SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
 export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number }
 const at = encodeURIComponent
-const fileUrl = (path: string) => `/media/${path.split('/').map(at).join('/')}`
+/** The pass opens it for a TV, which plays by itself and is not signed in. */
+const withPass = (url: string, v: VideoDetails) => v.pass ? `${url}?pass=${at(v.pass)}` : url
+const fileUrl = (v: VideoDetails) => withPass(`/media/${v.file_path.split('/').map(at).join('/')}`, v)
 
 export class Playback {
   readonly video = signal<VideoDetails | null>(null)
@@ -135,10 +137,10 @@ export class Playback {
     this.#ready = false; this.#from = this.#goal = from; this.#play = play; this.#last = from
     batch(() => { this.broken.value = false; this.waiting.value = true })
     el.autoplay = play
-    if (quality === 'original') { el.src = fileUrl(v.file_path); el.load(); return }
+    if (quality === 'original') { el.src = fileUrl(v); el.load(); return }
     el.pause()
     this.#stream = { id: v.id, quality }
-    void this.#openStream(el, `/api/hls/${at(v.id)}/${quality}/index.m3u8`, turn)
+    void this.#openStream(el, withPass(`/api/hls/${at(v.id)}/${quality}/index.m3u8`, v), turn)
   }
 
   async #openStream(el: HTMLVideoElement, url: string, turn: number) {

@@ -13,5 +13,7 @@ export const PAGES: Record<Route['page'], () => Promise<Page>> = {
   later: async () => (await import('../pages/Later')).Later,
   feed: async () => (await import('../pages/Feed')).Feed,
   settings: async () => (await import('../pages/settings/Settings')).Settings,
+  admin: async () => (await import('../pages/admin/Admin')).Admin,
+  child: async () => (await import('../pages/child/Child')).ChildPage,
   library: async () => (await import('../pages/Library')).Library,
 }

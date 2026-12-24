@@ -76,6 +76,9 @@ describe('progress', () => {
   it('is decoration without a label', () => {
     render(<Wave value={50} />); expect(screen.queryByRole('progressbar')).toBeNull()
   })
+  it('a small part shows too: the wave starts before the bar and is as long as any', () => {
+    const wave = render(<Wave value={3} />).container.querySelector('rect')!; expect(wave).toHaveAttribute('x', '-28'); expect(wave.getAttribute('width')).toMatch(/^\d+$/); expect(Number(wave.getAttribute('width'))).toBeGreaterThan(1900)
+  })
 })
 
 describe('Avatar', () => {

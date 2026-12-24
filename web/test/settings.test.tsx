@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { choices, choose } from './choose'
 import { describe, expect, it, vi } from 'vitest'
 import { TABS } from '../src/shell/router'
-import { CHANNEL_ITEMS, ITEMS, search, SECTIONS } from '../src/pages/settings/catalog'
+import { CHANNEL_ITEMS, ITEMS, placeOf, search, SECTIONS } from '../src/pages/settings/catalog'
 import { inRow, openSettings, press, row } from './settingsServer'
 
 /** Everything a setting can hide behind is turned on. */
@@ -11,13 +11,16 @@ const ALL_ON = { sponsorblock_enabled: true, dearrow_enabled: true, glass_colour
 const field = (at: string, name = ITEMS[at as keyof typeof ITEMS].title) => inRow(at).getByRole('spinbutton', { name })
 const type = async (el: HTMLElement, text: string) => { await userEvent.click(el); await userEvent.clear(el); await userEvent.type(el, `${text}{Enter}`) }
 
+const ALONE = { several: false, admin: false }
 /** Rows that only one theme has. */
-const OF_ONE = { glass_tint: 'glass', glass_colours: 'glass', glass_strength: 'glass', dot_mono: 'dot' }
+const OF_ONE: Record<string, string> = { expressive_colours: 'expressive', glass_tint: 'glass', glass_colours: 'glass', glass_strength: 'glass', dot_colours: 'dot', dot_mono: 'dot' }
 
 describe('the catalogue and the pages', () => {
   it.each(TABS)('%s shows all of its sections and rows, once, and nothing unknown', async tab => {
-    await openSettings(tab, ALL_ON); const shown = [...document.querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at')!).filter(a => a !== 'a' && a !== 'b').sort()
-    expect(shown).toEqual([...Object.entries(SECTIONS), ...Object.entries(ITEMS)].filter(([n, i]) => i.tab === tab && !(n in OF_ONE)).map(([n]) => n).sort())
+    if (tab === 'you') localStorage.setItem('untube_me', JSON.stringify({ id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, may_look: true, others: [] }))
+    await openSettings(tab, ALL_ON); localStorage.removeItem('untube_me'); const shown = [...document.querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at')!).filter(a => a !== 'a' && a !== 'b').sort()
+    const here = (n: string) => { const to = placeOf(n, tab === 'you', false); return !!to && 'tab' in to && to.tab === tab && to.at === n }
+    expect(shown).toEqual([...Object.keys(SECTIONS), ...Object.keys(ITEMS)].filter(n => here(n) && (OF_ONE[n] ?? 'expressive') === 'expressive').sort())
   })
   it.each(Object.entries(OF_ONE))('shows %s in %s only', async (name, skin) => {
     await openSettings('appearance', { ...ALL_ON, skin }); await waitFor(() => expect(row(name)).toBeInTheDocument()); for (const [other, its] of Object.entries(OF_ONE)) if (its !== skin) expect(document.querySelector(`[data-at=${other}]`)).toBeNull()
@@ -30,7 +33,7 @@ describe('the catalogue and the pages', () => {
 describe('each setting', () => {
   const SWITCHES: [string, string, boolean][] = [
     ['downloads', 'skip_shorts', false], ['downloads', 'verify_downloads', false], ['downloads', 'auto_pause_failed_channels', false], ['downloads', 'quiet_hours_enabled', false], ['downloads', 'subtitle_backfill', false], ['downloads', 'smart_retention_protect_liked', false],
-    ['downloads', 'auto_cleanup_parts', false], ['downloads', 'notify_failures', false], ['downloads', 'notify_disk', false], ['downloads', 'notify_channel_errors', true], ['playback', 'autoplay', false], ['playback', 'loop_video', true], ['playback', 'sponsorblock_enabled', false],
+    ['downloads', 'auto_cleanup_parts', false], ['downloads', 'notify_failures', false], ['downloads', 'notify_disk', false], ['downloads', 'notify_channel_errors', true], ['playback', 'autoplay', false], ['playback', 'loop_video', true], ['playback', 'player_rounded', false], ['playback', 'sponsorblock_enabled', false],
     ['playback', 'dearrow_enabled', false], ['playback', 'dearrow_titles', false], ['playback', 'dearrow_thumbnails', true], ['playback', 'comments_enabled', true], ['appearance', 'incognito', true], ['appearance', 'feed_add_button', false], ['system', 'backup_enabled', false],
   ]
   it.each(SWITCHES)('%s: %s is switched to %s', async (tab, at, to) => {
@@ -49,7 +52,7 @@ describe('each setting', () => {
     await type(field(at), String(max + 5)); await type(field(at), '0'); await userEvent.tab(); expect(s.sent('PUT', '/api/settings').map(c => c.body)).toEqual([{ [at]: max }, { [at]: min }]); if (none) expect(field(at)).toHaveValue(none)
   })
   const CHOICES: [string, string, string, unknown][] = [
-    ['downloads', 'quality', 'Best', 'best'], ['downloads', 'quality', '4K', '2160'], ['downloads', 'codec_preference', 'Small', 'efficiency'], ['playback', 'player_mode', 'UnTube', 'custom'], ['playback', 'playback_quality', '480p', '480'],
+    ['downloads', 'quality', 'Best', 'best'], ['downloads', 'quality', '4K', '2160'], ['downloads', 'codec_preference', 'Small', 'efficiency'], ['playback', 'player_mode', 'Browser', 'default'], ['playback', 'playback_quality', '480p', '480'],
     ['playback', 'subtitle_size', 'Large', 'large'], ['playback', 'subtitle_bg', 'Solid', 'solid'],
   ]
   it.each(CHOICES)('%s: %s can be %s', async (tab, at, name, value) => {
@@ -83,13 +86,13 @@ describe('each setting', () => {
 describe('finding a setting', () => {
   const box = () => screen.getByRole('textbox', { name: 'Find a setting' }), hits = () => screen.queryAllByRole('link', { name: /./ }).filter(a => a.closest('.hits')).map(a => a.querySelector('strong')!.textContent)
   it('finds by title, other words, page and channel', () => {
-    const find = (q: string) => search(q, TABS, [{ id: 'UC1', name: 'Slow Rails' }]).map(h => h.at ?? h.key), all = (q: string, ...want: string[]) => { for (const w of want) expect(find(q), q).toContain(w) }
+    const find = (q: string) => search(q, ALONE, [{ id: 'UC1', name: 'Slow Rails' }]).map(h => 'at' in h.to && h.to.at || h.key), all = (q: string, ...want: string[]) => { for (const w of want) expect(find(q), q).toContain(w) }
     all('quality', 'quality', 'playback_quality', 'of quality'); all('disk', 'storage', 'min_free_gb'); all('1080', 'quality', 'playback_quality'); all('part', 'unfinished_files'); all('download url', 'add_video'); all('slow rails', 'UC1'); all('OPML', 'import_opml'); all('ffprobe', 'verify_downloads'); all('system', 'system', 'backups')
     expect(find('quality')[0]).toBe('quality'); expect(find('   ')).toEqual([]); expect(find('zzz')).toEqual([])
   })
   it('knows every word the search of version 1 knew', () => {
     const words = `quality resolution 720 1080 best|duration length limit minutes|shorts skip|interval schedule check frequency|concurrent parallel downloads|cookies login age restricted members|subtitle captions vtt languages backfill|recovery latest missed hours|disk free space cleanup part|queue retry failed priority|pause resume quiet hours speed limit|playlist import channel url preview|verify integrity ffprobe corrupt|notifications ntfy webhook discord address|backup restore upload|version schema|missing untracked duplicate reconcile scan|keep last storage quota|quality original 720|autoplay|player custom native|subtitles size background|loop repeat|sponsor skip categories|channel health error|url handle link|density compact comfortable spacious|grid list thumbnail size|watched dim strike|incognito history progress|ytdlp update version restart|import export opml takeout json`
-    for (const w of words.split(/[| ]/)) expect(search(w, TABS, []).length, w).toBeGreaterThan(0)
+    for (const w of words.split(/[| ]/)) expect(search(w, ALONE, []).length, w).toBeGreaterThan(0)
   })
   it('opens the first with Enter, goes to its row and marks it', async () => {
     await openSettings('playback'); const seen: string[] = []; HTMLElement.prototype.scrollIntoView = function () { seen.push(this.dataset.at ?? '') }

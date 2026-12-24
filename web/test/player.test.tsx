@@ -17,12 +17,24 @@ describe('playing', () => {
     const { media } = await watch(); expect(media.el().getAttribute('src')).toBe('/media/Slow%20Rails/x%20%231.mp4'); media.ready(); await screen.findAllByRole('button', { name: 'Pause' })
     await userEvent.click(button('Pause')); expect(media.el().paused).toBe(true); await userEvent.click(button('Play')); expect(media.el().paused).toBe(false)
   })
+  it('carries the pass, on the file and on the stream', async () => {
+    HTMLMediaElement.prototype.canPlayType = () => 'maybe'; const { media, sent } = await watch({ more: { pass: '1.2.3.ab-c' } }); expect(media.el().getAttribute('src')).toBe('/media/Slow%20Rails/x%20%231.mp4?pass=1.2.3.ab-c'); media.ready()
+    await pick('Quality: 1080p', '480p'); await waitFor(() => expect(media.el().getAttribute('src')).toBe('/api/hls/x/480/index.m3u8?pass=1.2.3.ab-c'))
+    location.hash = '#rejected'; await waitFor(() => expect(sent('POST', '/api/hls/x/480/stop')).toHaveLength(1))
+  })
+  it('does not start again for a new pass alone', async () => {
+    HTMLMediaElement.prototype.canPlayType = () => 'maybe'; const s = await watch({ more: { pass: 'old' } }); s.media.ready(); s.media.run(20); const el = s.media.el(), load = vi.mocked(el.load), before = load.mock.calls.length
+    await act(async () => { s.list.watching.value = { ...s.list.watching.value!, pass: 'new' } }); await settle()
+    expect([el.getAttribute('src'), load.mock.calls.length, el.currentTime]).toEqual(['/media/Slow%20Rails/x%20%231.mp4?pass=old', before, 20])
+    await userEvent.click(button('Quality: 1080p')); await userEvent.click(within(screen.getByRole('menu')).getByText('480p')); await waitFor(() => expect(el.getAttribute('src')).toBe('/api/hls/x/480/index.m3u8?pass=new'))
+  })
   it('waits when autoplay is off', async () => { const { media } = await watch({ settings: { autoplay: false } }); media.ready(); await settle(); expect(media.el().paused).toBe(true); expect(screen.queryByText('Loading the video')).toBeNull() })
   it('stays paused when the browser refuses to start with sound', async () => { const { media } = await watch(); media.el().play = async () => { throw new DOMException('', 'NotAllowedError') }; media.ready(); await waitFor(() => expect(screen.queryByText('Loading the video')).toBeNull()); expect(button('Play')).toBeInTheDocument() })
   it.each([[200, 200], [1.5, 0], [590, 0]])('was left at %s: starts at %s', async (time, start) => { const { media } = await watch({ videos: [video('x', { time })] }); media.ready(); expect(media.el().currentTime).toBe(start) })
   it('offers to convert a file that the browser cannot play', async () => {
     const { media } = await watch(); media.fail(); expect(await screen.findByRole('alert')).toHaveTextContent('could not be played'); await userEvent.click(button('Try again')); expect(screen.queryByRole('alert')).toBeNull(); media.fail(); expect(await screen.findByRole('button', { name: 'Convert to 720p' })).toBeInTheDocument()
   })
+  it('is that of UnTube as long as nobody chose', async () => { const { media } = await watch({ settings: { player_mode: undefined as never } }); expect(media.el().controls).toBe(false); expect(screen.getByRole('slider', { name: 'Position' })).toBeInTheDocument(); })
   it('uses the browser\'s own player when that is chosen', async () => {
     const { media } = await watch({ settings: { player_mode: 'default' } }); expect(media.el().controls).toBe(true); expect(screen.queryByRole('slider', { name: 'Position' })).toBeNull(); expect(button('Quality: 1080p')).toBeInTheDocument(); press('k'); expect(media.el().play).not.toHaveBeenCalled()
   })

@@ -4,7 +4,9 @@ import { api, background } from '../lib/api'
 import { count } from '../lib/format'
 import { confirm } from '../ui/Confirm'
 import { toast } from '../ui/Toast'
-import { laterCount, playlists, rejectedCount, settings } from './library'
+import { go } from '../shell/router'
+import { rights } from './me'
+import { laterCount, playlists, rejectedCount, sentCount, settings } from './library'
 import { changeVideos, filters, loadListsAgain, type Query, type VideoList } from './list'
 import { changeCard, type Kind } from './motion'
 import { refreshNow } from './sync'
@@ -12,6 +14,11 @@ import type { Channel, Playlist, Video } from './types'
 
 const at = (v: { id: string }) => encodeURIComponent(v.id)
 const post = <T = unknown>(path: string, json?: unknown) => api<T>(path, { method: 'POST', ...(json !== undefined && { json }) })
+
+/** Asks with what `kept` knows; false when the server does not say what would happen. */
+async function askKept<T>(failed: string, ask: (kept: typeof import('./kept')) => Promise<T>): Promise<T | false> {
+  try { return await ask(await import('./kept')) } catch (e) { toast(`${failed}: ${(e as Error).message}`, { kind: 'error' }); return false }
+}
 
 /** Runs a request; when it fails, says so and has the lists loaded again. */
 async function send(failed: string, run: () => Promise<unknown>): Promise<boolean> {
@@ -69,14 +76,16 @@ export async function restore(v: Video): Promise<boolean> {
   return true
 }
 
-/** Deletes the file; the video stays listed as deleted where that is shown. */
+/** Takes a video out of one's list, where it stays as a grey card. Its file goes when nobody else has it. */
 export async function remove(v: Video, left?: () => void): Promise<boolean> {
-  if (!await confirm({ title: 'Delete video?', text: `${v.title}\nThe video file is deleted from disk.`, action: 'Delete', danger: true })) return false
-  if (!await send('Could not delete the video', () => api(`/api/videos/${at(v)}`, { method: 'DELETE' }))) return false
+  const { several } = rights(), failed = `Could not ${several ? 'remove' : 'delete'} the video`
+  const yes = several ? await askKept(failed, k => k.askForVideo(v)) : await confirm({ title: 'Delete video?', text: `${v.title}\nThe video file is deleted from disk.`, action: 'Delete', danger: true }) && { there: false }
+  if (!yes) return false
+  if (!await send(failed, () => api(`/api/videos/${at(v)}`, { method: 'DELETE' }))) return false
   left?.()
   await changeCard(v.id, 'delete', () => changeVideos(v.id, (x, { query: q }) =>
-    q.ghosts === false || q.list === 'rejected' || q.list === 'continue' ? null : { ...x, ghost: true, time: 0, watched: false, fresh: false }))
-  toast('Video deleted')
+    q.ghosts === false || q.list === 'rejected' || q.list === 'continue' ? null : { ...x, ghost: true, there: yes.there, time: 0, watched: false, fresh: false }))
+  toast(several ? 'Video removed' : 'Video deleted')
   return true
 }
 /** Takes a deleted video out of every list and never downloads it again. */
@@ -87,10 +96,15 @@ export async function forget(v: Video): Promise<boolean> {
   toast('Video removed')
   return true
 }
+/** An admin says whether it comes. */
+export const toldAsked = (text = 'Asked. You see the answer under Channels.') => toast(text, { action: ['Look', () => go({ page: 'settings', tab: 'channels', at: 'asked' })] })
+/** A removed video comes back: at once when its file is still there. */
 export async function redownload(v: Video): Promise<boolean> {
   try {
-    const d = await post<{ already_downloaded?: boolean; already_queued?: boolean }>(`/api/videos/${at(v)}/restore`)
-    toast(d.already_downloaded ? 'This video is already in your library' : d.already_queued ? 'Already downloading' : 'Download started')
+    const d = await post<{ asked?: boolean; there?: boolean; already_downloaded?: boolean; already_queued?: boolean }>(`/api/videos/${at(v)}/restore`)
+    if (d.there) patch(v.id, { ghost: false, there: false })
+    if (d.asked) toldAsked()
+    else toast(d.there ? 'Back in your videos' : d.already_downloaded ? 'This video is already in your library' : d.already_queued ? 'Already downloading' : 'Download started')
     refreshNow()
     return true
   } catch (e) {
@@ -111,17 +125,29 @@ export const cancelDownload = (id: string) => send('Could not stop the download'
 export const cancelAll = () => send('Could not stop the downloads', () => post('/api/downloads/cancel-all'))
 
 export const checking = signal(false)
-/** Looks for new videos, of one channel or of all. */
-export async function checkNow(channel?: Channel) {
+/** Looks for new videos: of one channel, of one's own, or of everybody's. */
+export async function checkNow(what?: Channel | 'all') {
   checking.value = true
   setTimeout(() => { checking.value = false; refreshNow() }, 5000)
-  if (await send('Could not start the check', () => post(channel ? `/api/channels/${at(channel)}/check` : '/api/check-now'))) toast(channel ? `Checking ${channel.name || channel.id}` : 'Checking all channels')
+  const channel = typeof what === 'object' ? what : undefined, all = what === 'all'
+  if (await send('Could not start the check', () => all ? api('/api/check-now', { method: 'POST', json: { all } }) : post(channel ? `/api/channels/${at(channel)}/check` : '/api/check-now'))) toast(channel ? `Checking ${channel.name || channel.id}` : all ? 'Checking the channels of everybody' : 'Checking all channels')
 }
 export async function removeChannel(c: Channel): Promise<boolean> {
-  const a = await confirm({ title: 'Remove channel?', text: `${c.name || c.id}\nThis removes the channel from UnTube and deletes its downloaded videos from disk.`, option: 'Keep the video files on disk', action: 'Remove channel', danger: true })
-  if (!a || !await send('Could not remove the channel', () => api(`/api/channels/${at(c)}${a.option ? '?keep_files=1' : ''}`, { method: 'DELETE' }))) return false
+  const failed = 'Could not remove the channel', a = rights().several ? await askKept(failed, k => k.askForChannel(c)) : await confirm({ title: 'Remove channel?', text: `${c.name || c.id}\nThis removes the channel from UnTube and deletes its downloaded videos from disk.`, option: 'Keep its videos, under Uncategorized', action: 'Remove channel', danger: true })
+  if (!a || !await send(failed, () => api(`/api/channels/${at(c)}${a.option ? '?keep_files=1' : ''}`, { method: 'DELETE' }))) return false
   toast('Channel removed')
   return true
+}
+
+/** The video that is being sent to somebody. */
+export const sending = signal<Video | null>(null)
+/** Shows the feed with what others sent. */
+export const toSent = signal(false)
+/** Somebody sent it. Once opened it stands in the feed like any other, also when nothing else is remembered. */
+export function opened(v: Video) {
+  sentCount.value = Math.max(0, sentCount.value - 1)
+  changeVideos(v.id, (x, { query }) => query.list === 'sent' ? null : x)
+  void background(`/api/sent/${at(v)}`, { method: 'DELETE' }).then(refreshNow) // the feed has it now
 }
 
 /** The video whose playlists are being chosen. */
