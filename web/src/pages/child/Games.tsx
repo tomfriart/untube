@@ -23,7 +23,7 @@ interface Drawing { id: number; made: string; picture: string }
 const STEP = 5, DAY = 24 * 60, MINUTES: [string, string] = ['minute', 'minutes']
 const TIME = [['together', 'With the videos'], ['own', 'Own minutes'], ['free', 'No limit']] as const, GROW = [['grow', 'Grows by itself'], ['choose', 'I choose']] as const
 const GOOD_FOR: Record<GameId, string> = {
-  puzzle: 'Looking closely, fitting', drawing: 'Colours, a steady hand', shapes: 'Circle, square, triangle', train: 'What belongs together', pairs: 'Remembering',
+  puzzle: 'Looking closely, fitting', drawing: 'Colours, a steady hand', racing: 'Reacting, colours, numbers', building: 'Looking closely, what comes first', cooking: 'Following a recipe, counting', shapes: 'Circle, square, triangle', train: 'What belongs together', pairs: 'Remembering',
   counting: 'Numbers, small sums', tracing: 'Lines, digits, capitals', writing: 'Letters, printed and joined-up', numbers: 'Writing 1 to 100', name: 'Writing their own name', first: 'Letters and sounds, first words', next: 'Seeing a pattern', music: 'Listening, repeating', hiding: 'Looking around',
 }
 const HOW_LONG = { together: () => 'together with the videos', own: (c: Child) => `${count(c.games_minutes, ...MINUTES)} a day`, free: () => 'without a limit' }

@@ -3,6 +3,7 @@ import { knock, me } from '../data/me'
 import { Dots, Keys, useDigits } from '../door/Pad'
 import { Note, useTries } from '../door/tries'
 import { api } from '../lib/api'
+import { leaving } from '../shell/leaving'
 import { Pic } from './Pic'
 import { Playground } from './Playground'
 import { hill, words } from './state'
@@ -12,7 +13,7 @@ const LEAST = 4, MOST = 6
 /** Out of the Kids look, to "Who's watching?": with a PIN, or with the password of who signed in on this device. */
 export function Leave({ onBack }: { onBack: () => void }) {
   const { pin, people } = hill.value!.leave, w = words.value, [typing, setTyping] = useState(!pin)
-  const leave = async (how: object) => { await api('/api/kids/leave', { method: 'POST', json: how }); knock('who') }
+  const leave = async (how: object) => { await api('/api/kids/leave', { method: 'POST', json: how }); await leaving(() => knock('who')) }
   return (
     <Playground who={me.value} page={typing ? 'password' : 'pin'} kind="leaving">
       <button type="button" class="round white" aria-label={w.return} onClick={() => { if (typing && pin) setTyping(false); else onBack() }}><Pic name="back" size={36} /></button>

@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.10.0] - 2026-12-25
+### Added
+- Three new games for a Kids profile, with sixty levels each. Cooking: soup and pizza from a recipe, later with numbers, from memory, and with a different order for each half. Racing: catch the stars, go round the puddles, and drive through the gate with the right colour, shape, number or sum. Building: make what you see out of blocks
+- Building whatever one likes, without a task: nine blocks in six colours that fall into place. What stands there stays until it is knocked down
+### Fixed
+- On a touch screen with Chrome, a tap right after a quick drag was not noticed in the games
+
+## [3.9.0] - 2026-12-25
+### Added
+- Switch person and Sign out: the app closes into your own picture, and the login screen comes behind it. A Kids profile closes the same way, and "Open as" on the page of a child closes into its figure and opens again from there
+### Changed
+- Glass and Dot open from the login screen in a way of their own. In Glass a lens grows from the face you tapped, with a bright rim and a band of half clear glass behind it. In Dot a wave of light runs over a board of lamps. Expressive stays as it was. "Reduce login screen motion" makes all of them a plain fade
+
 ## [3.8.0] - 2026-12-25
 ### Added
 - "It's you?" can be answered with authentik instead of a password

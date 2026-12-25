@@ -12,7 +12,7 @@ describe('each game', () => {
     expect(s.sent.filter(([w]) => w === id)).toEqual([[id, { level: 1 }]])
     click(within(end).getByRole('button', { name: 'Go on' }))
     expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByRole('region', { name: NAMES[id][0] }).dataset.level).toBe('2')
-  })
+  }, 20_000)
   it.each(IDS)('%s: every tenth level is drawn, in both languages, and says something for each button', async id => {
     for (const dutch of [false, true]) for (const level of id === 'writing' || id === 'name' ? [10, 20, 30, 40, 50, 60] : [15, 30, 45, 60]) {
       document.body.innerHTML = ''

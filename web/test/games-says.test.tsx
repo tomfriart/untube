@@ -84,6 +84,6 @@ describe('choosing a game', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return [...this.parentElement!.children].indexOf(this) * 300 }); vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(280); vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1180); vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(4200)
     await open(); await hub(); expect(screen.queryByRole('button', { name: 'Previous games' })).toBeNull(); click(screen.getByRole('button', { name: 'Next games' })); expect(moved.at(-1)![1].left).toBeGreaterThan(280)
     click(screen.getByRole('button', { name: 'Music' })); await screen.findByRole('region', { name: 'Music' }); click(screen.getByRole('button', { name: 'Back to the games' })); await screen.findByRole('heading', { name: 'What shall we play?' })
-    expect(moved.at(-1)![1].left).toBe(12 * 300 + 140 - 590); vi.restoreAllMocks()
+    expect(moved.at(-1)![1].left).toBe(15 * 300 + 140 - 590); vi.restoreAllMocks()
   })
 })

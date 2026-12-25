@@ -36,7 +36,7 @@ function Task({ text, lines, w }: { text: string; lines: string[]; w: Words }) {
   )
 }
 
-export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: Me; onHome: () => void; /** An empty sheet, only of drawing. */ onSheet?: (() => void) | undefined }) {
+export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: Me; onHome: () => void; /** The same without a task: an empty sheet, or building whatever one likes. */ onSheet?: (() => void) | undefined }) {
   const games = hill.value?.games, far = openOf(game.id), open = Math.min(LEVELS, Math.max(1, far)), w = wordsOf(), later = useLater(), [ref, box] = useBox()
   const [level, setLevel] = useState(open), [turn, setTurn] = useState(() => Math.floor(Math.random() * 1e6)), [won, setWon] = useState(false), [but, setBut] = useState(''), [picking, setPicking] = useState(false), [good, setGood] = useState(0), [wrong, setWrong] = useState(0), [slow, setSlow] = useState(false), [asked, setAsked] = useState(0), won_ = useRef(false)
   const about = useMemo<About>(() => ({ name: who.name, language: hill.peek()?.language ?? 'en', pictures: (hill.peek()?.videos ?? []).map(f => f.picture) }), [])
@@ -52,9 +52,9 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   if (picking) return <Steps id={game.id} open={Math.max(1, far)} who={who} w={w} at={level} onPick={go} onBack={() => setPicking(false)} onSheet={onSheet} />
   return (
     <section class="g-game" style={{ '--back': game.back[0], '--deco': game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
-      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={game.task(round, w)} lines={lines} w={w} /></Bar>
-      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} onTurn={setAsked} />}</div>
-      {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
+      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={game.task(round, w, asked)} lines={lines} w={w} /></Bar>
+      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} onTurn={setAsked} onFree={onSheet} />}</div>
+      {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
     </section>
   )
 }

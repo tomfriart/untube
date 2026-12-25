@@ -7,6 +7,7 @@ import type { Thing, Wish } from '../../data/wishes'
 import type { Time } from '../../kids/state'
 import { Portrait } from '../../kids/Portrait'
 import { api } from '../../lib/api'
+import { crossing } from '../../shell/leaving'
 import { finish } from '../../shell/Own'
 import { PageHead } from '../../shell/PageHead'
 import type { Page } from '../../shell/pages'
@@ -52,7 +53,7 @@ const DAY = 24 * 60, MINUTES: [string, string] = ['minute', 'minutes'], HOURS = 
 function Rows({ got, reload }: { got: Child; reload: () => Promise<unknown> }) {
   const { at, child, take, save, post } = useKept(got, reload), { act, busy } = useAct(), [pin, setPin] = useState(false), { name } = child, always = me.value?.always === child.id
   const here = (on: boolean) => act('always', 'Not saved', async () => { await api('/api/door/always', { method: 'PUT', json: { person: on ? child.id : null } }); known({ ...me.peek()!, always: on ? child.id : null }) })
-  const open = () => act('open', 'Not opened', async () => { await finish(); await openFor(child, me.peek() ?? {}) })
+  const open = () => act('open', 'Not opened', async () => { await finish(); await openFor(child, me.peek() ?? {}, () => crossing(child, document.querySelector('.about-child .fig'))) })
   return (
     <div class="about-child">
       <Today child={child} more={minutes => { void save({}, post('more', { minutes })) }} reset={() => { void save({}, post('reset')) }} stop={() => { void save({}, post('stop')) }} />

@@ -7,6 +7,7 @@ import { confirm } from '../ui/Confirm'
 import { Face } from '../ui/Face'
 import { Icon } from '../ui/Icon'
 import { Menu, type MenuItem } from '../ui/Menu'
+import { leaving } from './leaving'
 import { go } from './router'
 
 export const ROLE = { admin: 'Admin', member: 'Member', child: 'Kids' }
@@ -22,7 +23,7 @@ export async function finish() {
 export function Own({ wide }: { wide?: boolean }) {
   const who = me.value, { act } = useAct()
   if (!who) return null
-  const out = (address: string, failed: string, gone: boolean) => act('out', failed, async () => { await finish(); const { at } = await api<{ at: 'who' | 'sign-in' }>(address, { method: 'POST' }); knock(at, gone) })
+  const out = (address: string, failed: string, gone: boolean) => act('out', failed, async () => { await finish(); const { at } = await api<{ at: 'who' | 'sign-in' }>(address, { method: 'POST' }); await leaving(() => knock(at, gone)) })
   const signOut = async () => { if (await confirm({ title: 'Sign out?', text: 'To come back on this device you need your name and password.', action: 'Sign out', icon: 'logout' })) await out('/api/door/sign-out', 'Not signed out', true) }
   const sent = sentCount.value, asked = who.role === 'admin' ? requestCount.value : 0, wishes = wishCounts.value, waiting = Object.values(wishes).reduce((a, b) => a + b, sent + asked)
   const items: MenuItem[] = [

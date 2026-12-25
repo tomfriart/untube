@@ -37,8 +37,9 @@
       var add = function (to, tag, css, src) { var e = document.createElement(tag); e.style.cssText = css; if (src) { e.alt = ''; e.src = src } return to.appendChild(e) }
       box.id = 'curtain'; box.of = c; box.setAttribute('aria-hidden', 'true')
       box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:hidden;animation:curtain-gone 0s 6s forwards'
-      add(box, 'div', fill + c.tint)
-      var page = add(box, 'div', fill + c.back + ';clip-path:' + c.hole)
+      var whole = typeof c.face === 'string', page
+      if (whole) { page = add(box, 'div', fill + c.back); add(box, 'div', c.face) }
+      else { add(box, 'div', fill + c.tint); page = add(box, 'div', fill + c.back + ';clip-path:' + c.hole) }
       c.things.forEach(function (t) { add(t.under ? page : box, 'img', 'position:absolute;left:0;top:0;max-width:none;width:' + t.w + 'px;height:' + t.w + 'px;transform:translate(' + t.x + 'px,' + t.y + 'px) rotate(' + t.turn + 'deg)', t.src) })
       return document.documentElement.appendChild(box)
     }

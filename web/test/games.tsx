@@ -1,11 +1,11 @@
 /** Opens the games with a small pretend library, and plays them. */
 import { act, fireEvent, screen } from '@testing-library/preact'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { hill, openKids } from './kids'
 
-export const IDS = ['puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
+export const IDS = ['puzzle', 'drawing', 'racing', 'building', 'cooking', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
 export type Id = typeof IDS[number]
-export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], drawing: ['Drawing', 'Tekenen'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
+export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], drawing: ['Drawing', 'Tekenen'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
 export const games = (more: object = {}, open: Partial<Record<Id, number>> = {}) => ({ left: 1800, finish: true, grow: true, open: { ...Object.fromEntries(IDS.map(g => [g, 1])), ...open }, ...more })
 /** What the server says about the games, which changes as it would there. */
 export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}) {
@@ -34,7 +34,24 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   next: game => { for (let i = 0; i < 3; i++) for (const t of buttons(game, '.g-pick')) if (game.querySelector('.g-gap')) click(t) },
   music: async game => { await act(() => new Promise(go => setTimeout(go, 10))); for (let i = 0; i < 8; i++) for (const s of buttons(game, '.g-singer')) if (game.querySelector('.g-tune i:not([data-on])')) click(s) },
   hiding: game => { for (const b of buttons(game, '.g-bush')) click(b) },
+  building: game => { for (let i = 0; i < 16 && buttons(game, '.g-spot').some(b => b.dataset.full === undefined); i++) for (const b of buttons(game, '.g-brick')) for (const s of buttons(game, '.g-spot[data-open]')) { if (b.dataset.placed !== undefined) break; if (b.getAttribute('aria-pressed') !== 'true') click(b); click(s) } },
+  // Everything on the shelf as often as it goes in, then stirring; or on the halves of a pizza, and into the oven.
+  cooking: async game => {
+    for (let i = 0; i < 20 && !game.querySelector('.g-stir'); i++) for (const t of buttons(game, '.g-take')) if (!t.disabled) click(t)
+    for (let i = 0; i < 8; i++) { const s = game.querySelector('.g-stir'); if (s) click(s) }
+    await act(() => new Promise(go => setTimeout(go, 10)))
+  },
+  // Faster than the clock: each picture is fifty milliseconds later.
+  racing: async game => {
+    let time = 0; vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => setTimeout(() => f(time += 50), 0)); vi.stubGlobal('cancelAnimationFrame', clearTimeout)
+    try {
+      click(game.querySelector('.g-lights')!)
+      for (let i = 0; i < 4000 && !screen.queryByRole('dialog'); i++) { await act(() => new Promise(go => setTimeout(go, 1))); const star = [...game.querySelectorAll<HTMLElement>('.g-star:not([data-got])')].find(s => parseFloat(s.style.left) > passed(game)), lane = star && buttons(game, '.g-lanes button').findIndex(b => Math.abs(parseFloat(b.style.top) + parseFloat(b.style.height) / 2 - parseFloat(star.style.top)) < 2); if (lane !== undefined && lane >= 0) click(buttons(game, '.g-lanes button')[lane]!) }
+    } finally { vi.unstubAllGlobals() }
+  },
 }
+/** So far the road went by. */
+const passed = (game: HTMLElement) => -Number(/translate3d\((-?[\d.]+)px/.exec(game.querySelector<HTMLElement>('.g-course')!.style.transform)?.[1] ?? 0)
 PLAY.name = PLAY.writing!; PLAY.numbers = PLAY.writing!
 export const play = (id: Id, game: HTMLElement) => (PLAY[id] ?? PLAY.carry!)(game)
 

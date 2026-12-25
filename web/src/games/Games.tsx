@@ -5,8 +5,11 @@ import { Pic } from '../kids/Pic'
 import { Playground } from '../kids/Playground'
 import { wake } from '../kids/sound'
 import { words } from '../kids/state'
+import { building } from './PlayBuilding'
+import { cooking } from './PlayCooking'
 import { counting } from './PlayCounting'
 import { drawing, Sheet } from './PlayDrawing'
+import { Free } from './Free'
 import type { Game } from './game'
 import './games.css'
 import { hiding } from './PlayHiding'
@@ -18,6 +21,7 @@ import { pairs } from './PlayPairs'
 import { clock, left, openOf } from './play'
 import { first } from './PlayFirst'
 import { puzzle } from './PlayPuzzle'
+import { racing } from './PlayRacing'
 import { Room } from './Room'
 import { shapes } from './PlayShapes'
 import { tracing } from './PlayTracing'
@@ -25,7 +29,7 @@ import { train } from './PlayTrain'
 import type { Words } from './words'
 import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, drawing, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+const ALL = { puzzle, drawing, racing, building, cooking, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined
@@ -49,14 +53,15 @@ function Row({ there, w, onPick }: { there: GameId[]; w: Words; onPick: (g: Game
 }
 
 export function Games({ onBack }: { onBack: () => void }) {
-  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at !== '' && at !== 'room', home = () => setAt('')
+  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at !== '' && at !== 'room', home = () => setAt('')
   useEffect(() => { for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, true); return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, wake, true) } }, [])
   useEffect(() => plays ? clock() : undefined, [plays])
   // Nothing to play any more: a grown-up switched them off, or the time is up.
   useEffect(() => { if (!there.length || (!plays && seconds === 0)) onBack() }, [there.length, plays, seconds === 0])
   if (at === 'room') return <Room w={w} onBack={home} onSheet={() => setAt('sheet')} />
   if (at === 'sheet') return <Sheet who={who} w={w} over={seconds === 0} onHome={home} onRoom={() => setAt('room')} />
-  if (at && there.includes(at)) return <Level key={at} game={ALL[at]} who={who} onHome={home} onSheet={at === 'drawing' ? () => setAt('sheet') : undefined} />
+  if (at === 'free') return <Free who={who} w={w} over={seconds === 0} onHome={home} />
+  if (at && there.includes(at)) return <Level key={at} game={ALL[at]} who={who} onHome={home} onSheet={at === 'drawing' ? () => setAt('sheet') : at === 'building' ? () => setAt('free') : undefined} />
   return (
     <Playground who={who} page="games" kind="g-hub">
       <header class="g-bar">

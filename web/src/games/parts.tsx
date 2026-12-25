@@ -11,6 +11,8 @@ export function useBox(): [(el: HTMLElement | null) => void, Box] {
     if (!el) return
     const measure = () => { const w = el.clientWidth || 1180, h = el.clientHeight || 716; setBox(was => was.w === w && was.h === h ? was : { w, h }) }
     measure()
+    // Nothing scrolls here. Left to itself Chrome takes the end of a quick drag for a flick, and then leaves out the next tap.
+    el.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault() }, { passive: false })
     if (typeof ResizeObserver !== 'undefined') { see.current = new ResizeObserver(measure); see.current.observe(el) }
   }, [])
   return [ref, box]

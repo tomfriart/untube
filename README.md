@@ -46,8 +46,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. Fourteen games with sixty
-  levels each, from puzzles to writing one's own name. See [Kids](#kids).
+  your own for it, and a sun shows how much time is left. Seventeen games with
+  sixty levels each, from puzzles and racing to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
   with figures and progress in dots). Each in light and dark and in any colour you
@@ -95,16 +95,18 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
 | **Games** | **Writing one's own name** |
 | ![Large cards to choose a game from](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
-| **First letters** | **A child's player** |
-| ![A letter, and four pictures to choose from](screenshots/game-first.webp) | ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) |
-| **Player** | **Dashboard** |
-| ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) | ![The dashboard, with what needs attention first](screenshots/dashboard.webp) |
+| **Racing** | **Cooking** |
+| ![A car on a road with three lanes, stars to catch and gates in a colour](screenshots/game-racing.webp) | ![A pizza that gets just as much of everything as the customer wants](screenshots/game-cooking.webp) |
+| **Building** | **First letters** |
+| ![A castle of blocks, built after an example](screenshots/game-building.webp) | ![A letter, and four pictures to choose from](screenshots/game-first.webp) |
+| **A child's player** | **Player** |
+| ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) | ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) |
+| **Dashboard** | **Theme and colour** |
+| ![The dashboard, with what needs attention first](screenshots/dashboard.webp) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) |
 | **Glass** | **Dot** |
 | ![The feed in the theme Glass, in the colours of the videos](screenshots/glass.webp) | ![The feed in the theme Dot](screenshots/dot.webp) |
-| **Expressive, light** | **Theme and colour** |
-| ![The feed in the light theme](screenshots/feed-light.webp) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) |
-| **Command palette** | |
-| ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) | |
+| **Expressive, light** | **Command palette** |
+| ![The feed in the light theme](screenshots/feed-light.webp) | ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) |
 
 <p>
   <img src="screenshots/glass-mobile.webp" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="31%">
@@ -163,7 +165,7 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.8.0`), a tag for its minor version (`3.8`) that moves to the
+(for example `3.10.0`), a tag for its minor version (`3.10`) that moves to the
 newest patch release, and `latest` for the newest release.
 
 **Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
@@ -307,8 +309,8 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   more, give the whole day again or stop for today from your own phone.
 - **Asking**: a child can ask for something to see, such as trains or the sea, and for
   more time when the day is over. You get a message and answer with a tap.
-- **Games**: fourteen for ages three and up, with sixty levels each: puzzles, drawing,
-  shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
+- **Games**: seventeen for ages three and up, with sixty levels each: puzzles, drawing,
+  racing, building with blocks (also whatever one likes), cooking soup and pizza, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
   and one's own name, first letters, patterns, music, and hide and seek. On the child's page you choose which ones
   there are, whether playing counts as watching time, and whether the levels grow by
   themselves. A human voice names the letters and numbers, in English or Dutch; you and the child

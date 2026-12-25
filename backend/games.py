@@ -6,7 +6,7 @@ one that is open, and finishing that one opens the next, unless a grown-up choos
 import kids
 import schema
 
-GAMES = ('puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
+GAMES = ('puzzle', 'drawing', 'racing', 'building', 'cooking', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
 LEVELS = 60  # as in web/src/games/chance.ts
 HANG = 100  # so many drawings are kept; the oldest goes for a new one
 

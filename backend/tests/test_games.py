@@ -103,7 +103,7 @@ class LevelTests(Play):
         return games.how(self.conn, self.finn, at('10:00'))['open']
 
     def test_all_start_at_the_first(self):
-        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 14))
+        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 17))
 
     def test_a_finished_level_opens_the_next(self):
         done = lambda n: games.finished(self.conn, self.finn, 'pairs', n)  # noqa: E731

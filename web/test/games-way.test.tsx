@@ -6,7 +6,7 @@ import { time } from './kids'
 describe('the way there', () => {
   it('a child without games does not see them', async () => { await open(null); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
   it('nor when the time for them is up, or every game is off', async () => { await open(games({ left: 0 })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull(); document.body.innerHTML = ''; await open(games({ open: {} })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
-  it('the hill leads to all fourteen, with the time that is left', async () => {
+  it('the hill leads to all seventeen, with the time that is left', async () => {
     await open(games({}, { train: 12 })); await hub()
     expect([...screen.getByRole('group', { name: 'What shall we play?' }).children].map(b => b.textContent)).toEqual(IDS.map(id => NAMES[id][0]))
     expect(screen.getByRole('status').textContent).toBe('30 minutes')
@@ -27,7 +27,7 @@ describe('the way there', () => {
 it('the drawings hang in a room, and one can be seen large', async () => { await open(); await hub(); click(screen.getByRole('button', { name: 'My drawings' })); click(await screen.findByRole('button', { name: 'Drawing 1' })); click(screen.getByRole('button', { name: 'Back' })); expect(screen.queryByRole('button', { name: 'Back' })).toBeNull(); click(screen.getByRole('button', { name: 'Back to the games' })); await screen.findByRole('heading', { name: 'What shall we play?' }) })
 
 it('says the same things in both languages, and nothing was left in the other one', async () => {
-  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus']) // the same word in both
+  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus', 'Broccoli', 'Start']) // the same word in both
   const look = (a: unknown, b: unknown, path: string) => {
     expect(typeof b, path).toBe(typeof a)
     if (typeof a === 'string') { if (!same.has(a)) expect(b, path).not.toBe(a) }

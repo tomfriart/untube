@@ -5,12 +5,12 @@ import { near, type Point } from './lay'
 /** Less is a finger that does not hold still. */
 const MOVES = 7
 export interface Goal { id: string; at: Point; /** So near is on it. */ reach: number }
-interface Setup { goals: Goal[]; fits: (thing: string, goal: string) => boolean; /** Of all things. */ count: number; /** More than one goes in. */ many?: boolean; onGood: () => void; onMiss: () => void; onDone: () => void }
+interface Setup { goals: Goal[]; fits: (thing: string, goal: string) => boolean; /** Whether something can go there already, with these places taken. */ open?: (goal: string, taken: string[]) => boolean; /** Of all things. */ count: number; /** More than one goes in. */ many?: boolean; onGood: () => void; onMiss: () => void; onDone: () => void }
 
-export function useBoard({ goals, fits, count, many, onGood, onMiss, onDone }: Setup) {
+export function useBoard({ goals, fits, open, count, many, onGood, onMiss, onDone }: Setup) {
   const [placed, setPlaced] = useState<Readonly<Record<string, string>>>({}), [picked, setPicked] = useState(''), [wrong, setWrong] = useState(''), now = useRef(placed), hold = useRef<{ id: string; pointer: number; x: number; y: number; at: Point; moves: boolean; el: HTMLElement } | null>(null), dragged = useRef(false)
   useEffect(() => { if (!wrong) return undefined; const t = setTimeout(() => setWrong(''), 500); return () => clearTimeout(t) }, [wrong])
-  const free = (goal: string) => many || !Object.values(now.current).includes(goal)
+  const free = (goal: string) => { const taken = Object.values(now.current); return (many || !taken.includes(goal)) && (!open || open(goal, taken)) }
   const put = (id: string, goal: string) => {
     setPicked('')
     if (now.current[id] || !free(goal)) return

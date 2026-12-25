@@ -5,6 +5,7 @@ import { COATS } from '../src/door/coat'
 import { close } from '../src/door/curtain'
 import { hole, raise, type Curtain } from '../src/shell/curtain'
 import { setCalm } from '../src/theme/calm'
+import { skin } from '../src/theme/theme'
 
 const html = readFileSync('index.html', 'utf8'), boot = () => new Function(/<script id="boot">([\s\S]*?)<\/script>/.exec(html)![1]!)()
 const box = () => document.getElementById('curtain'), KEY = 'untube_curtain'
@@ -17,7 +18,7 @@ const things = () => [{ kind: 'c6' as const, hue: '#3a2783', size: 300, x: 200, 
 const app = (inside = '<div class="page"></div>') => { document.body.innerHTML = `<div id="app">${inside}</div>` }
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); boot(); canMove(); setCalm(false); vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} })) })
-afterEach(() => { box()?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); Reflect.deleteProperty(Element.prototype, 'animate') })
+afterEach(() => { box()?.remove(); skin.value = 'expressive'; vi.unstubAllGlobals(); vi.restoreAllMocks(); Reflect.deleteProperty(Element.prototype, 'animate') })
 
 describe('the hole', () => {
   it('has the same number of corners at every size, so that it can grow', () => {
@@ -52,6 +53,18 @@ describe('opening', () => {
   it('but not for ever', async () => { await closed(); app('<div class="page"><i class="wait"></i></div>'); await raise(150); expect(box()).toBeNull() })
   it('fades for who wants less motion', async () => { await closed(); vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {} })); app(); await raise(); expect(plays.map(p => p.frames)).toEqual([{ opacity: [1, 0] }]); expect(box()).toBeNull() })
   it('goes by itself when the app never comes', () => { expect(html).toContain('@keyframes curtain-gone'); boot(); (window as unknown as { drawCurtain: (c: object) => void }).drawCurtain({ things: [] }); expect(box()!.style.cssText).toMatch(/animation:[^;]*6s/) })
+  it('Glass opens like a lens: clear first, then half clear, and a rim that runs ahead', async () => {
+    skin.value = 'glass'; await close(door(), ROBIN, undefined, []); const c = JSON.parse(sessionStorage.getItem(KEY)!) as Curtain; expect(c.skin).toBe('glass'); expect(c.face).toContain('border-radius:50%'); expect(c.face).toContain('width:88px')
+    box()!.remove(); plays = []; boot(); expect(box()!.children).toHaveLength(2); expect((box()!.children[0] as HTMLElement).style.clipPath).toBe('')
+    app(); await raise(); const clips = plays.filter(p => p.frames.clipPath), rims = plays.filter(p => p.frames.transform); expect(clips).toHaveLength(2); expect(rims.length).toBeGreaterThanOrEqual(2); expect((clips[1]!.of as HTMLElement).style.opacity).not.toBe(''); expect(box()).toBeNull()
+  })
+  it('without a face the lens is as large as a finger', async () => { skin.value = 'glass'; const d = door(); d.innerHTML = '<button class="btn fill"></button>'; vi.spyOn(d.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 300, width: 200, height: 50 } as DOMRect); await close(d, undefined, undefined, []); expect(JSON.parse(sessionStorage.getItem(KEY)!)).toMatchObject({ x: 200, y: 325, r: 0, skin: 'glass', face: expect.stringContaining('width:88px') as string }) })
+  it('Dot opens on a board of lamps', async () => {
+    skin.value = 'dot'; await close(door(), ROBIN, undefined, []); const c = JSON.parse(sessionStorage.getItem(KEY)!) as Curtain; expect(c.skin).toBe('dot'); expect(c.face).toContain('radial-gradient'); expect(c.back).not.toContain('url('); box()!.remove(); plays = []; boot(); app()
+    const drawn: string[] = [], pen = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => k in o ? o[k] : () => { drawn.push(k) }, set: (o, k: string, v) => { o[k] = v; return true } }); vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never)
+    await raise(); expect(plays.some(p => p.of instanceof HTMLCanvasElement)).toBe(true); expect(drawn).toContain('arc'); expect(plays.filter(p => p.frames.clipPath)).toEqual([]); expect(box()).toBeNull()
+  })
+  it('a browser that cannot draw the board fades', async () => { skin.value = 'dot'; await close(door(), ROBIN, undefined, []); box()!.remove(); plays = []; boot(); app(); await raise(); expect(plays.map(p => p.frames)).toEqual([{ opacity: [1, 0] }]); expect(box()).toBeNull() })
   it('nothing at all without one', async () => { app(); await raise(); expect(plays).toEqual([]) })
   it('anything else in the storage draws nothing', () => { sessionStorage.setItem(KEY, '{broken'); boot(); expect(box()).toBeNull(); sessionStorage.setItem(KEY, '4'); boot(); expect(box()).toBeNull() })
 })

@@ -235,6 +235,147 @@
 .kids .g-paint[aria-checked=true] { border-color: #fff; box-shadow: 0 0 0 5px #0e2350; scale: 1.060 }
 .g-failed { position: absolute; left: 50%; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 14px; width: max-content; max-width: 92%; padding: 12px 22px; border-radius: 26px; background: #0e2350; color: #fff; font-size: 1.125rem; font-weight: 700; translate: -50% 0 }
 
+/* What is taken along while there is enough of it. */
+.kids .g-take { position: absolute; z-index: 3; display: grid; place-items: center; touch-action: none; cursor: grab }
+.g-take[aria-pressed=true] { z-index: 4; scale: 1.100; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 7px #fff) }
+.g-copy { position: absolute; z-index: 9; display: block; filter: drop-shadow(0 8px 5px rgb(14 35 80 / .35)); pointer-events: none }
+
+/* Cooking. */
+.g-counter { position: absolute; inset: 0 0 -60px; border-top: 14px solid #e2933f; background: #fff }
+.g-order { position: absolute; z-index: 2; display: grid; place-items: center; padding: 14px; border-radius: 32px; background: #fff }
+.g-order[data-tail]::after { content: ''; position: absolute; left: 34%; bottom: -24px; border: solid transparent; border-width: 26px 26px 0 0; border-top-color: #fff }
+.g-order[data-tail=right]::after { left: auto; right: -20px; bottom: 26%; border-width: 0 0 22px 22px; border-color: transparent transparent transparent #fff }
+.g-heaps { display: grid; gap: calc(var(--cell) * .1) calc(var(--cell) * .4); justify-content: center; justify-items: start; align-items: center }
+.g-heap, .g-counted { display: flex; align-items: center }
+.g-heap > span, .g-counted > .g-thing { position: relative; display: block; flex: none; width: var(--cell); height: var(--cell); padding: calc(var(--cell) * .05) }
+.g-heap [data-on] > .g-thing { opacity: .5 }
+.g-counted { position: relative; height: var(--cell) }
+.g-counted b { flex: 1; font-size: calc(var(--cell) * .78); font-weight: 900; line-height: 1; text-align: center }
+.g-tick { position: absolute; right: 0; bottom: 0; width: 46%; animation: g-pops .3s cubic-bezier(.3, 1.6, .5, 1) }
+.g-counted .g-tick { right: 40%; width: calc(var(--cell) * .42) }
+.kids .g-peek { width: 100%; height: 100%; border-radius: 22px; background: #ffcc8c }
+.g-peek svg { width: min(110px, 60%) }
+.g-pan, .g-pizza, .g-plate { position: absolute; overflow: visible }
+.g-pan { z-index: 1; pointer-events: none }
+.g-falls { animation: g-falls .35s cubic-bezier(.5, 0, .8, .6) }
+@keyframes g-falls { from { translate: 0 -190px } }
+.g-fire { transform-box: fill-box; transform-origin: 50% 100%; animation: g-burns .5s infinite alternate }
+@keyframes g-burns { to { scale: 1 .82 } }
+.kids .g-stir { position: absolute; z-index: 4; touch-action: none; cursor: grab }
+.g-stir > i { position: absolute; left: 20%; right: 20%; bottom: -8px; height: 20px; border-radius: 99px; background: #0e2350; overflow: hidden }
+.g-stir > i::after { content: ''; position: absolute; inset: 4px; border-radius: 99px; background: #ffcb2e; transform: scaleX(var(--part)); transform-origin: 0 50% }
+.g-plate { border-radius: 50%; background: #fff; box-shadow: 0 14px 0 #e8a75c }
+.g-pizza { z-index: 1 }
+.g-pizza > svg:first-child { display: block; width: 100%; height: 100% }
+.g-pizza[data-bakes] { animation: g-bakes 1.4s ease-in-out both }
+@keyframes g-bakes { 38%, 48% { translate: 0 60vh; scale: .8 } }
+.g-pizza .g-steam { position: absolute; left: 15%; top: -20%; width: 70% }
+.kids .g-topping { position: absolute; display: block; padding: 0; animation: g-pops .25s cubic-bezier(.3, 1.6, .5, 1) }
+.g-halves { display: flex; align-items: center; justify-content: space-evenly; gap: 14px; width: 100%; height: 100% }
+.g-halves[data-below] { flex-direction: column }
+.g-halves section { display: flex; flex-direction: column; align-items: center; gap: 6px }
+.g-halves[data-below] section { flex-direction: row; gap: 10px }
+.g-half { flex: none; width: clamp(24px, calc(var(--cell) * .8), 52px) }
+.kids .g-side { z-index: 2 }
+.kids .g-oven { position: absolute; z-index: 5; display: grid; place-items: center; border-radius: 50%; background: #0e2350; box-shadow: 0 0 0 5px #fff }
+.g-oven svg { width: 62% }
+.g-oven[data-calls] { animation: g-beats .7s infinite alternate }
+@keyframes g-beats { to { scale: 1.120 } }
+
+/* Racing. */
+.g-race, .g-lanes { position: absolute; inset: 0; overflow: hidden }
+.g-race { margin: 0 calc(env(safe-area-inset-right) * -1) calc(env(safe-area-inset-bottom) * -1) calc(env(safe-area-inset-left) * -1) }
+.g-far { position: absolute; inset: 0 auto auto 0; overflow: visible; will-change: transform }
+.g-far svg { position: absolute; left: 0; bottom: 0 }
+.g-grass { position: absolute; background: #5dd88b }
+.g-verge, .g-road > div, .g-course { position: absolute; will-change: transform }
+.g-verge svg { position: absolute; top: 0; bottom: 0 }
+.g-road { position: absolute; overflow: hidden; background: #56628a; box-shadow: 0 0 0 10px #fff }
+.g-road i { position: absolute; left: 0; right: 0; height: 8px; background: repeating-linear-gradient(90deg, #fff 0 70px, transparent 70px 140px) }
+[data-up] .g-road i { inset: 0 auto 0 0; width: 8px; height: auto; background: repeating-linear-gradient(#fff 0 70px, transparent 70px 140px) }
+.g-star, .g-puddle, .g-gate { position: absolute; display: grid; place-items: center; translate: -50% -50% }
+.g-star { width: var(--s); height: var(--s) }
+.g-star[data-got] { animation: g-gets .45s both }
+@keyframes g-gets { 40% { scale: 1.500 } to { translate: -50% -190%; scale: .5; opacity: 0 } }
+.g-puddle { width: calc(var(--s) * 1.1); height: calc(var(--s) * .75) }
+.g-gate { width: var(--post); height: var(--gate); border: 5px solid #fff; border-radius: 18px; background: var(--c, #fff); color: #0e2350; font-size: calc(var(--post) * .74); transition: scale .25s, opacity .25s }
+[data-up] .g-gate { width: var(--gate); height: var(--post) }
+.g-gate:not([data-asks=colour]) { border-color: #ffcb2e }
+.g-gate b { font-weight: 900; line-height: 1 }
+.g-gate .g-thing { width: min(86%, calc(var(--post) * .82)); height: auto }
+.g-gate .g-hue { display: none }
+.g-gate[data-open] { scale: 1.250; opacity: 0 }
+.g-gate[data-shut] { animation: g-no .45s }
+.g-finish { position: absolute; background: conic-gradient(#fff 25%, #0e2350 0 50%, #fff 0 75%, #0e2350 0) 0 0 / 22px 22px }
+.g-driver { position: absolute; z-index: 2; transition: translate .24s cubic-bezier(.3, .7, .3, 1); pointer-events: none }
+.g-driver > span { display: block }
+.g-driver[data-wet] > span { animation: g-slips .4s 2 }
+@keyframes g-slips { 25% { rotate: 7deg } 75% { rotate: -7deg } }
+.g-driver[data-gone] > span { transform: translateX(130vw); transition: transform .95s cubic-bezier(.5, 0, .9, .6) }
+[data-up] .g-driver[data-gone] > span { transform: translateY(-130vh) }
+.g-car { position: relative; display: block }
+.g-car > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.g-car > i { position: absolute; width: var(--figure) }
+[data-up] .g-driver .g-car > i { left: 50% !important; translate: -50% 0; z-index: 1 }
+.g-lanes { z-index: 3; touch-action: none }
+.kids .g-lanes button { position: absolute; border-radius: 0; touch-action: none; transform: none }
+.g-top { position: absolute; inset: 0 14px auto; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; pointer-events: none }
+.g-got, .g-asked { display: flex; align-items: center; gap: 6px; flex: none; height: min(86%, 56px); padding: 0 14px 0 8px; border-radius: 20px; background: #fff; font-size: 1.500rem }
+.g-got .g-thing { width: 34px }
+.g-got b, .g-asked b { font-weight: 900; line-height: 1; white-space: nowrap }
+.g-got b { min-width: 1.200em; text-align: center }
+.g-track-line { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 760px; height: min(84%, 48px); padding: 0 12px 0 28px; border-radius: 99px; background: #fff }
+.g-track-line > i { position: relative; flex: 1; height: 6px; border-radius: 3px; background: #d3daee }
+.g-track-line s { position: absolute; top: 50%; translate: -50% -58%; --figure: 28px; transition: left .5s }
+.g-track-line s[data-me] { --figure: 40px }
+.g-track-line > svg { width: 30px; flex: none }
+.g-asked { justify-content: center; min-width: 64px; padding: 0 12px; box-shadow: 0 0 0 5px #ffcb2e }
+.g-asked b { font-size: 1.875rem }
+.g-asked .g-hue { width: 38px; height: 38px; border-radius: 12px }
+.g-asked .g-thing { width: 42px }
+.g-pips { display: grid; grid-template-columns: repeat(var(--n), 13px); gap: 5px }
+.g-pips i { width: 13px; height: 13px; border-radius: 50%; background: #0e2350 }
+.g-top.second .g-asked { height: 64px; min-width: 96px }
+.g-top.second .g-asked b { font-size: 2.250rem }
+.g-start { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; gap: clamp(16px, 5vmin, 44px); padding-top: 56px; background: rgb(14 35 80 / .28) }
+.g-start[data-up] { flex-direction: column; padding: 108px 0 32% }
+.g-start > div { display: grid; grid-template-columns: auto auto; gap: 12px }
+.kids .g-start [role=radio] { display: grid; place-items: center; padding: 12px 14px; border-radius: 26px; background: rgb(255 255 255 / .6) }
+.kids .g-start [aria-checked=true] { background: #fff; box-shadow: 0 0 0 5px #0e2350 }
+.g-lit { position: relative; display: block }
+.kids .g-lights { display: flex; flex-direction: column; gap: calc(var(--l) * .14); padding: calc(var(--l) * .22); border-radius: calc(var(--l) * .5); background: #0e2350; box-shadow: 0 0 0 5px #fff }
+[data-up] .g-lights { flex-direction: row }
+.g-lights i { width: calc(var(--l) * .86); height: calc(var(--l) * .86); border-radius: 50%; background: var(--unlit); transition: background .15s }
+.g-lights i:nth-child(1) { --unlit: #4a2333 }
+.g-lights i:nth-child(2) { --unlit: #4a3a26 }
+.g-lights i:nth-child(3) { --unlit: #1f4a3a }
+.g-lights[data-light="0"] { animation: g-beats .7s infinite alternate }
+.g-lights:not([data-light="2"]) i:nth-child(1) { background: #ff5f4a }
+.g-lights[data-light="1"] i:nth-child(2) { background: #ffb31a }
+.g-lights[data-light="2"] i:nth-child(3) { background: #4cd97b }
+
+/* Building. */
+.g-ground { position: absolute; inset: 0 0 -60px; border-top: 12px solid #8ee06a; background: #5dd88b }
+.g-plan { position: absolute; display: grid; place-items: center; border-radius: 28px; background: #fff; rotate: -1.500deg }
+.g-plan > span { position: relative; display: block }
+.g-plan > span > span { position: absolute; display: block }
+.g-plan svg, .g-brick > svg, .g-loose > svg, .g-copy > svg, .g-take > svg { display: block }
+.kids .g-free { position: absolute; z-index: 3 }
+.g-free > svg { width: 72% }
+.kids .g-spot { border-radius: 14px }
+.g-spot:not(.plain):not([data-full]) { box-shadow: inset 0 0 0 4px rgb(255 255 255 / .5) }
+.g-spot:not(.plain)[data-open]:not([data-full]) { background: rgb(255 255 255 / .4); box-shadow: inset 0 0 0 4px #fff }
+.g-spot.plain::after { display: none }
+.g-brick > svg { position: absolute; left: 50%; top: 50%; translate: -50% -50%; scale: var(--k); transition: scale .2s }
+.g-brick[data-held] > svg, .g-brick[data-placed] > svg { scale: 1 }
+.g-game[data-game=building] .g-done { place-items: end center; background: linear-gradient(transparent 40%, rgb(14 35 80 / .5)) }
+.kids .g-loose { position: absolute; z-index: 1; border-radius: 0; touch-action: none; cursor: grab; transition: left .2s, top .3s cubic-bezier(.5, 0, .9, .6) }
+.g-loose[data-taken] { opacity: 0 }
+.g-loose[data-falls] { animation: g-topples .85s var(--late) cubic-bezier(.4, 0, .9, .7) both }
+@keyframes g-topples { to { translate: calc(var(--way) * 160px) 110vh; rotate: calc(var(--way) * 200deg) } }
+.g-ball { position: absolute; z-index: 5; width: 90px; animation: g-rolls .85s linear both }
+@keyframes g-rolls { from { left: -100px; rotate: 0deg } to { left: 110%; rotate: 900deg } }
+
 /* Where the drawings hang. */
 .g-none { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; font-size: 1.500rem; font-weight: 750; text-align: center; text-wrap: balance }
 .g-wall { position: relative; z-index: 1; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 40vw), 1fr)); gap: 26px 22px; align-content: start; min-height: 0; padding: 20px max(24px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(24px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y }
@@ -260,5 +401,5 @@
   .g-hub { --t: min(29vw, 50dvh) }
 }
 @media (prefers-reduced-motion: reduce) {
-  .g-bush[data-ducks] > span, .g-steam, .g-goal:not(:disabled)::after { animation: none }
+  .g-bush[data-ducks] > span, .g-steam, .g-fire, .g-oven[data-calls], .g-lights, .g-goal:not(:disabled)::after { animation: none }
 }

@@ -12,7 +12,7 @@ export const loadDoor = () => import('../door/Door').then(m => m.Door), loadKids
 
 export function loadRest(): () => void {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {}
-  const left: (() => Promise<unknown>)[] = [...ORDER.map(name => () => PAGES[name]()), ...(me.peek()?.role === 'admin' ? [PAGES.admin] : []), ...(me.peek()?.children?.length ? [PAGES.child] : []), () => import('../palette/Palette'), loadPlaylists, ...(me.peek() ? [loadDoor, loadProve, loadSend, loadSent] : [])]
+  const left: (() => Promise<unknown>)[] = [...ORDER.map(name => () => PAGES[name]()), ...(me.peek()?.role === 'admin' ? [PAGES.admin] : []), ...(me.peek()?.children?.length ? [PAGES.child] : []), () => import('../palette/Palette'), loadPlaylists, ...(me.peek() ? [loadDoor, () => import('./away'), loadProve, loadSend, loadSent] : [])]
   let timer: ReturnType<typeof setTimeout>
   const plan = (ms: number) => { clearTimeout(timer); timer = setTimeout(next, ms) }
   const next = () => {
