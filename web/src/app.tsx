@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks'
 import { AddDialogs } from './add/AddButton'
 import { choosing, sending } from './data/actions'
 import { door, me, startMe } from './data/me'
+import { backFromProof } from './data/there'
 import { needsProof, proved } from './lib/api'
 import { PaletteKey } from './palette/PaletteKey'
 import { ApiKeyDialog } from './shell/ApiKeyDialog'
@@ -18,6 +19,7 @@ const NotThere = () => { useEffect(() => { choosing.value = sending.value = null
 export function App() {
   useEffect(startRouter, [])
   useEffect(startMe, [])
+  useEffect(() => { if (!door.peek()) backFromProof() }, [])
   if (door.value) return <><Later key="door" from={loadDoor} or={NotOpened} /><Toasts /></>
   if (me.value?.role === 'child') return <Later key="kids" from={loadKids} or={NotOpened} />
   return <><Shell /><AddDialogs />{choosing.value && <Later key="choose" from={loadPlaylists} or={NotThere} />}<PaletteKey /><Confirms /><ApiKeyDialog />{needsProof.value && <Later from={loadProve} or={NotAsked} />}{sending.value && <Later key="send" from={loadSend} or={NotThere} />}<Toasts /></>

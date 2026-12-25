@@ -49,9 +49,9 @@ class PeopleTests(DoorCase):
     def test_the_list(self):
         sam = self.add()[1]
         rows = self.rows()
-        self.assertEqual(rows['Robin'], {'id': 1, 'name': 'Robin', 'role': 'admin', 'shape': '', 'tint': 0, 'photo': 0, 'space': {'used': 0, 'most': 0}, 'only': 0, 'quality': '', 'asks': False, 'last_here': rows['Robin']['last_here'], 'devices': 1, 'pin': False, 'may_look': False, 'cared': [], 'first': True})
+        self.assertEqual(rows['Robin'], {'id': 1, 'name': 'Robin', 'role': 'admin', 'shape': '', 'tint': 0, 'photo': 0, 'space': {'used': 0, 'most': 0}, 'only': 0, 'quality': '', 'asks': False, 'last_here': rows['Robin']['last_here'], 'devices': 1, 'password': True, 'pin': False, 'may_look': False, 'cared': [], 'first': True})
         self.assertTrue(rows['Robin']['last_here'])
-        self.assertEqual({**rows['Sam'], 'last_here': ''}, {'id': 2, 'name': 'Sam', 'role': 'member', 'shape': '', 'tint': 0, 'photo': 0, 'space': {'used': 0, 'most': 25}, 'only': 0, 'quality': '', 'asks': True, 'last_here': '', 'devices': 0, 'pin': False, 'may_look': False, 'cared': [], 'first': False})
+        self.assertEqual({**rows['Sam'], 'last_here': ''}, {'id': 2, 'name': 'Sam', 'role': 'member', 'shape': '', 'tint': 0, 'photo': 0, 'space': {'used': 0, 'most': 25}, 'only': 0, 'quality': '', 'asks': True, 'last_here': '', 'devices': 0, 'password': True, 'pin': False, 'may_look': False, 'cared': [], 'first': False})
         for vid, who in (('a' * 11, (1,)), ('b' * 11, (1, 2))):
             for person in who:
                 kit.video(self.conn, vid, person, size=1000)

@@ -1,5 +1,31 @@
 # Changelog
 
+## [3.8.0] - 2026-12-25
+### Added
+- "It's you?" can be answered with authentik instead of a password
+- Whoever comes from authentik for the first time and is new here chooses a PIN first. It can be skipped
+- Admin, Sign-in: "Try it" goes to authentik and back, and shows what came back and what the groups make of it. It works before authentik is switched on
+- Admin, Sign-in: name and password can be switched off. Only the admin who does that keeps theirs, for when authentik does not answer. A new password from the console switches them on again
+- Admin, People: the page of a person says who they are in authentik, disconnects them, and says which group their role comes from
+### Fixed
+- A Kids profile no longer opens where nobody has a PIN or a password to get out of it
+
+## [3.7.0] - 2026-12-25
+### Added
+- Settings, You: connect your account to authentik there, or disconnect it. Both ask for your password. Whoever was made by authentik and has no password yet can choose one there
+
+## [3.6.1] - 2026-12-25
+### Changed
+- Sign-in with authentik: the addresses to copy are for the address you have UnTube open at, or for the one you fill in under "Address of UnTube". With one filled in, everybody signs in there, also who begins at another address
+
+### Fixed
+- Sign-in with authentik: a home address could be shown as the one from outside, and as the Logout URI. Behind something that hides https, signing in came back to an address with http
+
+## [3.6.0] - 2026-12-25
+### Added
+- Signing in with authentik, or another service with OpenID Connect. An admin sets it up under Admin, Sign-in: the page gives the addresses to copy into the service, and asks for its address, the client ID and the client secret. Groups of the service decide who is an admin and who is a member. Whoever comes for the first time connects the account with the name and password they have here, so channels and videos stay as they are, or gets an account of their own; when somebody here has the same name, it asks first whether that is them. A name and password keep working. Kids profiles stay out of this
+- Signing out in authentik also signs out here, when its Logout URI is filled in (back-channel logout). The page Sign-in gives the address, and says when authentik was heard last. The same happens when a session there runs out, or an admin ends it. Who signed in with a name and password of UnTube stays in
+
 ## [3.5.0] - 2026-12-25
 ### Added
 - Kids: a fourteenth game, Numbers. A child writes 1 to 100, each number once: first along a road with arrows, one in a level, and later two in a level with less and less help. The voice says each number before it is written. It stands next to Writing, and under Games on the child's page you can switch it off, as every game

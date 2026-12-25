@@ -15,7 +15,7 @@ everybody at home with a feed of their own, children included.
 ### 🔒 For Local Network Use Only
 
 > **This application is not designed or intended to be run on a public-facing URL.**
-> People can sign in with a password since 3.0, and there are optional HTTP Basic Auth and an API key
+> People can sign in with a password since 3.0 and with authentik since 3.6, and there are optional HTTP Basic Auth and an API key
 > (see [Environment Variables](#environment-variables)). That keeps the people in one home apart. It is
 > not security hardening for the open internet.
 > **Run it on your local network or behind a VPN. Do not expose it to the internet.**
@@ -41,7 +41,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   of the whole channel.
 - **Several people**: everybody signs in with a feed, channels, playlists and
   settings of their own, while each video is stored only once. Admins look after
-  people and the server. Optional: until you turn it on, nobody signs in. See
+  people and the server. They can sign in with [authentik](https://goauthentik.io) or
+  another service with OpenID Connect. Optional: until you turn it on, nobody signs in. See
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels and the minutes a day, make channels of
@@ -162,14 +163,14 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.5.0`), a tag for its minor version (`3.5`) that moves to the
+(for example `3.8.0`), a tag for its minor version (`3.8`) that moves to the
 newest patch release, and `latest` for the newest release.
 
 **Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in who did not before. Coming from 3.3 or
+same, and nobody has to sign in who did not before. Coming from 3.5 or
 earlier, the first start moves the library to a new form, which takes a few
 seconds. Before that it writes a backup,
-`data/backups/db-…-before-v16.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v19.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -177,9 +178,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v16.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v19.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.3.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.5.0`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -237,6 +238,39 @@ others under Admin → People. While you are the only one, you can turn it off a
 
 Use https when UnTube can be reached from outside your home, through a VPN or a proxy
 of your own: over plain http a password travels readable.
+
+If that proxy asks for a sign-in of its own, let the paths `/apple-touch-icon.png`,
+`/manifest.json` and `/icon*` through. A phone fetches those without that sign-in, and
+otherwise the home screen shows no icon. They hold only the name and the picture of the
+app.
+
+### Signing in with authentik
+
+Grown-ups can sign in with [authentik](https://goauthentik.io), or another service with
+OpenID Connect. Kids profiles never do: they open with a tap, as before.
+
+1. In authentik, make an application with an **OAuth2/OpenID** provider: a confidential
+   client, with a Signing Key.
+2. In UnTube, open Admin → Sign-in. Copy the Redirect URI into the provider and, if
+   signing out there should sign out here too, the Logout URI, with the Logout Method on
+   Back-channel.
+3. Fill in the address of authentik, the client ID and the client secret. Say which
+   groups become admin or member, and what happens to everyone else.
+4. **Try it** goes there and back and shows what came back. Nothing changes. Then
+   switch authentik on.
+
+- **Who has an account here** connects the two: at the first sign-in with authentik, or
+  under Settings → You. Whoever is new gets an account of their own, if you allow that,
+  and begins with choosing a PIN.
+- **The address of UnTube** is the one you have open. If authentik should know only one,
+  fill it in on the same page; then everybody signs in there.
+- **Roles**: a role that comes from a group follows that group at every sign-in. Admin →
+  People shows who somebody is in authentik, and disconnects them.
+- **Name and password** can be switched off. Only the admin who does that keeps theirs,
+  for when authentik does not answer. A new password from the console (below) switches
+  them on again for everybody.
+- **A proxy with a sign-in of its own** has to let the path `/signed-out` through:
+  authentik itself sends a message there.
 
 ### An admin forgot the password
 

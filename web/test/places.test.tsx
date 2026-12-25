@@ -33,7 +33,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 /** Alone, for a member, for an admin; "-": nowhere. */
 const HOMES: [string, string, string, string][] = [
-  ['-', 'settings/you', 'settings/you', 'signing_in kids_profiles your_space your_devices your_data picture pin password biggest always_me my_data my_messages my_phone'],
+  ['-', 'settings/you', 'settings/you', 'signing_in kids_profiles your_space your_devices your_data picture pin my_outside password biggest always_me my_data my_messages my_phone'],
   ['settings/downloads', 'settings/channels', 'settings/channels', 'get add_video import_list quality cleaning auto_delete_days smart_retention_days smart_retention_protect_liked rejected_retention_days skipped'],
   ['settings/system', 'settings/channels', 'settings/channels', 'import_opml import_takeout'],
   ['settings/downloads', '-', 'settings/channels', 'check_now'], ['settings/downloads', '-', 'admin/downloads', 'skip_shorts max_video_duration'],
@@ -43,6 +43,7 @@ const HOMES: [string, string, string, string][] = [
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
   ['-', '-', 'admin/system', 'login_screen door_skin door_theme door_accent'],
+  ['-', '-', 'admin/sign-in', 'ways_in copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
   ['settings/appearance', 'settings/appearance', 'settings/appearance', 'look cards on_phone privacy skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button incognito'],
   ['settings/downloads', '-', 'admin/downloads', 'downloads_paused codec_preference verify_downloads checking check_interval check_fetch_count latest_recover_hours auto_pause_failed_channels auto_pause_after speed max_concurrent download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end subtitles subtitle_langs subtitle_backfill missing_subtitles notifications webhook_url app_url notify_failures notify_disk notify_channel_errors notify_test cookies cookies_file'],
   ['-', '-', 'admin/downloads', 'for_all check_all highest_quality refused'],
@@ -110,13 +111,13 @@ describe('once people sign in', () => {
   const at = (page: string, n: 1 | 2) => HOMES.filter(h => h[n] === page).flatMap(h => h[3].split(' ')), THEMES = ['glass_tint', 'glass_colours', 'glass_strength', 'dot_colours', 'dot_mono']
   const seen = async (who: object, hash: string) => { const s = await open(who, `#${hash}`); await waitFor(() => { if (document.querySelector('.wait')) throw new Error('still loading') }); await new Promise(r => setTimeout(r, 60)); return { s, names: () => rows().filter(n => NAMES.includes(n)).sort() } }
   it.each(['you', 'playback', 'channels', 'tags', 'rules', 'appearance'])('a member finds all of Settings, %s, and nothing of the server', async tab => {
-    const { s, names } = await seen({ ...NOOR, may_look: true }, `settings/${tab}`); await waitFor(() => expect(names()).toEqual(at(`settings/${tab}`, 1).filter(n => !THEMES.includes(n) && n !== 'asked').sort())) // "You asked for" is there once something was asked
+    const { s, names } = await seen({ ...NOOR, may_look: true }, `settings/${tab}`); await waitFor(() => expect(names()).toEqual(at(`settings/${tab}`, 1).filter(n => !THEMES.includes(n) && n !== 'asked' && n !== 'my_outside').sort())) // "You asked for" is there once something was asked, authentik once an admin turned it on
     expect(within(screen.getByRole('navigation', { name: 'Settings' })).getAllByRole('link').map(a => a.textContent)).toEqual(['You', 'Playback', 'Channels', 'Tags', 'Rules', 'Appearance'])
     const SERVERS = /^\/api\/(admin|backups|export|import$|version|ytdlp|storage\/|settings\/cookies|subtitles\/missing|library)/; expect(s.calls.map(c => c.path).filter(p => SERVERS.test(p))).toEqual([])
   })
-  it.each(['storage', 'downloads', 'system'])('an admin finds the rest under Admin, %s', async tab => {
+  it.each(['storage', 'downloads', 'sign-in', 'system'])('an admin finds the rest under Admin, %s', async tab => {
     const { names } = await seen(ROBIN, `admin/${tab}`); await waitFor(() => expect(names()).toEqual(at(`admin/${tab}`, 2).sort())); const nav = within(screen.getByRole('navigation', { name: 'Admin' }))
-    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Downloads', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab, 'i')); expect(ADMIN_TABS).toContain(tab)
+    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Downloads', 'Sign-in', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab, 'i')); expect(ADMIN_TABS).toContain(tab)
   })
   it('Settings, Channels goes from getting videos to subscriptions from elsewhere', async () => { await open(NOOR, '#settings/channels'); const h2 = () => within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent); await waitFor(() => expect(h2().slice(0, 5)).toEqual(['Get videos', 'Cleaning up', 'Channels', 'Skipped videos', 'Subscriptions from elsewhere'])) })
 })

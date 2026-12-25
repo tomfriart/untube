@@ -3,7 +3,7 @@ import { Dots, Keys, useDigits } from './Pad'
 import { Person } from './Person'
 import { Note, useTries } from './tries'
 
-export function Pin({ who, enter, onBack, onPassword }: { who: Guest; enter: Enter; onBack: () => void; onPassword: () => void }) {
+export function Pin({ who, enter, onBack, onPassword, instead = 'Password instead' }: { who: Guest; enter: Enter; onBack: () => void; onPassword: () => void; instead?: string }) {
   const tries = useTries(), off = !!tries.left
   const { digits, add, back, clear } = useDigits({
     most: who.pin, off, onType: tries.clear, onKey: key => { if (key === 'Escape') onBack() },
@@ -13,7 +13,7 @@ export function Pin({ who, enter, onBack, onPassword }: { who: Guest; enter: Ent
   return (
     <div class="pin">
       <Person who={who}><Dots n={digits.length} of={who.pin} bad={tries.bad} /><Note tries={tries}>Your PIN</Note></Person>
-      <Keys add={add} back={back} off={off}><button type="button" class="plain" onClick={onPassword}>Password instead</button></Keys>
+      <Keys add={add} back={back} off={off}><button type="button" class="plain" onClick={onPassword}>{instead}</button></Keys>
     </div>
   )
 }

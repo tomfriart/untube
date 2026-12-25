@@ -17,7 +17,7 @@ const OF_ONE: Record<string, string> = { expressive_colours: 'expressive', glass
 
 describe('the catalogue and the pages', () => {
   it.each(TABS)('%s shows all of its sections and rows, once, and nothing unknown', async tab => {
-    if (tab === 'you') localStorage.setItem('untube_me', JSON.stringify({ id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, may_look: true, others: [] }))
+    if (tab === 'you') localStorage.setItem('untube_me', JSON.stringify({ id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, may_look: true, others: [], outside: { name: 'authentik', as: null, since: null } }))
     await openSettings(tab, ALL_ON); localStorage.removeItem('untube_me'); const shown = [...document.querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at')!).filter(a => a !== 'a' && a !== 'b').sort()
     const here = (n: string) => { const to = placeOf(n, tab === 'you', false); return !!to && 'tab' in to && to.tab === tab && to.at === n }
     expect(shown).toEqual([...Object.keys(SECTIONS), ...Object.keys(ITEMS)].filter(n => here(n) && (OF_ONE[n] ?? 'expressive') === 'expressive').sort())

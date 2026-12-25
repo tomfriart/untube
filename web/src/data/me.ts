@@ -11,6 +11,8 @@ export interface Me extends Card {
   always?: number | null; /** Whether one may add a Kids profile. */ may_look?: boolean
   /** Whom one looks after. Not there in what version 3.0 stored. */
   children?: Card[]
+  /** The service people can sign in with, and who one is there. Not there while there is none. */
+  outside?: { name: string; as: string | null; since: string | null; /** Nothing else signs them in: an admin switched name and password off. */ only?: boolean }
 }
 type At = 'who' | 'sign-in'
 
@@ -76,8 +78,8 @@ export function known(next: Me | null) {
 }
 
 let leaving = false
-/** Loads the page anew, for `next`. Of somebody else nothing stays behind. */
-export function change(next?: { id: number } | Me) {
+/** Loads the page anew, for `next`. Of somebody else nothing stays behind. `at`: where they begin. */
+export function change(next?: { id: number } | Me, at?: string) {
   if (leaving) return
   leaving = true
   const last = me.peek()
@@ -86,6 +88,7 @@ export function change(next?: { id: number } | Me) {
     forget(...OWN)
     if (isMe(next)) write(ME, next); else forget(ME)
   }
+  if (at) history.replaceState(null, '', at)
   forget(DOOR)
   stay()
   page.reload()

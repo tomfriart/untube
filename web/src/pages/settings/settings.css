@@ -25,6 +25,11 @@ section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
 .me-edit > .av { align-self: center }
 /* To type over on a phone, and selected as a whole. */
 .topic { flex: 1 0 100%; padding: 14px 16px; border-radius: 18px; background: var(--c4); font: 600 1.0625rem/1.4 var(--mono, ui-monospace, Menlo, monospace); text-align: center; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
+
+.it-works { display: flex; align-items: flex-start; gap: 6px }
+.it-works svg { flex: none }
+.to-copy { flex: 1 0 100%; display: flex; align-items: center; gap: 8px }
+.to-copy .field { flex: 1; min-width: 0 }
 .me-edit > .opt-acts { justify-content: center }
 /* Shapes and colours to choose from. */
 .looks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px }

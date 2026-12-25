@@ -6,7 +6,7 @@ import { route } from '../shell/router'
 const AT_MOST_EVERY = 30_000
 const NAME = /\/assets\/index-[\w-]+\.js/
 const newer = signal(false)
-export const page = { reload: () => location.reload() }
+export const page = { reload: () => location.reload(), /** To another website. */ leave: (to: string) => { location.assign(to) } }
 
 /** Not over a video, an open dialog or half-typed text. */
 const busy = () => route.peek().page === 'watch' || !!document.querySelector('dialog[open]') || [...document.querySelectorAll<HTMLInputElement>('input:not([type=checkbox],[type=range],[type=radio],[type=file]), textarea')].some(e => e === document.activeElement && !!e.value)

@@ -127,3 +127,47 @@ describe('the rest', () => {
   it('an admin knows', async () => { await open({ role: 'admin', others: [ROBIN] }); expect(screen.queryByText(/looks? after/)).toBeNull() })
   it('the search finds it', async () => { await open(); const q = screen.getByRole('textbox', { name: 'Find a setting' }); for (const [text, name] of [['photo', /Name and picture/], ['sign out devices', /Your devices/], ['export', /Take it along/], ['biggest', /What takes most/]] as const) { await userEvent.clear(q); await userEvent.type(q, text); await screen.findByRole('link', { name }) } })
 })
+
+describe('signing in with a service', () => {
+  const NOT = { name: 'authentik', as: null, since: null }, IS = { name: 'authentik', as: 'noor', since: new Date().toISOString() }, PATH = '/api/me/outside'
+  const mine = async (outside: object | undefined, answers: Record<string, Answer> = {}, more: object = {}) => open({ ...more, ...(outside && { outside }) } as object, { [`GET ${PATH}`]: () => ({ back: false, bad: '' }), ...answers })
+  /** The app has its own copy of this, so it is asked for once it runs. */
+  const gone = async () => { const { page } = await import('../src/data/update'); return page.leave = vi.fn() }
+  it('is nowhere while there is none', async () => { const s = await mine(undefined); expect(lines('signing_in').map(l => l[0])).toEqual(['PIN', 'Password']); expect(s.sent('GET', PATH)).toHaveLength(0) })
+  it('connects', async () => {
+    const s = await mine(NOT, { [`POST ${PATH}`]: () => ({ to: 'https://auth.example.com/authorize' }) }), leave = await gone()
+    expect(lines('signing_in')[0]).toEqual(['authentik', 'Sign in with your account there. Everything you have here stays.']); await press('Connect'); await waitFor(() => expect(leave).toHaveBeenCalledWith('https://auth.example.com/authorize')); expect(s.sent('POST', PATH)).toHaveLength(1)
+    expect(section('signing_in').getByRole('button', { name: 'Connect' })).toHaveAttribute('aria-busy', 'true')
+  })
+  it('says that it does not answer', async () => {
+    await mine(NOT, { [`POST ${PATH}`]: () => refuse(502, { error: 'authentik does not answer.' }) }); await press('Connect'); await toast('Not connected: authentik does not answer.'); expect(section('signing_in').getByRole('button', { name: 'Connect' })).toBeEnabled()
+  })
+  it('says how it went, once one is back', async () => {
+    await mine(IS, { [`GET ${PATH}`]: () => ({ back: true, bad: '' }) }); await toast('authentik is connected'); expect(lines('signing_in')[0]).toEqual(['authentik', 'Connected as noor since today'])
+  })
+  it('says why it did not go, until one tries again', async () => {
+    await mine(NOT, { [`GET ${PATH}`]: () => ({ back: true, bad: 'tess has no access to UnTube in authentik.' }), [`POST ${PATH}`]: () => ({ to: 'https://auth.example.com/' }) }); const leave = await gone()
+    await section('signing_in').findByText('tess has no access to UnTube in authentik.'); await press('Connect'); await waitFor(() => expect(leave).toHaveBeenCalled()); expect(section('signing_in').queryByText(/no access/)).toBeNull()
+  })
+  it('hears it too on a page that stayed', async () => {
+    const now = { back: false, bad: '' }; await mine(NOT, { [`GET ${PATH}`]: () => ({ ...now }), [`POST ${PATH}`]: () => ({ to: 'https://auth.example.com/' }) }); const leave = await gone(); await press('Connect'); await waitFor(() => expect(leave).toHaveBeenCalled())
+    now.back = true; who = { ...who, outside: IS } as typeof who; document.dispatchEvent(new Event('visibilitychange')); await toast('authentik is connected'); await waitFor(() => expect(section('signing_in').getByRole('button', { name: 'Disconnect' })).toBeEnabled())
+  })
+  it('where it is the only way in it stays', async () => {
+    await mine({ ...IS, only: true }); expect(lines('signing_in').map(l => l[1])).toEqual(['Connected as noor since today. Here everybody signs in with it.', 'For “Who’s watching?” on shared devices.', 'Only for the way out of the Kids look. Here everybody signs in with authentik.']); expect(section('signing_in').queryByRole('button', { name: 'Disconnect' })).toBeNull()
+  })
+  it('somebody new begins with a PIN, once', async () => {
+    await mine(IS, {}, { password_at: '' }); location.hash = '#settings/playback'; await waitFor(() => expect(document.querySelector('[data-at=pin]')).toBeNull()); sessionStorage.setItem('untube_first_pin', '1'); location.hash = '#settings/you?at=pin'; await screen.findByRole('heading', { name: 'Choose a PIN' }); screen.getByText('4 to 6 digits. For shared devices, and to leave the Kids look.'); expect(sessionStorage.getItem('untube_first_pin')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' })); expect(screen.queryByRole('heading', { name: 'Choose a PIN' })).toBeNull(); await press('Set'); screen.getByText('4 to 6 digits. You type it once more after this.'); screen.getByRole('button', { name: 'Cancel' })
+  })
+  it('disconnects, after a question', async () => {
+    const s = await mine(IS, { [`DELETE ${PATH}`]: () => { who = { ...who, outside: NOT } as typeof who; return { ok: true } } }); await press('Disconnect'); let d = await dialog('Disconnect authentik?')
+    d.getByText('From then on you sign in with your name and your password of UnTube. Devices where you came in with authentik are signed out, except this one.'); await userEvent.click(d.getByRole('button', { name: 'Cancel' })); expect(s.sent('DELETE', PATH)).toHaveLength(0)
+    await press('Disconnect'); d = await dialog('Disconnect authentik?'); await userEvent.click(d.getByRole('button', { name: 'Disconnect' })); await toast('authentik is disconnected'); await waitFor(() => expect(section('signing_in').getByRole('button', { name: 'Connect' })).toBeEnabled()); expect(s.sent('DELETE', PATH)).toHaveLength(1)
+  })
+  it('first asks for a password where there is none', async () => {
+    const s = await mine(IS, { 'PUT /api/me/password': () => ({ ok: true }) }, { password_at: '' }); expect(section('signing_in').getByRole('button', { name: 'Disconnect' })).toBeDisabled()
+    expect(lines('signing_in').map(l => l[1])).toEqual(['Connected as noor since today. To disconnect, choose a password first.', 'For “Who’s watching?” on shared devices.', 'You have none yet. With one you can also get in when authentik does not answer.'])
+    await userEvent.click(within(row('password')).getByRole('button', { name: 'Choose' })); const d = await dialog('Choose a password'); await userEvent.type(d.getByLabelText('New password'), 'a password of my own'); await userEvent.click(d.getByRole('button', { name: 'Choose' })); await toast('Your password is kept'); expect(s.sent('PUT', '/api/me/password')).toHaveLength(1)
+  })
+})

@@ -44,6 +44,7 @@
 .sign { display: flex; flex-direction: column; gap: 14px; width: min(358px, 100%); text-align: left }
 .sign .lbl { margin-bottom: -6px }
 .sign .btn { min-height: 50px; justify-content: center }
+.says { margin-bottom: 10px; text-align: center; text-wrap: balance }
 .sign .door-note { align-self: center; text-align: center }
 
 @media (min-width: 761px) {

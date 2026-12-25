@@ -15,7 +15,8 @@ import signing
 backend = kit.backend
 
 # Every address with its level. One that is not here fails the test, so a new one needs a line.
-OPEN = {'GET /api/people/<int:person>/face', 'GET /healthz', 'GET /metrics', 'GET /api/door', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/leave', 'POST /api/door/sign-out'}
+OPEN = {'GET /api/people/<int:person>/face', 'GET /healthz', 'GET /metrics', 'GET /api/door', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/leave', 'POST /api/door/sign-out',
+        'POST /api/door/away', 'GET /signed-in', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /signed-out'}
 ADMIN = {
     'POST /api/downloads/pause', 'POST /api/downloads/resume',
     'GET /api/subtitles/missing', 'POST /api/subtitles/<vid>/retry', 'POST /api/videos/<vid>/subtitles',
@@ -25,7 +26,7 @@ ADMIN = {
     'GET /api/backups', 'POST /api/backups', 'POST /api/backups/restore', 'GET /api/backups/<name>', 'DELETE /api/backups/<name>',
     'POST /api/metadata-refresh', 'GET /api/ytdlp/version', 'GET /api/ytdlp/logs', 'GET /api/ytdlp/latest', 'POST /api/ytdlp/update', 'GET /api/ytdlp/update-status',
     'GET /api/admin/people', 'POST /api/admin/people', 'PUT /api/admin/people/<int:person>', 'DELETE /api/admin/people/<int:person>',
-    'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'PUT /api/admin/settings',
+    'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
     'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
@@ -35,8 +36,9 @@ CHILD = {
     'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>',
 }
 CHECK = {'POST /api/check-now', 'POST /api/channels/<cid>/check'}  # for admins, without the password again
-AGAIN = {'PUT /api/me/pin', 'PUT /api/me/password'}  # for members, after the password
+AGAIN = {'PUT /api/me/password', 'POST /api/me/outside', 'DELETE /api/me/outside'}  # for members, after the password
 MEMBER = {
+    'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin',
     'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched',
     'GET /api/children/<int:child>/videos', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
@@ -64,7 +66,7 @@ MEMBER = {
 }
 # What asks for the API key, besides everything that changes something.
 READ_WITH_KEY = {'GET /api/export', 'GET /api/backups/<name>', 'GET /api/admin/settings'}
-WHEN_ON = {'PUT /api/door/always', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/prove', 'PUT /api/me', 'PUT /api/me/photo', 'DELETE /api/me/photo', 'DELETE /api/me/devices/<int:device>', 'PUT /api/me/messages', 'POST /api/me/messages', *AGAIN}  # nothing to do while nobody signs in
+WHEN_ON = {'PUT /api/door/always', 'PUT /api/me/pin', 'POST /api/door/prove/away', 'POST /api/admin/sign-in/try', 'POST /api/me/outside', 'DELETE /api/me/outside', 'POST /signed-out', 'POST /api/door/away', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/prove', 'PUT /api/me', 'PUT /api/me/photo', 'DELETE /api/me/photo', 'DELETE /api/me/devices/<int:device>', 'PUT /api/me/messages', 'POST /api/me/messages', *AGAIN}  # nothing to do while nobody signs in
 
 
 def addresses():
@@ -165,7 +167,7 @@ class DoorTests(AccessCase):
         client = kit.client('Noor')
         access_now = lambda: people.settings(self.conn, self.who['Sam'])['accent']  # noqa: E731
         d = signing.devices(self.conn, self.who['Noor'])[0]
-        self.conn.execute('INSERT INTO signins VALUES (?,?,?)', (d['id'], self.who['Sam'], kit.ago())); self.conn.commit()
+        self.conn.execute('INSERT INTO signins (device, person, since) VALUES (?,?,?)', (d['id'], self.who['Sam'], kit.ago())); self.conn.commit()
         signing.open_as(self.conn, d, self.who['Sam'], signing.now())
         before = access_now()
         r = client.put('/api/settings', json={'accent': 'pink'}, headers={'X-Person': str(self.who['Noor'])})

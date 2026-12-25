@@ -81,7 +81,7 @@ def hill():
     s, asks = kids.of(g.db, child), wishes.how(g.db, child, now)
     return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks), 'coming': _comes(child), 'games': games.how(g.db, child, now),
                     'asks': asks, 'guardians': [people.card(g.db, p)['name'] for p in kids.guardians(g.db, child)], 'called': {people.card(g.db, p)['name']: word for p, word in kids.called(g.db, child).items()}, 'channels': kids.channels(g.db, child), 'videos': kids.cards(g.db, child, now),
-                    'leave': {'pin': bool(signing.leave_pins(g.db, g.device, child)), 'people': [{k: people.card(g.db, p)[k] for k in ('id', 'name')} for p in _grown_ups()]}})
+                    'leave': {'pin': bool(signing.leave_pins(g.db, g.device, child)), 'people': [{k: people.card(g.db, p)[k] for k in ('id', 'name')} for p in _grown_ups() if signing.has_password(g.db, p)]}})
 
 
 @addresses.get('/api/kids/videos')

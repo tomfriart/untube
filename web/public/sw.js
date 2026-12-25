@@ -24,7 +24,7 @@ self.addEventListener('fetch', event => {
   const { request } = event, url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  if (request.mode === 'navigate' && !/^\/(api|media|healthz)/.test(url.pathname)) {
+  if (request.mode === 'navigate' && !/^\/(api|media|healthz|signed-in)/.test(url.pathname)) {
     // The newest page when there is a connection, the kept one when there is not.
     event.respondWith(fetch(request).then(r => {
       if (r.ok && (r.headers.get('Content-Type') || '').includes('text/html')) event.waitUntil(keep(PAGE, r))

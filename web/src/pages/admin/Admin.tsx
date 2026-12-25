@@ -12,13 +12,14 @@ import { Downloads as DownloadsPage } from './Downloads'
 import { OnePerson, People } from './People'
 import { Requests } from './Requests'
 import { Served } from './Served'
+import { SignIn } from './SignIn'
 import { Storage as StoragePage } from './Storage'
 import './admin.css'
 
 const Storage = () => <Served><StoragePage /></Served>
 const Downloads = () => <Served><DownloadsPage /></Served>
 const System = () => <Served><SystemPage /></Served>
-const PAGES: Record<Exclude<AdminTab, 'people'>, ComponentType> = { requests: Requests, storage: Storage, downloads: Downloads, system: System }
+const PAGES: Record<Exclude<AdminTab, 'people'>, ComponentType> = { requests: Requests, storage: Storage, downloads: Downloads, 'sign-in': SignIn, system: System }
 
 /** What belongs to the server and to everybody. */
 export const Admin: Page = ({ route }) => {

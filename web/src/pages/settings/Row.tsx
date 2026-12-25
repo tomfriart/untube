@@ -34,7 +34,7 @@ export const Row = ({ at, lead, title, text, warn, wide, children }: RowProps) =
   </div>
 )
 /** A row from the catalogue. */
-export function Setting({ is, text, ...rest }: Omit<RowProps, 'at' | 'title'> & { is: ItemName }) {
+export function Setting({ is, text, title, ...rest }: Omit<RowProps, 'at' | 'title'> & { is: ItemName; /** Called differently than in the catalogue. */ title?: string }) {
   const i = said(ITEMS[is], rights().several)
-  return <Row at={is} title={i.title} text={text ?? i.text} {...rest} />
+  return <Row at={is} title={title ?? i.title} text={text ?? i.text} {...rest} />
 }

@@ -28,7 +28,7 @@ export const ANSWERS: Record<string, Answer> = {
   'GET /api/ytdlp/latest': () => ({ version: '2026.12.1', installed: '2026.12.1', fetched: true }),
   // Only asked for once people sign in.
   'GET /api/admin/settings': () => DEFAULTS, 'GET /api/admin/people': () => [], 'GET /api/admin/bin': () => [], 'GET /api/me/messages': () => ({ on: false, own: false, topic: '', server: 'https://ntfy.sh', address: '' }),
-  'GET /api/admin/downloads': () => ({ queue: [], max_attempts: 6 }),
+  'GET /api/admin/downloads': () => ({ queue: [], max_attempts: 6 }), 'GET /api/admin/sign-in': () => ({ on: false, issuer: '', client: '', secret: false, name: 'authentik', groups: [], others: '', new: true, address: '', heard: '', passwords: true, keeper: '', unconnected: [] }),
   'GET /api/admin/storage': () => ({ free: 600 * 1024 ** 3, total: 1000 * 1024 ** 3, days_until_full: null, people: [], bin: { bytes: 0, videos: 0 }, saved: 0, several: [{ id: 'v', title: 'A video', channel: 'A channel', size: 9, people: 3 }] }), 'GET /api/me/space': () => ({ used: 0, most: 50, full: false, videos: [] }), 'GET /api/me/devices': () => [],
   'GET /api/ytdlp/update-status': () => ({ updating: false, restart_required: false, version: '2026.12.1' }),
 }

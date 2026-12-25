@@ -7,6 +7,8 @@ import faces
 import games
 import kids
 import library
+import oidc
+import outside
 import people
 import schema
 import settings
@@ -50,6 +52,12 @@ def _another(person):
         abort(no(409, 'This is for other people. Yours is under Settings, You.'))
 
 
+def _not_who_keeps_it(person):
+    """Without the one who still gets in with a password, everybody would be out when the service does not answer."""
+    if person == outside.keeper(g.db):
+        abort(no(409, f"{people.card(g.db, person)['name']} is the only one who still gets in with a password. Switch “Name and password” on first, under Sign-in."))
+
+
 def _role(role):
     if role not in ('member', 'admin'):
         raise ValueError('Choose member or admin.')
@@ -68,9 +76,16 @@ def everyone():
 
 def _rows():
     used, only, first = library.space(g.db), library.only(g.db), people.first_admin(g.db)
-    rows = g.db.execute('SELECT p.id, p.space_gb, p.quality, p.asks, p.last_here, p.pin_digits, p.may_look, (SELECT COUNT(*) FROM signins WHERE person = p.id) AS devices FROM people p ORDER BY p.id').fetchall()
-    return [{**people.card(g.db, r['id']), 'space': {'used': used[r['id']], 'most': r['space_gb']}, 'only': only[r['id']], 'quality': r['quality'], 'asks': bool(r['asks']),
+    service, accounts = outside.conf(g.db), {r['person']: r['name'] for r in g.db.execute('SELECT person, name FROM accounts')}
+    there = lambda p: {'outside': {'name': service['name'], 'as': accounts.get(p['id']), 'group': outside.group_of(g.db, p['id'])}} if service['on'] and p['role'] != 'child' else {}  # noqa: E731
+    rows = g.db.execute('SELECT p.id, p.role, p.space_gb, p.quality, p.asks, p.last_here, p.pin_digits, p.password, p.may_look, (SELECT COUNT(*) FROM signins WHERE person = p.id) AS devices FROM people p ORDER BY p.id').fetchall()
+    return [{**people.card(g.db, r['id']), **there(r), 'password': bool(r['password']), 'space': {'used': used[r['id']], 'most': r['space_gb']}, 'only': only[r['id']], 'quality': r['quality'], 'asks': bool(r['asks']),
                      'last_here': r['last_here'], 'devices': r['devices'], 'pin': bool(r['pin_digits']), 'may_look': bool(r['may_look']), 'first': r['id'] == first, 'cared': _cared(r['id'])} for r in rows]
+
+
+def _for_what():
+    """Where a password of here opens nothing by itself: the service that it connects somebody with."""
+    return {'service': outside.conf(g.db)['name']} if outside.keeper(g.db) else {}
 
 
 @addresses.post('/api/admin/people')
@@ -89,7 +104,7 @@ def add():
     with schema.step(g.db):
         person = people.create(g.db, sent.get('name'), _role(sent.get('role')), asks=bool(sent.get('asks')), space_gb=settings.space(sent.get('space_gb')))
         signing.set_password(g.db, person, password, signing.now())
-    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password})
+    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password, **_for_what()})
 
 
 @addresses.put('/api/admin/people/<int:person>')
@@ -102,6 +117,8 @@ def change(person):
         return no(409, 'A Kids profile stays one.')
     if sent.get('role') == 'member' and person == g.person == people.first_admin(g.db):
         return no(409, 'You are the first admin, so you cannot make yourself a member.')
+    if sent.get('role') == 'member':
+        _not_who_keeps_it(person)
     with schema.step(g.db):
         people.change(g.db, person, **{name: fit(sent[name]) for name, fit in (('role', _role), ('space_gb', settings.space), ('quality', settings.highest), ('asks', bool), ('may_look', bool)) if name in sent})
         if not people.may_look_after(g.db, person) and kids.children_of(g.db, person):
@@ -118,7 +135,7 @@ def new_password(person):
     _another(person)
     password = signing.made_up()
     signing.set_password(g.db, person, password, signing.now())
-    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password})
+    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password, **_for_what()})
 
 
 def _child(person):
@@ -155,7 +172,7 @@ def make_a_member(person):
         signing.settle(g.db)
     for photo in own:
         faces.drop(server.data(), photo)
-    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password})
+    return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password, **_for_what()})
 
 
 @addresses.delete('/api/admin/people/<int:person>/pin')
@@ -163,6 +180,18 @@ def make_a_member(person):
 def no_pin(person):
     _another(person)
     signing.set_pin(g.db, person, '')
+    return jsonify({'ok': True})
+
+
+@addresses.delete('/api/admin/people/<int:person>/outside')
+@level('admin')
+def not_connected(person):
+    """Not connected to the service any more. Where they came in with it they are out."""
+    _another(person)
+    if not signing.has_password(g.db, person):
+        name = people.card(g.db, person)['name']
+        raise ValueError(f'Give {name} a password first. Without one {name} can not get in any more.')
+    outside.disconnect(g.db, person, None, signing.now())
     return jsonify({'ok': True})
 
 
@@ -179,6 +208,7 @@ def no_devices(person):
 def remove(person):
     """What only they had goes to the bin. What they watch at this moment is left until the bin is looked at again."""
     _another(person)
+    _not_who_keeps_it(person)
     with schema.step(g.db):
         watched = watching.open_now(g.db, person)
         kids.looks_after_nobody(g.db, person, instead=g.person)
@@ -305,6 +335,37 @@ def the_settings():
 def change_settings():
     server.change_settings(people.split(_sent())[0])
     return jsonify(people.server_settings(g.db))
+
+
+# ── Signing in with authentik ──
+
+def _outside():
+    keeper = outside.keeper(g.db)
+    return jsonify({**outside.shown(outside.conf(g.db)), 'heard': outside.heard(g.db), 'passwords': keeper is None, 'keeper': people.card(g.db, keeper)['name'] if keeper else '', 'unconnected': outside.unconnected(g.db)})
+
+
+@addresses.get('/api/admin/sign-in')
+@level('admin')
+def signing_in():
+    return _outside()
+
+
+@addresses.put('/api/admin/sign-in')
+@level('admin')
+def change_signing_in():
+    sent = _sent()
+    turned_on = sent.get('on') is True and not outside.conf(g.db)['on']
+    c = outside.save(g.db, {**sent, 'on': False} if turned_on else sent)
+    if turned_on:
+        if c['issuer'] and c['client']:
+            try:  # nobody gets a button that leads nowhere
+                oidc.check(c['issuer'])
+            except oidc.Trouble as e:
+                return no(502, str(e))
+        outside.save(g.db, {'on': True})
+    if type(sent.get('passwords')) is bool:
+        outside.only_one(g.db, None if sent['passwords'] else g.person)
+    return _outside()
 
 
 # ── Questions ──

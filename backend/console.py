@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import access
+import outside
 import people
 import schema
 import signing
@@ -35,7 +36,11 @@ def new_password(conn, name):
         return 'A Kids profile has no password.', 1
     password = signing.made_up()
     signing.set_password(conn, person, password, signing.now())
-    return f"The new password of {card['name']} is {password}\nEvery device of {card['name']} has to sign in again.", 0
+    says = f"The new password of {card['name']} is {password}\nEvery device of {card['name']} has to sign in again."
+    if not outside.password_counts(conn, person):  # it would open nothing
+        outside.only_one(conn, None)
+        says += '\nName and password work for everybody again.'
+    return says, 0
 
 
 def main(args):

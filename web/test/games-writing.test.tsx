@@ -18,7 +18,7 @@ describe('numbers', () => {
     const { s, game } = await at('numbers', 30); expect(screen.getByRole('heading').textContent).toBe('Write the numbers'); const seen: (string | null | undefined)[] = []
     for (let i = 0; i < 4; i++) { seen.push(now(game)); letter(game); await act(() => new Promise(r => setTimeout(r, 750))) }
     expect(seen).toEqual(['3', '9', '4', '0']); await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'numbers')).toEqual([['numbers', { level: 30 }]])
-  })
+  }, 15_000) // plays a whole level, which takes over four seconds
   it('by heart: above it only until the first stroke, for each of the two', async () => {
     const { game } = await at('numbers', 60), shown = () => !!game.querySelector('.g-sample'), nines = ways(game); expect(shown()).toBe(true); stroke(game, nines[0]!.slice(0, 8)); expect(shown()).toBe(false); click(within(game).getByRole('button', { name: 'Start again' })); letter(game); expect(now(game)).toBe('9'); expect(shown()).toBe(false); letter(game)
     await waitFor(() => expect(now(game)).toBe('1'), { timeout: 2000 }); expect(shown()).toBe(true)

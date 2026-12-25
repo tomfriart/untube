@@ -42,6 +42,7 @@ describe('the night and the way out', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') }); try { await userEvent.keyboard('2468{Enter}'); await screen.findByRole('heading', { name: 'Who’s watching?' }); expect(s.page.reload).not.toHaveBeenCalled() } finally { vi.restoreAllMocks() }
   })
   it('the password instead of the PIN', async () => { await openKids(); await toLeave(); await press('Password instead'); expect(await screen.findByLabelText('Password')).toHaveAttribute('type', 'password'); expect(screen.queryByRole('radio')).toBeNull(); await press('Back'); await button('OK') })
+  it('nobody here has a password: only the PIN', async () => { await openKids(hill({ leave: { pin: true, people: [] } })); await toLeave(); await button('OK'); expect(screen.queryByRole('button', { name: 'Password instead' })).toBeNull() })
   it('back to the videos', async () => { await openKids(); await toLeave(); await press('Back', 'Back to all videos'); await button('Watch The night train') })
   it('nobody touched it: the question is gone again', async () => { clock(); await openKids(); await press('Finn'); await press('For grown-ups'); await button('OK'); await later(61_000); await button('Watch The night train') })
 })

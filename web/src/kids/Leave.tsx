@@ -17,12 +17,12 @@ export function Leave({ onBack }: { onBack: () => void }) {
     <Playground who={me.value} page={typing ? 'password' : 'pin'} kind="leaving">
       <button type="button" class="round white" aria-label={w.return} onClick={() => { if (typing && pin) setTyping(false); else onBack() }}><Pic name="back" size={36} /></button>
       <h1>{w.grownUps}</h1>
-      {typing ? <WithPassword people={people} leave={leave} /> : <WithPin leave={leave} onPassword={() => setTyping(true)} onBack={onBack} />}
+      {typing ? <WithPassword people={people} leave={leave} /> : <WithPin leave={leave} {...(people.length && { onPassword: () => setTyping(true) })} onBack={onBack} />}
     </Playground>
   )
 }
 
-function WithPin({ leave, onPassword, onBack }: { leave: (how: object) => Promise<void>; onPassword: () => void; onBack: () => void }) {
+function WithPin({ leave, onPassword, onBack }: { leave: (how: object) => Promise<void>; onPassword?: () => void; onBack: () => void }) {
   const w = words.value, tries = useTries(w), [busy, setBusy] = useState(false), off = !!tries.left || busy
   const send = () => {
     const digits = pad.typed.current
@@ -36,7 +36,7 @@ function WithPin({ leave, onPassword, onBack }: { leave: (how: object) => Promis
       <Dots n={pad.digits.length} of={Math.max(LEAST, pad.digits.length)} bad={tries.bad} label={w.digits(pad.digits.length)} />
       <Note tries={tries}>{w.pin}</Note>
       <Keys add={pad.add} back={pad.back} off={off} erase={w.erase}><button type="button" class="plain" disabled={off || pad.digits.length < LEAST} onClick={send}>{w.ok}</button></Keys>
-      <button type="button" class="quietly" onClick={onPassword}>{w.instead}</button>
+      {onPassword && <button type="button" class="quietly" onClick={onPassword}>{w.instead}</button>}
     </div>
   )
 }

@@ -160,3 +160,35 @@ describe('the coloured page of the Expressive theme', () => {
   it('the strip behind the clock of an iPhone has it too', async () => { vi.stubGlobal('CSS', { supports: (what: string) => what === '-webkit-touch-callout' }); try { await look('dark', 'violet', 'expressive'); expect(document.querySelector<HTMLElement>('.roof')!.style.getPropertyValue('--sf')).toBe('#2c1c66') } finally { vi.unstubAllGlobals() } })
   it('Glass and Dot keep their own', async () => { await look('dark', 'violet', 'dot'); expect(document.documentElement.dataset.skin).toBe('dot'); expect(door()).not.toHaveClass('coat'); expect(door().style.length).toBe(0); expect(document.querySelector('.scatter')).toBeNull() })
 })
+
+describe('it asks who one is, with the service', () => {
+  const HOW = 'GET /api/me/outside', THERE = 'POST /api/door/prove/away', TO = 'https://auth.example.com/authorize'
+  const begin = async (more: object, answers: Record<string, Answer> = {}, hash = '#library') => {
+    localStorage.setItem('untube_me', JSON.stringify({ ...card(1, 'Robin', 4), role: 'admin', shared: false, others: [], password_at: '2026-11-03T10:00:00+00:00', outside: { name: 'authentik', as: 'robin', since: '2026-12-25T10:00:00+00:00' }, ...more })); vi.resetModules(); fakeDevice(true); history.replaceState(null, '', hash)
+    const now = { sure: false, how: { back: false, bad: '' } as object }, s = server([], { 'GET /api/secret': () => now.sure ? { ok: 1 } : refuse(403, { error: 'This asks for your password.', ask: 'password' }), [THERE]: () => ({ to: TO }), [HOW]: () => now.how, ...answers }), { page } = await import('../src/data/update'), { App } = await import('../src/app'), { api } = await import('../src/lib/api')
+    page.leave = vi.fn(); (await import('../src/data/library')).loaded.value = true; render(<App />); await screen.findByRole('heading', { level: 1 }); return { s, api, page, now }
+  }
+  const ask = async (api: (path: string) => Promise<unknown>) => { const got = { is: undefined as unknown }; act(() => { void api('/api/secret').then(x => { got.is = x }, () => {}) }); return { got, box: within(await screen.findByRole('dialog', { name: 'It’s you, Robin?' })) } }
+  const buttons = (box: ReturnType<typeof within>) => box.getAllByRole('button').map((b: HTMLElement) => b.textContent || b.ariaLabel)
+  it('beside the password, and comes back to the same page', async () => {
+    const { s, api, page } = await begin({}), { box } = await ask(api); expect(buttons(box)).toEqual(['Show the password', 'With authentik instead', 'Cancel', 'Continue']); await userEvent.click(box.getByRole('button', { name: 'With authentik instead' }))
+    await waitFor(() => expect(page.leave).toHaveBeenCalledWith(TO)); expect(s.sent('POST', '/api/door/prove/away').map(c => c.body)).toEqual([{ at: '#library' }])
+  })
+  it.each([['who has no password', { password_at: '' }], ['who may not use it any more', { outside: { name: 'authentik', as: 'robin', since: '', only: true } }]])('without a field for %s', async (_, more) => {
+    const { api } = await begin(more), { box } = await ask(api); expect(box.queryByLabelText('Password')).toBeNull(); expect(buttons(box)).toEqual(['Cancel', 'Continue with authentik']); box.getByText('This asks you to sign in with authentik, and again after 15 minutes without use. A PIN is not enough here.')
+  })
+  it('only the password for who is not connected', async () => { const { s, api } = await begin({ outside: { name: 'authentik', as: null, since: null, only: true } }), { box } = await ask(api); expect(buttons(box)).toEqual(['Show the password', 'Cancel', 'Continue']); expect(s.sent('GET', '/api/me/outside')).toHaveLength(0) })
+  it('goes on with what was asked, on a page that stayed', async () => {
+    const { api, page, now } = await begin({}), { got, box } = await ask(api); await userEvent.click(box.getByRole('button', { name: 'With authentik instead' })); await waitFor(() => expect(page.leave).toHaveBeenCalled())
+    now.sure = true; now.how = { back: true, bad: '' }; document.dispatchEvent(new Event('visibilitychange')); await waitFor(() => expect(got.is).toEqual({ ok: 1 })); expect(screen.queryByRole('dialog')).toBeNull(); expect(sessionStorage.getItem('untube_proving')).toBeNull()
+  })
+  it('says why it did not go', async () => {
+    const { api, now } = await begin({}); now.how = { back: true, bad: 'You signed in there as noor, and that is another account than yours.' }; const { box } = await ask(api); expect(await box.findByRole('alert')).toHaveTextContent('You signed in there as noor, and that is another account than yours.')
+  })
+  it('says that it does not answer', async () => {
+    const { api } = await begin({}, { [THERE]: () => refuse(502, { error: 'authentik does not answer.' }) }), { box } = await ask(api); await userEvent.click(box.getByRole('button', { name: 'With authentik instead' })); expect(await box.findByRole('alert')).toHaveTextContent('authentik does not answer.'); expect(box.getByRole('button', { name: 'With authentik instead' })).toBeEnabled()
+  })
+  it('on a page that is loaded anew: says that it can be done again, once', async () => {
+    sessionStorage.setItem('untube_proving', '1'); const { s } = await begin({}, { [HOW]: () => ({ back: true, bad: '' }) }); await screen.findByText('It’s you. Now do that once more.', { selector: '.toast span' }); expect(sessionStorage.getItem('untube_proving')).toBeNull(); expect(s.sent('GET', '/api/me/outside')).toHaveLength(1)
+  })
+})

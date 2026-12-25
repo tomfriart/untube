@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 16
+VERSION = 19
 
 TABLES = '''
 CREATE TABLE people (
@@ -381,6 +381,20 @@ ALTER TABLE subscriptions ADD COLUMN in_feed INTEGER NOT NULL DEFAULT 1;  -- its
 ''' + MISSED, 16: '''
 -- dad, mom, brother, sister, grandpa, grandma, uncle, aunt, or a word of their own; '' is by name
 ALTER TABLE guardians ADD COLUMN called TEXT NOT NULL DEFAULT '';
+''', 17: '''
+CREATE TABLE accounts (  -- who somebody is in authentik, or in another service with OpenID Connect
+    issuer TEXT NOT NULL,  -- without its last slash
+    subject TEXT NOT NULL,  -- its own fixed id of them
+    person INTEGER NOT NULL UNIQUE REFERENCES people(id) ON DELETE CASCADE,
+    name TEXT NOT NULL DEFAULT '',  -- how they are called there
+    since TEXT NOT NULL,
+    PRIMARY KEY (issuer, subject)
+);
+ALTER TABLE devices ADD COLUMN came_at TEXT NOT NULL DEFAULT '';  -- not used any more
+''', 18: '''
+ALTER TABLE signins ADD COLUMN session TEXT;  -- what the service calls the session they came in with; '' when it has no name, NULL: with a password of here
+''', 19: '''
+ALTER TABLE accounts ADD COLUMN via TEXT;  -- the group that gave them their role; '' when it was none of them, NULL: not known yet
 '''}
 
 

@@ -44,7 +44,7 @@ class LaterTests(unittest.TestCase):
         self.assertEqual({kit.contents(db)['version'] for db in dbs}, {schema.VERSION})
         for db in dbs[1:]:
             self.assertEqual(made_of(db), made_of(new), db.stem)
-        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos', 'games', 'play_stats', 'drawings'} <= made_of(new).keys())
+        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos', 'games', 'play_stats', 'drawings', 'accounts'} <= made_of(new).keys())
 
     def test_everything_is_still_there(self):
         for make, before in ((kit.library_7, 7), (kit.library_8, 8), (kit.library_9, 9), (kit.library_10, 10), (kit.library_11, 11), (kit.library_12, 12)):
@@ -72,7 +72,7 @@ class LaterTests(unittest.TestCase):
         self.assertEqual(new('people'), {'password': '', 'password_at': '', 'pin': '', 'pin_digits': 0, 'shape': '', 'tint': 0, 'photo': 0, 'asks': 0, 'last_here': '', 'may_look': 0} if version == 7 else {} if version >= 11 else {'may_look': 0})
         self.assertEqual(new('videos'), {} if version >= 9 else {'adult': 0})
         self.assertEqual(new('kids') if version >= 9 else {}, {**{9: {'may_ask': 1, 'told': ''}, 10: {'told': ''}}.get(version, {}), 'games': 1, 'games_time': 'together', 'games_minutes': 30, 'games_grow': 1, 'games_aloud': 1, 'watched_before': 0, 'played_before': 0} if version >= 9 else {})
-        self.assertEqual((new('subscriptions'), new('devices') if version >= 8 else {}), ({'in_feed': 1}, {}) if version >= 11 else ({'look_first': 0, 'in_feed': 1}, {'always': None} if version >= 8 else {}))
+        self.assertEqual((new('subscriptions'), new('devices') if version >= 8 else {}), ({'in_feed': 1}, {'came_at': ''}) if version >= 11 else ({'look_first': 0, 'in_feed': 1}, {'always': None, 'came_at': ''} if version >= 8 else {}))
         self.assertEqual([p['name'] for p in after['people'] if p['may_look']], ['Noor'] if version >= 9 else [])  # who looked after a child still may
         self.assertFalse(self.run_it())
         self.assertEqual(len(self.names()), 1)

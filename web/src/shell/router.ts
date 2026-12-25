@@ -4,7 +4,7 @@ import { signal } from '@preact/signals'
 /** `you` is there once people sign in. */
 export const TABS = ['you', 'downloads', 'playback', 'channels', 'tags', 'rules', 'appearance', 'system'] as const
 export type Tab = typeof TABS[number]
-export const ADMIN_TABS = ['people', 'requests', 'storage', 'downloads', 'system'] as const
+export const ADMIN_TABS = ['people', 'requests', 'storage', 'downloads', 'sign-in', 'system'] as const
 export type AdminTab = typeof ADMIN_TABS[number]
 
 export type Route =

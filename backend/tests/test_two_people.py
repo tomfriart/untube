@@ -85,6 +85,7 @@ class ThreePeopleTests(unittest.TestCase):
         library.skip(conn, who, x + '-long', 'UCall', f'longer than {number} min')
         n = conn.execute('INSERT INTO devices (hash, key, name, person, made, used) VALUES (?,?,?,?,?,?)', (word + '-key', word + '-key', f"{word}'s phone", who, kit.ago(days=3), kit.ago(minutes=1))).lastrowid
         kit.fill(conn, 'signins', {'device': n, 'person': who, 'since': kit.ago(days=3)})
+        kit.fill(conn, 'accounts', {'issuer': 'https://auth.example.com', 'subject': word + '-key', 'person': who, 'name': word, 'since': kit.ago(days=3)})
         kit.fill(conn, 'requests', {'person': who, 'kind': 'channel', 'subject': f'{word} wants this', 'made': kit.ago(days=1)})
         kit.fill(conn, 'kids', {'person': self.children[x], 'last_video': word, 'school': number})
         kit.fill(conn, 'guardians', {'child': self.children[x], 'person': who})

@@ -12,6 +12,7 @@ import faces
 import kids
 import library
 import messages
+import outside
 import people
 import schema
 import signing
@@ -39,9 +40,18 @@ def _sent():
 
 # ── Who I am ──
 
+def _there():
+    """Who I am at the service that people can sign in with; nothing while there is none."""
+    service = outside.conf(g.db)
+    if not (g.on and service['on']) or g.role == 'child':
+        return {}
+    is_ = outside.account(g.db, g.person)
+    return {'outside': {'name': service['name'], 'as': is_ and is_['name'], 'since': is_ and is_['since'], **({} if outside.password_counts(g.db, g.person) else {'only': True})}}
+
+
 def _about_me():
     row = g.db.execute('SELECT asks, password_at, pin_digits FROM people WHERE id = ?', (g.person,)).fetchone()
-    return {**people.card(g.db, g.person), 'pin': row['pin_digits'], 'asks': bool(row['asks']), 'password_at': row['password_at'], 'shared': bool(g.device and g.device['shared']), 'always': g.device and g.device['always'],
+    return {**people.card(g.db, g.person), **_there(), 'pin': row['pin_digits'], 'asks': bool(row['asks']), 'password_at': row['password_at'], 'shared': bool(g.device and g.device['shared']), 'always': g.device and g.device['always'],
             'may_look': people.may_look_after(g.db, g.person),
             'others': [] if g.role == 'child' else [people.card(g.db, p) for p in people.everyone(g.db) if p != g.person],
             'children': [people.card(g.db, p) for p in kids.children_of(g.db, g.person)]}
@@ -77,8 +87,10 @@ def change_me():
 
 
 @addresses.put('/api/me/pin')
-@level('member', again=True)
+@level('member')
 def my_pin():
+    if not access.sure() and not signing.may_have_a_first_pin(g.db, g.person, signing.now()):
+        return access.ask_again()
     signing.set_pin(g.db, g.person, _sent().get('pin'))
     return jsonify({'ok': True, 'pin': _about_me()['pin']})
 

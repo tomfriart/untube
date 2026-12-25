@@ -121,6 +121,10 @@ def password_ok(conn, name, password, where, now):
     return person
 
 
+def has_password(conn, person):
+    return bool(conn.execute('SELECT password FROM people WHERE id = ?', (person,)).fetchone()[0])
+
+
 def set_pin(conn, person, digits):
     """4 to 6 digits, or '' for none."""
     if people.card(conn, person)['role'] == 'child':
@@ -128,6 +132,12 @@ def set_pin(conn, person, digits):
     kept = _pin(digits)
     with schema.step(conn):
         conn.execute('UPDATE people SET pin = ?, pin_digits = ? WHERE id = ?', (kept, len(digits), person))
+
+
+def may_have_a_first_pin(conn, person, now):
+    """Somebody new from the service has neither a password nor a PIN. For the first minutes they choose one without being asked who they are: there is nothing here yet to ask for."""
+    row = conn.execute('SELECT password, pin, added FROM people WHERE id = ?', (person,)).fetchone()
+    return not row['password'] and not row['pin'] and bool(row['added']) and now - _moment(row['added']) < timedelta(minutes=10)
 
 
 def set_leave_pin(conn, child, digits):
@@ -156,6 +166,11 @@ def leave_pins(conn, device, child):
     """What opens the way out of the Kids look: the PINs of who signed in on this device, and the one for leaving. Each with whose it is; that last one is nobody's."""
     own = conn.execute("SELECT id, pin FROM people JOIN signins ON person = id WHERE device = ? AND pin != ''", (device['id'],)).fetchall()
     return [tuple(r) for r in own] + [(None, r[0]) for r in conn.execute("SELECT leave_pin FROM kids WHERE person = ? AND leave_pin != ''", (child,))]
+
+
+def a_way_out(conn, device, child):
+    """Whether somebody could get out of the Kids look on this device: with a PIN, or with a password."""
+    return bool(leave_pins(conn, device, child)) or any(has_password(conn, p) for p in signed_in_here(conn, device))
 
 
 def leave_ok(conn, device, child, digits, now):
@@ -221,8 +236,8 @@ def _here(conn, person, now):
     conn.execute('UPDATE people SET last_here = MAX(last_here, ?) WHERE id = ?', (now.isoformat(), person))
 
 
-def enter(conn, token, person, *, stays, name, kind, now):
-    """Someone signed in with a password. Returns the new cookie of this device; the one it had (`token`) is over once this one arrives."""
+def enter(conn, token, person, *, stays, name, kind, now, proved=True, session=None):
+    """Someone signed in. `proved`: with a password that was typed just now. `session`: what the service calls the one they came with; None with a password of here. Returns the new cookie of this device; the one it had (`token`) is over once this one arrives."""
     there, fresh, at = find(conn, token, now), secrets.token_urlsafe(32), now.isoformat()
     name = ' '.join(str(name or '').split())[:60]
     kind = kind if kind in KINDS else 'computer'
@@ -233,8 +248,8 @@ def enter(conn, token, person, *, stays, name, kind, now):
         else:
             device = conn.execute('INSERT INTO devices (hash, key, name, kind, stays, made, used) VALUES (?,?,?,?,?,?,?)',
                                   (_hashed(fresh), secrets.token_hex(32), name, kind, int(bool(stays)), at, at)).lastrowid
-        conn.execute('INSERT OR REPLACE INTO signins (device, person, since) VALUES (?,?,?)', (device, person, at))
-        conn.execute('UPDATE devices SET person = ?, used = ?, proved = ?, shared = MAX(shared, (SELECT COUNT(*) > 1 FROM signins WHERE device = devices.id)) WHERE id = ?', (person, at, at, device))
+        conn.execute('INSERT OR REPLACE INTO signins (device, person, since, session) VALUES (?,?,?,?)', (device, person, at, session))
+        conn.execute('UPDATE devices SET person = ?, used = ?, proved = ?, shared = MAX(shared, (SELECT COUNT(*) > 1 FROM signins WHERE device = devices.id)) WHERE id = ?', (person, at, at if proved else '', device))
         _not_always(conn, device, person)
         _here(conn, person, now)
     return fresh
@@ -341,6 +356,12 @@ def prove(conn, device, now):
         conn.execute('UPDATE devices SET proved = ?, used = MAX(used, ?) WHERE id = ?', (now.isoformat(), now.isoformat(), device['id']))
 
 
+def goes_on(conn, device, person, session):
+    """Who came in with the service signed in there again: from now on it is that session which can end."""
+    with schema.step(conn):
+        conn.execute('UPDATE signins SET session = ? WHERE device = ? AND person = ? AND session IS NOT NULL', (session, device['id'], person))
+
+
 def sign_out(conn, device, person):
     """Takes someone off a device. True when nobody is left on it, so it is gone."""
     with schema.step(conn):
@@ -362,6 +383,22 @@ def sign_out_everywhere(conn, person, but=None):
         for d in devices(conn, person):
             if not but or d['id'] != but['id']:
                 sign_out(conn, d, person)
+
+
+def _out(conn, signins):
+    with schema.step(conn):
+        for device, person in signins.fetchall():
+            sign_out(conn, {'id': device}, person)
+
+
+def out_of_session(conn, session):
+    """Signs out where somebody came in with this session of the service."""
+    _out(conn, conn.execute('SELECT device, person FROM signins WHERE session = ?', (session,)))
+
+
+def out_of_all_sessions(conn, person, until):
+    """Signs somebody out where they came in with the service, up to that moment. Two clocks may differ a little."""
+    _out(conn, conn.execute('SELECT device, person FROM signins WHERE person = ? AND session IS NOT NULL AND since <= ?', (person, (until + timedelta(minutes=1)).isoformat())))
 
 
 def nobody_in(conn):

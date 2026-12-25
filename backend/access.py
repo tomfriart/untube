@@ -89,6 +89,20 @@ def keep_cookie(answer, token, stays):
     answer.set_cookie(cookie_name(), token, max_age=signing.STAYS if stays else None, httponly=True, samesite='Lax', secure=request.is_secure)
 
 
+def away_token():
+    return request.cookies.get(cookie_name() + '_away')
+
+
+def keep_away_cookie(answer, token, time):
+    """For who goes to sign in with another service: Lax, because that one sends them back."""
+    answer.set_cookie(cookie_name() + '_away', token, max_age=time, httponly=True, samesite='Lax', secure=request.is_secure)
+
+
+def here():
+    """The address of UnTube that this browser uses, as it says itself when it sends something: what stands in front of UnTube can hide that it is https."""
+    return request.headers.get('Origin') or f'{request.scheme}://{_place(request.host, request.scheme)}'
+
+
 def drop_cookie(answer):
     answer.delete_cookie(cookie_name(), httponly=True, samesite='Lax', secure=request.is_secure)
 
