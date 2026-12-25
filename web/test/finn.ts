@@ -12,7 +12,7 @@ export const NOOR = card(2, 'Noor'), SAM = card(3, 'Sam')
 export const ROBIN = { ...card(1, 'Robin', 'admin'), pin: 4, asks: false, password_at: '2026-11-03T10:00:00+00:00', shared: false, always: null as number | null, may_look: true, others: [FINN], children: [FINN] }
 const channel = (id: string, name: string, how: 'no' | 'all' | 'first', videos: number) => ({ id, name, thumbnail: '', how, videos, ...(how !== 'no' && { keep_last_n: 0, max_storage_gb: 0 }) })
 export const CHILD = {
-  ...FINN, time: time(40), school: 60, weekend: 90, opens: '07:00', closes: '19:00', finish: true, language: 'en', look: 'younger', aloud: true, leave_digits: 0, may_ask: true, wishes: [] as object[], singles: 0, own: [] as object[],
+  ...FINN, time: time(40), school: 60, weekend: 90, opens: '07:00', closes: '19:00', finish: true, language: 'en', look: 'younger', aloud: true, leave_digits: 0, games: false, games_time: 'together', games_minutes: 30, games_grow: true, play: { played: 0, left: null as number | null, drawings: 0, games: {} as object }, may_ask: true, wishes: [] as object[], singles: 0, own: [] as object[],
   space: { used: 2 * 1024 ** 3, most: 20, full: false }, guardians: [card(1, 'Robin', 'admin')], could: [] as object[], channels: [channel('UCa', 'Slow Rails', 'all', 38), channel('UCb', 'Tidewatch', 'no', 24), channel('UCc', 'Low Orbit', 'first', 6)],
 }
 export const button = (name: string | RegExp) => screen.findByRole('button', { name })

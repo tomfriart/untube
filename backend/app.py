@@ -153,7 +153,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '3.2.0'
+APP_VERSION = '3.3.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -353,7 +353,7 @@ def init_db():
             for backup in (DATA_DIR / 'backups').glob('*-before-v*.sqlite'):
                 _fix_ownership(backup)
     except move7.MoveFailed as e:
-        made_by = {11: '3.1.0', 10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
+        made_by = {12: '3.2.0', 11: '3.1.0', 10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
         raise SystemExit(f'The library could not be moved to version {schema.VERSION}: {e}. Nothing was changed. Start UnTube {made_by} again; your library is as it was.')
 
     downloads.recover(_get_conn())

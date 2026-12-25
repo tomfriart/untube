@@ -11,7 +11,7 @@ import people
 import signing
 import watching
 import wishes
-from test_children import NOT_FOR_KIDS, NOT_FOUND, Home
+from test_children import NOOR, NOT_FOR_KIDS, NOT_FOUND, ROBIN, Home
 
 backend = kit.backend
 
@@ -116,7 +116,8 @@ class AlwaysTests(Several):
 
     def test_out_with_a_pin_and_back_again(self):
         signing.set_pin(self.conn, self.robin, '2580'); self.always(self.r, self.finn); self.moment += timedelta(minutes=31)
-        self.assertEqual(self.r.post('/kids/leave', {'pin': '2580'})[1]['person'], self.robin); self.assertEqual(self.r.get('/me')[1]['name'], 'Robin')
+        self.assertEqual(self.r.post('/kids/leave', {'pin': '2580'}), (200, {'ok': True, 'at': 'who'})); self.assertEqual(self.at_the_door(self.r), ('who', self.finn))
+        self.assertEqual(self.r.post('/door/open', {'person': self.robin, 'pin': '2580'})[0], 200); self.assertEqual(self.r.get('/me')[1]['name'], 'Robin')
         self.moment += timedelta(minutes=31); self.assertEqual(self.r.get('/me')[1]['name'], 'Finn')
 
     def test_a_device_of_two(self):
@@ -127,6 +128,31 @@ class AlwaysTests(Several):
         other = self.browser('Robin'); self.always(self.r, self.finn); self.assertEqual(other.get('/me')[1]['always'], None)
         self.assertEqual([self.always(b, c)[0] for b, c in ((self.r, self.lou), (self.r, self.noor), (self.r, 99), (self.r, 'x'), (self.n, self.finn), (self.tablet(), self.finn))], [404, 404, 404, 404, 404, 403])
         self.assertEqual((self.always(self.r, None)[0], self.at_the_door(self.r)), (200, ('in', None))); self.moment += timedelta(hours=1); self.assertEqual(self.r.get('/me')[1]['name'], 'Robin')
+
+    def test_a_grown_up_who_is_always_in(self):
+        b, how = self.browser('Noor', 'Robin'), lambda b: tuple(b.get('/me')[1][k] for k in ('name', 'shared', 'always')); signing.set_pin(self.conn, self.noor, '2580')
+        self.assertEqual(how(b), ('Robin', True, None)); self.assertEqual(b.put('/me', {'shared': False})[1]['always'], self.robin); self.assertEqual(self.at_the_door(b), ('in', self.robin))
+        self.moment += timedelta(hours=9); self.assertEqual(how(b), ('Robin', True, self.robin))  # nobody is asked who is watching
+        # Off as soon as somebody wants to be somebody else.
+        b.post('/door/leave'); self.assertEqual(self.at_the_door(b), ('who', None)); b.post('/door/open', {'person': self.noor, 'pin': '2580'}); self.assertEqual(how(b), ('Noor', True, None))
+        self.moment += timedelta(minutes=31); self.assertEqual(self.at_the_door(b), ('who', None))
+
+    def test_off_by_hand(self):
+        b = self.browser('Noor', 'Robin'); b.put('/me', {'shared': False}); me = b.put('/me', {'shared': True})[1]; self.assertEqual((me['shared'], me['always']), (True, None))
+
+    def test_who_is_alone_on_a_device(self):
+        r = self.r; self.assertEqual(r.get('/me')[1]['shared'], False); r.post('/door/leave'); self.assertEqual(r.door()['shared'], True)  # it was on, and is off now
+        r.sign_in('Robin', ROBIN); self.assertEqual(r.get('/me')[1]['shared'], True); me = r.put('/me', {'shared': False})[1]; self.assertEqual((me['shared'], me['always']), (False, None))
+
+    def test_a_child_never_gets_to_a_grown_up_by_itself(self):
+        for alone in (True, False):
+            b = self.browser('Robin') if alone else self.browser('Noor', 'Robin'); b.put('/me', {'shared': False}); self.assertEqual(b.post('/door/open', {'person': self.finn})[0], 200)
+            me = b.get('/me')[1]; self.assertEqual((me['name'], me['shared'], me['always']), ('Finn', True, None)); self.moment += timedelta(minutes=31); self.assertEqual(self.at_the_door(b), ('who', None))
+
+    def test_somebody_else_signs_in_or_the_child_gets_it(self):
+        b = self.browser('Noor', 'Robin'); b.put('/me', {'shared': False}); b.sign_in('Noor', NOOR); self.assertEqual(self.at_the_door(b), ('in', None))
+        b.put('/me', {'shared': False}); self.assertEqual(self.at_the_door(b), ('in', self.noor)); b = self.browser('Noor', 'Robin'); b.put('/me', {'shared': False}); self.always(b, self.finn); self.assertEqual(self.at_the_door(b), ('in', self.finn))
+        self.assertEqual(b.put('/me', {'shared': False})[1]['always'], self.robin)
 
     def test_it_ends(self):
         b = self.browser('Noor', 'Robin'); self.always(b, self.finn); b.post('/door/sign-out'); self.assertEqual(self.at_the_door(b), ('who', None))  # Robin was the one

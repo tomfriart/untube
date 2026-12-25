@@ -17,11 +17,11 @@ describe('the night and the way out', () => {
   it('in Dutch', async () => { await openKids(night({ language: 'nl' })); await screen.findByRole('heading', { name: 'Klaar voor vandaag' }); expect(screen.getByText('Morgenochtend om 7 uur is de zon er weer.')).toBeInTheDocument(); await button('Voor grote mensen') })
   it('more time is there within a moment', async () => { clock(); const s = await openKids(night()); await screen.findByRole('heading', { name: 'All done for today' }); s.now.hill = hill({ sign: 'two', time: time(15) }); await later(16_000); await button('Watch The night train') })
 
-  const LOOK = { theme: 'dark', accent: 'teal', skin: 'expressive' }, inside = () => ({ ok: true, at: 'in', person: 1, look: LOOK })
+  const inside = () => ({ ok: true, at: 'who' })
   const toLeave = async () => { await press('Finn', 'For grown-ups') }
   it('through the own page, with the PIN', async () => {
     const s = await openKids(hill(), { answers: { 'POST /api/kids/leave': inside } }); await toLeave(); await screen.findByRole('heading', { name: 'For grown-ups' }); const ok = await button('OK'); await press('1', '3', '5'); expect(ok).toBeDisabled(); await press('7', 'OK')
-    await waitFor(() => expect(s.page.reload).toHaveBeenCalledTimes(1)); expect(s.sent('POST', '/api/kids/leave').map(c => c.body)).toEqual([{ pin: '1357' }]); expect(JSON.parse(localStorage.getItem('untube_theme')!).accent).toBe('teal'); expect(localStorage.getItem('untube_me')).toBeNull()
+    await waitFor(() => expect(s.page.reload).toHaveBeenCalledTimes(1)); expect(s.sent('POST', '/api/kids/leave').map(c => c.body)).toEqual([{ pin: '1357' }]); expect(JSON.parse(localStorage.getItem('untube_door')!)).toBe('who')
   })
   it('with a keyboard, and at night', async () => { const s = await openKids(night(), { answers: { 'POST /api/kids/leave': inside } }); await press('For grown-ups'); await button('OK'); await userEvent.keyboard('246810{Enter}'); await waitFor(() => expect(s.sent('POST', '/api/kids/leave').map(c => c.body)).toEqual([{ pin: '246810' }])) })
   it('a wrong one, and too many', async () => {

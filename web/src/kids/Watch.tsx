@@ -10,7 +10,6 @@ import { home, star, words, type Film } from './state'
 
 /** On a phone on its side the buttons lie over the picture, for so long. */
 const SHOWN = 3000
-const low = () => matchMedia('(max-height: 500px)').matches
 
 export function Watch({ film, who }: { film: Film; who: Me }) {
   const el = useRef<HTMLVideoElement>(null), [reel, setReel] = useState<Reel>(), [touched, touch] = useState(0), [quiet, setQuiet] = useState(false), w = words.value
@@ -28,14 +27,14 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
     return () => document.removeEventListener('keydown', key)
   }, [reel])
   const own = useMemo(() => <Figure look={ofChild(who)} glad />, [who.id])
-  const press = () => { if (low() && quiet) touch(n => n + 1); else reel?.toggle() }
 
   return (
+    // A tap on the picture never pauses: little hands touch it all the time.
     <div class={`viewing ${quiet ? 'quiet' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
       <Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
-        <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={press} onContextMenu={e => e.preventDefault()} />
+        <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />
         {reel?.broken.value && <div class="broken" role="alert"><p>{w.broken}</p><button type="button" class="big" onClick={reel.retry}>{w.again}</button></div>}
       </div>
       <div class="knobs">

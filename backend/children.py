@@ -16,6 +16,7 @@ import door
 import downloads
 import faces
 import following
+import games
 import kids
 import library
 import messages
@@ -78,7 +79,7 @@ def _comes(child):
 def hill():
     child, now = _child(), kids.now()
     s, asks = kids.of(g.db, child), wishes.how(g.db, child, now)
-    return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks), 'coming': _comes(child),
+    return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks), 'coming': _comes(child), 'games': games.how(g.db, child, now),
                     'asks': asks, 'guardians': [people.card(g.db, p)['name'] for p in kids.guardians(g.db, child)], 'channels': kids.channels(g.db, child), 'videos': kids.cards(g.db, child, now),
                     'leave': {'pin': bool(signing.leave_pins(g.db, g.device, child)), 'people': [{k: people.card(g.db, p)[k] for k in ('id', 'name')} for p in _grown_ups()]}})
 
@@ -131,8 +132,15 @@ def ask():
     return jsonify({'asks': asks, 'sign': _sign(child, now, asks)})
 
 
+def _number(sent, name):
+    n = sent.get(name, 0)
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or not math.isfinite(n):
+        raise ValueError(f'{name} is a number.')
+    return n
+
+
 def _how_it_is(child, vid, now):
-    return {'time': kids.time(g.db, child, now), 'goes_on': kids.may_play(g.db, child, vid, now), 'sign': _sign(child, now), 'coming': _comes(child)}
+    return {'time': kids.time(g.db, child, now), 'goes_on': kids.may_play(g.db, child, vid, now), 'sign': _sign(child, now), 'coming': _comes(child), 'games': games.how(g.db, child, now)}
 
 
 @addresses.get('/api/kids/now')
@@ -147,11 +155,82 @@ def how_it_is():
 def playing():
     """How far a video is, and for how many seconds it played since the last time."""
     child, sent, now = _child(), _sent(), kids.now()
-    place, seconds = sent.get('time', 0), sent.get('seconds', 0)
-    if any(isinstance(n, bool) or not isinstance(n, (int, float)) or not math.isfinite(n) for n in (place, seconds)):
-        raise ValueError('time and seconds are numbers.')
+    place, seconds = _number(sent, 'time'), _number(sent, 'seconds')
     kids.played(g.db, child, sent.get('video'), place, seconds, now)
     return jsonify(_how_it_is(child, sent.get('video'), now))
+
+
+def _plays():
+    """The child that asks, when it has games."""
+    child = _child()
+    if not kids.of(g.db, child)['games']:
+        abort(no(404, 'Not found'))
+    return child
+
+
+@addresses.post('/api/kids/games/playing')
+@level('child')
+def playing_a_game():
+    """For how many seconds it played since the last time."""
+    child, now = _plays(), kids.now()
+    kids.played_a_game(g.db, child, _number(_sent(), 'seconds'), now)
+    return jsonify(_how_it_is(child, '', now))
+
+
+@addresses.post('/api/kids/games/<game>')
+@level('child')
+def finished_a_level(game):
+    child, n = _plays(), _sent().get('level')
+    if type(n) is not int:
+        raise ValueError('Which level?')
+    games.finished(g.db, child, game, n)
+    return jsonify({'games': games.how(g.db, child, kids.now())})
+
+
+def _drawings(child, at):
+    return {'drawings': [{**d, 'picture': f"{at}/{d['id']}/picture"} for d in games.drawings(g.db, child)]}
+
+
+@addresses.get('/api/kids/drawings')
+@level('child')
+def own_drawings():
+    return jsonify(_drawings(_plays(), '/api/kids/drawings'))
+
+
+@addresses.post('/api/kids/drawings')
+@level('child')
+def hang_a_drawing():
+    """It hangs with the others. The oldest goes when there are too many."""
+    child, sent = _plays(), request.files.get('file')
+    data = sent.read(faces.MOST + 1) if sent else b''
+    if len(data) > faces.MOST:
+        return no(413, 'This drawing is too big.')
+    with schema.step(g.db):  # without its picture there is no drawing
+        server.own(faces.keep(server.data(), games.name_of_file(games.draw(g.db, child)), data, *DRAWING))
+        gone = [d['id'] for d in games.drawings(g.db, child)[games.HANG:]]
+        for n in gone:
+            games.take_down(g.db, child, n)
+    for n in gone:
+        faces.drop(server.data(), games.name_of_file(n))
+    return jsonify(_drawings(child, '/api/kids/drawings'))
+
+
+DRAWING = 1200, 900  # as big as one is kept
+
+
+def _drawing(child, n):
+    path = any(d['id'] == n for d in games.drawings(g.db, child)) and faces.find(server.data(), games.name_of_file(n))
+    if not path:
+        return no(404, 'Not found')
+    answer = send_file(path, mimetype='image/jpeg')
+    answer.headers['Cache-Control'] = 'private, max-age=31536000, immutable'  # one never changes
+    return answer
+
+
+@addresses.get('/api/kids/drawings/<int:n>/picture')
+@level('child')
+def own_drawing(n):
+    return _drawing(_child(), n)
 
 
 @addresses.get('/api/kids/videos/<vid>/picture')
@@ -180,20 +259,17 @@ def _grown_ups():
 @addresses.post('/api/kids/leave')
 @level('child')
 def leave():
-    """A grown-up opens the way out, with their own PIN or password: to their UnTube, or where others use the device too to who is watching. The PIN to leave, which others may know, only gets there."""
+    """A grown-up opens the way out, with their own PIN or password, or with the PIN to leave: to who is watching, never into an UnTube."""
     child, sent, now, grown = _child(), _sent(), signing.now(), _grown_ups()
     if 'pin' in sent:
-        person = signing.leave_ok(g.db, g.device, child, sent['pin'], now)
+        signing.leave_ok(g.db, g.device, child, sent['pin'], now)
     else:
         person = next((p for p in grown if p == sent.get('person')), None)
         if person is None:
             return no(404, 'Nobody like that signed in on this device.')
         signing.password_ok(g.db, people.card(g.db, person)['name'], sent.get('password'), door.tried_from(person), now)
-    if g.device['shared'] or person is None or len(grown) != 1:
-        signing.leave(g.db, g.device)
-        return jsonify({'ok': True, 'at': 'who'})
-    signing.open_as(g.db, g.device, grown[0], now)
-    return jsonify({'ok': True, 'at': 'in', 'person': grown[0], 'look': door.look(grown[0])})
+    signing.leave(g.db, g.device)
+    return jsonify({'ok': True, 'at': 'who'})
 
 
 # ── For who looks after one ──
@@ -211,7 +287,8 @@ def _all_about(child):
     now = kids.now()
     return {**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
                     'guardians': [people.card(g.db, p) for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
-                    'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child))}
+                    'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child)),
+                    'play': {'played': kids.in_games(g.db, child, now), 'left': kids.to_play(g.db, child, now), 'games': games.all_of(g.db, child), 'drawings': len(games.drawings(g.db, child))}}
 
 
 def _could(child):
@@ -265,7 +342,7 @@ def one(child):
 @addresses.put('/api/children/<int:child>')
 @level('member')
 def change(child):
-    """Any of the minutes, the hours, finishing the last video, the language and reading aloud."""
+    """Any of the minutes, the hours, finishing the last video, the language, reading aloud, and how it is with games."""
     _mine(child)
     kids.change(g.db, child, **_sent())
     return _about(child)
@@ -276,6 +353,16 @@ def change(child):
 def more(child):
     _mine(child)
     kids.more(g.db, child, _sent().get('minutes'), kids.now())
+    wishes.settled(g.db, child, g.person, 'more')
+    return _about(child)
+
+
+@addresses.post('/api/children/<int:child>/reset')
+@level('member')
+def reset(child):
+    """All minutes of today are there again."""
+    _mine(child)
+    kids.reset(g.db, child, kids.now())
     wishes.settled(g.db, child, g.person, 'more')
     return _about(child)
 
@@ -514,6 +601,41 @@ def in_or_out(child, n, vid):
     else:
         return no(404, 'Not found')
     return jsonify({'ok': True})
+
+
+# ── Its games ──
+
+@addresses.put('/api/children/<int:child>/games/<game>')
+@level('member')
+def change_a_game(child, game):
+    """`on`: whether the child has it. `level`: the one that is open."""
+    _mine(child)
+    sent = _sent()
+    games.change(g.db, child, game, on=sent.get('on'), level=sent.get('level'))
+    return _about(child)
+
+
+@addresses.get('/api/children/<int:child>/drawings')
+@level('member')
+def drawings_of(child):
+    _mine(child)
+    return jsonify(_drawings(child, f'/api/children/{child}/drawings'))
+
+
+@addresses.get('/api/children/<int:child>/drawings/<int:n>/picture')
+@level('member')
+def drawing_of(child, n):
+    _mine(child)
+    return _drawing(child, n)
+
+
+@addresses.delete('/api/children/<int:child>/drawings/<int:n>')
+@level('member')
+def take_down(child, n):
+    _mine(child)
+    games.take_down(g.db, child, n)
+    faces.drop(server.data(), games.name_of_file(n))
+    return drawings_of(child)
 
 
 # ── Its questions ──

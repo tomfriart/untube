@@ -1,0 +1,136 @@
+/** Letters to write, with as much help as the level gives; what does not work out gets more of it. */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import type { Game, Playing } from './game'
+import { keep, long, spent, written } from './ink'
+import type { Area, Point } from './lay'
+import { itemsOf, MIDDLE, type Item } from './letters'
+import { Hand, useLater } from './parts'
+import type { Road } from './roads'
+import { HELP, LESS, makeName, makeWriting, sheetsOf, THICK, type Help, type Writing } from './writing'
+
+/** So many points further a finger may be on the road; so long it waits before it helps, and before the next sheet. */
+const AHEAD = 14, WAITS = 3200, PAUSE = 700
+const HUES = ['#f2543d', '#8a5cf6', '#2f6bff', '#1f9a59', '#e0721c'], INK = '#0e2350', EDGE = 14
+const less = (help: Help, n: number): Help => n ? less(LESS[help], n - 1) : help
+
+/** The word as it should look, small: for the lines above, and for the cards of the other game. */
+export function Written({ items, on, colour = INK, thick = .15, low = 1, room = 0 }: { items: Item[]; /** So far below the line there is room, also when no letter needs it, and it is so wide. */ low?: number; room?: number; /** Which letters have another colour. */ on?: (i: Item) => string | undefined; colour?: string | undefined; thick?: number }) {
+  const all = items.flatMap(i => i.glyph.strokes.flat().map(([x, y]) => [x + i.x, y] as const)), xs = all.map(p => p[0]), ys = all.map(p => p[1]), own = Math.max(...xs) - Math.min(...xs), w = Math.max(own, room) + thick, x = Math.min(...xs) - (w - own) / 2, y = Math.min(0, ...ys) - thick / 2, h = Math.max(low, ...ys) + thick / 2 - y
+  return <svg class="g-written" viewBox={`${x} ${y} ${w} ${h}`} style={{ '--wide': w / h }} aria-hidden="true"><g fill="none" stroke-width={thick} stroke-linecap="round" stroke-linejoin="round">{items.map(i => <g key={i.from} stroke={on?.(i) ?? colour}>{i.glyph.strokes.map((s, k) => <path key={k} d={line(s.map(([a, b]) => ({ x: a + i.x, y: b })), 3)} />)}</g>)}</g></svg>
+}
+const line = (points: Point[], digits = 1) => `M${points.map(p => `${p.x.toFixed(digits)} ${p.y.toFixed(digits)}`).join('L')}`
+
+function Play({ round, box, w, hint, onGood, onMiss, onDone }: Playing<Writing>) {
+  const { signs, hand, shows, wide } = round
+  /** So many letters are ready; what was written for each, in the height of a capital; and the letter that is being written. */
+  const [done, setDone] = useState(0), [inks, setInks] = useState<Record<number, Road[]>>({}), [ink, setInk] = useState<Road[]>([]), [far, setFar] = useState({ stroke: 0, at: 0 }), [more, setMore] = useState(0), [no, setNo] = useState(false)
+  const field = useRef<HTMLDivElement>(null), pen = useRef<number | null>(null), later = useLater(), waits = useRef<ReturnType<typeof setTimeout>>(undefined), rests = useRef(false), now = useRef({ ink, far, done }), lost = useRef(false)
+  const top = Math.min(92, Math.max(56, box.h * .15)), area: Area = { x: EDGE, y: top, w: box.w - 2 * EDGE, h: box.h - top - EDGE }, sheets = useMemo(() => sheetsOf(round, area), [round, box.w, box.h]), sheet = sheets.find(s => s.items.at(-1)!.to > done) ?? sheets.at(-1)!
+  const { unit, x: left, y: up } = sheet, item = sheet.items.find(i => i.to > done), help = less(round.help, more), strokes = item?.glyph.strokes ?? [], thick = THICK[hand] * unit * (.72 + .28 * wide), pens = Math.max(9, thick * .5), hue = (i: Item) => HUES[i.from % HUES.length]!
+  const at = (i: Item, [x, y]: readonly [number, number]): Point => ({ x: left + (i.x + x) * unit, y: up + y * unit }), path = (i: Item, r: Road) => line(r.map(p => at(i, p)))
+  const set = (next: Partial<typeof now.current>) => { Object.assign(now.current, next); if (next.ink) setInk(next.ink); if (next.far) setFar(next.far); if (next.done !== undefined) setDone(next.done) }
+  useEffect(() => () => clearTimeout(waits.current), [])
+  // Turned: what lies there is another sheet, so this letter begins again.
+  useEffect(() => { if (!rests.current) set({ ink: [], far: { stroke: 0, at: 0 } }) }, [box.w, box.h])
+
+  const ready = (own: Road[]) => {
+    const i = item!
+    clearTimeout(waits.current); pen.current = null; setInks(all => ({ ...all, [i.from]: own })); setMore(0); set({ ink: [], far: { stroke: 0, at: 0 } }); onGood()
+    // A space is not written.
+    let next = i.to; while (next < signs.length && signs[next]!.sign === ' ') next++
+    if (next >= signs.length) { rests.current = true; set({ done: next }); onDone(); return }
+    if (sheet.items.at(-1) !== i) { set({ done: next }); return }
+    rests.current = true; later.after(PAUSE, () => { rests.current = false; set({ done: next }) })
+  }
+  const again = () => { clearTimeout(waits.current); pen.current = null; setNo(true); later.after(420, () => setNo(false)); set({ ink: [], far: { stroke: 0, at: 0 } }); if (help !== 'road') setMore(more + 1); onMiss() }
+  /** A stroke is finished: is it the letter? */
+  const look = () => {
+    const own = now.current.ink
+    if (!own.length || rests.current) return
+    if (written(own, strokes, help !== 'inside')) { ready(own); return }
+    clearTimeout(waits.current)
+    if (help === 'inside') return
+    if (spent(own, strokes)) again()
+    else if (own.length >= strokes.length) waits.current = setTimeout(again, WAITS)
+  }
+  /** Along the road, as far as the finger is. */
+  const follow = (p: readonly [number, number], leap = 0) => {
+    const { stroke, at: k } = now.current.far, way = strokes[stroke]!, reach = Math.max(thick / 2 + 26, unit * .15) / unit
+    let to = leap ? Math.min(way.length - 1, k + leap) : k
+    if (!leap) for (let n = k + 1; n <= Math.min(way.length - 1, k + AHEAD); n++) if (Math.hypot(way[n]![0] - p[0], way[n]![1] - p[1]) < reach) to = n
+    if (to === k) { if (Math.hypot(way[k]![0] - p[0], way[k]![1] - p[1]) > reach * 2.2 && !lost.current) { lost.current = true; onMiss() } return }
+    lost.current = false
+    if (to < way.length - 1) { set({ far: { stroke, at: to } }); return }
+    if (stroke < strokes.length - 1) { pen.current = null; set({ far: { stroke: stroke + 1, at: 0 } }); return }
+    ready(strokes)
+  }
+  const mark = (e: PointerEvent, begins: boolean) => {
+    const b = field.current!.getBoundingClientRect(), p: [number, number] = [(e.clientX - b.left - left) / unit - item!.x, (e.clientY - b.top - up) / unit]
+    if (help === 'road') { follow(p); return }
+    const on = help === 'inside' ? keep(p, strokes, thick * .3 / unit) : p, own = now.current.ink
+    if (!on) return
+    clearTimeout(waits.current)
+    if (begins || !own.length) set({ ink: [...own, [on]] })
+    else { const last = own.at(-1)!, was = last.at(-1)!; if (Math.hypot(on[0] - was[0], on[1] - was[1]) > .008) set({ ink: [...own.slice(0, -1), [...last, on]] }) }
+  }
+  const down = (e: PointerEvent) => { if (pen.current !== null || rests.current || !item || (e.target as Element).closest('button')) return; pen.current = e.pointerId; lost.current = false; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); mark(e, true) }
+  const lift = (e: PointerEvent) => { if (pen.current !== e.pointerId) return; pen.current = null; look() }
+  /** With the keys the pencil goes along the letter, whatever help there is. */
+  const key = (e: KeyboardEvent) => {
+    if (!item || rests.current || !(e.key.startsWith('Arrow') || e.key === ' ' || e.key === 'Enter')) return
+    e.preventDefault()
+    if (help === 'road') { follow([0, 0], 4); return }
+    const { stroke, at: k } = now.current.far, way = strokes[Math.min(stroke, strokes.length - 1)]!, to = Math.min(way.length, k + 6), ends = to === way.length
+    set({ ink: [...strokes.slice(0, stroke), way.slice(0, to)], far: ends ? { stroke: stroke + 1, at: 0 } : { stroke, at: to } }); if (ends) look()
+  }
+
+  const sees = (help: Help) => { const n = HELP.indexOf(help); return { road: n < 3, faint: help === 'faint', dashes: n < 3, dots: help === 'dots', starts: n < 3 || help === 'dots' || help === 'starts' } }
+  const step = help === 'road' ? far.stroke : Math.min(ink.length, strokes.length - 1), way = strokes[step], from = help === 'road' ? far.at : 0, hasLines = hand !== 'capitals', end = way && item && at(item, way[Math.min(way.length - 1, from + 26)]!), start = way && item && at(item, way[from]!)
+  // The word stands above it as soon as the letters themselves do not say it any more; by heart only until the first stroke.
+  const above = sheets.length > 1 || HELP.indexOf(help) > 2 && (help !== 'memory' || (!done && !ink.length) || hint || more > 0), size = Math.max(40, Math.min(112, unit * .34))
+  const lines = sheet.items.reduce((n, i) => Math.max(n, i.x + i.glyph.wide), 0), x0 = Math.max(4, left - unit * .16), x1 = Math.min(box.w - 4, left + (lines + .16) * unit), dash = Math.max(3, thick * .11)
+  return (
+    <div class="g-write" ref={field} data-help={help} onPointerDown={down} onPointerMove={e => { if (pen.current === e.pointerId && item) mark(e, false) }} onPointerUp={lift} onPointerCancel={lift}>
+      {above && <p class="g-sample" aria-label={signs.map(s => s.sign).join('')} style={{ height: `${top - 14}px` }}><Written items={itemsOf(signs, hand)} on={i => sheets.length > 1 && !(i.from >= sheet.items[0]!.from && i.from <= sheet.items.at(-1)!.from) ? '#9db4d8' : undefined} /></p>}
+      <svg aria-hidden="true">
+        {item && help !== 'road' && <rect x={left + (item.x - .1) * unit} y={up - unit * .08} width={(item.glyph.wide + .2) * unit} height={unit * 1.16} rx={unit * .12} fill="#fff" opacity={HELP.indexOf(help) > 4 ? .85 : .45} />}
+        <g stroke={INK} stroke-linecap="round"><path d={`M${x0} ${up}H${x1}`} stroke-width="2" opacity=".35" />{hasLines && <path d={`M${x0} ${up + MIDDLE[hand] * unit}H${x1}`} stroke-width="2" stroke-dasharray="2 9" opacity=".45" />}<path d={`M${x0} ${up + unit}H${x1}`} stroke-width="4" opacity=".7" /></g>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round" class={no ? 'g-no' : undefined}>
+          {sheet.items.map(i => { const here = i === item, past = !here && i.from < done, s = sees(here ? help : round.help), own = past ? inks[i.from] ?? i.glyph.strokes : null, all = i.glyph.strokes; return (
+            <g key={i.from}>
+              {(s.road || s.faint) && <g opacity={s.faint ? .16 + .3 * shows : here || past ? 1 : .6}><g stroke={INK} stroke-width={thick + Math.max(5, thick * .17)}>{all.map((r, k) => <path key={k} d={path(i, r)} />)}</g><g stroke="#fff" stroke-width={thick}>{all.map((r, k) => <path key={k} d={path(i, r)} />)}</g></g>}
+              {s.dots && !past && <g stroke={INK} stroke-width={dash * 1.6} stroke-dasharray={`.1 ${dash * (3.4 + 3.4 * (1 - shows))}`} opacity=".7">{all.map((r, k) => <path key={k} d={path(i, r)} />)}</g>}
+              {here && s.dashes && <g stroke="#8d9bb8" stroke-width={dash} stroke-dasharray={`${dash * 2.2} ${dash * 2.4}`}>{all.map((r, k) => <path key={k} d={path(i, r)} />)}</g>}
+              {own && <g stroke={hue(i)} stroke-width={pens}>{own.map((r, k) => <path key={k} d={path(i, r)} />)}</g>}
+            </g>
+          ) })}
+          {item && <g class="g-strokes" data-item={item.signs}>{strokes.map((r, k) => <path key={k} d={path(item, r)} />)}</g>}
+          {item && help === 'inside' && <mask id="g-in" maskUnits="userSpaceOnUse" x="0" y="0" width={box.w} height={box.h}><g stroke="#fff" stroke-width={thick}>{strokes.map((r, k) => <path key={k} d={path(item, r)} />)}</g></mask>}
+          {item && <g class="g-ink" stroke={hue(item)} stroke-width={pens} mask={help === 'inside' ? 'url(#g-in)' : undefined}>{(help === 'road' ? strokes.slice(0, far.stroke + 1).map((r, k) => k < far.stroke ? r : r.slice(0, far.at + 1)).filter(r => r.length > 1 || long(r) > 0) : ink).map((r, k) => <path key={k} d={r.length > 1 ? path(item, r) : `${path(item, r)}h.1`} />)}</g>}
+        </g>
+        {item && sees(help).starts && <Signs item={item} at={at} thick={thick} joined={hand === 'joined' && item.signs.toLowerCase() === item.signs} arrows={sees(help).dashes} from={help === 'road' ? far.stroke : ink.length} />}
+      </svg>
+      {item && start && <button type="button" class="g-pen" data-shows={help === 'road' || undefined} aria-label={help === 'road' ? w.pen : w.write(item.signs)} style={{ left: `${start.x}px`, top: `${start.y}px`, width: `${size}px`, height: `${size}px` }} onKeyDown={key}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M4 96 14 64 36 86z" fill="#ffe0b8" /><path d="M4 96l4-13 9 9z" fill={INK} /><path d="M14 64 70 8a10 10 0 0 1 14 0l8 8a10 10 0 0 1 0 14L36 86z" fill={item ? hue(item) : INK} /><path d="M62 16l22 22 8-8a10 10 0 0 0 0-14l-8-8a10 10 0 0 0-14 0z" fill="#ff8ccb" /></svg></button>}
+      {ink.length > 0 && !rests.current && <button type="button" class="g-round g-rub" aria-label={w.wipe} onClick={() => { clearTimeout(waits.current); set({ ink: [], far: { stroke: 0, at: 0 } }) }}><svg viewBox="0 0 40 40" width="36" aria-hidden="true"><path d="M5 25 21 9a4 4 0 0 1 6 0l7 7a4 4 0 0 1 0 6L22 34H13z" fill="#ff8ccb" stroke={INK} stroke-width="3" stroke-linejoin="round" /><path d="M13 17l13 13M11 35h24" stroke={INK} stroke-width="3" stroke-linecap="round" /></svg></button>}
+      {hint && start && end && !ink.length && <Hand from={start} to={end} />}
+    </div>
+  )
+}
+
+/** Where each stroke begins, in their order, and which way it goes; a joined one has a green start and a red end. */
+function Signs({ item, at, thick, joined, arrows, from }: { item: Item; at: (i: Item, p: readonly [number, number]) => Point; thick: number; joined: boolean; arrows: boolean; /** Those before it are written. */ from: number }) {
+  const r = Math.max(9, Math.min(17, thick * .36)), all = item.glyph.strokes, starts: Point[] = []
+  // Two that begin in the same place: the second one is a little further on its way.
+  for (const s of all) { let k = 0; const clear = (p: Point) => starts.every(q => Math.hypot(p.x - q.x, p.y - q.y) > r * 2.1); while (k < s.length - 1 && !clear(at(item, s[k]!))) k++; starts.push(at(item, clear(at(item, s[k]!)) ? s[k]! : s[0]!)) }
+  const head = (s: Road, k: number, colour: string) => { const p = at(item, s[k]!), q = at(item, s[Math.max(0, k - 4)]!), a = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI; return <path key={`${k}${colour}`} d={`M${-r * .9} ${-r * .75}L${r * .55} 0L${-r * .9} ${r * .75}z`} transform={`translate(${p.x} ${p.y}) rotate(${a})`} fill={colour} /> }
+  return (
+    <g>
+      {arrows && all.map((s, i) => long(s) > .16 && i >= from && (joined ? Array.from({ length: Math.floor(long(s) / .55) }, (_, k) => head(s, Math.round((k + .6) * .55 / long(s) * (s.length - 1)), '#8d9bb8')) : head(s, s.length - 1, INK)))}
+      {all.map((s, i) => { const p = starts[i]!, end = at(item, s.at(-1)!); return i >= from && <g key={i}>{joined && long(s) > .16 && <circle cx={end.x} cy={end.y} r={r * .8} fill="#f2543d" />}<circle cx={p.x} cy={p.y} r={joined ? r * .85 : r} fill="#17874a" />{!joined && (all.length > 1 || arrows) && <text x={p.x} y={p.y} dy=".36em" text-anchor="middle" fill="#fff" font-size={r * 1.45} font-weight="850">{i + 1}</text>}</g> })}
+    </g>
+  )
+}
+
+const task = (kind: 'name' | 'letters') => (r: Writing, w: Parameters<Game<Writing>['task']>[1]) => kind === 'name' ? r.help === 'memory' ? w.writing.heart : w.tracing.name : r.hand === 'joined' && r.signs.length > 2 && !r.signs.some(s => s.sign === ' ') ? w.writing.word : w.writing.letters
+export const name: Game<Writing> = { id: 'name', make: makeName, task: task('name'), end: w => w.looks, back: ['#ffd0b0', '#ffc097'], Play }
+export const writing: Game<Writing> = { id: 'writing', make: makeWriting, task: task('letters'), end: w => w.looks, back: ['#bfe0ff', '#a9d3ff'], Play }

@@ -6,12 +6,12 @@ import { Maker } from './Maker'
 import { OnItsWay } from './Parcel'
 import { Pic } from './Pic'
 import { Land, Sun } from './Sky'
-import { choose, hill, only, STARS, words } from './state'
+import { choose, hill, mayPlay, only, STARS, words } from './state'
 import { hush } from './voice'
 
 /** Choosing: the cards in the air, and on the hill who made them. */
-export function Hill({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: () => void }) {
-  const { channels, time } = hill.value!, tired = time.part === 'evening', w = words.value, pick = (what: string) => { hush(); void choose(what) }
+export function Hill({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void; onAsk: () => void; onGames: () => void }) {
+  const { channels, time } = hill.value!, plays = mayPlay(hill.value!.games), tired = time.part === 'evening', w = words.value, pick = (what: string) => { hush(); void choose(what) }
   return (
     <>
       <Land />
@@ -19,6 +19,7 @@ export function Hill({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: (
       <Sun />
       <button type="button" class="myself" aria-label={who.name} onClick={onMe}><Figure look={ofChild(who)} glad={!tired} /></button>
       <div class="signs">
+        {plays && <button type="button" class="round games" aria-label={w.games} onClick={() => { hush(); onGames() }}><Pic name="puzzle" size={48} /></button>}
         <button type="button" class="round fond" aria-label={w.stars} aria-pressed={only.value === STARS} onClick={() => pick(STARS)}><Pic name="star" size={48} /></button>
         <button type="button" class="round hand" aria-label={w.askFor} onClick={onAsk}><Pic name="hand" size={48} /></button>
       </div>

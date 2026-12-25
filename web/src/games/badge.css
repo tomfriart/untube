@@ -1,0 +1,3 @@
+/* A game as the child knows it, on the playground and on the page of who looks after it. */
+.game-badge { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--c) }
+.game-badge svg { width: 58%; overflow: visible }

@@ -69,7 +69,7 @@ export const ITEMS = describe({
   pin: { tab: 'you', title: 'PIN', text: 'For “Who’s watching?” on shared devices.', words: 'code digits' },
   password: { tab: 'you', title: 'Password', words: 'login change' },
   biggest: { tab: 'you', title: 'What takes most', text: 'Your 50 biggest videos.', words: 'space size big large' },
-  shared_device: { tab: 'you', title: 'Others use this device too', text: 'It opens with “Who’s watching?”, and goes back there after 30 minutes.', words: 'shared family tablet' },
+  always_me: { tab: 'you', title: 'Always sign in with this profile', text: 'On this device. When it is off, UnTube opens with “Who’s watching?”, also after 30 minutes. “Switch person” turns it off.', words: 'shared family tablet login account others who is watching' },
   my_phone: { tab: 'you', title: 'On my phone', text: 'New videos of the channels where you turn that on.', words: 'notification push ntfy topic message' },
   my_data: { tab: 'you', title: 'Take it along', text: 'Channels, history and playlists in one file.', words: 'export download backup json' },
 

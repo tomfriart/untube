@@ -203,6 +203,14 @@ def signed_in_here(conn, device):
     return [r[0] for r in conn.execute('SELECT person FROM signins WHERE device = ? ORDER BY person', (device['id'],))]
 
 
+_CHILD = "(SELECT 1 FROM people p WHERE p.id = devices.always AND p.role = 'child')"
+
+
+def _not_always(conn, device, person):
+    """Somebody wants to be somebody else on this device: no other grown-up is always in on it any more. For a child it goes on opening by itself."""
+    conn.execute(f'UPDATE devices SET always = NULL WHERE id = ? AND always IS NOT ? AND NOT EXISTS {_CHILD}', (device, person))
+
+
 def opens_here(conn, device):
     """Whose UnTube can be opened on a device: who signed in on it, and the children they look after."""
     grown = signed_in_here(conn, device)
@@ -227,6 +235,7 @@ def enter(conn, token, person, *, stays, name, kind, now):
                                   (_hashed(fresh), secrets.token_hex(32), name, kind, int(bool(stays)), at, at)).lastrowid
         conn.execute('INSERT OR REPLACE INTO signins (device, person, since) VALUES (?,?,?)', (device, person, at))
         conn.execute('UPDATE devices SET person = ?, used = ?, proved = ?, shared = MAX(shared, (SELECT COUNT(*) > 1 FROM signins WHERE device = devices.id)) WHERE id = ?', (person, at, at, device))
+        _not_always(conn, device, person)
         _here(conn, person, now)
     return fresh
 
@@ -286,14 +295,17 @@ def open_as(conn, device, person, now):
     with schema.step(conn):
         # Still there: this comes from the one before, and the new cookie never arrived.
         conn.execute("UPDATE devices SET hash = hash_before, hash_before = '' WHERE id = ? AND hash_before != ''", (device['id'],))
-        conn.execute("UPDATE devices SET person = ?, used = ?, proved = '' WHERE id = ?", (person, now.isoformat(), device['id']))
+        # Where a child gets in it asks who is watching from then on, so a child never ends up with a grown-up by itself.
+        conn.execute("UPDATE devices SET person = ?, used = ?, proved = '', shared = CASE WHEN EXISTS (SELECT 1 FROM people WHERE id = ? AND role = 'child') THEN MAX(shared, 2) ELSE shared END WHERE id = ?", (person, now.isoformat(), person, device['id']))
+        _not_always(conn, device['id'], person)
         _here(conn, person, now)
 
 
 def leave(conn, device):
-    """Back to "Who's watching?"."""
+    """Back to "Who's watching?", and from then on this device asks that by itself too."""
     with schema.step(conn):
-        conn.execute("UPDATE devices SET person = NULL, proved = '' WHERE id = ?", (device['id'],))
+        conn.execute("UPDATE devices SET person = NULL, proved = '', shared = MAX(shared, 2) WHERE id = ?", (device['id'],))
+        _not_always(conn, device['id'], None)
 
 
 def always(conn, device, child):
@@ -312,14 +324,16 @@ def settle(conn):
         conn.execute(f'UPDATE devices SET always = NULL WHERE always IS NOT NULL AND NOT {may("devices.always")}')
 
 
-def share(conn, device, others):
-    """Somebody says whether others use this device too. Returns how it is noted."""
+def share(conn, device, person, others):
+    """Somebody says whether this device asks who is watching, or always opens for them. Returns how it is noted: `shared`, `always`."""
     with schema.step(conn):
-        if not others and conn.execute('SELECT COUNT(*) FROM signins WHERE device = ?', (device['id'],)).fetchone()[0] > 1:
-            raise ValueError('Several people signed in on this device.')
-        shared = max(device['shared'], 2) if others else 0  # 1 is because of a second person
-        conn.execute('UPDATE devices SET shared = ? WHERE id = ?', (shared, device['id']))
-    return shared
+        if others:
+            conn.execute('UPDATE devices SET shared = MAX(shared, 2) WHERE id = ?', (device['id'],))  # 1 is because of a second person
+            _not_always(conn, device['id'], None)
+        else:
+            alone = conn.execute('SELECT COUNT(*) FROM signins WHERE device = ?', (device['id'],)).fetchone()[0] == 1
+            conn.execute('UPDATE devices SET shared = ?, always = ? WHERE id = ?', (0 if alone else device['shared'], None if alone else person, device['id']))
+    return dict(conn.execute('SELECT shared, always FROM devices WHERE id = ?', (device['id'],)).fetchone())
 
 
 def prove(conn, device, now):

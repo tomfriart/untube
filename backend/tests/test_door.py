@@ -275,7 +275,7 @@ class SignInTests(DoorCase):
         self.assertEqual((b.post('/door/open', {'person': noor, 'pin': '2468'})[1]['person'], b.get('/me')[1]['name']), (noor, 'Noor'))
         before = b.cookie()
         self.assertEqual((b.post('/door/open', {'person': sam, 'password': SAM})[1]['person'], b.get('/me')[1]['name'], b.cookie() != before), (sam, 'Sam', True))
-        self.assertEqual(tuple(self.conn.execute('SELECT name, kind, stays, shared FROM devices').fetchone()), ('iPhone', 'phone', 1, 1))
+        self.assertEqual(tuple(self.conn.execute('SELECT name, kind, stays, shared FROM devices').fetchone()), ('iPhone', 'phone', 1, 2))
 
     def test_a_new_pin_ends_the_waiting(self):
         b, noor = Browser(), self.who['Noor']; b.sign_in('Noor', NOOR); b.put('/me/pin', {'pin': '2468'}); b.post('/door/leave')

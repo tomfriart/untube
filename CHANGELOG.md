@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.3.0] - 2026-12-25
+### Added
+- Kids: thirteen games, on a playground of their own behind a new button on the hill, or a tab in the look for older children: a puzzle, drawing, shapes, sorting on a train, pairs, counting, tracing, writing, one's own name, first letters, what's next, music, and hide and seek. The child chooses what to play. Everything is in English or Dutch, as its profile says
+  - Sixty levels for each game. They start with a puzzle of four pieces and three pairs, and end with 48 pieces and 24 pairs. The level grows by itself: a finished level opens the next, and every easier one can be played again
+  - Writing: letters with numbers and arrows, and later joined-up letters and words. My name: first along the road, then inside the letters, then over them, and then less and less of the name is shown until it is written by heart. In capitals, as one writes it, and joined-up. When it does not work out there is more help again
+  - First letter: which picture begins with this letter, which letter is missing, and making the word
+  - A hand shows what to do in the first levels, and nothing can be lost. A wrong piece goes back by itself
+  - What was drawn hangs in a room of the child, up to a hundred drawings
+  - On the child's page, under Games: which games there are, whether playing uses the watching time, has minutes of its own or has no limit, whether the level grows or you choose it, and the drawings. "Today" says how much of the time was playing
+  - Without a connection a game goes on, and what was reached is told to the server later
+- On a child's page, "Reset" gives it the whole day again: all minutes for videos and games, also after "Stop for today". Bedtime stays
+- "Always sign in with this profile", under Settings → You → Your devices, instead of "Others use this device too". While it is on, UnTube opens as you on this device. "Switch person" and opening a child turn it off, and then it asks who is watching
+
+### Changed
+- A video on the feed no longer says how often it was watched. When it came stands behind the name of the channel
+- Leaving Kids leads to "Who's watching?", no longer straight into somebody's UnTube
+- Kids: a tap on the picture shows the buttons and never pauses the video
+- Kids: the videos also turn along when one drags beside them
+
+### Fixed
+- Kids: on a phone on its side the names of the channels were cut off at the bottom
+- Kids: at the end of the day the sun with the minutes stood behind the buttons
+
 ## [3.2.0] - 2026-12-25
 ### Added
 - "On its way": what you send to a child, and what a channel of it brings, shows on the child's page and on your Dashboard while it is downloaded, with how far it is, why it waits, and what went wrong. It can be taken back from there

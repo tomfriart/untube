@@ -29,8 +29,13 @@ describe('watching', () => {
   it('what could not be said is said later', async () => {
     let down = true; const { m, k } = await watch(openKids(hill(), { answers: { 'POST /api/kids/playing': () => down ? refuse(502, {}) : { time: time(30), goes_on: true, sign: 'one' } } })); await act(() => m.run(10)); await act(() => new Promise(r => setTimeout(r, 20))); down = false; await act(() => m.run(10)); expect(told(k).at(-1)).toMatchObject({ seconds: 20 })
   })
-  it('pause and play, with the button, the picture and the space bar', async () => {
-    const { m } = await watch(); await press('Pause'); expect(m.el().paused).toBe(true); await press('Play'); expect(m.el().paused).toBe(false); await userEvent.click(m.el()); expect(m.el().paused).toBe(true); (document.activeElement as HTMLElement).blur(); await userEvent.keyboard(' '); expect(m.el().paused).toBe(false)
+  it.each([['on a tablet', false], ['on a phone on its side', true]])('a tap on the picture only shows the buttons, %s', async (_, low) => {
+    clock(); const plain = matchMedia('(min-width: 1px)'), m_ = vi.spyOn(window, 'matchMedia').mockImplementation(media => ({ ...plain, media, matches: low && media.includes('max-height'), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList); const { m } = await watch(), quiet = () => !!document.querySelector('.viewing.quiet')
+    await later(3100); expect(quiet()).toBe(true); for (let i = 0; i < 3; i++) { fireEvent.pointerDown(m.el()); fireEvent.click(m.el()); await later(100); expect([quiet(), m.el().paused]).toEqual([false, false]) }
+    await later(3100); expect(quiet()).toBe(true); m_.mockRestore()
+  })
+  it('pause and play, with the button and the space bar', async () => {
+    const { m } = await watch(); await press('Pause'); expect(m.el().paused).toBe(true); await press('Play'); expect(m.el().paused).toBe(false); (document.activeElement as HTMLElement).blur(); await userEvent.keyboard(' '); expect(m.el().paused).toBe(true); await userEvent.keyboard(' '); expect(m.el().paused).toBe(false)
   })
   it('home, and Back does the same', async () => {
     const { m, k } = await watch(); await act(() => m.run(3)); await press('Back to all videos'); await button('Next video'); expect(document.querySelector('video')).toBeNull(); expect(told(k).at(-1)).toEqual({ video: 'train', time: 123, seconds: 3 }); expect(k.sent('GET', '/api/kids')).toHaveLength(2)

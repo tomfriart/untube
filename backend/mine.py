@@ -61,7 +61,7 @@ def me():
 @addresses.put('/api/me')
 @level('member')
 def change_me():
-    """Any of name, shape, tint, and whether others use this device too."""
+    """Any of name, shape, tint, and whether this device asks who is watching."""
     sent = _sent()
     with schema.step(g.db):
         if 'name' in sent:
@@ -72,7 +72,7 @@ def change_me():
         if 'shared' in sent:
             if not g.device:
                 raise ValueError('This is no device.')
-            g.device['shared'] = signing.share(g.db, g.device, bool(sent['shared']))
+            g.device.update(signing.share(g.db, g.device, g.person, bool(sent['shared'])))
     return jsonify(_about_me())
 
 

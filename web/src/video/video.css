@@ -14,6 +14,10 @@
 .info { min-width: 0; display: flex; flex-direction: column; gap: 3px }
 .ti { font-size: .9375rem; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 .by, .facts { font-size: .8125rem; color: var(--ov) }
+/* A long name of a channel gets shorter; when it came stays whole. */
+.card .by { display: flex }
+.card .by > .t1 { min-width: 0 }
+.card .by > :last-child:not(.t1) { flex: none; white-space: pre }
 .gap-compact .ti { -webkit-line-clamp: 1 }
 .gap-compact .facts { display: none }
 .gap-spacious .ti { -webkit-line-clamp: 3 }

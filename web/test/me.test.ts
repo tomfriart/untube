@@ -32,6 +32,7 @@ describe('a shared device', () => {
 
 describe('a device that always opens for one child', () => {
   const always = { ...NOOR, always: 4 }, FINN = { ...NOOR, id: 4, name: 'Finn', role: 'child', always: 4 }
+  it('for a grown-up it is just open, on a device of several people too', async () => { const w = await open({ ...NOOR, shared: true, always: NOOR.id }); expect([w.door.value, w.anew()]).toEqual(['', false]) })
   it('starts at the door, which opens by itself', async () => { const w = await open(always); expect([w.door.value, w.anew()]).toEqual(['who', true]) })
   it('not while that child is in, shared or not', async () => { expect((await open(FINN)).door.value).toBe(''); sessionStorage.clear(); expect((await open({ ...FINN, shared: true })).door.value).toBe('') })
   it('another child: the door', async () => { expect((await open({ ...FINN, id: 5 })).door.value).toBe('who') })

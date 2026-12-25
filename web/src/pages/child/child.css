@@ -7,8 +7,8 @@
 .spent > .today-hill { fill: #2a6180 }
 .today-text { display: flex; flex-direction: column; gap: 2px; font-weight: 600 }
 .today-text strong { font-size: clamp(1.625rem, 8vw, 2.25rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em }
-.today-acts { grid-column: 1 / -1; display: flex; gap: 8px }
-.today-acts .btn { flex: 1; min-width: 0; padding: 0 10px; justify-content: center }
+.today-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px }
+.today-acts .btn { flex: 1 0 auto; padding: 0 10px; justify-content: center }
 /* Stronger than what a theme says about buttons. */
 .today .today-acts .btn.btn.on-hill { background: #0e2350; color: #fff; box-shadow: none; border-color: transparent; backdrop-filter: none }
 .today .today-acts .btn.btn.light, .spent .today-acts .btn.btn.on-hill { background: #fff; color: #0e2350 }
@@ -54,3 +54,11 @@ p.look-film { display: grid; place-items: center; background: var(--c4) }
 .picklist.finds li > .btn { flex: none; padding: 0 16px }
 .finds .soft { background: var(--c4) }
 @media (max-width: 400px) { .picklist.finds .still-pic { width: 72px } }
+/* Its games, and what it drew. */
+.one-game { flex: none; width: 48px }
+@media (max-width: 700px) { .opt:has(> .one-game) { flex-wrap: wrap; row-gap: 4px } .one-game ~ .opt-text { flex: 1 1 0 } .one-game ~ .step { order: 1; margin-left: 58px } }
+.drawn { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px }
+.drawn button { overflow: hidden; border-radius: 14px; background: #fff }
+.drawn img, .drawn-large { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover }
+.drawn-large { border-radius: 14px }
+.drawn .opt { grid-column: 1/-1; padding: 0 }

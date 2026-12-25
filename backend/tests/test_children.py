@@ -66,7 +66,7 @@ class OpenTests(Home):
         status, got = b.post('/door/open', {'person': self.finn})
         self.assertEqual((status, got['person']), (200, self.finn))
         me = b.get('/me')[1]
-        self.assertEqual((me['name'], me['role'], me['others'], me['children'], me['shared']), ('Finn', 'child', [], [], False))
+        self.assertEqual((me['name'], me['role'], me['others'], me['children'], me['shared']), ('Finn', 'child', [], [], True))
         self.assertEqual(b.get('/feed'), NOT_FOR_KIDS)
 
     def test_only_where_somebody_who_looks_after_it_signed_in(self):
@@ -105,9 +105,9 @@ class OpenTests(Home):
         self.assertEqual(b.post('/kids/leave', {'pin': ''}), (403, {'error': 'Wrong PIN.', 'left': 4}))
         self.assertEqual(b.post('/kids/leave', {'person': self.robin, 'password': 'wrong'}), (403, {'error': 'Wrong password.', 'left': 4}))
         self.assertEqual(b.post('/kids/leave', {'person': self.noor, 'password': NOOR})[0], 404)  # never signed in here
-        status, got = b.post('/kids/leave', {'person': self.robin, 'password': ROBIN})
-        self.assertEqual((status, got['at'], got['person'], 'theme' in got['look']), (200, 'in', self.robin, True))
-        self.assertEqual((b.get('/me')[1]['name'], b.get('/version')[0]), ('Robin', 403))  # the admin pages ask again
+        self.assertEqual(b.post('/kids/leave', {'person': self.robin, 'password': ROBIN}), (200, {'ok': True, 'at': 'who'}))
+        # Whoever holds the device says who it is: nobody's UnTube is open.
+        self.assertEqual((b.get('/kids'), b.get('/me')[0], b.get('/door')[1]['at']), ((401, {'error': 'Sign in first.', 'door': 'who'}), 401, 'who'))
 
     def test_out_with_a_pin(self):
         signing.set_pin(self.conn, self.robin, '1357'); signing.set_pin(self.conn, self.noor, '9999')
@@ -115,14 +115,14 @@ class OpenTests(Home):
         b = self.tablet()
         self.assertEqual(b.get('/kids')[1]['leave']['pin'], True)
         self.assertEqual(b.post('/kids/leave', {'pin': '9999'})[0], 403)
-        self.assertEqual(b.post('/kids/leave', {'pin': '1357'})[1]['at'], 'in')
-        self.assertEqual(b.get('/me')[1]['name'], 'Robin')
+        self.assertEqual(b.post('/kids/leave', {'pin': '1357'}), (200, {'ok': True, 'at': 'who'}))
+        self.assertEqual(b.get('/me')[0], 401)
         # The PIN to leave may be known to a babysitter: it opens nobody's UnTube.
         b = self.tablet()
         self.assertEqual(b.post('/kids/leave', {'pin': '246810'}), (200, {'ok': True, 'at': 'who'}))
         self.assertEqual((b.get('/kids'), b.get('/me')[0]), ((401, {'error': 'Sign in first.', 'door': 'who'}), 401))
         self.browser('Robin').put(f'/children/{self.finn}/pin', {'pin': '1357'})  # the same digits as one's own
-        self.assertEqual(self.tablet().post('/kids/leave', {'pin': '1357'})[1]['at'], 'in')
+        self.assertEqual(self.tablet().post('/kids/leave', {'pin': '1357'})[1]['at'], 'who')
         b = self.tablet('Noor', 'Robin')
         self.assertEqual(b.post('/kids/leave', {'pin': '9999'}), (200, {'ok': True, 'at': 'who'}))  # others use it too
         self.assertEqual(b.get('/kids'), (401, {'error': 'Sign in first.', 'door': 'who'}))
@@ -469,6 +469,16 @@ class AnswerTests(Home):
         for path, body, answer in (('more', {'minutes': 5}, 'more'), ('stop', {}, 'no')):
             self.assertEqual(b.post('/kids/ask', {'time': True})[1]['asks']['time'], 'asked'); self.assertEqual(r.post(f'/children/{self.finn}/{path}', body)[1]['wishes'], [])
             self.assertEqual(wishes.answered(self.conn, self.robin)[0]['answer'], answer); self.clock += timedelta(minutes=10)
+
+    def test_the_day_begins_anew(self):
+        r, b = self.browser('Robin'), self.tablet(); again = lambda: r.post(f'/children/{self.finn}/reset')  # noqa: E731
+        r.post(f'/children/{self.finn}/stop'); self.assertEqual((again()[0], b.get('/kids/now')[1]['time']['left']), (200, 3600))
+        r.post(f'/children/{self.finn}/stop'); self.assertEqual(again()[1]['time'], {**again()[1]['time'], 'left': 3600, 'watched': 0, 'most': 3600, 'why': ''})
+        self.assertEqual([x.post(f'/children/{self.finn}/reset')[0] for x in (self.browser('Noor'), b)], [404, 403])
+
+    def test_that_is_an_answer_too(self):
+        r, b = self.browser('Robin'), self.tablet(); kids.change(self.conn, self.finn, school=0, weekend=0)
+        self.assertEqual(b.post('/kids/ask', {'time': True})[1]['asks']['time'], 'asked'); self.assertEqual(r.post(f'/children/{self.finn}/reset')[1]['wishes'], [])
 
     def test_the_number_and_the_sign(self):
         r, n = self.browser('Robin'), self.browser('Noor'); got = lambda b: b.get('/changes')[1]  # noqa: E731

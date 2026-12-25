@@ -45,7 +45,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. See [Kids](#kids).
+  your own for it, and a sun shows how much time is left. Thirteen games with sixty
+  levels each, from puzzles to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
   with figures and progress in dots). Each in light and dark and in any colour you
@@ -91,14 +92,18 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) | ![What a child sees on a tablet: videos on a hill, and a sun for the time that is left](screenshots/kids.webp) |
 | **Looking after a child** | **People, for admins** |
 | ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
+| **Games** | **Writing one's own name** |
+| ![The games of a child, each with the level it has reached](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
+| **First letters** | **A child's player** |
+| ![A letter, and four pictures to choose from](screenshots/game-first.webp) | ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) |
 | **Player** | **Dashboard** |
 | ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) | ![The dashboard, with what needs attention first](screenshots/dashboard.webp) |
 | **Glass** | **Dot** |
 | ![The feed in the theme Glass, in the colours of the videos](screenshots/glass.webp) | ![The feed in the theme Dot](screenshots/dot.webp) |
 | **Expressive, light** | **Theme and colour** |
 | ![The feed in the light theme](screenshots/feed-light.webp) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) |
-| **Command palette** | **A child's player** |
-| ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) | ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) |
+| **Command palette** | |
+| ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) | |
 
 <p>
   <img src="screenshots/glass-mobile.webp" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="31%">
@@ -157,13 +162,13 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.2.0`), a tag for its minor version (`3.2`) that moves to the
+(for example `3.3.0`), a tag for its minor version (`3.3`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5, 2.x or 3.1?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in who did not before. The first start of 3.2 moves the
+**Coming from 1.5, 2.x, 3.1 or 3.2?** Your videos, settings, ports and folders stay the
+same, and nobody has to sign in who did not before. The first start of 3.3 moves the
 library to a new form, which takes a few seconds. Before that it writes a backup,
-`data/backups/db-…-before-v12.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v14.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -171,9 +176,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v12.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v14.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.1.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.2.0`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -261,9 +266,14 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   it is downloaded, with how far it is. For the child it is a parcel that fills up.
 - **How long**: minutes for school days and weekends, the hours in which there is
   anything to watch, and whether the last video may play to its end. Give 15 minutes
-  more or stop for today from your own phone.
+  more, give the whole day again or stop for today from your own phone.
 - **Asking**: a child can ask for something to see, such as trains or the sea, and for
   more time when the day is over. You get a message and answer with a tap.
+- **Games**: thirteen for ages three and up, with sixty levels each: puzzles, drawing,
+  shapes, sorting, pairs, counting, tracing, writing letters and one's own name, first
+  letters, patterns, music, and hide and seek. On the child's page you choose which ones
+  there are, whether playing counts as watching time, and whether the levels grow by
+  themselves.
 - **Older children** get a look with more videos at once and a search in what they have.
 - **Who looks after it**: several grown-ups can. An admin lets a member do so under
   Admin → People; that member then adds Kids profiles under Settings → You.

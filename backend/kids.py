@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import following
+import games
 import library
 import people
 import schema
@@ -19,6 +20,7 @@ import watching
 
 LANGUAGES = ('en', 'nl')
 LOOKS = ('younger', 'older')
+GAMES_TIME = ('together', 'own', 'free')  # playing uses the minutes of watching, has minutes of its own, or no limit
 EVENING = 10 * 60  # seconds left from which on it is evening
 FINISH = timedelta(minutes=30)  # so much longer the last video may go on
 REPORT = 60  # the most seconds one report of a player counts for
@@ -71,6 +73,7 @@ def grown(conn, child):
         conn.execute("UPDATE library SET state = 'active', since = ? WHERE person = ? AND state = 'waiting'", (schema.now(), child))
         conn.execute('UPDATE subscriptions SET look_first = 0 WHERE person = ?', (child,))
         shelves.grown(conn, child)
+        games.grown(conn, child)
         for sql in ('DELETE FROM requests WHERE person = ?', 'DELETE FROM guardians WHERE child = ?', 'DELETE FROM kids WHERE person = ?'):
             conn.execute(sql, (child,))
         people.change(conn, child, role='member', asks=True)
@@ -87,7 +90,7 @@ def _row(conn, child):
 
 def of(conn, child):
     row = _row(conn, child)
-    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask')}}
+    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow')}}
 
 
 def _minutes(n):
@@ -114,6 +117,12 @@ def _look(v):
     return v
 
 
+def _games_time(v):
+    if v not in GAMES_TIME:
+        raise ValueError('Games go with the videos, have minutes of their own, or no limit.')
+    return v
+
+
 def _hour(v):
     fits = v if v == '' else settings.clock(v, None)
     if fits is None:
@@ -121,11 +130,12 @@ def _hour(v):
     return fits
 
 
-_FIT = {'school': _minutes, 'weekend': _minutes, 'aloud': _flag, 'finish': _flag, 'may_ask': _flag, 'language': _language, 'look': _look, 'opens': _hour, 'closes': _hour}
+_FIT = {'school': _minutes, 'weekend': _minutes, 'aloud': _flag, 'finish': _flag, 'may_ask': _flag, 'language': _language, 'look': _look, 'opens': _hour, 'closes': _hour,
+        'games': _flag, 'games_grow': _flag, 'games_time': _games_time, 'games_minutes': _minutes}
 
 
 def change(conn, child, **values):
-    """Any of school, weekend, opens, closes, finish, may_ask, language, look and aloud. Without hours both are ''."""
+    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes and games_grow. Without hours both are ''."""
     if not values.keys() <= _FIT.keys():
         raise ValueError('There is no such setting.')
     values = {k: _FIT[k](v) for k, v in values.items()}
@@ -169,6 +179,11 @@ def _today(row, now):
     return (row['extra'], row['until'], bool(row['stopped'])) if row['day'] == now.date().isoformat() else (0, '', False)
 
 
+def _before(row, now):
+    """Seconds watched and played today that do not count any more, since the day began anew."""
+    return (row['watched_before'], row['played_before']) if row['day'] == now.date().isoformat() else (0, 0)
+
+
 def _until_it_closes(row, now, until):
     """Seconds, or None when there are no hours."""
     if not row['closes']:
@@ -191,12 +206,17 @@ def _back(row, now, today):
     return None
 
 
+def in_games(conn, child, now):
+    """Seconds in games, since the day began for it."""
+    return max(0, games.played(conn, child, now) - _before(_row(conn, child), now)[1])
+
+
 def time(conn, child, now):
-    """What is left of today, in seconds: the minutes or the hour, whichever ends first."""
+    """What is left of today, in seconds: the minutes or the hour, whichever ends first. Playing counts as watching where the two go together."""
     row, day = _row(conn, child), now.date().isoformat()
-    extra, until, stopped = _today(row, now)
+    (extra, until, stopped), before = _today(row, now), _before(row, now)[0]
     found = conn.execute('SELECT seconds_watched FROM watch_stats WHERE person = ? AND date = ?', (child, day)).fetchone()
-    most, watched = _most(row, now), found[0] if found else 0
+    most, watched = _most(row, now), max(0, (found[0] if found else 0) - before) + (in_games(conn, child, now) if row['games_time'] == 'together' else 0)
     minutes, hours = max(0, most + extra - watched), _until_it_closes(row, now, until)
     left = minutes if hours is None else min(minutes, hours)
     why = '' if left else 'stopped' if stopped else 'minutes' if not minutes else 'early' if now < _at(now, row['opens']) else 'hours'
@@ -204,8 +224,24 @@ def time(conn, child, now):
             'back': None if left else _back(row, now, why == 'early')}
 
 
-def _set_today(conn, child, now, extra, until, stopped):
-    conn.execute('UPDATE kids SET day = ?, extra = ?, until = ?, stopped = ? WHERE person = ?', (now.date().isoformat(), extra, until, stopped, child))
+def stopped(conn, child, now):
+    """Whether somebody said that it is enough for today."""
+    return _today(_row(conn, child), now)[2]
+
+
+def to_play(conn, child, now):
+    """How long it may play games, in seconds; None when there is no end. The hours of the day and a stop count for games too."""
+    row = _row(conn, child)
+    if row['games_time'] == 'together':
+        return time(conn, child, now)['left']
+    _, until, stop_ = _today(row, now)
+    ends = [n for n in (0 if stop_ else None, _until_it_closes(row, now, until), row['games_minutes'] * 60 - in_games(conn, child, now) if row['games_time'] == 'own' else None) if n is not None]
+    return max(0, min(ends)) if ends else None
+
+
+def _set_today(conn, child, now, extra, until, stopped, before=None):
+    watched, played = before or _before(_row(conn, child), now)
+    conn.execute('UPDATE kids SET day = ?, extra = ?, until = ?, stopped = ?, watched_before = ?, played_before = ? WHERE person = ?', (now.date().isoformat(), extra, until, stopped, watched, played, child))
 
 
 def more(conn, child, minutes, now):
@@ -214,6 +250,13 @@ def more(conn, child, minutes, now):
         t, (extra, until, _) = time(conn, child, now), _today(_row(conn, child), now)
         wanted = t['left'] + _minutes(minutes) * 60
         _set_today(conn, child, now, max(extra, wanted - t['most'] + t['watched']), max(until, (now + timedelta(seconds=wanted)).isoformat(timespec='seconds')), False)
+
+
+def reset(conn, child, now):
+    """The day begins anew: all minutes are there again, for the games too, and nothing was given or taken. When it closes stays as it was."""
+    with schema.step(conn):
+        row = conn.execute('SELECT seconds_watched FROM watch_stats WHERE person = ? AND date = ?', (child, now.date().isoformat())).fetchone()
+        _set_today(conn, child, now, 0, _today(_row(conn, child), now)[1], False, (row[0] if row else 0, games.played(conn, child, now)))
 
 
 def stop(conn, child, now):
@@ -252,6 +295,11 @@ def played(conn, child, vid, place, seconds, now):
             library.opened(conn, child, vid)
             watching.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date())
         return time(conn, child, now)
+
+
+def played_a_game(conn, child, seconds, now):
+    """So long since the last time. It also counts while a level is finished after the time is up."""
+    games.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date())
 
 
 # ── The hill ──

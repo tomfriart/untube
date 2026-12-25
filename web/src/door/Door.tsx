@@ -20,7 +20,7 @@ import { Who } from './Who'
 
 /** Someone who signed in on this device before. */
 export type Guest = Card & { pin: number }
-interface Answer { on: boolean; at: 'in' | 'who' | 'sign-in'; shared: boolean; /** The child for whom this device opens by itself. */ always?: number | null; people: Guest[]; admin: string; /** How an admin wants this page to look. */ look?: DoorLook }
+interface Answer { on: boolean; at: 'in' | 'who' | 'sign-in'; shared: boolean; /** Who is always in on this device. */ always?: number | null; people: Guest[]; admin: string; /** How an admin wants this page to look. */ look?: DoorLook }
 export interface Inside { person: number; look: Parameters<typeof settle>[0] }
 export type Enter = (how: { pin: string } | { password: string }) => Promise<void>
 
@@ -41,7 +41,7 @@ export function Door() {
     try {
       const got = await api<Answer>('/api/door', { signal: limit() })
       if (mine !== turn.current) return
-      const child = anew() && got.on ? got.people.find(p => p.id === got.always) : undefined
+      const child = anew() && got.on ? got.people.find(p => p.id === got.always && p.role === 'child') : undefined
       if (child && await openFor(child, got).then(() => true, () => false)) return
       // Nobody has to sign in any more, or somebody went in through another tab.
       if (!got.on || (got.at === 'in' && !(anew() && (got.shared || child)))) { change(me.peek() ?? undefined); return }
@@ -78,7 +78,7 @@ export function Door() {
   /** A child has nothing to type. */
   const pick = (p: Guest) => {
     if (p.role !== 'child') setAt({ name: p.pin ? 'pin' : 'password', who: p })
-    else openFor(p, { shared, always }, () => shut(p)).catch(e => { if (![401, 404, 409].includes((e as ApiError).status)) toast(`Not opened: ${(e as Error).message}`, { kind: 'error' }); void ask() })
+    else openFor(p, { always }, () => shut(p)).catch(e => { if (![401, 404, 409].includes((e as ApiError).status)) toast(`Not opened: ${(e as Error).message}`, { kind: 'error' }); void ask() })
   }
   const toWho = () => setAt({ name: 'who' }), usual = who?.pin && at.name === 'password'
   const back = usual ? () => setAt({ name: 'pin', who: who! }) : at.name !== 'who' && people.length ? toWho : undefined

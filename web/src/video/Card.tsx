@@ -7,7 +7,7 @@ import { others, rights } from '../data/me'
 import { launch, playArrival } from '../data/motion'
 import type { Video } from '../data/types'
 import { memo } from '../lib/memo'
-import { ago, duration, views } from '../lib/format'
+import { ago, duration } from '../lib/format'
 import { href } from '../shell/router'
 import { Avatar } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
@@ -51,7 +51,7 @@ export const Reached = ({ p, s }: { p: number; s: number }) => p > 0 ? <div clas
 export const Card = memo(function Card({ v, place = 'feed', playlist, extra }: { v: Video; place?: Place; playlist?: string; extra?: MenuItem[] }) {
   const card = useRef<HTMLLIElement>(null), p = share(v), channel = channelById.value.get(v.channel_id)
   const look = v.ghost ? 'ghost' : v.watched ? 'seen' : ''
-  const facts = v.ghost ? [gone()] : [views(v.view_count), ago(v.upload_date || v.downloaded_at)].filter(Boolean)
+  const when = v.ghost ? gone() : ago(v.upload_date || v.downloaded_at)
   useLayoutEffect(() => { if (!v.ghost) playArrival(v.id, card.current) }, [v.ghost])
   return (
     <li ref={card} class={`card ${look}`} data-video-id={v.id}>
@@ -69,8 +69,7 @@ export const Card = memo(function Card({ v, place = 'feed', playlist, extra }: {
       <div class="info">
         {v.ghost ? <span class="ti">{titleFor(v)}</span>
           : <a class="ti go" href={href({ page: 'watch', id: v.id, ...(playlist && { list: playlist }) })} onClick={() => launch(v.id, card.current?.querySelector('.th'))}>{titleFor(v)}</a>}
-        <span class="by t1">{v.channel_name}</span>
-        <span class="facts t1">{facts.join(', ')}</span>
+        <span class="by"><span class="t1">{v.channel_name}</span>{when && <span>, {when}</span>}</span>
       </div>
       {!(v.ghost && !extra) && <Menu label={`Options for ${v.title}`} items={v.ghost ? extra! : actionsFor(v, place, extra)} trigger={t => <IconButton {...t} icon="more_vert" label={`Options for ${v.title}`} />} />}
     </li>

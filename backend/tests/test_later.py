@@ -38,16 +38,16 @@ class LaterTests(unittest.TestCase):
         return sorted(p.name for p in self.backups.iterdir()) if self.backups.exists() else []
 
     def test_every_way_to_the_same_tables(self):
-        new, six, seven, eight, nine, ten, eleven = dbs = [self.dir / f'{n}.sqlite' for n in ('new', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven')]
-        kit.old_library(six); kit.library_7(seven); kit.library_8(eight); kit.library_9(nine); kit.library_10(ten); kit.library_11(eleven)
-        self.assertEqual([self.run_it(db) for db in dbs], [False, True, True, True, True, True, True])
+        new, six, seven, eight, nine, ten, eleven, twelve = dbs = [self.dir / f'{n}.sqlite' for n in ('new', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve')]
+        kit.old_library(six); kit.library_7(seven); kit.library_8(eight); kit.library_9(nine); kit.library_10(ten); kit.library_11(eleven); kit.library_12(twelve)
+        self.assertEqual([self.run_it(db) for db in dbs], [False] + [True] * 7)
         self.assertEqual({kit.contents(db)['version'] for db in dbs}, {schema.VERSION})
         for db in dbs[1:]:
             self.assertEqual(made_of(db), made_of(new), db.stem)
-        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos'} <= made_of(new).keys())
+        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos', 'games', 'play_stats', 'drawings'} <= made_of(new).keys())
 
     def test_everything_is_still_there(self):
-        for make, before in ((kit.library_7, 7), (kit.library_8, 8), (kit.library_9, 9), (kit.library_10, 10), (kit.library_11, 11)):
+        for make, before in ((kit.library_7, 7), (kit.library_8, 8), (kit.library_9, 9), (kit.library_10, 10), (kit.library_11, 11), (kit.library_12, 12)):
             with self.subTest(before):
                 self.db.unlink(missing_ok=True); shutil.rmtree(self.backups, ignore_errors=True)
                 self.same_rows(make, before)
@@ -71,7 +71,7 @@ class LaterTests(unittest.TestCase):
         new = lambda table: {k: after[table][0][k] for k in after[table][0].keys() - before[table][0].keys()}  # noqa: E731
         self.assertEqual(new('people'), {'password': '', 'password_at': '', 'pin': '', 'pin_digits': 0, 'shape': '', 'tint': 0, 'photo': 0, 'asks': 0, 'last_here': '', 'may_look': 0} if version == 7 else {} if version >= 11 else {'may_look': 0})
         self.assertEqual(new('videos'), {} if version >= 9 else {'adult': 0})
-        self.assertEqual(new('kids') if version >= 9 else {}, {9: {'may_ask': 1, 'told': ''}, 10: {'told': ''}}.get(version, {}))
+        self.assertEqual(new('kids') if version >= 9 else {}, {**{9: {'may_ask': 1, 'told': ''}, 10: {'told': ''}}.get(version, {}), 'games': 1, 'games_time': 'together', 'games_minutes': 30, 'games_grow': 1, 'watched_before': 0, 'played_before': 0} if version >= 9 else {})
         self.assertEqual((new('subscriptions'), new('devices') if version >= 8 else {}), ({}, {}) if version >= 11 else ({'look_first': 0}, {'always': None} if version >= 8 else {}))
         self.assertEqual([p['name'] for p in after['people'] if p['may_look']], ['Noor'] if version >= 9 else [])  # who looked after a child still may
         self.assertFalse(self.run_it())
@@ -131,7 +131,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual(backend._get_conn().execute("SELECT state FROM library WHERE video = 'there'").fetchone()[0], 'active')
 
     def test_a_move_that_fails_says_what_to_do(self):
-        for make, before in ((kit.library_11, '3.1.0'), (kit.library_10, '3.1.0'), (kit.library_8, '3.0.0'), (kit.library_7, '2.3.0'), (kit.old_library, '2.2.0')):
+        for make, before in ((kit.library_12, '3.2.0'), (kit.library_11, '3.1.0'), (kit.library_10, '3.1.0'), (kit.library_8, '3.0.0'), (kit.library_7, '2.3.0'), (kit.old_library, '2.2.0')):
             with self.subTest(before):
                 self.db.unlink(); make(self.db)
                 with mock.patch.object(move7, 'run', side_effect=move7.MoveFailed('playlists: 2, was 3')), self.assertRaises(SystemExit) as e:

@@ -1,25 +1,18 @@
 import { useState } from 'preact/hooks'
-import { change, knock, me } from '../data/me'
+import { knock, me } from '../data/me'
 import { Dots, Keys, useDigits } from '../door/Pad'
 import { Note, useTries } from '../door/tries'
 import { api } from '../lib/api'
-import { adoptSettings } from '../theme/theme'
 import { Pic } from './Pic'
 import { Playground } from './Playground'
 import { hill, words } from './state'
 
-type Out = { at: 'who' } | { at: 'in'; person: number; look: Parameters<typeof adoptSettings>[0] }
 const LEAST = 4, MOST = 6
 
-/** Out of the Kids look: with a PIN, or with the password of who signed in on this device. */
+/** Out of the Kids look, to "Who's watching?": with a PIN, or with the password of who signed in on this device. */
 export function Leave({ onBack }: { onBack: () => void }) {
   const { pin, people } = hill.value!.leave, w = words.value, [typing, setTyping] = useState(!pin)
-  const leave = async (how: object) => {
-    const got = await api<Out>('/api/kids/leave', { method: 'POST', json: how })
-    if (got.at === 'who') { knock('who'); return }
-    await adoptSettings(got.look)
-    change({ id: got.person })
-  }
+  const leave = async (how: object) => { await api('/api/kids/leave', { method: 'POST', json: how }); knock('who') }
   return (
     <Playground who={me.value} page={typing ? 'password' : 'pin'} kind="leaving">
       <button type="button" class="round white" aria-label={w.return} onClick={() => { if (typing && pin) setTyping(false); else onBack() }}><Pic name="back" size={36} /></button>

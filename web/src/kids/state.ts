@@ -3,6 +3,7 @@ import { batch, computed, effect, signal } from '@preact/signals'
 import { me } from '../data/me'
 import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
+import type { GameId } from '../games/list'
 import { go, route } from '../shell/router'
 import { nth, ofTint } from './looks'
 import type { Subject } from './subjects'
@@ -20,12 +21,16 @@ export interface KidsChannel { id: string; name: string; picture: string; videos
 interface Coming { videos: number; progress: number; from: string[] }
 /** Whether it may ask for more time now, and what it waits for. */
 interface Asks { time: '' | 'may' | 'asked' | 'no'; subjects: string[]; /** In its own words, only in the older look. */ words?: string[] }
-interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; coming?: Coming | null }
-export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null }
+/** The games: how many seconds there are for them, null without an end; whether a level may be finished once those are over; of each game the child has the level that is open, 41 when all are done; and whether finishing one opens the next. */
+export interface GamesNow { left: number | null; finish: boolean; open: Partial<Record<GameId, number>>; grow: boolean }
+interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; coming?: Coming | null; games?: GamesNow | null }
+export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null; games?: GamesNow | null }
 
 export const hill = signal<Hill | null>(null)
 /** UnTube does not answer. */
 export const lost = signal(false)
+/** There is something to play, and time for it. */
+export const mayPlay = (g: GamesNow | null | undefined) => !!g && g.left !== 0 && Object.keys(g.open).length > 0
 /** In place of a channel: only the favourites. */
 export const STARS = '*'
 /** What is shown: everything, a channel, STARS, or what the older look asks, which begins with a question mark. And the cards. */
@@ -101,7 +106,7 @@ export async function showMore() {
 export function heard(now: Now) {
   const last = hill.peek()
   if (!last) return
-  batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null }; lost.value = false })
+  batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null, games: now.games ?? null }; lost.value = false })
   if (film.peek() && !now.goes_on) home()
   else if (now.sign !== last.sign || failed.peek()) void load().catch(() => {})
 }

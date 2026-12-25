@@ -365,3 +365,15 @@ def library_11(path):
     conn.execute('UPDATE subscriptions SET look_first = 1 WHERE person = 5')
     conn.close()
     return path
+
+
+def library_12(path):
+    """The same as 3.2.0 made it: Finn has a channel of its own."""
+    library_11(path)
+    with mock.patch.multiple(schema, VERSION=12, LATER={v: sql for v, sql in schema.LATER.items() if v <= 12}):
+        conn = sqlite3.connect(str(path), isolation_level=None)
+        with schema.step(conn):
+            schema.add(conn, 11)
+    fill(conn, 'shelves', {'person': 5, 'name': 'Trains', 'made': ago(days=1)})
+    conn.close()
+    return path

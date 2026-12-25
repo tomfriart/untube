@@ -1,4 +1,4 @@
-"""The photos people choose for themselves: one square JPEG each, in a folder of the data."""
+"""The photos people choose for themselves: one square JPEG each, in a folder of the data. The drawings of children lie there too."""
 import os
 import re
 import subprocess
@@ -18,7 +18,7 @@ def find(folder, person):
     return path if path.is_file() else None
 
 
-def keep(folder, person, data):
+def keep(folder, person, data, wide=SIZE, high=SIZE):
     """Makes someone's photo of a picture they sent: its middle. The one before is gone then. Returns its path."""
     kind = next((reader for start, reader in KINDS if re.match(start, data, re.DOTALL)), None)
     path = _path(folder, person)
@@ -27,7 +27,7 @@ def keep(folder, person, data):
     try:
         if not kind or subprocess.run(
                 ['nice', 'ffmpeg', '-hide_banner', '-loglevel', 'error', '-xerror', '-y', '-protocol_whitelist', 'pipe', '-max_pixels', str(PIXELS), '-err_detect', 'explode', '-f', kind, '-i', 'pipe:0',
-                 '-frames:v', '1', '-vf', f'scale={SIZE}:{SIZE}:force_original_aspect_ratio=increase,crop={SIZE}:{SIZE}', '-pix_fmt', 'yuvj420p', '-q:v', '3', '-f', 'mjpeg', str(made)],
+                 '-frames:v', '1', '-vf', f'scale={wide}:{high}:force_original_aspect_ratio=increase,crop={wide}:{high}', '-pix_fmt', 'yuvj420p', '-q:v', '3', '-f', 'mjpeg', str(made)],
                 input=data, capture_output=True, timeout=30).returncode or not made.stat().st_size:
             raise ValueError
         os.replace(made, path)

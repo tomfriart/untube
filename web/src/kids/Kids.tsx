@@ -9,6 +9,7 @@ import { Hill } from './Hill'
 import './kids.css'
 import { Leave } from './Leave'
 import { Me } from './Me'
+import { Later } from '../shell/Later'
 import { Night } from './Night'
 import { Older } from './Older'
 import { Land } from './Sky'
@@ -16,7 +17,9 @@ import { ask, film, hill, lost, startKids, words } from './state'
 import { findVoices } from './voice'
 import { Watch } from './Watch'
 
-const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
+/** Playing is fetched when it is needed, or when there is nothing else to do. */
+const loadGames = () => import('../games/Games').then(m => m.Games)
+const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, PLAYS = 3 * 60_000, SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
 
 /** The look belongs to the device, and a child has its own. What the device keeps stays as it is. */
 const wear = () => effect(() => {
@@ -28,9 +31,12 @@ const wear = () => effect(() => {
   outlines.value = null
 })
 
+/** The games could not be fetched. */
+const NoGames = ({ onBack }: { onBack: () => void }) => { const w = words.value; return <div class="own-page"><p class="so" role="alert">{w.down}</p><button type="button" class="big" onClick={onBack}>{w.return}</button></div> }
+
 /** All of UnTube, for a child: choosing on the hill, watching, and the night. */
 export function Kids() {
-  const who = me.value!, there = hill.value, plays = film.value, [at, setAt] = useState<'' | 'me' | 'ask' | 'leave'>(''), [own, setOwn] = useState(''), w = words.value
+  const who = me.value!, there = hill.value, plays = film.value, [at, setAt] = useState<'' | 'me' | 'ask' | 'leave' | 'games'>(''), [own, setOwn] = useState(''), w = words.value
   useLayoutEffect(wear, [])
   useLayoutEffect(() => { forChild.value = true; return () => { forChild.value = false } }, [])
   useEffect(() => {
@@ -43,22 +49,24 @@ export function Kids() {
   useEffect(() => {
     if (!at) return undefined
     let t: ReturnType<typeof setTimeout>
-    const again = () => { clearTimeout(t); t = setTimeout(() => setAt(''), IDLE) }
+    const again = () => { clearTimeout(t); t = setTimeout(() => setAt(''), at === 'games' ? PLAYS : IDLE) }
     again(); for (const e of TOUCHES) addEventListener(e, again)
     return () => { clearTimeout(t); for (const e of TOUCHES) removeEventListener(e, again) }
   }, [at])
 
-  const part = there?.time.part ?? 'day'
+  const part = there?.time.part ?? 'day', games = !!there?.games, onGames = () => setAt('games')
+  useEffect(() => { if (!games) return undefined; const t = setTimeout(() => { void loadGames().catch(() => {}) }, 4000); return () => clearTimeout(t) }, [games])
   return (
     <main class="kids" lang={there?.language ?? 'en'} data-part={part} onContextMenu={e => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
       {!there ? <><Land /><i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>
         : plays ? <Watch key={plays.id} film={plays} who={who} />
         : at === 'leave' ? <Leave onBack={() => setAt(part === 'night' ? '' : 'me')} />
-        : part === 'night' ? <Night who={who} onLeave={() => setAt('leave')} />
+        : at === 'games' && games ? <Later from={loadGames} or={NoGames} onBack={() => setAt('')} />
+        : part === 'night' ? <Night who={who} onLeave={() => setAt('leave')} onGames={onGames} />
         : at === 'me' ? <Me who={who} onBack={() => setAt('')} onLeave={() => setAt('leave')} />
         : at === 'ask' ? <Ask who={who} own={own} onBack={() => setAt('')} />
-        : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} />
-        : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} />}
+        : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} onGames={onGames} />
+        : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} onGames={onGames} />}
     </main>
   )
 }

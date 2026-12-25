@@ -1,0 +1,40 @@
+/** Which games there are, in the order of the playground: a shape, one of the eight colours, and a small drawing for who can not read. */
+import type { ComponentChildren } from 'preact'
+import { COLOURS } from '../kids/looks'
+import type { ShapeName } from '../lib/shapes'
+import './badge.css'
+
+const L = (d: string, stroke: string, w = 7) => <path d={d} fill="none" stroke={stroke} stroke-width={w} stroke-linecap="round" stroke-linejoin="round" />
+const INK = 'var(--ink)', W = '#fff'
+const ALL = {
+  puzzle: ['c4', 0, <path d="M14 34h20c-6-16 5-24 14-24s20 8 14 24h24v22c14-6 14 28 0 22v14H62c5-14-3-20-13-20s-18 6-13 20H14V72c14 6 18-4 18-11s-6-14-18-9z" fill={W} stroke={INK} stroke-width="5" stroke-linejoin="round" />],
+  drawing: ['sq', 7, <g transform="rotate(38 50 50)"><path d="M34 26h32v52H34z" fill={W} /><path d="M34 26 50 2l16 24z" fill={INK} /><path d="M34 42h32M34 64h32" stroke={INK} stroke-width="5" /><rect x="34" y="78" width="32" height="14" rx="5" fill={INK} /></g>],
+  shapes: ['c12', 5, <><path d="M31 8 56 50H6z" fill={W} stroke={W} stroke-width="5" stroke-linejoin="round" /><circle cx="73" cy="30" r="21" fill={INK} /><rect x="29" y="56" width="40" height="38" rx="6" fill={INK} /></>],
+  train: ['c6', 1, <><path d="M10 44h80l-8 32a7 7 0 0 1-7 5H25a7 7 0 0 1-7-5z" fill={INK} /><circle cx="33" cy="30" r="13" fill={W} /><path d="M52 16h25v25H52z" fill={W} /><circle cx="31" cy="87" r="8" fill={INK} /><circle cx="69" cy="87" r="8" fill={INK} /></>],
+  pairs: ['c9', 6, <><rect x="8" y="20" width="46" height="62" rx="10" fill={INK} transform="rotate(-10 31 51)" /><g transform="rotate(8 67 49)"><rect x="44" y="18" width="46" height="62" rx="10" fill={W} /><path d="M67 66c-13-9-17-14-17-21s11-11 17-2c6-9 17-5 17 2s-4 12-17 21z" fill={INK} /></g></>],
+  counting: ['sun', 4, <><g fill={W}><circle cx="22" cy="28" r="14" /><circle cx="60" cy="24" r="14" /><circle cx="82" cy="54" r="14" /></g>{L('M20 62h30L34 76c20-2 20 20 2 20-8 0-14-3-17-8', INK, 9)}</>],
+  tracing: ['circle', 2, <>{L('M10 78C22 30 40 30 48 56s26 24 40-30', W, 15)}<path d="M10 78C22 30 40 30 48 56s26 24 40-30" fill="none" stroke={INK} stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13" /><circle cx="10" cy="78" r="10" fill={INK} /></>],
+  writing: ['sq', 5, <><path d="M8 24h84M8 78h84" stroke={INK} stroke-width="4" stroke-linecap="round" /><path d="M16 78 34 24l18 54M22 60h24" fill="none" stroke={W} stroke-width="9" stroke-linecap="round" stroke-linejoin="round" /><path d="M84 52a14 14 0 1 0 0 14M85 46v32" fill="none" stroke={W} stroke-width="9" stroke-linecap="round" stroke-linejoin="round" /></>],
+  name: ['c9', 4, <><rect x="6" y="26" width="88" height="54" rx="12" fill={W} /><path d="M6 44V38a12 12 0 0 1 12-12h64a12 12 0 0 1 12 12v6z" fill={INK} /><path d="M20 66q8-18 14-4t12-2 12 2 11-4 11 2" fill="none" stroke={INK} stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /></>],
+  first: ['clover', 1, <><path d="M10 74 28 20l18 54M16 56h24" fill="none" stroke={W} stroke-width="11" stroke-linecap="round" stroke-linejoin="round" /><path d="M74 36c-6-6-22-5-22 13 0 15 10 27 17 27 3 0 3-1 5-1s2 1 5 1c7 0 17-12 17-27 0-18-16-19-22-13z" fill={INK} /><path d="M74 35c0-6 2-10 6-13" stroke={INK} stroke-width="5" stroke-linecap="round" /></>],
+  next: ['c6', 3, <><circle cx="18" cy="60" r="16" fill={W} /><circle cx="43" cy="52" r="16" fill={INK} /><circle cx="67" cy="60" r="16" fill={W} />{L('M80 24c1-13 18-10 15 2-2 7-9 6-9 14M86 51v.1', INK)}</>],
+  music: ['c12', 0, <>{L('M38 74V25l45-10v49', INK, 8)}<path d="M38 29 83 19" stroke={INK} stroke-width="14" /><g fill={W}><ellipse cx="26" cy="75" rx="16" ry="12" transform="rotate(-15 26 75)" /><ellipse cx="71" cy="65" rx="16" ry="12" transform="rotate(-15 71 65)" /></g></>],
+  hiding: ['c4', 2, <><g fill={W}><circle cx="36" cy="38" r="15" /><circle cx="66" cy="38" r="15" /></g><g fill={INK}><circle cx="39" cy="38" r="7" /><circle cx="69" cy="38" r="7" /><path d="M4 90c-4-20 10-28 20-24 4-14 22-16 28-5 8-10 24-6 26 6 12-2 22 8 18 23z" /></g></>],
+} satisfies Record<string, [ShapeName, number, ComponentChildren]>
+
+export type GameId = keyof typeof ALL
+export const GAMES = Object.keys(ALL) as GameId[]
+/** As the child sees it: its shape in its colour, with the drawing on it. */
+export const Badge = ({ of }: { of: GameId }) => { const [shape, colour, drawing] = ALL[of]; return <span class="game-badge" aria-hidden="true" style={{ '--c': COLOURS[colour]![0], '--ink': COLOURS[colour]![1], clipPath: `var(--x-${shape})` }}><svg viewBox="0 0 100 100">{drawing}</svg></span> }
+
+/** How far one is: a sprout, a flower, a sunflower, a tree, one in blossom, and one with apples. Ten levels each. */
+const GROWN = [
+  <><path d="M20 36V20" stroke="#1d7a46" stroke-width="4" stroke-linecap="round" /><path d="M20 23C10 23 5 16 5 8c10 0 15 6 15 15zM20 20c0-9 5-14 15-14 0 9-6 14-15 14z" fill="#33bd74" /></>,
+  <><path d="M20 37V22" stroke="#1d7a46" stroke-width="4" stroke-linecap="round" /><path d="M20 34c-6 0-10-3-11-8 7 0 11 3 11 8z" fill="#33bd74" /><g fill="#ff5fae">{[0, 1, 2, 3, 4].map(i => <circle key={i} cx={20 + 7 * Math.sin(i * 1.2566)} cy={13 - 7 * Math.cos(i * 1.2566)} r="5.500" />)}</g><circle cx="20" cy="13" r="4.500" fill="#ffcb2e" /></>,
+  <><path d="M20 39V18" stroke="#1d7a46" stroke-width="4" stroke-linecap="round" /><path d="M20 35c-7 1-11-2-13-8 8-1 12 2 13 8zM20 31c7 0 11-3 12-9-8 0-12 3-12 9z" fill="#33bd74" /><g fill="#ffb31a">{Array.from({ length: 10 }, (_, i) => <ellipse key={i} cx="20" cy="4" rx="3.400" ry="5" transform={`rotate(${i * 36} 20 13)`} />)}</g><circle cx="20" cy="13" r="6" fill="#7a4a20" /></>,
+  <><path d="M20 38V22" stroke="#7a4a20" stroke-width="6" stroke-linecap="round" /><g fill="#33bd74"><circle cx="13" cy="18" r="9" /><circle cx="27" cy="18" r="9" /><circle cx="20" cy="11" r="10" /></g></>,
+  <><path d="M20 38V22" stroke="#7a4a20" stroke-width="6" stroke-linecap="round" /><g fill="#33bd74"><circle cx="12" cy="18" r="10" /><circle cx="28" cy="18" r="10" /><circle cx="20" cy="11" r="10.500" /></g><g fill="#ffb3dc"><circle cx="9" cy="15" r="3.600" /><circle cx="14" cy="23" r="3.400" /><circle cx="17" cy="7" r="3.600" /><circle cx="26" cy="9" r="3.400" /><circle cx="21" cy="16" r="3.600" /><circle cx="31" cy="17" r="3.600" /><circle cx="26" cy="24" r="3.200" /></g></>,
+  <><path d="M20 38V22" stroke="#7a4a20" stroke-width="6" stroke-linecap="round" /><g fill="#1f9a59"><circle cx="12" cy="18" r="10" /><circle cx="28" cy="18" r="10" /><circle cx="20" cy="11" r="10.500" /></g><g fill="#f2543d"><circle cx="12" cy="17" r="3.200" /><circle cx="21" cy="8" r="3.200" /><circle cx="28" cy="17" r="3.200" /><circle cx="19" cy="21" r="3.200" /></g></>,
+]
+export const stage = (level: number) => Math.min(GROWN.length - 1, Math.floor((level - 1) / 10))
+export const Grown = ({ level }: { level: number }) => <svg class="g-grown" viewBox="0 0 40 40" aria-hidden="true">{GROWN[stage(level)]}</svg>

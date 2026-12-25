@@ -13,7 +13,7 @@ export type Route =
   | { page: 'watch'; id: string; /** The playlist it plays in. */ list?: string }
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
-  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number }
+  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
   | { page: 'admin'; tab: AdminTab; at?: string }
 
@@ -32,6 +32,8 @@ export function parse(hash: string): Route {
     case 'child': {
       const [, child] = /^(\d+)\/videos$/.exec(id) ?? [], wish = Number(new URLSearchParams(more).get('wish'))
       if (child) return { page: 'child', id: child, videos: true, ...(wish && { wish }) }
+      const [, plays] = /^(\d+)\/games$/.exec(id) ?? []
+      if (plays) return { page: 'child', id: plays, games: true }
       const [, of, own] = /^(\d+)\/own\/(\d+)$/.exec(id) ?? []
       if (of) return { page: 'child', id: of, own: Number(own) }
     } // falls through
@@ -56,7 +58,7 @@ export function href(r: Route): string {
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
     case 'playlist': return `#playlist/${encodeURIComponent(r.id)}`
-    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.own ? `/own/${r.own}` : ''}`
+    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.own ? `/own/${r.own}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }

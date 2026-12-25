@@ -1,6 +1,6 @@
 /** Where one is signed in. */
 import { useGet } from '../../data/get'
-import { known, me, type Me } from '../../data/me'
+import { asks, known, me, type Me } from '../../data/me'
 import { api } from '../../lib/api'
 import { moment } from '../../lib/format'
 import { useAct } from '../../ui/act'
@@ -22,13 +22,13 @@ export function Devices() {
   const signOut = async (d: Device) => {
     if (await confirm({ icon: 'logout', title: `Sign out on ${d.name}?`, text: 'To come back there you need your name and password.', action: 'Sign out' })) void act(String(d.id), 'Not signed out', () => api(`/api/me/devices/${d.id}`, { method: 'DELETE' }), `Signed out on ${d.name}`)
   }
-  const share = (on: boolean) => act('shared', 'Not saved', async () => { known(await api<Me>('/api/me', { method: 'PUT', json: { shared: on } })) })
+  const always = (on: boolean) => act('always', 'Not saved', async () => { known(await api<Me>('/api/me', { method: 'PUT', json: { shared: !on } })) })
   return (
     <Section name="your_devices">
       <Loaded got={got} what="Your devices">{all => <>{[...all].sort((a, b) => Number(b.this) - Number(a.this)).map(d => (
         <Row key={d.id} lead={<Icon name={icon(d.kind)} />} title={d.name} text={d.this ? 'This one' : when(d)}>{!d.this && <Button busy={busy(String(d.id))} aria-label={`Sign out on ${d.name}`} onClick={() => { void signOut(d) }}>Sign out</Button>}</Row>
       ))}</>}</Loaded>
-      <Setting is="shared_device"><Switch label={ITEMS.shared_device.title} checked={!!me.value?.shared} onChange={on => { void share(on) }} /></Setting>
+      <Setting is="always_me"><Switch label={ITEMS.always_me.title} checked={!asks(me.value)} onChange={on => { void always(on) }} /></Setting>
     </Section>
   )
 }

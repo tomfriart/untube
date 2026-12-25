@@ -1,0 +1,30 @@
+import type { Chance } from './chance'
+import type { About } from './game'
+
+/** Pieces beside each other and below each other; with more of them they are too small for a finger on a phone. */
+const SIZES = [[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4], [6, 3], [5, 4], [7, 3], [6, 4], [5, 5], [7, 4], [6, 5], [8, 4], [7, 5], [6, 6], [8, 5], [7, 6], [8, 6]] as const
+/** How well the picture can be seen where it has to come: less and less while the pieces stay as many. */
+const FAINT = [.42, .2, 0]
+export const WIDE = 4 / 3
+
+export interface Puzzle { cols: number; rows: number; faint: number; /** '' is the one of the game itself. */ picture: string; /** In which order they lie there. */ order: number[] }
+export function make(level: number, c: Chance, { pictures }: About): Puzzle {
+  const [cols, rows] = SIZES[Math.floor((level - 1) / FAINT.length)]!
+  return { cols, rows, faint: FAINT[(level - 1) % FAINT.length]!, picture: pictures.length ? c.pick(pictures) : '', order: c.mix(Array.from({ length: cols * rows }, (_, i) => i)) }
+}
+
+type At = readonly [number, number]
+/** One side of a piece: straight, or with a knob to the left of the way (1) or to the right (-1). */
+function side([ax, ay]: At, [bx, by]: At, knob: number, size: number) {
+  const dx = bx - ax, dy = by - ay, long = Math.hypot(dx, dy), ux = dx / long, uy = dy / long
+  const p = (along: number, out: number) => `${(ax + ux * (long / 2 + along * size) + uy * out * size * knob).toFixed(1)} ${(ay + uy * (long / 2 + along * size) - ux * out * size * knob).toFixed(1)}`
+  return `${knob ? `L${p(-.16, 0)}C${p(-.06, .02)} ${p(-.2, .09)} ${p(-.17, .16)}C${p(-.13, .29)} ${p(.13, .29)} ${p(.17, .16)}C${p(.2, .09)} ${p(.06, .02)} ${p(.16, 0)}` : ''}L${bx.toFixed(1)} ${by.toFixed(1)}`
+}
+/** The outline of a piece that is `w` by `h`, from its own corner; what sticks out goes beyond it. Two neighbours fit. */
+export function outline(i: number, { cols, rows }: Pick<Puzzle, 'cols' | 'rows'>, w: number, h: number, x = 0, y = 0) {
+  const c = i % cols, r = Math.floor(i / cols), size = Math.min(w, h) * .92, upright = (a: number, b: number) => (a * 3 + b * 5) % 2 ? 1 : -1, flat = (a: number, b: number) => (a + b * 3) % 2 ? 1 : -1
+  const [a, b, d, e]: At[] = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] as const
+  return `M${a!.map(n => n.toFixed(1)).join(' ')}${side(a!, b!, r ? -flat(c, r) : 0, size)}${side(b!, d!, c < cols - 1 ? upright(c + 1, r) : 0, size)}${side(d!, e!, r < rows - 1 ? flat(c, r + 1) : 0, size)}${side(e!, a!, c ? -upright(c, r) : 0, size)}Z`
+}
+/** So far a knob sticks out, in parts of the smaller side. */
+export const KNOB = .28

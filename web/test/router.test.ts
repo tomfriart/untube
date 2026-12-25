@@ -7,7 +7,7 @@ const ROUTES: [Route, string][] = [
   [{ page: 'rejected' }, '#rejected'], [{ page: 'later' }, '#watch-later'], [{ page: 'library' }, '#library'],
   [{ page: 'settings', tab: 'downloads' }, '#settings/downloads'], [{ page: 'settings', tab: 'appearance' }, '#settings/appearance'],
   [{ page: 'settings', tab: 'channels', at: 'UC-a_1' }, '#settings/channels?at=UC-a_1'], [{ page: 'settings', tab: 'you' }, '#settings/you'],
-  [{ page: 'child', id: '4' }, '#child/4'], [{ page: 'child', id: '4', videos: true }, '#child/4/videos'], [{ page: 'child', id: '4', videos: true, wish: 12 }, '#child/4/videos?wish=12'], [{ page: 'child', id: '4', own: 7 }, '#child/4/own/7'],
+  [{ page: 'child', id: '4' }, '#child/4'], [{ page: 'child', id: '4', videos: true }, '#child/4/videos'], [{ page: 'child', id: '4', videos: true, wish: 12 }, '#child/4/videos?wish=12'], [{ page: 'child', id: '4', own: 7 }, '#child/4/own/7'], [{ page: 'child', id: '4', games: true }, '#child/4/games'],
   [{ page: 'admin', tab: 'people' }, '#admin/people'], [{ page: 'admin', tab: 'people', at: '2' }, '#admin/people?at=2'],
 ]
 describe('addresses', () => {

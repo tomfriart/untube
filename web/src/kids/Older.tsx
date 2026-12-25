@@ -7,7 +7,7 @@ import { Maker } from './Maker'
 import './older.css'
 import { Line } from './Parcel'
 import { Pic } from './Pic'
-import { cards, failed, fresh, hill, lost, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
+import { cards, failed, fresh, hill, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
 
 /** So long after the last letter it looks. */
 const STOPPED = 300
@@ -32,7 +32,7 @@ const Card = ({ f }: { f: Film }) => {
 }
 
 /** For who can read: more at once, a search, and the same night. */
-export function Older({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: (words?: string) => void }) {
+export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void; onAsk: (words?: string) => void; onGames: () => void }) {
   const { channels, time, guardians } = hill.value!, w = words.value, key = only.value, all = cards.value, minutes = Math.ceil(time.left / 60), short = time.part === 'evening'
   const looked = key.startsWith(LOOKS) ? new URLSearchParams(key.slice(1)).get('q')! : ''
   const [typed, setTyped] = useState(looked), [picking, setPicking] = useState(false), page = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -91,6 +91,7 @@ export function Older({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: 
       <nav class="o-bar">
         {tab(w.watchTab, 'play', !stars, '')}
         {tab(w.starsTab, 'star', stars, STARS)}
+        {mayPlay(hill.value!.games) && <button type="button" onClick={onGames}><i><Pic name="puzzle" size={20} /></i>{w.games}</button>}
         <button type="button" aria-label={w.askFor} onClick={() => onAsk()}><i><Pic name="hand" size={20} /></i>{w.askTab}</button>
       </nav>
     </div>

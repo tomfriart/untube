@@ -13,7 +13,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 /** The page of Finn, with what only these tests change. */
 async function openChild({ child = {}, answers = {}, me = ROBIN as object }: { child?: object; answers?: Record<string, Answer>; me?: object } = {}) {
-  const s = await openFinn({ child, me, answers: { 'POST /api/children/4/more': () => (s.now.child = { ...s.now.child, time: time(55, { watched: 1200 }) }), 'POST /api/children/4/stop': () => (s.now.child = { ...s.now.child, time: time(0, { why: 'stopped' }) }),
+  const s = await openFinn({ child, me, answers: { 'POST /api/children/4/more': () => (s.now.child = { ...s.now.child, time: time(55, { watched: 1200 }) }), 'POST /api/children/4/reset': () => (s.now.child = { ...s.now.child, time: time(60, { watched: 0 }) }), 'POST /api/children/4/stop': () => (s.now.child = { ...s.now.child, time: time(0, { why: 'stopped' }) }),
     'PUT /api/children/4/pin': c => (s.now.child = { ...s.now.child, leave_digits: (c.body as { pin: string }).pin.length }), ...answers } })
   return Object.assign(s, { saves: () => s.sent('PUT', '/api/children/4').map(c => c.body) })
 }
@@ -30,7 +30,8 @@ describe('the page of a child', () => {
   it('says how much time is left', async () => { await openChild(); await screen.findByText('40 minutes'); expect(screen.getByText('left today, 20 of 60 watched')).toBeInTheDocument(); expect(document.title).toContain('Finn') })
   it('gives more time, and stops for today', async () => {
     const s = await openChild(); await press('15 minutes more'); await screen.findByText('55 minutes'); screen.getByText('left today, 20 of 75 watched'); expect(s.sent('POST', '/api/children/4/more').map(c => c.body)).toEqual([{ minutes: 15 }])
-    await press('Stop for today'); await screen.findByText('Stopped for today'); expect(s.sent('POST', '/api/children/4/stop')).toHaveLength(1); expect(screen.queryByRole('button', { name: 'Stop for today' })).toBeNull(); await button('15 minutes more')
+    await press('Reset today’s time'); await screen.findByText('60 minutes'); screen.getByText('left today, 0 of 60 watched'); expect(s.sent('POST', '/api/children/4/reset')).toHaveLength(1); expect(screen.queryByRole('button', { name: 'Reset today’s time' })).toBeNull()
+    await press('Stop for today'); await screen.findByText('Stopped for today'); expect(s.sent('POST', '/api/children/4/stop')).toHaveLength(1); expect(screen.queryByRole('button', { name: 'Stop for today' })).toBeNull(); await button('15 minutes more'); await button('Reset today’s time')
   })
   it.each([['minutes', 'No time left today'], ['hours', 'The day is over'], ['early', 'The day has not begun']])('no time: %s', async (why, words) => { await openChild({ child: { ...CHILD, time: time(0, { why }) } }); await screen.findByText(words) })
   it('the minutes, a quarter of an hour at a time', async () => {

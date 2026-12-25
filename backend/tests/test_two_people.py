@@ -4,6 +4,7 @@ import io
 import json
 import re
 import unittest
+from datetime import date
 from unittest import mock
 
 import access
@@ -11,6 +12,7 @@ import asking
 import downloads
 import feed
 import following
+import games
 import library
 import messages
 import kit
@@ -26,7 +28,7 @@ backend = kit.backend
 # Addresses that are not asked here, and why.
 NOT_HERE = {
     '/media/<path:fp>': 'hands out a file; see test_playing',
-    '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
+    '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/children/<int:child>/drawings/<int:n>/picture': 'a picture; see test_games', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
     '/api/thumb': 'a picture from YouTube', '/api/channels/<cid>/browse': 'asks YouTube', '/api/channels/<cid>/health': 'asks YouTube',
     '/api/ytdlp/latest': 'asks the internet', '/api/ytdlp/logs': 'technical, about the server',
@@ -90,6 +92,7 @@ class ThreePeopleTests(unittest.TestCase):
         kit.fill(conn, 'requests', {'person': self.children[x], 'kind': 'subject', 'subject': f'{word} JUNIOR before', 'made': kit.ago(days=2), 'answer': 'no', 'answered': kit.ago(days=1), 'answered_by': who})
         kit.video(conn, x + '-kid', self.children[x], channel_id='uncategorized', title=f'{word} JUNIOR'); watching.set_time(conn, self.children[x], x + '-kid', 50)
         self.own[x] = shelves.make(conn, self.children[x], {'name': f'{word} trains', 'drawing': 'trains'}); shelves.put(conn, self.children[x], self.own[x], x + '-kid')
+        games.change(conn, self.children[x], 'pairs', level=7); games.add_seconds(conn, self.children[x], number, date.today()); games.draw(conn, self.children[x])
 
     def theirs(self, x):
         return [x + end for end in ('-own', '-gone', '-wants', '-long', '-done', '-kid')]
@@ -143,7 +146,7 @@ class ThreePeopleTests(unittest.TestCase):
         who, rows = self.who[x], {}
         for (table,) in self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
             columns = {r[1] for r in self.conn.execute(f'PRAGMA table_info({table})')}
-            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress', 'shelves') else 'shelf IN (SELECT id FROM shelves WHERE person IN (SELECT child FROM guardians WHERE person = :who))' if table == 'shelf_videos' else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
+            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress', 'shelves', 'games', 'play_stats', 'drawings') else 'shelf IN (SELECT id FROM shelves WHERE person IN (SELECT child FROM guardians WHERE person = :who))' if table == 'shelf_videos' else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
                      'tag_id IN (SELECT id FROM tags WHERE person = :who)' if 'tag_id' in columns else '')
             if where:
                 rows[table] = sorted(map(repr, map(tuple, self.conn.execute(f'SELECT * FROM {table} WHERE {where}', {'who': who}))))
@@ -170,7 +173,7 @@ class ThreePeopleTests(unittest.TestCase):
                 'pattern': 'all', 'action': 'reject', 'enabled': True, 'priority': 1, 'speed': 2, 'seconds': 9, 'quality': '480', 'max_days_old': 1, 'days': 1, 'url': f'https://youtu.be/{y}-own',
                 'feed_filter': 'New', 'channels': [{'id': 'UC' + y, 'name': 'x', 'url': 'https://www.youtube.com/@x'}], 'auto_delete_days': 1, 'keep_last_n': 1, 'person': self.who[y], 'video': y + '-kid', 'answer': 'no', 'to': self.children[y]}
         numbers = lambda table: [str(r[0]) for r in self.conn.execute(f'SELECT id FROM {table} WHERE person != ?', (self.who[x],))]  # noqa: E731
-        ids = {'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
+        ids = {'game': ['pairs'], 'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
                'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'n': [self.own[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
         asked = 0
         self.addCleanup(kit.forget, *ids['vid'], *self.theirs(x))

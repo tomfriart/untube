@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 12
+VERSION = 14
 
 TABLES = '''
 CREATE TABLE people (
@@ -337,6 +337,34 @@ CREATE TABLE shelf_videos (  -- what is in one, also when it is still on its way
     PRIMARY KEY (shelf, video)
 );
 CREATE INDEX shelf_videos_of ON shelf_videos(video);
+''', 13: '''
+ALTER TABLE kids ADD COLUMN games INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE kids ADD COLUMN games_time TEXT NOT NULL DEFAULT 'together' CHECK (games_time IN ('together', 'own', 'free'));  -- with the minutes of watching, minutes of their own, or no limit
+ALTER TABLE kids ADD COLUMN games_minutes INTEGER NOT NULL DEFAULT 30;  -- a day, with 'own'
+ALTER TABLE kids ADD COLUMN games_grow INTEGER NOT NULL DEFAULT 1;  -- a finished level opens the next
+CREATE TABLE games (  -- how far a child is; without a line at the first level
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    game TEXT NOT NULL,
+    open INTEGER NOT NULL DEFAULT 1,  -- the highest level that is there for it; one past the last once that is finished
+    off INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (person, game)
+);
+CREATE TABLE play_stats (
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (person, date)
+);
+CREATE TABLE drawings (  -- that a child hung up; the pictures lie with the photos of people
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    made TEXT NOT NULL
+);
+CREATE INDEX drawings_of ON drawings(person);
+''', 14: '''
+-- seconds of this "day" that do not count any more, since the day began anew for the child
+ALTER TABLE kids ADD COLUMN watched_before INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE kids ADD COLUMN played_before INTEGER NOT NULL DEFAULT 0;
 '''}
 
 

@@ -7,7 +7,7 @@ export interface Card { id: number; name: string; role: 'admin' | 'member' | 'ch
 export interface Me extends Card {
   /** How many digits the PIN has; 0 without one. */
   pin: number; asks: boolean; password_at: string; shared: boolean; others: Card[]
-  /** The child for whom this device opens by itself. */
+  /** Who is always in on this device: a child for whom it opens by itself, or a grown-up who is not asked. */
   always?: number | null; /** Whether one may add a Kids profile. */ may_look?: boolean
   /** Whom one looks after. Not there in what version 3.0 stored. */
   children?: Card[]
@@ -44,7 +44,7 @@ export const others = () => [...me.value?.others.filter(p => p.role !== 'child')
 /** Where the settings begin. */
 export const firstTab = () => me.value ? 'you' as const : 'downloads' as const
 /** Whether this device asks who is watching, or opens for a child, when it is opened anew. Not while that child is in. */
-const asks = (who: Me | null) => who?.always ? who.always !== who.id : !!who?.shared
+export const asks = (who: Me | null) => who?.always ? who.always !== who.id : !!who?.shared
 const left = read<'' | At>(DOOR, '', isAt)
 let isNew = (!!left || asks(me.peek())) && opened()
 /** The page to show instead of the app, if any. */

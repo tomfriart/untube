@@ -4,6 +4,7 @@ from flask import Blueprint, abort, g, jsonify, request
 import asking
 import downloads
 import faces
+import games
 import kids
 import library
 import people
@@ -135,9 +136,9 @@ def look_after(person):
     return jsonify({'ok': True})
 
 
-def _photos_of_channels(child):
-    """What the photos of the channels made for this child are called."""
-    return [shelves.name_of_file(s['id']) for s in shelves.all_of(g.db, child)]
+def _pictures_of(child):
+    """What the photos of the channels made for this child are called, and its drawings."""
+    return [shelves.name_of_file(s['id']) for s in shelves.all_of(g.db, child)] + [games.name_of_file(d['id']) for d in games.drawings(g.db, child)]
 
 
 @addresses.post('/api/admin/people/<int:person>/member')
@@ -148,7 +149,7 @@ def make_a_member(person):
         return no(409, 'This is no Kids profile.')
     password = signing.made_up()
     with schema.step(g.db):
-        own = _photos_of_channels(person)
+        own = _pictures_of(person)
         kids.grown(g.db, person)
         signing.set_password(g.db, person, password, signing.now())
         signing.settle(g.db)
@@ -182,7 +183,7 @@ def remove(person):
         watched = watching.open_now(g.db, person)
         kids.looks_after_nobody(g.db, person, instead=g.person)
         signing.sign_out_everywhere(g.db, person)
-        own = _photos_of_channels(person)
+        own = _pictures_of(person)
         had, stop = people.remove(g.db, person)
     for photo in (person, *own):
         faces.drop(server.data(), photo)

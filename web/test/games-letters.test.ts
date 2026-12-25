@@ -1,0 +1,60 @@
+/** The levels of the three games about letters. */
+import { describe, expect, it } from 'vitest'
+import { chance } from '../src/games/chance'
+import { CONFUSED, make as makeFirst, type Ask } from '../src/games/first'
+import { known } from '../src/games/letters'
+import { HELP, LESS, makeName, makeWriting, sheetsOf, type Writing } from '../src/games/writing'
+import { WORDS } from '../src/games/words'
+
+const ABOUT = { name: 'Finn', language: 'en' as const, pictures: [] }, LEVELS = Array.from({ length: 60 }, (_, i) => i + 1)
+const SCREENS = { tablet: [1180, 716], upright: [820, 1076], phone: [390, 760], small: [360, 556], sideways: [844, 322], safari: [750, 270] } as const
+const text = (w: Writing) => w.signs.map(s => s.sign).join(''), helps = (all: Writing[]) => all.map(r => HELP.indexOf(r.help))
+
+describe('my name', () => {
+  const rounds = LEVELS.map(l => makeName(l, chance(l), ABOUT))
+  it('three rounds of twenty: capitals, as one writes it, and joined-up', () => { expect([0, 19, 20, 39, 40, 59].map(i => rounds[i]!.hand)).toEqual(['capitals', 'capitals', 'print', 'print', 'joined', 'joined']); expect(rounds.every(r => text(r) === 'Finn')).toBe(true) })
+  it('each round begins with a road and ends by heart, and never gets easier in between', () => { for (const from of [0, 20, 40]) { const h = helps(rounds.slice(from, from + 20)); expect([h[0], h[19]]).toEqual([0, HELP.length - 1]); expect(new Set(h).size).toBe(HELP.length); for (let i = 1; i < 20; i++) expect(h[i]).toBeGreaterThanOrEqual(h[i - 1]!) } })
+  it('within a step less is shown as well', () => { for (let i = 1; i < 60; i++) if (i % 20 && rounds[i]!.help === rounds[i - 1]!.help) { expect(rounds[i]!.shows, `level ${i + 1}`).toBeLessThan(rounds[i - 1]!.shows); expect(rounds[i]!.wide).toBeLessThan(rounds[i - 1]!.wide) } })
+  it('in another script it is a friend', () => { expect(text(makeName(1, chance(1), { ...ABOUT, name: '李', language: 'nl' as never }))).toBe('Vriend') })
+})
+
+describe('writing', () => {
+  const rounds = LEVELS.map(l => makeWriting(l, chance(l), ABOUT))
+  it('all letters beside their capital, then two that are easily mixed up, then joined-up, then words', () => {
+    expect(rounds.slice(0, 26).map(text).map(t => t[0]).sort().join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ'); expect(rounds.slice(0, 26).every(r => text(r)[1] === text(r)[0]!.toLowerCase() && r.hand === 'print')).toBe(true)
+    expect([...rounds.slice(26, 39).map(text).join('')].sort().join('')).toBe('abcdefghijklmnopqrstuvwxyz'); expect([...rounds.slice(39, 52).map(text).join('').replaceAll(' ', '')].sort().join('')).toBe('abcdefghijklmnopqrstuvwxyz'); expect(rounds.slice(39).every(r => r.hand === 'joined')).toBe(true)
+    expect(rounds.slice(52).map(text)).toEqual(['sun', 'cat', 'moon', 'fish', 'tree', 'star', 'house', 'flower']); expect(text(makeWriting(54, chance(1), { ...ABOUT, language: 'nl' as never }))).toBe('kat')
+  })
+  it('in each part there is less help in the end', () => { for (const [a, b] of [[0, 26], [26, 39], [39, 52], [52, 60]] as const) { const h = helps(rounds.slice(a, b)); for (let i = 1; i < h.length; i++) expect(h[i]).toBeGreaterThanOrEqual(h[i - 1]!); expect(h.at(-1)).toBeGreaterThan(h[0]!) } })
+})
+
+it('what does not work out gets more help, in the end a road on which nothing can go wrong', () => { for (const h of HELP) { let now = h, n = 0; while (now !== 'road') { const next = LESS[now]; expect(HELP.indexOf(next)).toBeLessThan(HELP.indexOf(now)); now = next; expect(++n).toBeLessThan(8) } } })
+
+describe('on the screen', () => {
+  const NAMES = ['Finn', 'Bo', 'Maximiliaan', 'Anne-Sofie', 'Zoë', 'Guus', 'Jo']
+  it.each(Object.entries(SCREENS))('%s: every letter is there once, large enough for a finger, and inside', (_, [w, h]) => {
+    const all = [...LEVELS.map(l => makeWriting(l, chance(l), ABOUT)), ...NAMES.flatMap(name => [1, 21, 41, 60].map(l => makeName(l, chance(l), { ...ABOUT, name })))]
+    for (const r of all) {
+      const sheets = sheetsOf(r, { x: 12, y: 60, w: w - 24, h: h - 72 }), what = `${text(r)} ${r.hand}`
+      expect(sheets.flatMap(s => s.items.map(i => i.signs)).join('').normalize('NFD').replace(/[^a-z-]/gi, '').toLowerCase(), what).toBe(text(r).replace(/[^a-z-]/gi, '').toLowerCase())
+      for (const s of sheets) { expect(s.unit, what).toBeGreaterThan(r.hand === 'joined' ? 74 : 88); for (const i of s.items) for (const [x, y] of i.glyph.strokes.flat()) { const px = s.x + (i.x + x) * s.unit, py = s.y + y * s.unit; expect(px, what).toBeGreaterThanOrEqual(12); expect(px, what).toBeLessThanOrEqual(w - 12); expect(py, what).toBeGreaterThanOrEqual(60); expect(py, what).toBeLessThanOrEqual(h - 12) } }
+      expect(new Set(sheets.map(s => Math.round(s.unit))).size, 'all sheets as large').toBe(1)
+    }
+  })
+  it('a short name fits on one sheet of a tablet', () => { expect(sheetsOf(makeName(21, chance(1), ABOUT), { x: 12, y: 60, w: 1156, h: 640 }).length).toBe(1) })
+})
+
+describe('a letter and its word', () => {
+  for (const language of ['en', 'nl'] as const) {
+    const rounds = LEVELS.map(l => makeFirst(l, chance(l * 7), { ...ABOUT, language })), asks = rounds.flatMap(r => r.asks), wordOf = (a: Ask) => WORDS[language].thing[a.thing].toLowerCase()
+    it(`${language}: first the picture, then the letter that is missing, then the whole word`, () => { expect([1, 11, 21, 31, 41, 51].map(l => rounds[l - 1]!.what)).toEqual(['letter', 'small', 'sound', 'first', 'inside', 'word']); expect(new Set(rounds.map(r => r.what)).size).toBe(6) })
+    it(`${language}: exactly one picture begins with the letter, and none that sounds like it`, () => {
+      for (const r of rounds) for (const a of r.asks) if (a.pictures) { expect(a.letter).toBe(wordOf(a)[0]); expect(a.pictures.filter(p => p === a.thing).length).toBe(1); expect(new Set(a.pictures).size).toBe(a.pictures.length); for (const p of a.pictures) if (p !== a.thing) { const first = WORDS[language].thing[p].toLowerCase()[0]!; expect(first).not.toBe(a.letter); if (r.what === 'sound') expect(CONFUSED.some(c => c.includes(first) && c.includes(a.letter!))).toBe(false) } }
+    })
+    it(`${language}: the letter that is missing can be chosen once, and it makes the word`, () => { for (const a of asks) if (a.gaps) { const word = wordOf(a); for (const g of a.gaps) expect(a.choices!.filter(c => c === word[g]).length).toBe(a.gaps.filter(x => word[x] === word[g]).length); if (a.gaps.length === 1) expect(new Set(a.choices).size).toBe(a.choices!.length) } })
+    it(`${language}: more pictures, more letters and longer words`, () => {
+      const most = (from: number, to: number, f: (a: Ask) => number) => Math.max(...rounds.slice(from - 1, to).flatMap(r => r.asks.map(f))); expect([most(1, 1, a => a.pictures!.length), most(20, 20, a => a.pictures!.length)]).toEqual([3, 6]); expect(most(51, 52, a => wordOf(a).length)).toBeLessThan(5); expect(most(59, 60, a => wordOf(a).length)).toBeGreaterThan(5); expect(rounds[0]!.asks.length).toBe(2); expect(Math.min(...rounds.slice(20).map(r => r.asks.length))).toBeGreaterThan(2)
+    })
+    it(`${language}: another thing each time, and most of the alphabet in the end`, () => { for (const r of rounds) expect(new Set(r.asks.map(a => a.thing)).size).toBe(r.asks.length); expect(new Set(Object.values(WORDS[language].thing).map(w => w[0]!.toLowerCase())).size).toBeGreaterThan(17); for (const w of Object.values(WORDS[language].thing)) for (const l of w.toLowerCase()) expect(known(l), w).toBe(true) })
+  }
+})

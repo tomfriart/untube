@@ -89,20 +89,25 @@ describe('my space', () => {
 
 describe('my devices', () => {
   it('each with when it was used, this one first', async () => {
-    await open(); expect(lines('your_devices')).toEqual([['iPhone', 'This one'], ['Mac', 'Yesterday at 21:40'], ['iPad', 'Yesterday at 21:40, shared'], ['Others use this device too', 'It opens with “Who’s watching?”, and goes back there after 30 minutes.']])
+    await open(); expect(lines('your_devices')).toEqual([['iPhone', 'This one'], ['Mac', 'Yesterday at 21:40'], ['iPad', 'Yesterday at 21:40, shared'], ['Always sign in with this profile', 'On this device. When it is off, UnTube opens with “Who’s watching?”, also after 30 minutes. “Switch person” turns it off.']])
     expect(section('your_devices').getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Sign out on Mac', 'Sign out on iPad'])
   })
   it('signs out on another one', async () => {
     let all = DEVICES; const s = await open({}, { 'GET /api/me/devices': () => all, 'DELETE /api/me/devices/5': () => { all = DEVICES.slice(1); return { ok: true } } }); await press('Sign out on Mac'); const q = await dialog('Sign out on Mac?'); q.getByText('To come back there you need your name and password.'); await userEvent.click(q.getByRole('button', { name: 'Cancel' })); expect(s.sent('DELETE', '/api/me/devices/5')).toEqual([])
-    await press('Sign out on Mac'); await answer('Sign out'); await toast('Signed out on Mac'); await waitFor(() => expect(lines('your_devices').map(l => l[0])).toEqual(['iPhone', 'iPad', 'Others use this device too']))
+    await press('Sign out on Mac'); await answer('Sign out'); await toast('Signed out on Mac'); await waitFor(() => expect(lines('your_devices').map(l => l[0])).toEqual(['iPhone', 'iPad', 'Always sign in with this profile']))
   })
   it('one that was signed out there meanwhile goes from the list', async () => {
     let all = DEVICES; await open({}, { 'GET /api/me/devices': () => all, 'DELETE /api/me/devices/5': () => { all = DEVICES.slice(1); return refuse(404, { error: 'You are not signed in there any more.' }) } }); await press('Sign out on Mac'); await answer('Sign out'); await toast('Not signed out: You are not signed in there any more.'); await waitFor(() => expect(lines('your_devices').map(l => l[0])).not.toContain('Mac'))
   })
-  it('others use this one too', async () => {
-    const s = await open(), sw = () => inRow('shared_device').getByRole('switch', { name: 'Others use this device too' }); expect(sw()).not.toBeChecked(); await userEvent.click(sw()); await waitFor(() => expect(sw()).toBeChecked()); expect(s.sent('PUT', '/api/me').map(c => c.body)).toEqual([{ shared: true }]); expect(JSON.parse(localStorage.getItem('untube_me')!).shared).toBe(true)
+  const ALWAYS = 'Always sign in with this profile', always = () => inRow('always_me').getByRole('switch', { name: ALWAYS })
+  it('one is always in on it, until it is turned off', async () => {
+    const s = await open(); expect(always()).toBeChecked(); await userEvent.click(always()); await waitFor(() => expect(always()).not.toBeChecked()); expect(s.sent('PUT', '/api/me').map(c => c.body)).toEqual([{ shared: true }]); expect(JSON.parse(localStorage.getItem('untube_me')!).shared).toBe(true)
   })
-  it('while several people are signed in on it that stays', async () => { sessionStorage.setItem('untube_here', '1'); await open({ shared: true }, { 'PUT /api/me': () => refuse(400, { error: 'Several people signed in on this device.' }) }); const sw = screen.getByRole('switch', { name: 'Others use this device too' }); await userEvent.click(sw); await toast('Not saved: Several people signed in on this device.'); expect(sw).toBeChecked() })
+  it('and on, also where several people signed in', async () => {
+    sessionStorage.setItem('untube_here', '1'); const s = await open({ shared: true }, { 'PUT /api/me': () => { const now = JSON.parse(localStorage.getItem('untube_me')!); return { ...now, shared: true, always: now.id } } }); expect(always()).not.toBeChecked(); await userEvent.click(always()); await waitFor(() => expect(always()).toBeChecked()); expect(s.sent('PUT', '/api/me').map(c => c.body)).toEqual([{ shared: false }])
+  })
+  it('it is off where a child is always in', async () => { sessionStorage.setItem('untube_here', '1'); await open({ always: 4 } as object); expect(always()).not.toBeChecked() })
+  it('what is not saved stays as it was', async () => { sessionStorage.setItem('untube_here', '1'); await open({ shared: true }, { 'PUT /api/me': () => refuse(400, { error: 'This is no device.' }) }); await userEvent.click(always()); await toast('Not saved: This is no device.'); expect(always()).not.toBeChecked() })
 })
 
 describe('the login screen', () => {

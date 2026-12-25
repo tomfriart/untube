@@ -33,7 +33,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 /** Alone, for a member, for an admin; "-": nowhere. */
 const HOMES: [string, string, string, string][] = [
-  ['-', 'settings/you', 'settings/you', 'signing_in kids_profiles your_space your_devices your_data picture pin password biggest shared_device my_data my_messages my_phone'],
+  ['-', 'settings/you', 'settings/you', 'signing_in kids_profiles your_space your_devices your_data picture pin password biggest always_me my_data my_messages my_phone'],
   ['settings/downloads', 'settings/channels', 'settings/channels', 'get add_video import_list quality cleaning auto_delete_days smart_retention_days smart_retention_protect_liked rejected_retention_days skipped'],
   ['settings/system', 'settings/channels', 'settings/channels', 'import_opml import_takeout'],
   ['settings/downloads', '-', 'settings/channels', 'check_now'], ['settings/downloads', '-', 'admin/downloads', 'skip_shorts max_video_duration'],
@@ -101,7 +101,8 @@ describe('alone', () => {
     // What came since then: the colours of the videos in Expressive, and square corners.
     const since = ({ appearance: 'Colours of your videos', playback: 'Round corners' } as Record<string, string>)[tab]
     if (since) { const at = now.indexOf(since); expect(at).toBeGreaterThan(0); now = now.filter((_, i) => i < at || i > at + 2) }
-    expect(now).toEqual(was)
+    // A card says when a video came, no longer how often it was watched.
+    expect(now).toEqual(was.flatMap(line => line === '1.2K views, 4 days ago' ? [',', '4 days ago'] : [line]))
   })
 })
 

@@ -1,0 +1,255 @@
+/* The games. What lies in the place of a game is put there by lay.ts, in pixels; here is how it looks and moves. */
+.g-game, .g-steps { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--back); color: #0e2350; --bar: clamp(68px, 12.700dvh, 104px); --round: clamp(52px, 9.500dvh, 80px) }
+.g-game::before, .g-game::after { content: ''; position: absolute; width: 58vmin; aspect-ratio: 1; background: var(--deco); clip-path: var(--x-c9) }
+.g-game::before { left: -20vmin; top: 6vmin }
+.g-game::after { right: -18vmin; bottom: -16vmin; clip-path: var(--x-c6) }
+.g-bar { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; min-height: var(--bar); padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)) }
+.kids .g-round { position: relative; display: grid; place-items: center; flex: none; width: var(--round); height: var(--round); border-radius: 36%; background: #fff; color: #0e2350 }
+.g-round.none { visibility: hidden }
+.g-round > svg { width: 50%; height: auto }
+.g-step .g-grown { width: 58%; margin-bottom: 6% }
+.g-step b { position: absolute; right: -6%; bottom: -8%; display: grid; place-items: center; min-width: 46%; height: 42%; padding: 0 7px; border-radius: 99px; background: #0e2350; color: #fff; font-size: calc(var(--round) * .26); font-weight: 850; line-height: 1 }
+.g-task { min-width: 0; padding: .4em 1em; border-radius: 1.500em; background: rgb(255 255 255 / .92); font-size: clamp(1.0625rem, 3.400dvh, 1.750rem); font-weight: 800; line-height: 1.15; text-align: center; text-wrap: balance }
+.g-field { position: relative; z-index: 1; flex: 1; min-height: 0; margin: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+.g-thing { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none }
+.g-what { display: block; aspect-ratio: 1; margin: auto }
+.g-hills { position: absolute; inset: auto -40px -60px; width: calc(100% + 80px); height: 52%; pointer-events: none }
+
+/* What is carried, and where it goes. */
+.kids .g-carry { position: absolute; z-index: 3; display: grid; place-items: center; border-radius: 26%; scale: var(--scale, 1); touch-action: none; cursor: grab; transition: left .3s, top .3s, scale .22s, translate .22s, filter .2s }
+.g-carry:disabled { z-index: 2; cursor: default; pointer-events: none }
+.g-carry[data-held] { z-index: 6; cursor: grabbing; transition: scale .15s }
+.g-carry[aria-pressed=true] { z-index: 5; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 7px #fff) drop-shadow(0 6px 4px rgb(14 35 80 / .4)) }
+.g-carry[data-wrong], .g-no { animation: g-no .45s }
+@keyframes g-no { 20%, 60% { rotate: -7deg } 40%, 80% { rotate: 7deg } }
+.kids .g-goal { position: absolute; z-index: 1; display: grid; place-items: center; border-radius: 20% }
+.g-goal:not(:disabled) { cursor: pointer }
+.g-goal:not(:disabled)::after { content: ''; position: absolute; inset: 0; border: 4px dashed rgb(255 255 255 / .85); border-radius: inherit; animation: g-calls 1.2s infinite alternate }
+@keyframes g-calls { to { opacity: .25 } }
+.g-hand { position: absolute; z-index: 9; width: 64px; margin: -8px 0 0 -22px; filter: drop-shadow(0 5px 4px rgb(14 35 80 / .35)); pointer-events: none }
+.g-hand svg { display: block; width: 100% }
+
+/* The end of a level. */
+.g-done { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; overflow: hidden; padding: 16px; background: rgb(14 35 80 / .5); animation: g-comes .25s }
+@keyframes g-comes { from { opacity: 0 } }
+.g-done > i { position: absolute; width: calc(var(--r) * 2 * max(.6px, .1dvh)); aspect-ratio: 1; animation: g-pops .5s cubic-bezier(.3, 1.6, .5, 1) backwards }
+@keyframes g-pops { from { scale: 0 } }
+.g-won { position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2.600dvh, 22px); max-width: min(94vw, 720px); padding: clamp(16px, 4dvh, 36px) clamp(20px, 5vw, 52px); border-radius: 48px; background: #fff; text-align: center; animation: g-pops .45s cubic-bezier(.3, 1.4, .5, 1) }
+.g-won strong { font-size: clamp(1.500rem, 5.200dvh, 2.750rem); font-weight: 850; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance }
+.g-won p { font-size: 1.250rem; font-weight: 650 }
+.g-glad { display: flex; align-items: flex-end; gap: 14px; --figure: clamp(72px, 21dvh, 176px) }
+.g-glad .g-grown { width: clamp(44px, 12dvh, 96px) }
+.g-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px }
+.kids .g-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 60px; padding: 0 30px; background: #2f6bff; color: #fff; font-size: 1.312rem; font-weight: 800 }
+.kids .g-big.light { background: #e4ebff; color: #0e2350 }
+.kids .g-big.sun-coloured { background: #ffcb2e; color: #453200 }
+
+/* The playground. */
+.g-hub { --bar: clamp(68px, 12.700dvh, 104px); --round: clamp(52px, 9.500dvh, 80px); --t: min(18.200vw, 24.500dvh) }
+.kids .g-hub { padding: calc(var(--bar) + env(safe-area-inset-top)) 12px calc(env(safe-area-inset-bottom) + 12px) }
+.g-hub .g-bar { position: absolute; inset: 0 0 auto }
+.g-hub .g-bar h1 { font-size: clamp(1.375rem, 4.900dvh, 2.500rem); text-align: center; text-wrap: balance }
+.g-left { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 20px 6px 8px; border-radius: 99px; background: #fff; color: #0e2350; font-size: 1.125rem; font-weight: 750 }
+.g-left i { width: 30px; height: 30px; background: #ffcb2e; clip-path: var(--x-sun) }
+.g-all { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.200dvh 1.500vw; width: 100%; max-width: calc(5 * var(--t) + 4 * 1.500vw + 4px) }
+.kids .g-all button { display: flex; flex-direction: column; align-items: center; gap: 1dvh; width: var(--t); border-radius: 28px }
+.g-all button > span:last-child { padding: .1em .7em; border-radius: 99px; background: #fff; color: #0e2350; font-size: clamp(.875rem, 2.700dvh, 1.312rem); font-weight: 800; line-height: 1.4; white-space: nowrap }
+.g-pic { position: relative; width: calc(var(--t) * .82) }
+.g-far { position: absolute; right: -8%; bottom: -2%; display: flex; align-items: center; gap: 2px; height: 32%; padding: 0 9% 0 5%; border-radius: 99px; background: #fff; color: #0e2350; font-size: clamp(.875rem, calc(var(--t) * .13), 1.500rem); line-height: 1 }
+.g-far b { font-weight: 850 }
+.g-grown { display: block; flex: none; width: 1.300em; overflow: visible }
+
+/* The way of all stones. */
+.g-steps { background: #5dd88b }
+.g-steps .game-badge { width: calc(var(--round) * 1.050) }
+.g-way { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(64px, 11.500vw, 108px), 1fr)); gap: 14px; align-content: start; min-height: 0; margin: 0; padding: 14px max(20px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(20px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; list-style: none; touch-action: pan-y }
+.kids .g-way button { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: #fff; color: #0e2350; border-radius: 50%; font-size: clamp(1.375rem, 3vw, 2.125rem); --figure: 62% }
+.g-way b { font-weight: 850; line-height: 1 }
+.kids .g-way .past { background: #ffcb2e }
+.kids .g-way button:disabled { background: #46b873; color: #0b4a27 }
+.g-way [aria-current] { box-shadow: 0 0 0 5px #0e2350 }
+.g-way button:has(.fig, .g-grown) { align-content: center }
+.g-way button:has(.fig, .g-grown) b { font-size: .7em }
+.g-way .g-grown { width: 46% }
+
+/* Puzzle and shapes. */
+.g-frame { position: absolute; border-radius: 14px; background: #fff; overflow: hidden }
+.g-frame svg, .g-carry.piece svg { display: block; width: 100%; height: 100%; overflow: visible }
+.kids .piece { border-radius: 14px }
+.piece:not(:disabled) > svg { filter: drop-shadow(0 4px 0 rgb(42 15 94 / .35)) }
+.g-stars { position: absolute; inset: 0; width: 100%; height: 100% }
+.g-tray { position: absolute; border-radius: 40px; background: rgb(255 255 255 / .16) }
+.g-fly, .g-train { position: absolute; inset: 0 }
+.g-fly[data-flies] { translate: 0 -130%; transition: translate 1.250s cubic-bezier(.6, 0, .9, .5) }
+.g-rocket { position: absolute; overflow: visible }
+@media (orientation: landscape) { .g-fly[data-flies] { translate: 0 -130% } }
+
+/* The train. */
+.g-track { position: absolute; left: -10px; right: -10px; height: 12px; border-top: 5px solid #c9d3f2; background: repeating-linear-gradient(90deg, #5a3413 0 22px, #7a4a20 22px 44px) }
+.g-train[data-goes] { translate: 130% 0; transition: translate 1.450s cubic-bezier(.5, 0, .9, .6) }
+.kids .g-wagon { border-radius: 10px }
+.g-wagon > svg { width: 100%; height: 100%; overflow: visible }
+.g-sign { position: absolute; left: 50%; top: 56%; display: grid; place-items: center; width: 24%; aspect-ratio: 1; padding: 3%; border-radius: 50%; background: #fff; translate: -50% 0 }
+.g-engine { position: absolute }
+.g-engine > svg { width: 100%; height: 100%; overflow: visible }
+.g-engine > span { position: absolute; left: 20%; top: 28%; --figure: 100%; width: 17% }
+.g-steam { animation: g-puffs 2s infinite alternate }
+@keyframes g-puffs { to { translate: -8px -6px; opacity: .6 } }
+
+/* Pairs. */
+.kids .g-card { position: absolute; display: grid; place-items: center; border-radius: 22%; background: #7a55e6; box-shadow: 0 calc(var(--of) * .035) 0 #5632b8; color: #2a0f5e; transition: background .15s, scale .3s }
+.kids .g-card[data-open] { background: #fff; box-shadow: 0 calc(var(--of) * .035) 0 #e88fc2 }
+.kids .g-card[data-right] { background: #e3ffd6; box-shadow: 0 calc(var(--of) * .035) 0 #8fd67a; scale: .93 }
+.g-front { display: grid; place-items: center; width: 74%; aspect-ratio: 1; --figure: calc(var(--of) * .64); animation: g-turns .22s }
+.g-front b { font-size: calc(var(--of) * .62); font-weight: 850; line-height: 1 }
+.g-back { width: 46% }
+@keyframes g-turns { from { scale: 0 1 } }
+
+/* Counting. */
+.g-tree { position: absolute; overflow: visible }
+.g-say { position: absolute; display: flex; align-items: center; justify-content: center; gap: 5%; border-radius: calc(var(--h) * .28); background: #fff }
+.g-say::after { content: ''; position: absolute; left: 20%; bottom: -20px; border: solid transparent; border-width: 22px 22px 0 0; border-top-color: #fff }
+.g-say strong { font-size: min(calc(var(--h) * .74), calc(var(--h) * 2.300 / var(--long))); font-weight: 900; line-height: 1; white-space: nowrap }
+.g-dots { display: grid; grid-template-columns: repeat(var(--n), auto); gap: calc(var(--h) * .06) }
+.g-dots i { width: calc(var(--h) * .15); aspect-ratio: 1; border-radius: 50%; background: #d3daee; transition: background .2s }
+.g-dots i[data-on] { background: #f2543d }
+.g-turns { position: absolute; right: 18px; top: 12px; display: flex; gap: 7px }
+.g-turns i { width: 14px; height: 14px; border-radius: 50%; background: #d3daee }
+.g-turns i[data-on] { background: #33bd74 }
+.g-guest { position: absolute; display: grid; place-items: center }
+.kids .g-basket { position: absolute; border-radius: 16px }
+.g-basket > svg { width: 100%; height: 100% }
+.kids .g-apple { position: absolute; z-index: 2; scale: var(--scale, 1); transition: left .45s, top .45s, scale .45s }
+.g-apple:disabled { pointer-events: none }
+.kids .g-ok { position: absolute; z-index: 3; display: grid; place-items: center; background: #0e2350; color: #fff }
+
+/* Tracing. */
+.g-trace, .g-trace > svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none }
+.g-trace > svg { pointer-events: none }
+.kids .g-bee { position: absolute; z-index: 3; translate: -50% -50%; pointer-events: none }
+.g-bee svg { display: block; width: 100%; height: 100% }
+.g-word { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: .1em; font-size: clamp(1.500rem, 7dvh, 3.250rem); font-weight: 850; line-height: 1; pointer-events: none }
+.g-word span { padding: .06em .18em; border-radius: .25em; color: #17776e }
+.g-word [data-on=past] { color: #00302c }
+.g-word [data-on=now] { background: #fff; color: #00302c }
+
+/* Writing, and a letter with its word. */
+.g-write { position: absolute; inset: 0; touch-action: none }
+.g-write > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.g-strokes { stroke: none }
+.kids .g-pen { position: absolute; z-index: 2; translate: -4% -96%; border-radius: 30%; opacity: 0; pointer-events: none }
+.g-pen[data-shows], .g-pen:focus-visible { opacity: 1 }
+.g-pen svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 3px rgb(14 35 80 / .3)) }
+.kids .g-rub { position: absolute; right: 12px; top: 4px; z-index: 3; width: min(var(--round), 64px); height: min(var(--round), 64px) }
+.g-written { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: visible }
+.g-sample { position: absolute; left: 88px; right: 88px; top: 2px; display: grid; place-items: center; pointer-events: none }
+.g-sample .g-written { width: auto; max-width: 100%; aspect-ratio: var(--wide); box-sizing: border-box; padding: 6px 18px; border-radius: 20px; background: #fff }
+.g-letter { position: absolute; display: grid; place-items: center; border-radius: 22%; background: #fff; box-shadow: 0 8px 0 #e6b63e }
+.g-letter .g-written { width: 74%; height: 64% }
+.kids .g-word-card { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; padding: calc(var(--h) * .04); border-radius: 18%; background: #fff; box-shadow: 0 calc(var(--h) * .035) 0 #e6b63e; transition: opacity .2s, scale .25s }
+.g-shows { display: block; min-height: 0; aspect-ratio: 1 }
+.g-word-card .g-shows { height: 66% }
+.g-word-card .g-shows:only-child { height: 84% }
+.g-reads { width: 94%; height: 24% }
+.kids .g-word-card[data-right] { background: #e3ffd6; box-shadow: 0 calc(var(--h) * .035) 0 #8fd67a; scale: 1.040 }
+.kids .g-word-card[data-off] { opacity: .45 }
+.g-riddle { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; padding: 18px; border-radius: 40px; background: #fff; box-shadow: 0 8px 0 #e6b63e }
+.g-riddle .g-shows { flex: 0 1 62% }
+.g-boxes { display: flex; justify-content: center; gap: 1.500%; width: 100% }
+.g-boxes > span { display: grid; place-items: center; flex: 0 1 84px; aspect-ratio: .8; padding: 2% 1%; border-radius: 16px }
+.g-boxes > span[data-empty] { background: #fff3cf; box-shadow: inset 0 0 0 4px #ffd55e }
+.g-boxes > span[data-now] { box-shadow: inset 0 0 0 5px #0e2350 }
+.kids .g-choice { position: absolute; display: grid; place-items: center; border-radius: 28%; background: #fff; box-shadow: 0 7px 0 #e6b63e }
+.g-choice .g-written { width: 84%; height: 84% }
+.g-choice:disabled { opacity: .45 }
+
+/* What comes next. */
+.g-spine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.g-tile { position: absolute; z-index: 1; display: block }
+.kids .g-tile.g-gap { z-index: 2; border-radius: 50% }
+.g-tile > i { position: absolute; left: 24%; right: 24%; bottom: -8%; height: 16%; border: solid #263500; border-width: 0 8px; border-radius: 6px }
+.g-tile > svg { position: relative }
+.g-tile[aria-pressed=true] { box-shadow: 0 0 0 6px #263500 }
+.g-tile[data-new] { animation: g-pops .4s cubic-bezier(.3, 1.6, .5, 1) }
+.g-head { position: absolute; z-index: 3; display: grid; place-items: end center }
+.g-head > svg { position: absolute; left: 12%; top: -12%; width: 76% }
+.kids .g-pick { position: absolute; z-index: 3; display: grid; place-items: center; padding: 1%; border-radius: 30%; background: #fff; box-shadow: 0 7px 0 #1f9a59 }
+.g-pick svg { width: 80%; height: 80% }
+
+/* Music. */
+.g-stage { position: absolute; inset: 0; width: 100%; height: 100% }
+.g-tune { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: calc(var(--dot) * .3) }
+.g-tune i { width: var(--dot); height: var(--dot); border: calc(var(--dot) * .12) solid var(--c); border-radius: 50%; transition: background .15s }
+.g-tune i[data-on] { background: var(--c) }
+.kids .g-singer { position: absolute; border-radius: 24px }
+.g-singer > span { position: absolute; left: 50%; bottom: 34%; z-index: 1; translate: -50% calc(var(--up) * -1); transition: translate .13s }
+.g-singer > i { position: absolute; inset: auto 6% 0; height: calc(42% + var(--up)); border-radius: 26px 26px 14px 14px; background: color-mix(in srgb, var(--c) 82%, #2f1a66) }
+.g-singer[data-sings] > span { translate: -50% calc(var(--up) * -1 - 16px) }
+.g-note { position: absolute; right: -4%; top: 2%; z-index: 2; width: 30%; max-width: 60px; opacity: 0 }
+.g-singer[data-sings] .g-note { opacity: 1 }
+.kids .g-play { position: absolute; z-index: 3; display: grid; place-items: center; background: #ffcb2e; color: #453200 }
+
+/* Hide and seek. */
+.g-wanted { position: absolute; inset: 0 0 auto; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 18px; pointer-events: none }
+.g-those { display: flex; gap: 6px; padding: 5px 18px; border-radius: 30px; background: #fff }
+.g-count { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 62%; padding: 9px 14px; border-radius: 24px; background: rgb(255 255 255 / .7) }
+.g-count i { width: 15px; height: 15px; border: 3px solid #1f9a59; border-radius: 50% }
+.g-count i[data-on] { background: #1f9a59 }
+.kids .g-bush { position: absolute; overflow: hidden; border-radius: 14px }
+.g-bush > span { position: absolute; left: 50%; bottom: 8%; translate: -50% calc(var(--figure) * (.62 - var(--peek)) * -1 + var(--figure) * -.24); transition: translate .4s cubic-bezier(.3, 1.6, .6, 1) }
+.g-bush > svg { position: absolute; inset: auto 0 0; width: 100%; height: 58% }
+.g-bush[data-found] > span { translate: -50% calc(var(--figure) * -.420) }
+.g-bush[data-ducks] > span { animation: g-ducks 5.600s infinite }
+@keyframes g-ducks { 0%, 42%, 100% { translate: -50% calc(var(--figure) * (.62 - var(--peek)) * -1 + var(--figure) * -.24) } 50%, 92% { translate: -50% 30% } }
+
+/* Drawing. */
+.g-draw { position: absolute; inset: 0 }
+.g-sheet, .g-example { position: absolute; overflow: hidden; border-radius: 16px; background: #fff; box-shadow: 0 8px 0 #e6b63e }
+.g-example { border-radius: 10px; box-shadow: 0 5px 0 #e6b63e }
+.g-sheet svg, .g-example svg, .g-sheet canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100% }
+.g-sheet svg { cursor: pointer; touch-action: none }
+.g-sheet svg > g > g > path, .g-sheet svg > g > path { transition: fill .2s }
+.g-sheet canvas { pointer-events: none; touch-action: none }
+.g-sheet canvas[data-draws] { pointer-events: auto; cursor: crosshair }
+.g-part { pointer-events: none; transform-box: fill-box; transform-origin: center }
+.kids .g-part:focus-visible { outline: 0 }
+.g-part:focus-visible .g-focus { stroke: #2f6bff; stroke-width: 8 }
+.kids .g-tool { position: absolute; display: grid; place-items: center; border-radius: 32%; background: rgb(255 255 255 / .5) }
+.g-tool svg { width: 68%; height: 68%; overflow: visible }
+.kids .g-tool[aria-pressed=true] { background: #fff; box-shadow: 0 0 0 5px #0e2350 }
+.kids .g-tool.hang { background: #0e2350 }
+.g-tool:disabled { opacity: .4 }
+.kids .g-paint { position: absolute; border: 4px solid rgb(255 255 255 / .75); border-radius: 50%; background: var(--c) }
+.kids .g-paint[aria-checked=true] { border-color: #fff; box-shadow: 0 0 0 5px #0e2350; scale: 1.060 }
+.g-failed { position: absolute; left: 50%; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 14px; width: max-content; max-width: 92%; padding: 12px 22px; border-radius: 26px; background: #0e2350; color: #fff; font-size: 1.125rem; font-weight: 700; translate: -50% 0 }
+
+/* Where the drawings hang. */
+.g-none { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; font-size: 1.500rem; font-weight: 750; text-align: center; text-wrap: balance }
+.g-wall { position: relative; z-index: 1; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 40vw), 1fr)); gap: 26px 22px; align-content: start; min-height: 0; padding: 20px max(24px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(24px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y }
+.kids .g-wall button { aspect-ratio: 4 / 3; padding: 8px; border-radius: 8px; background: #fff; box-shadow: 0 0 0 7px #ffcb2e, 0 14px 0 2px rgb(138 90 52 / .3); rotate: var(--turn) }
+.g-wall img, .g-large img { display: block; width: 100%; height: 100%; object-fit: contain }
+.kids .g-large { position: absolute; inset: 0; z-index: 9; padding: 4vmin; border-radius: 0; background: rgb(14 35 80 / .8) }
+.g-large:active:not(:disabled) { transform: none }
+
+@media (max-aspect-ratio: 1/1) {
+  .g-game, .g-steps, .g-hub { --bar: clamp(76px, 11dvh, 104px); --round: clamp(52px, 13.500vw, 80px) }
+  .g-task { font-size: clamp(1.0625rem, 4.700vw, 1.750rem) }
+  .g-hub { --t: min(29vw, 14.200dvh) }
+  .g-all { max-width: calc(3 * var(--t) + 2 * 1.500vw + 4px) }
+  .g-all button > span:last-child { font-size: clamp(.875rem, 3.600vw, 1.312rem) }
+  .g-hub .g-bar h1 { font-size: clamp(1.250rem, 5.600vw, 2.250rem) }
+  .g-acts { flex-direction: column; align-self: stretch }
+  .g-hand { width: 54px }
+}
+@media (max-height: 460px) {
+  .g-won { flex-flow: row wrap; justify-content: center; gap: 10px 18px; border-radius: 32px }
+  .g-acts { gap: 10px }
+  .kids .g-big { min-height: 52px; padding: 0 22px; font-size: 1.125rem }
+  .kids .g-hub { gap: 6px }
+  .g-hub .g-left { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + var(--round) + 12px); top: calc(env(safe-area-inset-top) + 14px); font-size: 1rem }
+  .g-hub { --t: min(12.500vw, 34dvh) }
+  .g-all { max-width: calc(7 * var(--t) + 6 * 1.500vw + 4px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g-bush[data-ducks] > span, .g-steam, .g-goal:not(:disabled)::after { animation: none }
+}

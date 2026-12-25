@@ -11,6 +11,7 @@ const PICS = {
   loud: <><path d="M12 40v20a5 5 0 0 0 5 5h13l19 16a4 4 0 0 0 6.500-3V22a4 4 0 0 0-6.500-3L30 35H17a5 5 0 0 0-5 5z" /><path d="M68 36q10 14 0 28M80 24q20 26 0 52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" /></>,
   find: <><circle cx="42" cy="42" r="27" fill="none" stroke="currentColor" stroke-width="11" /><path d="m63 63 23 23" stroke="currentColor" stroke-width="13" stroke-linecap="round" /></>,
   cross: <path d="m22 22 56 56M78 22 22 78" stroke="currentColor" stroke-width="14" stroke-linecap="round" />,
+  puzzle: <path d="M14 34h20c-6-16 5-24 14-24s20 8 14 24h24v22c14-6 14 28 0 22v14H62c5-14-3-20-13-20s-18 6-13 20H14V72c14 6 18-4 18-11s-6-14-18-9z" stroke="currentColor" stroke-width="5" stroke-linejoin="round" />,
   lock: <><rect x="18" y="42" width="64" height="46" rx="12" /><path d="M32 44V32a18 18 0 0 1 36 0v12" fill="none" stroke="currentColor" stroke-width="10" /></>,
 }
 export const Pic = ({ name, size }: { name: keyof typeof PICS; size: number }) => <svg width={size} height={size} viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">{PICS[name]}</svg>

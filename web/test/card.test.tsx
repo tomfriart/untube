@@ -21,8 +21,11 @@ describe('card', () => {
   it('is one link that says what it is', () => {
     show(video('a', { fresh: true, view_count: 18400 }))
     expect(screen.getAllByRole('link')).toHaveLength(1); expect(screen.getByRole('link', { name: 'Title of a' })).toHaveAttribute('href', '#watch/a')
-    expect(card()).toHaveTextContent('New'); expect(card()).toHaveTextContent('Length 10:00'); expect(card()).toHaveTextContent('Slow Rails'); expect(card()).toHaveTextContent('18.4K views')
+    expect(card()).toHaveTextContent('New'); expect(card()).toHaveTextContent('Length 10:00'); expect(card()).toHaveTextContent('Slow Rails'); expect(card()).not.toHaveTextContent('views')
     expect(card().querySelector('.th img')).toHaveAttribute('src', '/api/videos/a/thumb')
+  })
+  it('says when, on one line with the channel', () => {
+    show(video('a', { view_count: 18400, upload_date: '20200101' })); const by = card().querySelector('.by')!; expect(by.textContent).toMatch(/^Slow Rails, \d+ years ago$/); expect(card().querySelector('.facts')).toBeNull()
   })
   it('shows how far it was watched', () => { show(video('a', { time: 150 })); expect(screen.getByRole('progressbar', { name: 'Watched' })).toHaveAttribute('aria-valuenow', '25') })
   it('marks watched videos in the chosen style', () => {

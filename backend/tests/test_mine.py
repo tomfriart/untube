@@ -55,8 +55,7 @@ class WhoIAmTests(MineCase):
         self.noor.put('/me', {'shared': False})
         self.assertFalse(self.me()['shared'])
         self.noor.sign_in('Sam', SAM)  # now two people did
-        self.assertEqual(self.noor.put('/me', {'shared': False}), (400, {'error': 'Several people signed in on this device.'}))
-        self.assertTrue(self.me()['shared'])
+        self.noor.put('/me', {'shared': False}); me = self.me(); self.assertEqual((me['shared'], me['always']), (True, me['id']))  # several signed in, and it is always this one
         self.noor.post('/door/sign-out')
         phone = Browser(); phone.sign_in('Sam', SAM); phone.put('/me', {'shared': True}); phone.post('/door/leave')
         self.assertEqual(phone.door()['at'], 'who')

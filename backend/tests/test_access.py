@@ -31,7 +31,7 @@ ADMIN = {
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
 CHILD = {
-    'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/playing', 'POST /api/kids/leave', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
+    'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
     'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>',
 }
 CHECK = {'POST /api/check-now', 'POST /api/channels/<cid>/check'}  # for admins, without the password again
@@ -43,7 +43,8 @@ MEMBER = {
     'PUT /api/children/<int:child>/channels/<cid>', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
     'POST /api/children/<int:child>/own', 'PUT /api/children/<int:child>/own/<int:n>', 'DELETE /api/children/<int:child>/own/<int:n>', 'GET /api/children/<int:child>/own/<int:n>/picture', 'PUT /api/children/<int:child>/own/<int:n>/picture',
     'DELETE /api/children/<int:child>/own/<int:n>/picture', 'GET /api/children/<int:child>/own/<int:n>/videos', 'PUT /api/children/<int:child>/own/<int:n>/videos/<vid>', 'DELETE /api/children/<int:child>/own/<int:n>/videos/<vid>',
-    'POST /api/children', 'PUT /api/children/<int:child>/guardians', 'PUT /api/door/always', 'PUT /api/children/<int:child>/channels/<cid>/options', 'POST /api/children/<int:child>/videos/<vid>',
+    'PUT /api/children/<int:child>/games/<game>', 'GET /api/children/<int:child>/drawings', 'GET /api/children/<int:child>/drawings/<int:n>/picture', 'DELETE /api/children/<int:child>/drawings/<int:n>',
+    'POST /api/children', 'POST /api/children/<int:child>/reset', 'PUT /api/children/<int:child>/guardians', 'PUT /api/door/always', 'PUT /api/children/<int:child>/channels/<cid>/options', 'POST /api/children/<int:child>/videos/<vid>',
     'PUT /api/me', 'PUT /api/me/photo', 'DELETE /api/me/photo', 'GET /api/me/devices', 'DELETE /api/me/devices/<int:device>', 'GET /api/me/space', 'GET /api/me/data', 'POST /api/door/prove', 'GET /api/videos/<vid>/kept', 'GET /api/channels/look', 'POST /api/videos/<vid>/send', 'DELETE /api/sent/<vid>', 'GET /api/me/requests', 'GET /api/me/messages', 'PUT /api/me/messages', 'POST /api/me/messages', 'GET /api/channels/<cid>/kept',
     'GET /api/channels', 'POST /api/channels', 'PUT /api/channels/<cid>', 'DELETE /api/channels/<cid>', 'GET /api/channels/<cid>/health',
     'GET /api/channels/<cid>/browse', 'PUT /api/channels/<cid>/speed', 'GET /api/channels/<cid>/tags', 'POST /api/channels/<cid>/tags', 'DELETE /api/channels/<cid>/tags/<int:tag_id>',
