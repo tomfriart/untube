@@ -43,7 +43,7 @@ export function Cards() {
   /** The finger that swiped is no tap. */
   const tapped = (e: MouseEvent) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false } }
 
-  if (!all.length) return <p class="nothing">{only.value !== STARS ? w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
+  if (!all.length) return <p class="nothing">{only.value !== STARS ? hill.value?.coming ? w.coming(hill.value.coming.videos, hill.value.coming.from) : w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
   return (
     <div class={`deck ${pull ? 'held' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClickCapture={tapped}>
       {all.slice(Math.max(0, near - 2), near + 3).map(f => {

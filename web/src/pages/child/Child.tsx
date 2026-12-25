@@ -14,6 +14,7 @@ import { PageHead } from '../../shell/PageHead'
 import type { Page } from '../../shell/pages'
 import { up } from '../../shell/router'
 import { useAct } from '../../ui/act'
+import { confirm } from '../../ui/Confirm'
 import { Amount } from '../../ui/Amount'
 import { Button, IconButton } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
@@ -26,9 +27,11 @@ import { TimeField } from '../settings/Clock'
 import { Row, Section } from '../settings/Row'
 import type { Room } from '../settings/Space'
 import { Channels } from './Channels'
+import { ComingTo } from './Coming'
 import { Guardians } from './Guardians'
 import { LANGUAGES } from './languages'
 import { Looks } from './Looks'
+import { OwnChannels, OwnDialog, OwnFigure, photoOfOwn, type OwnChannel } from './Own'
 import { Singles } from './Singles'
 import { Today } from './Today'
 import { Watched } from './Watched'
@@ -39,13 +42,13 @@ import './child.css'
 export interface Given { id: string; name: string; thumbnail: string; how: 'no' | 'all' | 'first'; videos: number; keep_last_n?: number; max_storage_gb?: number }
 export interface Child extends Card {
   time: Time; /** Minutes a day. */ school: number; weekend: number; /** '' without hours. */ opens: string; closes: string; finish: boolean
-  language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; leave_digits: number; channels: Given[]; space: Room
+  language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; leave_digits: number; channels: Given[]; /** Made for it. */ own: OwnChannel[]; space: Room
   guardians: Card[]; /** Who else may look after it. */ could: Card[]
   /** For more time, once the day is over. */ may_ask: boolean; wishes: Wish[]; /** How many single videos it has. */ singles: number
 }
 const DAY = 24 * 60, MINUTES: [string, string] = ['minute', 'minutes'], HOURS = { opens: '07:00', closes: '19:00' }, NONE = { opens: '', closes: '' }
 
-function Rows({ got, at, reload }: { got: Child; at: string; reload: () => unknown }) {
+function Rows({ got, at, reload }: { got: Child; at: string; reload: () => Promise<unknown> }) {
   const kept = useMemo(() => book<Child>(at, signal<Partial<Child>>(got)), [at]), { act, busy } = useAct(), [pin, setPin] = useState(false)
   useEffect(() => { kept.take(got) }, [kept, got])
   const child: Child = { ...got, ...kept.values.value }, { name } = child, always = me.value?.always === child.id
@@ -58,6 +61,7 @@ function Rows({ got, at, reload }: { got: Child; at: string; reload: () => unkno
     <div class="about-child">
       <Today child={child} more={minutes => { void save({}, post('more', { minutes })) }} stop={() => { void save({}, post('stop')) }} />
       {!!child.wishes.length && <Section title="Waiting for you" bare><div class="questions"><Some all={child.wishes} first={10}>{w => <OneWish key={w.id} w={w} after={reload} />}</Some></div></Section>}
+      <ComingTo who={child} />
       <Section title="Watching time">
         <Row title="School days"><Amount label="School days" value={child.school} max={DAY} step={15} unit={MINUTES} none="No time" onChange={school => { void save({ school }) }} /></Row>
         <Row title="Weekends"><Amount label="Weekends" value={child.weekend} max={DAY} step={15} unit={MINUTES} none="No time" onChange={weekend => { void save({ weekend }) }} /></Row>
@@ -69,6 +73,7 @@ function Rows({ got, at, reload }: { got: Child; at: string; reload: () => unkno
         <Row title="May ask for more time" text="When the day is over. The question comes to you."><Switch label="May ask for more time" checked={child.may_ask} onChange={may_ask => { void save({ may_ask }) }} /></Row>
       </Section>
       <Channels child={child} save={save} />
+      <OwnChannels child={child} reload={reload} />
       <Section title="How it looks">
         <div class="opt full"><Looks look={child.look} onChange={look => { void save({ look }) }} /></div>
         <Row title="Language"><ButtonGroup label="Language" value={child.language} options={LANGUAGES} onChange={language => { void save({ language }) }} /></Row>
@@ -90,16 +95,23 @@ function Rows({ got, at, reload }: { got: Child; at: string; reload: () => unkno
 }
 
 export const ChildPage: Page = ({ route }) => {
-  const { id, videos, wish } = route.page === 'child' ? route : { id: '' }, at = `/api/children/${encodeURIComponent(id)}`, got = useGet<Child>(at, { every: 30_000 }), known = me.value?.children?.find(c => String(c.id) === id), who = got.data.value ?? known
+  const { id, videos, wish, own } = route.page === 'child' ? route : { id: '' }, at = `/api/children/${encodeURIComponent(id)}`, got = useGet<Child>(at, { every: 30_000 }), known = me.value?.children?.find(c => String(c.id) === id), who = got.data.value ?? known
   // One added just now is not among one's own yet. One that was, or whose page was open before, is so no longer.
   const seen = useMemo(() => ({ before: !!got.data.peek() }), [got]), gone = !known && (seen.before || (got.state.value === 'failed' && !got.data.value))
   if (known) seen.before = true
   useNews(got, 'asked')
+  const made = got.data.value?.own.find(o => o.id === own), [editing, setEditing] = useState(false), { act, busy } = useAct(), home = { page: 'child' as const, id }
+  const drop = async (o: OwnChannel) => {
+    if (await confirm({ title: `Delete ${o.name}?`, text: `${who?.name ?? ''} keeps the videos that are in it.`, action: 'Delete', danger: true })) await act('drop', 'Not deleted', async () => { await api(`${at}/own/${o.id}`, { method: 'DELETE' }); up(home); await got.reload() }, `${o.name} is gone`)
+  }
   return (
     <>
-      <PageHead title={videos ? 'Single videos' : who?.name ?? 'Kids profile'} lead={<><IconButton class="to-list" icon="arrow_back" label="Back" onClick={() => up(videos && { page: 'child', id })} />{who && <Portrait who={who} size={44} />}</>} />
+      <PageHead title={videos ? 'Single videos' : own ? made?.name ?? 'Channel' : who?.name ?? 'Kids profile'} lead={<><IconButton class="to-list" icon="arrow_back" label="Back" onClick={() => up(videos || own ? home : undefined)} />{made ? <OwnFigure of={made} src={photoOfOwn(Number(id), made)} size={44} /> : who && <Portrait who={who} size={44} />}</>}>
+        {made && <><Button icon="edit" onClick={() => setEditing(true)}>Edit</Button><IconButton icon="delete" label="Delete the channel" disabled={busy('drop')} onClick={() => { void drop(made) }} /></>}
+      </PageHead>
+      {made && editing && <OwnDialog child={got.data.value!} was={made} onClose={() => setEditing(false)} onDone={async () => { await got.reload(); setEditing(false) }} />}
       {gone ? <Empty icon={MORE.group} title="You do not look after this child" text="Only who looks after a child gets here." />
-        : <Loaded got={got} what="This profile">{child => videos ? <Singles key={child.id} child={child} wish={child.wishes.find((w): w is Thing => w.id === wish && (w.kind === 'subject' || w.kind === 'words'))} /> : <Rows key={child.id} got={child} at={at} reload={got.reload} />}</Loaded>}
+        : <Loaded got={got} what="This profile">{child => own && !made ? <Empty icon="video_library" title="This channel is not here" text="Somebody may have deleted it." /> : videos || made ? <Singles key={`${child.id} ${made?.id ?? ''}`} child={child} own={made} reload={got.reload} wish={child.wishes.find((w): w is Thing => w.id === wish && (w.kind === 'subject' || w.kind === 'words'))} /> : <Rows key={child.id} got={child} at={at} reload={got.reload} />}</Loaded>}
     </>
   )
 }

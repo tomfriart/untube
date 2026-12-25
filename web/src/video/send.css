@@ -5,3 +5,4 @@
 .pick-who button > :last-child { max-width: 100%; overflow-wrap: anywhere }
 .pick-who [aria-checked=true] { background: var(--sc); color: var(--osc); box-shadow: inset 0 0 0 2px var(--p) }
 @media (hover: hover) { .pick-who button:not([aria-checked=true]):hover { box-shadow: inset 0 0 0 99px color-mix(in srgb, currentColor 8%, transparent) } }
+.send-into { display: flex; align-items: center; justify-content: space-between; gap: 12px }

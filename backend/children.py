@@ -5,14 +5,16 @@ has it open. Those with /api/children are for a grown-up, about one child.
 """
 import logging
 import math
+import time
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, abort, g, jsonify, request
+from flask import Blueprint, abort, g, jsonify, request, send_file
 
 import access
 import checking
 import door
 import downloads
+import faces
 import following
 import kids
 import library
@@ -20,6 +22,7 @@ import messages
 import people
 import schema
 import searching
+import shelves
 import signing
 import wishes
 from access import asks, level, no, server
@@ -62,12 +65,20 @@ def _sign(child, now, asks=None):
     return '-'.join([kids.sign(g.db, child, now), asks['time'], *asks['subjects'], *asks['words']])
 
 
+def _comes(child):
+    """What somebody sent and is still being downloaded: how many, how far, and who from. Not which: only once it is there one knows whether it is for 18 and over."""
+    sent = dict(g.db.execute("SELECT video, sent_by FROM library WHERE person = ? AND state = 'wanted' AND sent_at != ''", (child,)).fetchall())
+    far = [d for d in server.coming(child) if d['id'] in sent] if sent else []
+    runs = any(d['status'] not in ('queued', 'waiting') for d in far) # one that just started is at 1: then the device asks more often
+    return {'videos': len(far), 'progress': max(int(runs), round(sum(d['progress'] for d in far) / len(far))), 'from': [people.card(g.db, p)['name'] for p in sorted({p for p in sent.values() if p})]} if far else None
+
+
 @addresses.get('/api/kids')
 @level('child')
 def hill():
     child, now = _child(), kids.now()
     s, asks = kids.of(g.db, child), wishes.how(g.db, child, now)
-    return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks),
+    return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks), 'coming': _comes(child),
                     'asks': asks, 'guardians': [people.card(g.db, p)['name'] for p in kids.guardians(g.db, child)], 'channels': kids.channels(g.db, child), 'videos': kids.cards(g.db, child, now),
                     'leave': {'pin': bool(signing.leave_pins(g.db, g.device, child)), 'people': [{k: people.card(g.db, p)[k] for k in ('id', 'name')} for p in _grown_ups()]}})
 
@@ -121,7 +132,7 @@ def ask():
 
 
 def _how_it_is(child, vid, now):
-    return {'time': kids.time(g.db, child, now), 'goes_on': kids.may_play(g.db, child, vid, now), 'sign': _sign(child, now)}
+    return {'time': kids.time(g.db, child, now), 'goes_on': kids.may_play(g.db, child, vid, now), 'sign': _sign(child, now), 'coming': _comes(child)}
 
 
 @addresses.get('/api/kids/now')
@@ -154,6 +165,8 @@ def picture_of_a_video(vid):
 @addresses.get('/api/kids/channels/<cid>/picture')
 @level('child')
 def picture_of_a_channel(cid):
+    if cid.startswith(shelves.OWN) and cid[len(shelves.OWN):].isdecimal():
+        return _own_picture(_child(), int(cid[len(shelves.OWN):]))
     ch = following.channel(g.db, _child(), cid)
     if not ch or not ch['thumbnail']:
         return no(404, 'Not found')
@@ -191,10 +204,14 @@ def _mine(child):
 
 
 def _about(child):
+    return jsonify(_all_about(child))
+
+
+def _all_about(child):
     now = kids.now()
-    return jsonify({**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
+    return {**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
                     'guardians': [people.card(g.db, p) for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
-                    'channels': _channels(child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child))})
+                    'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child))}
 
 
 def _could(child):
@@ -353,6 +370,7 @@ def _exactly(child, cid, picked):
         elif not v['waits']:
             library.skip(g.db, child, v['id'], cid, 'not picked')
     library.remove(g.db, child, gone)
+    shelves.nowhere(g.db, child, gone)
     return gone
 
 
@@ -410,6 +428,94 @@ def take_away(child, cid):
     return _about(child)
 
 
+# ── Channels made for it ──
+
+@addresses.post('/api/children/<int:child>/own')
+@level('member')
+def make_own(child):
+    """Answers with the child, and in `made` with the number of the new channel."""
+    _mine(child)
+    n = shelves.make(g.db, child, _sent())
+    return jsonify({**_all_about(child), 'made': n})
+
+
+@addresses.put('/api/children/<int:child>/own/<int:n>')
+@level('member')
+def change_own(child, n):
+    _mine(child)
+    shelves.change(g.db, child, n, _sent())
+    return _about(child)
+
+
+@addresses.delete('/api/children/<int:child>/own/<int:n>')
+@level('member')
+def delete_own(child, n):
+    _mine(child)
+    shelves.delete(g.db, child, n)
+    faces.drop(server.data(), shelves.name_of_file(n))
+    return _about(child)
+
+
+def _own_picture(child, n):
+    path = shelves.of(g.db, child, n)['photo'] and faces.find(server.data(), shelves.name_of_file(n))
+    if not path:
+        return no(404, 'Not found')
+    answer = send_file(path, mimetype='image/jpeg')
+    answer.headers['Cache-Control'] = 'private, max-age=31536000, immutable'  # its number is in the address
+    return answer
+
+
+@addresses.get('/api/children/<int:child>/own/<int:n>/picture')
+@level('member')
+def own_picture(child, n):
+    _mine(child)
+    return _own_picture(child, n)
+
+
+@addresses.put('/api/children/<int:child>/own/<int:n>/picture')
+@level('member')
+def new_own_picture(child, n):
+    _mine(child)
+    was, sent = shelves.of(g.db, child, n)['photo'], request.files.get('file')
+    data = sent.read(faces.MOST + 1) if sent else b''
+    if len(data) > faces.MOST:
+        return no(413, 'Choose a picture of at most 10 MB.')
+    server.own(faces.keep(server.data(), shelves.name_of_file(n), data))
+    shelves.photo(g.db, child, n, max(was + 1, time.time_ns() // 1_000_000))
+    return _about(child)
+
+
+@addresses.delete('/api/children/<int:child>/own/<int:n>/picture')
+@level('member')
+def no_own_picture(child, n):
+    _mine(child)
+    shelves.photo(g.db, child, n, 0)
+    faces.drop(server.data(), shelves.name_of_file(n))
+    return _about(child)
+
+
+@addresses.get('/api/children/<int:child>/own/<int:n>/videos')
+@level('member')
+def in_own(child, n):
+    _mine(child)
+    shelves.of(g.db, child, n)
+    return jsonify({'videos': [v for v in _singles(child) if n in v['own']]})
+
+
+@addresses.route('/api/children/<int:child>/own/<int:n>/videos/<vid>', methods=['PUT', 'DELETE'])
+@level('member')
+def in_or_out(child, n, vid):
+    """One that the child has or gets. Taken out, it still has it."""
+    _mine(child)
+    if request.method == 'DELETE':
+        shelves.take_out(g.db, child, n, vid)
+    elif (library.line(g.db, child, vid) or {}).get('state') in library.KEEPS:
+        shelves.put(g.db, child, n, vid)
+    else:
+        return no(404, 'Not found')
+    return jsonify({'ok': True})
+
+
 # ── Its questions ──
 
 @addresses.get('/api/children/wishes')
@@ -431,12 +537,13 @@ def answer(wish):
 # ── Single videos ──
 
 def _singles(child):
-    """What it has besides its channels, also what is on its way, the newest first."""
+    """What it has besides its channels, also what is on its way, the newest first; and what stands in one that was made for it. `own`: in which of those."""
+    own = shelves.holding(g.db, child)
     rows = g.db.execute(f"""SELECT l.video AS id, COALESCE(NULLIF(v.title, ''), d.title, l.video) AS title, COALESCE(NULLIF(v.thumbnail, ''), d.thumbnail, '') AS thumbnail, COALESCE(v.duration, d.duration, 0) AS duration,
             COALESCE(v.channel_name, '') AS channel, l.state, v.duration > 0 AND COALESCE(p.time, 0) >= v.duration * {kids.WATCHED} AS watched
         FROM library l LEFT JOIN videos v ON v.id = l.video LEFT JOIN downloads d ON d.video_id = l.video LEFT JOIN watch_progress p ON p.person = l.person AND p.video_id = l.video
-        WHERE l.person = ? AND l.state IN ('active', 'waiting', 'wanted') AND (l.channel = 'uncategorized' OR l.sent_at != '') ORDER BY l.since DESC, l.rowid DESC""", (child,))
-    return [{**dict(r), 'watched': bool(r['watched'])} for r in rows]
+        WHERE l.person = ? AND l.state IN ('active', 'waiting', 'wanted') AND (l.channel = 'uncategorized' OR l.sent_at != '' OR {library.SHELVED}) ORDER BY l.since DESC, l.rowid DESC""", (child,))
+    return [{**dict(r), 'watched': bool(r['watched']), 'own': own.get(r['id'], [])} for r in rows]
 
 
 def _longest():
@@ -485,14 +592,19 @@ def singles(child):
 @addresses.post('/api/children/<int:child>/videos')
 @level('member')
 def send_one(child):
-    """One of who asks, or one of YouTube, which is downloaded for the child. With `wish` it answers that question."""
+    """One of who asks, or one of YouTube, which is downloaded for the child. With `wish` it answers that question, with `own` it goes in that channel."""
     _mine(child)
     sent = _sent()
     vid = sent.get('video')
     if not isinstance(vid, str) or not vid:
         raise ValueError('Which video?')
+    own = sent.get('own')
+    if own is not None:
+        shelves.of(g.db, child, own if type(own) is int else 0)
     mine = library.video(g.db, g.person, vid)
-    if mine and not mine['ghost']:
+    if own is not None and (library.line(g.db, child, vid) or {}).get('state') in ('active', 'wanted'):
+        pass  # it has that one already, or gets it
+    elif mine and not mine['ghost']:
         library.send(g.db, g.person, child, vid, '')
     elif asks() or not searching.IS_AN_ID.fullmatch(vid):  # not even whether it is here for somebody else
         return no(404, 'Not found')
@@ -500,6 +612,8 @@ def send_one(child):
         too_long = _fetch(child, vid, sent)
         if too_long:
             return no(400, too_long)
+    if own is not None:
+        shelves.put(g.db, child, own, vid)
     if any(w['id'] == sent.get('wish') for w in wishes.waiting(g.db, g.person, kids.now(), child) if w['kind'] != 'new'):
         wishes.answer(g.db, sent['wish'], g.person, 'sent', kids.now())
     return jsonify({'ok': True})
@@ -532,6 +646,7 @@ def take_one_back(child, vid):
     with schema.step(g.db):
         runs = downloads.cancel(g.db, child, vid) == 'stop'
         library.remove(g.db, child, [vid])
+        shelves.nowhere(g.db, child, [vid])
     if runs:
         server.stop(child, [vid])
     server.tidy([vid])

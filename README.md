@@ -37,14 +37,15 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 - **Channel subscriptions**: UnTube checks your channels on a schedule and
   downloads new uploads. Per channel you choose the latest uploads or the whole
   channel, a maximum age and video length, quality, speed limit and
-  notifications.
+  notifications. Older videos you pick from its list, with a search through the titles
+  of the whole channel.
 - **Several people**: everybody signs in with a feed, channels, playlists and
   settings of their own, while each video is stored only once. Admins look after
   people and the server. Optional: until you turn it on, nobody signs in. See
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
-  English or Dutch. You choose the channels and the minutes a day, and a sun shows
-  how much time is left. See [Kids](#kids).
+  English or Dutch. You choose the channels and the minutes a day, make channels of
+  your own for it, and a sun shows how much time is left. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
   with figures and progress in dots). Each in light and dark and in any colour you
@@ -156,13 +157,13 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.1.0`), a tag for its minor version (`3.1`) that moves to the
+(for example `3.2.0`), a tag for its minor version (`3.2`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5 or 2.x?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in. The first start of 3.1 moves the library to a new
-form, which takes a few seconds. Before that it writes a backup,
-`data/backups/db-…-before-v11.sqlite`, which stays until you delete it. When the
+**Coming from 1.5, 2.x or 3.1?** Your videos, settings, ports and folders stay the
+same, and nobody has to sign in who did not before. The first start of 3.2 moves the
+library to a new form, which takes a few seconds. Before that it writes a backup,
+`data/backups/db-…-before-v12.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -170,9 +171,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v11.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v12.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:2.2.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.1.0`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -253,6 +254,11 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   first". Whatever is for 18 and over always waits for a yes. You can send single
   videos too, from your library or from YouTube. The child itself never searches
   YouTube and gets no advice for more.
+- **Channels you make**: give one a name, a drawing or a photo and a colour, and put
+  videos in it from your library or from YouTube. They come before the real channels,
+  so what you chose is not lost among many other videos.
+- **On its way**: what you send shows on the child's page and on your dashboard while
+  it is downloaded, with how far it is. For the child it is a parcel that fills up.
 - **How long**: minutes for school days and weekends, the hours in which there is
   anything to watch, and whether the last video may play to its end. Give 15 minutes
   more or stop for today from your own phone.

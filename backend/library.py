@@ -15,6 +15,8 @@ KEEPS = ('wanted', *THERE)
 _in = lambda states: '(' + ', '.join(f"'{s}'" for s in states) + ')'  # noqa: E731
 IN_THERE = _THERE = _in(THERE)
 _KEEPS = _in(KEEPS)
+# Of a line `l` of a child: a grown-up put the video in a channel of the child's own (shelves.py), so it stays whatever else goes.
+SHELVED = 'EXISTS (SELECT 1 FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE i.video = l.video AND s.person = l.person)'
 KEPT = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_KEEPS})'
 _NEEDED = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_in((*KEEPS, "removed"))})'
 
@@ -253,6 +255,7 @@ def _clear(conn, person, vid, *, watched=True):
     for sql in ('DELETE FROM playlist_videos WHERE video_id = ? AND playlist_id IN (SELECT id FROM playlists WHERE person = ?)',
                 'DELETE FROM video_tags WHERE video_id = ? AND tag_id IN (SELECT id FROM tags WHERE person = ?)',
                 'DELETE FROM watch_later WHERE video_id = ? AND person = ?',
+                'DELETE FROM shelf_videos WHERE video = ? AND shelf IN (SELECT id FROM shelves WHERE person = ?)',
                 *(['DELETE FROM seen_videos WHERE video_id = ? AND person = ?', 'DELETE FROM watch_progress WHERE video_id = ? AND person = ?'] if watched else [])):
         conn.execute(sql, (vid, person))
 
@@ -265,6 +268,9 @@ def leave(conn, person, cid, *, keep):
     still is then. Returns the downloads that run for nobody now.
     """
     with schema.step(conn):
+        for vid, state in conn.execute(f'SELECT l.video, l.state FROM library l WHERE l.person = ? AND l.channel = ? AND {SHELVED}', (person, cid)).fetchall():
+            if state in KEEPS:
+                _change(conn, person, vid, channel=following.singles(conn, person)['id'], **({'was': 'kept'} if state in THERE else {}))
         found = conn.execute('SELECT video, state FROM library WHERE person = ? AND channel = ?', (person, cid)).fetchall()
         stop = [vid for vid, state in found if state == 'wanted' and unwish(conn, person, vid) == 'stop']
         for vid, state in found:

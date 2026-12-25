@@ -11,7 +11,7 @@ const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString()
 // With a question for time the server says the day it is about.
 const MORE = { id: 7, who: FINN, kind: 'time', subject: '2026-12-24', made: ago(0.2), watched: 3600, most: 3600, closes: '19:00' }, TRAINS = { id: 8, who: FINN, kind: 'subject', subject: 'trains', made: ago(0.2) }
-const CHILD = { ...FINN, time: time(0), school: 60, weekend: 90, opens: '07:00', closes: '19:00', finish: true, language: 'en', aloud: true, may_ask: true, leave_digits: 0, look: 'younger', space: { used: 0, most: 0, full: false }, guardians: [ROBIN], could: [], channels: [], wishes: [] as object[], singles: 6 }
+const CHILD = { ...FINN, time: time(0), school: 60, weekend: 90, opens: '07:00', closes: '19:00', finish: true, language: 'en', aloud: true, may_ask: true, leave_digits: 0, look: 'younger', space: { used: 0, most: 0, full: false }, guardians: [ROBIN], could: [], channels: [], wishes: [] as object[], singles: 6, own: [] }
 const single = (id: string, title: string, more: object = {}) => ({ id, title, thumbnail: '', duration: 2300, channel: 'Slow Rails', state: 'active', watched: false, ...more })
 const found = (id: string, title: string, there = false) => ({ id, title, channel: 'Slow Rails', duration: 2300, thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, there })
 const button = (name: string | RegExp) => screen.findByRole('button', { name }), press = async (name: string | RegExp) => userEvent.click(await button(name))
@@ -66,7 +66,7 @@ describe('watched this week', () => {
 describe('single videos', () => {
   const open = (answers: Record<string, Answer> = {}, hash = '#child/4/videos', child: object = {}, me: object = ROBIN) => openChild(hash, { child, me, answers })
   it('the way there, and how many', async () => { await openChild(); const link = await screen.findByRole('link', { name: /^Single videos/ }); expect(link).toHaveAttribute('href', '#child/4/videos'); expect(link).toHaveTextContent('6 videos'); await userEvent.click(link); await screen.findByRole('heading', { level: 1, name: 'Single videos' }); await press('Back'); await screen.findByRole('heading', { level: 1, name: 'Finn' }) })
-  it('none yet', async () => { await openChild('#child/4', { child: { singles: 0 } }); expect(await screen.findByRole('link', { name: /^Single videos/ })).toHaveTextContent('None yet') })
+  it('none yet', async () => { await openChild('#child/4', { child: { singles: 0, own: [] } }); expect(await screen.findByRole('link', { name: /^Single videos/ })).toHaveTextContent('None yet') })
   it('what it has, and where it stands', async () => {
     await open({ 'GET /api/children/4/videos': () => ({ videos: [single('a', 'The last steam depot'), single('b', 'Kelp', { watched: true }), single('c', 'New one', { state: 'wanted', channel: '', thumbnail: 'https://i.ytimg.com/vi/c/mqdefault.jpg' }), single('d', 'Old one', { state: 'waiting' })] }) })
     await screen.findByText('The last steam depot'); expect([...document.querySelectorAll('.picklist .what .mut')].map(e => e.textContent)).toEqual(['Slow Rails, 38:20', 'Slow Rails, 38:20, watched to the end', '38:20, on its way', 'Slow Rails, 38:20, for 18 and over, so not shown'])

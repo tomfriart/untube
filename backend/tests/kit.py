@@ -353,3 +353,15 @@ def library_10(path):
     fill(conn, 'subscriptions', {'person': 5, 'channel': 'UCall'})
     conn.close()
     return path
+
+
+def library_11(path):
+    """The same as 3.1.0 made it: Noor looks first at what comes for Finn."""
+    library_10(path)
+    with mock.patch.multiple(schema, VERSION=11, LATER={v: sql for v, sql in schema.LATER.items() if v <= 11}):
+        conn = sqlite3.connect(str(path), isolation_level=None)
+        with schema.step(conn):
+            schema.add(conn, 10)
+    conn.execute('UPDATE subscriptions SET look_first = 1 WHERE person = 5')
+    conn.close()
+    return path

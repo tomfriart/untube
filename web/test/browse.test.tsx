@@ -45,4 +45,31 @@ describe('browsing a channel', () => {
   })
   it('a channel that is gone says so', async () => { const s = await openApp([video('x')], '#browse/zzz', {}); expect(await screen.findByText('This channel is not here')).toBeInTheDocument(); expect(s.sent('GET', '/api/channels/zzz/browse')).toEqual([]) })
 })
+describe('searching the titles of a channel', () => {
+  const NAMED = [{ ...stub('v1'), title: 'Night train to Öland' }, { ...stub('v2', 'downloaded'), title: 'The train depot' }, { ...stub('v3'), title: 'Kelp' }]
+  const OLD = [{ ...stub('old1'), title: 'An old train' }, { ...stub('v1'), title: 'Night train to Öland' }, { ...stub('old2'), title: 'Steam and snow' }]
+  const start = async (more: Answer = () => OLD, answers: Record<string, Answer> = {}) => { const s = await open(c => c.query.q ? more(c) : NAMED, answers); await screen.findByText('Kelp'); return s }
+  const field = () => screen.getByRole('textbox', { name: 'Search the titles of this channel' }), titles = (list = 'Videos on YouTube') => within(screen.getByRole('list', { name: list })).getAllByRole('listitem').map(l => l.querySelector('.t2')!.textContent)
+  const asked = (s: Awaited<ReturnType<typeof start>>) => s.sent('GET', '/api/channels/a/browse').map(c => c.query).filter(q => q.q)
+  it('what is loaded at once, then the whole channel', async () => {
+    const s = await start(); await userEvent.type(field(), 'oland TRAIN'); await waitFor(() => expect(titles()).toEqual(['Night train to Öland'])); expect(asked(s)).toEqual([])
+    await userEvent.clear(field()); await userEvent.type(field(), 'train{Enter}'); await waitFor(() => expect(titles()).toEqual(['Night train to Öland', 'The train depot', 'An old train'])); expect(asked(s)).toEqual([{ q: 'train', max: '60' }]); expect(titles('Also found by YouTube')).toEqual(['Steam and snow'])
+    await userEvent.click(button('Clear the search')); await waitFor(() => expect(titles()).toEqual(['Night train to Öland', 'The train depot', 'Kelp'])); expect(screen.queryByRole('list', { name: 'Also found by YouTube' })).toBeNull()
+  })
+  it('asks by itself after a pause, once', async () => { const s = await start(); await userEvent.type(field(), 'tra'); await userEvent.type(field(), 'in'); await waitFor(() => expect(asked(s)).toEqual([{ q: 'train', max: '60' }]), { timeout: 3000 }) })
+  it('ticks stay, also of what is not shown now', async () => {
+    const s = await start(undefined, { 'POST /api/videos/download': ({ body }) => ({ ok: true, queued: (body as { video_ids: string[] }).video_ids.length }) }); await userEvent.click(box(/Kelp/)); await userEvent.type(field(), 'train{Enter}'); await userEvent.click(await screen.findByRole('checkbox', { name: /An old train/ })); await userEvent.click(button('Clear the search'))
+    await waitFor(() => expect(screen.queryByText('An old train')).toBeNull()); await userEvent.click(button('Download 2 videos')); await screen.findByText('2 videos are waiting to be downloaded'); expect((s.sent('POST', '/api/videos/download')[0]!.body as { video_ids: string[] }).video_ids).toEqual(['v3', 'old1'])
+  })
+  it('"all" is what has the words in its title', async () => { await start(); await userEvent.type(field(), 'train{Enter}'); await screen.findByText('Steam and snow'); await userEvent.click(button('Select all')); expect([/Öland/, /An old train/, /Steam/].map(n => (box(n) as HTMLInputElement).checked)).toEqual([true, true, false]) })
+  it('nothing, and no answer', async () => {
+    let answer: () => unknown = () => []; await start(() => answer()); await userEvent.type(field(), 'zebra{Enter}'); await screen.findByText('Nothing on this channel has “zebra” in its title.')
+    answer = () => new Error('YouTube does not answer. Try again in a moment.'); await userEvent.clear(field()); await userEvent.type(field(), 'train{Enter}'); await screen.findByText('YouTube does not answer. Try again in a moment.'); expect(titles()).toEqual(['Night train to Öland', 'The train depot'])
+    answer = () => OLD; await userEvent.click(button('Try again')); await screen.findByText('An old train')
+  })
+  it('a slow answer to earlier words does not count', async () => {
+    const wait: Record<string, (v: unknown) => void> = {}; await start(({ query }) => new Promise(ok => { wait[query.q!] = ok })); await userEvent.type(field(), 'train{Enter}'); await waitFor(() => expect(wait.train).toBeDefined()); await userEvent.clear(field()); await userEvent.type(field(), 'steam{Enter}'); await waitFor(() => expect(wait.steam).toBeDefined())
+    wait.steam!(OLD); await screen.findByText('Steam and snow'); wait.train!([{ ...stub('late'), title: 'Late steam' }]); await new Promise(r => setTimeout(r, 30)); expect(screen.queryByText('Late steam')).toBeNull()
+  })
+})
 it('is reached from the channel', async () => { await openApp([video('x')], '#feed/a', { answers: { 'GET /api/channels/a/browse': () => LIST } }); await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Browse' })); expect(await screen.findByText('Film v1')).toBeInTheDocument() })

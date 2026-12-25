@@ -33,6 +33,7 @@ import people
 import playlists
 import rules
 import schema
+import searching
 import settings
 import sharing
 import signing
@@ -152,7 +153,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '3.1.0'
+APP_VERSION = '3.2.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -338,7 +339,7 @@ app.register_blueprint(sharing.addresses)
 app.register_blueprint(children.addresses)
 access.server.__dict__.update(data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
                               wake=lambda: _wake(), stop=lambda person, vids: _stop(person, vids), tidy=lambda vids: _tidy(vids),
-                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid),
+                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid),
                               waiting=lambda: _everybodys(), follow_up=lambda done: _follow_up(done), empty=lambda vids: wastebin.empty(_get_conn(), _files(), vids, in_use=_in_use))
 
 
@@ -352,7 +353,7 @@ def init_db():
             for backup in (DATA_DIR / 'backups').glob('*-before-v*.sqlite'):
                 _fix_ownership(backup)
     except move7.MoveFailed as e:
-        made_by = {10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
+        made_by = {11: '3.1.0', 10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
         raise SystemExit(f'The library could not be moved to version {schema.VERSION}: {e}. Nothing was changed. Start UnTube {made_by} again; your library is as it was.')
 
     downloads.recover(_get_conn())
@@ -537,6 +538,15 @@ def _on_the_way(person):
         else:
             waiting.append(r)
     return going, waiting
+
+
+def _coming(person):
+    """What is on its way to someone, for who looks after them: each once, what runs first. `why`: what it waits for, '' when it starts as soon as there is room."""
+    going, waiting = _on_the_way(person)
+    found = {d['id']: {'status': d['status'], 'progress': round(d['progress']), 'why': '', 'tries': 0, 'error': '', 'title': d['title'], 'thumbnail': d['thumbnail'], 'duration': d['duration']} for d in going}
+    for r in waiting:
+        found.setdefault(r['video_id'], {'status': 'waiting', 'progress': 0, 'why': r['waiting_reason'], 'tries': r['attempts'], 'error': r['last_error'], 'title': r['title'], 'thumbnail': r['thumbnail'], 'duration': r['duration']})
+    return [{'id': vid, **d} for vid, d in found.items()]
 
 
 _disk_was_full = False
@@ -781,6 +791,11 @@ def _search_youtube(words, n):
         return ydl.extract_info(f'ytsearch{n}:{words}', download=False)['entries']
 
 
+def _stub(e):
+    return {'id': e['id'], 'title': e.get('title') or 'Untitled', 'url': e.get('url') or f"https://www.youtube.com/watch?v={e['id']}",
+            'duration': e.get('duration'), 'thumbnail': e['thumbnails'][-1].get('url', '') if e.get('thumbnails') else ''}
+
+
 def fetch_channel_videos(channel_url, max_items=30):
     """Fetch video stubs. Returns (videos, error_message)."""
     _rate_limit(2.0)
@@ -803,18 +818,26 @@ def fetch_channel_videos(channel_url, max_items=30):
             return [], 'YouTube returned no channel data (the channel may be unavailable)'
         for e in ((info or {}).get('entries') or []):
             if e and e.get('id'):
-                videos.append({
-                    'id': e['id'], 'title': e.get('title', 'Untitled'),
-                    'url': e.get('url') or f"https://www.youtube.com/watch?v={e['id']}",
-                    'duration': e.get('duration'),
-                    'thumbnail': (e.get('thumbnails', [{}])[-1].get('url', '')
-                                  if e.get('thumbnails') else ''),
-                })
+                videos.append(_stub(e))
         logger.info(f"  {len(videos)} stubs from {base}")
         return videos, ''
     except Exception as e:
         logger.error(f"Fetch error for {base}: {e}")
         return [], str(e)
+
+
+def search_channel(channel_url, words, most):
+    """The videos that YouTube finds in one channel; None when it does not answer. What is live now or still has to come cannot be downloaded."""
+    from urllib.parse import quote_plus
+    base = (normalize_channel_url(channel_url) or '').rstrip('/')
+    _rate_limit(2.0)
+    try:
+        with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'socket_timeout': 10, 'extractor_retries': 1, 'playlist_items': f'1-{most}'}) as ydl:
+            info = ydl.extract_info(f'{base}/search?query={quote_plus(words)}', download=False)
+    except Exception as e:
+        logger.warning(f'Searching {base} failed: {e}')
+        return None
+    return info and [_stub(e) for e in info.get('entries') or [] if e and len(e.get('id') or '') == 11 and e.get('live_status') not in ('is_live', 'is_upcoming')]
 
 
 SPEED_WINDOW = 3.0  # seconds; yt-dlp's own speed starts again with every piece
@@ -1963,6 +1986,7 @@ def r_changes():
     changes = {'topics': feed.signatures(conn, me(), s), 'counts': feed.counts(conn, me(), int(s.get('new_badge_days', 2))), 'downloads': _on_the_way(me())[0]}
     if access.signing_in():
         changes['topics'].update(me=mine.signature(), asked=asking.signature(conn, me()) + wishes.signature(conn, me(), kids.now()))
+        changes['coming'] = [{'child': child, **d} for child in kids.children_of(conn, me()) for d in _coming(child)]
         changes['counts'].update(requests=asking.how_many(conn) if access.is_admin() else 0, wishes=wishes.count(conn, me(), kids.now()))
     return jsonify(changes)
 
@@ -3444,15 +3468,19 @@ def r_browse(cid):
     if not ch:
         return jsonify({'error': 'Channel not found'}), 404
 
-    max_items = max(1, min(200, _qint('max', 50)))
+    max_items, words = max(1, min(200, _qint('max', 50))), ' '.join(request.args.get('q', '').split())[:100]
 
     if cid == 'uncategorized':
-        videos = library.singles(_get_conn(), me(), max_items)
+        videos = library.singles(_get_conn(), me(), -1 if words else max_items)
+        if words:
+            videos = [v for v in videos if searching.finds(words, v['title'])][:max_items]
         for v in videos:
             v['status'] = 'deleted' if v.get('ghost') else 'downloaded'
         return jsonify(videos)
 
-    stubs, _err = fetch_channel_videos(ch['url'], max_items)
+    stubs = search_channel(ch['url'], words, max_items) if words else fetch_channel_videos(ch['url'], max_items)[0]
+    if stubs is None:
+        return jsonify({'error': 'YouTube does not answer. Try again in a moment.'}), 502
 
     mine, of_channel = library.states(_get_conn(), me()), library.states(_get_conn(), me(), cid)
     downloading_ids = {d['id'] for d in _on_the_way(me())[0] if d['channel_id'] == cid}

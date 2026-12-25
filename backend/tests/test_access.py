@@ -41,6 +41,8 @@ MEMBER = {
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched',
     'GET /api/children/<int:child>/videos', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
     'PUT /api/children/<int:child>/channels/<cid>', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
+    'POST /api/children/<int:child>/own', 'PUT /api/children/<int:child>/own/<int:n>', 'DELETE /api/children/<int:child>/own/<int:n>', 'GET /api/children/<int:child>/own/<int:n>/picture', 'PUT /api/children/<int:child>/own/<int:n>/picture',
+    'DELETE /api/children/<int:child>/own/<int:n>/picture', 'GET /api/children/<int:child>/own/<int:n>/videos', 'PUT /api/children/<int:child>/own/<int:n>/videos/<vid>', 'DELETE /api/children/<int:child>/own/<int:n>/videos/<vid>',
     'POST /api/children', 'PUT /api/children/<int:child>/guardians', 'PUT /api/door/always', 'PUT /api/children/<int:child>/channels/<cid>/options', 'POST /api/children/<int:child>/videos/<vid>',
     'PUT /api/me', 'PUT /api/me/photo', 'DELETE /api/me/photo', 'GET /api/me/devices', 'DELETE /api/me/devices/<int:device>', 'GET /api/me/space', 'GET /api/me/data', 'POST /api/door/prove', 'GET /api/videos/<vid>/kept', 'GET /api/channels/look', 'POST /api/videos/<vid>/send', 'DELETE /api/sent/<vid>', 'GET /api/me/requests', 'GET /api/me/messages', 'PUT /api/me/messages', 'POST /api/me/messages', 'GET /api/channels/<cid>/kept',
     'GET /api/channels', 'POST /api/channels', 'PUT /api/channels/<cid>', 'DELETE /api/channels/<cid>', 'GET /api/channels/<cid>/health',
@@ -87,7 +89,7 @@ class AccessCase(unittest.TestCase):
 
     def call(self, client, address, **kw):
         method, path = address.split(' ')
-        for name, value in (('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
+        for name, value in (('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:n>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
             path = path.replace(name, value)
         return client.open(path, method=method, **kw)
 

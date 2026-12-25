@@ -3,7 +3,9 @@ import type { Me } from '../data/me'
 import { duration } from '../lib/format'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
+import { Maker } from './Maker'
 import './older.css'
+import { Line } from './Parcel'
 import { Pic } from './Pic'
 import { cards, failed, fresh, hill, lost, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
 
@@ -77,8 +79,9 @@ export function Older({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: 
           </div>
         </>}
         {picking ? (
-          <div class="o-makers">{channels.map(c => { const { colour, ink } = ofChannel(c.id); return <button type="button" key={c.id} style={{ '--c': colour, '--ink': ink }} onClick={() => choose(c.id)}><Figure look={ofChannel(c.id)} picture={c.picture} /><span>{c.name}</span></button> })}</div>
+          <div class="o-makers">{channels.map(c => { const { colour, ink } = ofChannel(c.id); return <button type="button" key={c.id} style={{ '--c': colour, '--ink': ink }} onClick={() => choose(c.id)}><Maker of={c} /><span>{c.name}</span></button> })}</div>
         ) : <>
+          {!key && <Line />}
           {channel && <h2>{channel.name}</h2>}
           {short && all.length > 0 && <p class="o-note">{w.shortOnes}</p>}
           {all.length ? <div class="o-cards">{all.map(f => <Card key={f.id} f={f} />)}</div> : <div class="o-none">{none}</div>}

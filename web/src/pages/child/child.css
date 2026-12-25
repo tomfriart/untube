@@ -31,6 +31,18 @@
 .look-film { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 20px; background: #000; object-fit: contain }
 p.look-film { display: grid; place-items: center; background: var(--c4) }
 .to-singles > svg:last-child { flex: none; color: var(--ov) }
+/* What is on its way: a line below the title for what is being downloaded. */
+.coming { flex-wrap: wrap; gap: 10px 14px }
+.coming .opt-text { flex: 1 1 0 }
+.coming > .wave { flex: 1 0 100% }
+.coming .t2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
+.own-edit { gap: 16px }
+.own-edit > .as-face { align-self: center }
+.own-edit > .opt-acts { justify-content: center }
+.own-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px }
+.own-picks button { display: grid; place-items: center; min-height: 60px; border-radius: 18px }
+.own-picks i { width: 36px; height: 36px; border-radius: 50% }
+.own-picks [aria-checked=true] { background: var(--sc) }
 .still-pic { display: block; flex: none; width: 92px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--c4) }
 .still-pic img { display: block; width: 100%; height: 100%; object-fit: cover }
 .finder { display: flex; flex-direction: column; gap: 10px }

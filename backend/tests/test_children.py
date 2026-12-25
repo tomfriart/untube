@@ -372,7 +372,7 @@ class SinglesTests(Home):
         self.assertEqual(self.send('a1')[0], 200)
         self.assertEqual((self.list(), self.state('a1')), ({'a1': 'active'}, 'active')); self.assertEqual(self.tablet().get('/kids')[1]['videos'][0]['sent']['name'], 'Robin')
         got = self.r.get(f'/children/{self.finn}/videos')[1]['videos'][0]
-        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
+        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
 
     def test_one_from_youtube(self):
         self.assertEqual(self.send(title='Trains in the snow', duration=300)[0], 200); self.fetch_video_stub.assert_not_called(); self.assertTrue(self._wake.called)

@@ -69,6 +69,8 @@
 .makers button > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; overflow: hidden; padding: 0 calc(12 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--front); color: var(--label); font-size: clamp(.875rem, calc(18 * var(--u)), 1.125rem); font-weight: 750; line-height: 1.5; text-align: center; overflow-wrap: anywhere }
 .makers .fig { transition: scale .5s cubic-bezier(.3, 1.6, .5, 1); transform-origin: 50% 100% }
 .makers [aria-pressed=true] .fig { scale: 1.2 }
+.makers button > span:first-child { position: relative }
+.so-many { position: absolute; --so: clamp(20px, calc(var(--figure) * .36), 34px); left: calc(100% - var(--so) * .7); top: calc(var(--so) * -.25); display: grid; place-items: center; min-width: var(--so); height: var(--so); padding: 0 calc(var(--so) * .25); border-radius: 999px; background: #0e2350; color: #fff; font-size: calc(var(--so) * .58); line-height: 1; font-weight: 800 }
 .makers [aria-pressed=true] > span:last-child { background: #fff; color: var(--text) }
 
 .kids .big { min-height: 64px; padding: 0 36px; background: #0e2350; color: #fff; font-size: 1.25rem; font-weight: 750 }
@@ -290,8 +292,10 @@
 @media (max-height: 600px) and (max-aspect-ratio: 1/1) { .making { gap: 8px; padding-top: 8px; padding-bottom: 8px } .kids .parts .big { min-height: 54px } }
 /* And too low for everybody. */
 @media (max-height: 340px) { .may .sleepers { display: none } }
+@keyframes shake { 20%, 60% { rotate: -9deg } 40%, 80% { rotate: 9deg } }
 @media (prefers-reduced-motion: no-preference) {
   .eyes circle, .eyes path { transform-box: fill-box }
+  .shaken { animation: shake .5s }
   .fig.awake .eyes { animation: blink 6s infinite; transform-box: fill-box; transform-origin: center }
   .makers button:nth-child(2n) .eyes { animation-delay: -2.3s }
   .makers button:nth-child(3n) .eyes { animation-delay: -4.1s }

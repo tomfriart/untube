@@ -17,6 +17,7 @@ import kit
 import people
 import playlists
 import rules
+import shelves
 import signing
 import watching
 
@@ -25,7 +26,7 @@ backend = kit.backend
 # Addresses that are not asked here, and why.
 NOT_HERE = {
     '/media/<path:fp>': 'hands out a file; see test_playing',
-    '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
+    '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
     '/api/thumb': 'a picture from YouTube', '/api/channels/<cid>/browse': 'asks YouTube', '/api/channels/<cid>/health': 'asks YouTube',
     '/api/ytdlp/latest': 'asks the internet', '/api/ytdlp/logs': 'technical, about the server',
@@ -46,7 +47,7 @@ class ThreePeopleTests(unittest.TestCase):
         self.conn = kit.empty_library(self)
         people.rename(self.conn, 1, 'ZZROBIN')
         self.who = {'a': 1, 'b': people.add(self.conn, 'ZZNOOR'), 'c': people.add(self.conn, 'ZZSAM')}
-        self.lists, self.wishes, self.children = {}, {}, {x: people.add(self.conn, f'{word}_JUNIOR', 'child') for x, (word, _) in self.MARKS.items()}
+        self.lists, self.wishes, self.own, self.children = {}, {}, {}, {x: people.add(self.conn, f'{word}_JUNIOR', 'child') for x, (word, _) in self.MARKS.items()}
         for x in self.who:
             following.follow(self.conn, self.who[x], {'id': 'UCall', 'name': 'All', 'url': 'https://www.youtube.com/@all'})
             kit.video(self.conn, 'shared', self.who[x], title='For all', channel_id='UCall', duration=100)
@@ -88,6 +89,7 @@ class ThreePeopleTests(unittest.TestCase):
         self.wishes[x] = conn.execute('INSERT INTO requests (person, kind, subject, made) VALUES (?,?,?,?)', (self.children[x], 'subject', f'{word} JUNIOR', kit.ago(days=1))).lastrowid
         kit.fill(conn, 'requests', {'person': self.children[x], 'kind': 'subject', 'subject': f'{word} JUNIOR before', 'made': kit.ago(days=2), 'answer': 'no', 'answered': kit.ago(days=1), 'answered_by': who})
         kit.video(conn, x + '-kid', self.children[x], channel_id='uncategorized', title=f'{word} JUNIOR'); watching.set_time(conn, self.children[x], x + '-kid', 50)
+        self.own[x] = shelves.make(conn, self.children[x], {'name': f'{word} trains', 'drawing': 'trains'}); shelves.put(conn, self.children[x], self.own[x], x + '-kid')
 
     def theirs(self, x):
         return [x + end for end in ('-own', '-gone', '-wants', '-long', '-done', '-kid')]
@@ -110,7 +112,7 @@ class ThreePeopleTests(unittest.TestCase):
         return paths
 
     def test_no_answer_shows_another_person(self):
-        ids = {'vid': ['shared', 'coming', *self.theirs('a'), *self.theirs('b'), *self.theirs('c')], 'cid': ['UCall', 'UCa', 'UCb', 'UCc'], 'video_id': ['shared'], 'child': list(self.children.values())}
+        ids = {'vid': ['shared', 'coming', *self.theirs('a'), *self.theirs('b'), *self.theirs('c')], 'cid': ['UCall', 'UCa', 'UCb', 'UCc'], 'video_id': ['shared'], 'child': list(self.children.values()), 'n': list(self.own.values())}
         addresses = [p for rule in backend.app.url_map.iter_rules() if 'GET' in rule.methods and rule.rule not in NOT_HERE for p in self.paths(rule.rule, ids)]
         addresses += ['/api/feed' + q for q in ('?list=later', '?list=rejected', '?list=continue', '?filter=New', '?q=zz', *[f'?list=playlist:{pl}' for pl in self.lists.values()], *[f'?channel_id=UC{x}' for x in self.MARKS])]
         for x, client, headers in self.ways():
@@ -141,7 +143,7 @@ class ThreePeopleTests(unittest.TestCase):
         who, rows = self.who[x], {}
         for (table,) in self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
             columns = {r[1] for r in self.conn.execute(f'PRAGMA table_info({table})')}
-            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress') else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
+            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress', 'shelves') else 'shelf IN (SELECT id FROM shelves WHERE person IN (SELECT child FROM guardians WHERE person = :who))' if table == 'shelf_videos' else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
                      'tag_id IN (SELECT id FROM tags WHERE person = :who)' if 'tag_id' in columns else '')
             if where:
                 rows[table] = sorted(map(repr, map(tuple, self.conn.execute(f'SELECT * FROM {table} WHERE {where}', {'who': who}))))
@@ -169,7 +171,7 @@ class ThreePeopleTests(unittest.TestCase):
                 'feed_filter': 'New', 'channels': [{'id': 'UC' + y, 'name': 'x', 'url': 'https://www.youtube.com/@x'}], 'auto_delete_days': 1, 'keep_last_n': 1, 'person': self.who[y], 'video': y + '-kid', 'answer': 'no', 'to': self.children[y]}
         numbers = lambda table: [str(r[0]) for r in self.conn.execute(f'SELECT id FROM {table} WHERE person != ?', (self.who[x],))]  # noqa: E731
         ids = {'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
-               'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
+               'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'n': [self.own[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
         asked = 0
         self.addCleanup(kit.forget, *ids['vid'], *self.theirs(x))
         with mock.patch.object(backend, 'fetch_video_stub', side_effect=lambda vid, *_: {'id': vid, 'title': vid, 'duration': 60}), mock.patch.object(backend, 'seed_subtitle_jobs', return_value=0):

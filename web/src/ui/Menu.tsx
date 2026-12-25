@@ -6,6 +6,8 @@ export interface MenuItem {
   label: string; icon?: IconSource; /** A picture instead of an icon. */ face?: ComponentChildren; danger?: boolean; onSelect: () => void
   /** One of several choices: chosen or not. */
   checked?: boolean
+  /** Each can be on or off, whatever the others are. */
+  each?: boolean
   /** Shown above this item. */
   heading?: string
   /** What is chosen now, at the end of the line. */
@@ -70,7 +72,7 @@ export function Menu({ label, items, head, trigger, onClose, pick }: Props) {
           {head && <div class="menu-me" role="presentation">{head}</div>}
           {items.map(i => <Fragment key={(i.heading ?? '') + i.label}>
             {i.heading && <span class="menu-head" role="presentation">{i.heading}</span>}
-            <button type="button" role={pick ? 'option' : i.checked === undefined ? 'menuitem' : 'menuitemradio'} {...{ [pick ? 'aria-selected' : 'aria-checked']: i.checked }} tabIndex={-1} class={i.danger ? 'danger' : ''} onClick={() => { if (!i.stays) close(); i.onSelect() }}>
+            <button type="button" role={pick ? 'option' : i.checked === undefined ? 'menuitem' : i.each ? 'menuitemcheckbox' : 'menuitemradio'} {...{ [pick ? 'aria-selected' : 'aria-checked']: i.checked }} tabIndex={-1} class={i.danger ? 'danger' : ''} onClick={() => { if (!i.stays) close(); i.onSelect() }}>
               {i.checked !== undefined ? <span class="dot">{i.checked && <Icon name="check" size={20} />}</span> : i.face ?? (i.icon && <Icon name={i.icon} size={20} />)}{i.label}{i.value && <span class="val">{i.value}</span>}{!!i.waiting && <> <span class="val num">{i.waiting}</span></>}
             </button>
           </Fragment>)}

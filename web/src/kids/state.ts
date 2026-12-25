@@ -4,7 +4,8 @@ import { me } from '../data/me'
 import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
 import { go, route } from '../shell/router'
-import { nth } from './looks'
+import { nth, ofTint } from './looks'
+import type { Subject } from './subjects'
 import { WORDS } from './words'
 
 const CALM = 15_000, RETRY = 5000, WAITS = 5000
@@ -14,11 +15,13 @@ const REST = 30 * 60_000
 export interface Back { days: number; /** 0 is Monday. */ weekday: number; /** '' when there are no hours. */ at: string }
 export interface Time { left: number; most: number; watched: number; part: 'day' | 'evening' | 'night'; why: '' | 'minutes' | 'hours' | 'stopped' | 'early'; back: Back | null }
 export interface Film { id: string; title: string; channel: string; duration: number; time: number; star: boolean; file_path: string; picture: string; /** Who gave it, until it is watched. */ sent?: { name: string } }
-export interface KidsChannel { id: string; name: string; picture: string; videos: number }
+export interface KidsChannel { id: string; name: string; picture: string; videos: number; /** Only of one that a grown-up made. */ drawing?: Subject | ''; tint?: number }
+/** What somebody sent and is still on its way: how many, how far, and from whom. */
+interface Coming { videos: number; progress: number; from: string[] }
 /** Whether it may ask for more time now, and what it waits for. */
 interface Asks { time: '' | 'may' | 'asked' | 'no'; subjects: string[]; /** In its own words, only in the older look. */ words?: string[] }
-interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[] }
-export interface Now { time: Time; goes_on: boolean; sign: string }
+interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; coming?: Coming | null }
+export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null }
 
 export const hill = signal<Hill | null>(null)
 /** UnTube does not answer. */
@@ -37,7 +40,8 @@ export const move = (to: number) => { const place = Math.max(0, Math.min(cards.p
 const inPlace = (now: Film[]) => { const place = new Map(cards.peek().map((f, i) => [f.id, i])), of = (f: Film) => place.get(f.id) ?? -1; return [...now].sort((a, b) => of(a) - of(b)) }
 /** What is being watched. */
 export const film = signal<Film | null>(null)
-export const ofChannel = (id: string) => nth(Math.max(0, hill.value?.channels.findIndex(c => c.id === id) ?? 0), me.value)
+/** One that was made for the child has the colour it was given; the others have their place among themselves. */
+export const ofChannel = (id: string) => { const all = hill.value?.channels ?? [], tint = all.find(c => c.id === id)?.tint; return tint === undefined ? nth(Math.max(0, all.filter(c => c.tint === undefined).findIndex(c => c.id === id)), me.value) : ofTint(tint) }
 export const words = computed(() => WORDS[hill.value?.language ?? 'en'])
 
 /** So many come at a time. */
@@ -97,7 +101,7 @@ export async function showMore() {
 export function heard(now: Now) {
   const last = hill.peek()
   if (!last) return
-  batch(() => { hill.value = { ...last, time: now.time }; lost.value = false })
+  batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null }; lost.value = false })
   if (film.peek() && !now.goes_on) home()
   else if (now.sign !== last.sign || failed.peek()) void load().catch(() => {})
 }
@@ -143,7 +147,7 @@ export async function ask() {
       if (mine === asked && running) heard(got)
     }
   } catch (e) { if ((e as ApiError).name !== 'AbortError') lost.value = true; wait = RETRY }
-  if (mine === asked && running) { clearTimeout(timer); timer = setTimeout(ask, wait || (hill.peek()?.asks.time === 'asked' ? WAITS : CALM)) }
+  if (mine === asked && running) { clearTimeout(timer); timer = setTimeout(ask, wait || (hill.peek()?.asks.time === 'asked' || hill.peek()?.coming?.progress ? WAITS : CALM)) }
 }
 
 /** The address says what is watched, so that Back and loading the page again do what one expects. */

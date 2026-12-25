@@ -7,6 +7,9 @@ export const COLOURS = [['#b394ff', '#2a0f5e'], ['#ff9d42', '#3f1f07'], ['#35d6c
 export const SHAPES: ShapeName[] = ['c9', 'c6', 'c12', 'clover', 'circle', 'sq', 'sun', 'c4']
 const lookOf = (n: number, shape = SHAPES[n % 8]!): Look => ({ shape, colour: COLOURS[n % 8]![0], ink: COLOURS[n % 8]![1] })
 
+/** Of a channel that a grown-up made: the colour they chose, and the shape that goes with it. */
+export const ofTint = (tint: number) => lookOf(tint)
+
 /** What a child starts with, until it makes its own figure: the first one is pink, and children after each other differ. The server gives it the colour. */
 const first = (who: Pick<Me, 'id'>) => (who.id * 3 + 2) % 8
 export const shapeOfChild = (who: Pick<Me, 'id' | 'shape'>): ShapeName => who.shape ? shapeOf(who.shape, 0) : SHAPES[first(who)]!

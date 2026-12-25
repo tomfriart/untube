@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const TOPICS = { videos: 'v1', channels: 'c1', progress: 'p1', playlists: 'l1', later: 'w1', seen: 's1', settings: 'e1' }
 const server = {
   down: false, delay: 0, fail: new Set<string>(),
-  topics: { ...TOPICS }, downloads: [] as object[], counts: { new: { a: 2 } as Record<string, number>, later: 1, rejected: 3, sent: 4 },
+  coming: undefined as object[] | undefined, topics: { ...TOPICS }, downloads: [] as object[], counts: { new: { a: 2 } as Record<string, number>, later: 1, rejected: 3, sent: 4 },
   channels: [] as object[], playlists: [] as object[], settings: {} as Record<string, unknown>,
   calls: [] as string[], me: {} as object, door: '',
 }
@@ -17,7 +17,7 @@ function fakeFetch(url: string, init?: RequestInit): Promise<Response> {
     if (server.fail.has(`${method} ${path}`)) return json({ error: 'Disk full' }, 500)
     if (server.door) return json({ error: 'Sign in first.', door: server.door }, 401)
     if (path === '/api/me') return json(server.me)
-    if (path === '/api/changes') return json({ topics: server.topics, downloads: server.downloads, counts: server.counts })
+    if (path === '/api/changes') return json({ topics: server.topics, downloads: server.downloads, counts: server.counts, ...(server.coming && { coming: server.coming }) })
     if (path === '/api/channels') return json(server.channels)
     if (path === '/api/playlists') return json(server.playlists)
     if (method === 'PUT') Object.assign(server.settings, JSON.parse(String(init!.body)))
@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.useFakeTimers(); hidden = false
   vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => hidden ? 'hidden' : 'visible')
   Object.assign(server, {
-    down: false, delay: 0, fail: new Set(), topics: { ...TOPICS }, downloads: [], counts: { new: { a: 2 }, later: 1, rejected: 3, sent: 4 },
+    down: false, delay: 0, fail: new Set(), coming: undefined, topics: { ...TOPICS }, downloads: [], counts: { new: { a: 2 }, later: 1, rejected: 3, sent: 4 },
     channels: [
       { id: 'uncategorized', name: 'Uncategorized', latest_upload: '20261222' }, { id: 'a', name: 'A', latest_upload: '20261201' },
       { id: 'b', name: 'B', latest_upload: '20261215' }, { id: 'z', name: 'zeta', latest_upload: '' }, { id: 'y', name: 'Ypsilon', latest_upload: '' },
@@ -91,6 +91,10 @@ describe('loading', () => {
     await wait(14_900); expect(server.calls).toEqual([])
     await wait(200); expect(server.calls).toEqual(['/api/changes'])
     await wait(45_000); expect(server.calls).toEqual(Array(4).fill('/api/changes'))
+  })
+  it('and while something comes for a child, but not while that only waits', async () => {
+    const m = await start(); server.coming = [{ child: 4, id: 'd', status: 'queued' }]; await wait(15_000); expect(m.coming.value).toHaveLength(1); reset(); await wait(5000); expect(polls()).toBe(5)
+    server.coming = [{ child: 4, id: 'd', status: 'waiting' }]; await wait(1000); reset(); await wait(14_000); expect(polls()).toBe(0); server.coming = undefined; await wait(2000); expect(m.coming.value).toEqual([])
   })
   it('asks every second while something downloads', async () => {
     const m = await start()

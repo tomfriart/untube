@@ -54,4 +54,8 @@ export interface Changes {
   topics: Record<Topic, string>
   counts: { new: Record<string, number>; later: number; rejected: number; sent?: number; /** For admins. */ requests?: number; /** For who looks after children. */ wishes?: Record<string, number> }
   downloads: Download[]
+  /** For who looks after children. */
+  coming?: Coming[]
 }
+/** A video on its way to a child. `waiting`: it does not start by itself soon, and `why` says why. */
+export interface Coming { child: number; id: string; title: string; thumbnail: string; duration: number; status: Download['status'] | 'waiting'; progress: number; why: string; tries: number; error: string }

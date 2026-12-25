@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { read, write } from '../lib/storage'
 import { adoptSettings } from '../theme/theme'
 import { book } from './book'
-import type { Channel, Download, Playlist, Settings, Topic } from './types'
+import type { Channel, Coming, Download, Playlist, Settings, Topic } from './types'
 
 export const channels = signal<Channel[]>([])
 export const playlists = signal<Playlist[]>([])
@@ -21,6 +21,8 @@ export const sentCount = signal(0)
 export const requestCount = signal(0)
 /** What the children one looks after ask, for each that asks something. */
 export const wishCounts = signal<Record<string, number>>({})
+/** What is on its way to them. */
+export const coming = signal<Coming[]>([])
 /** Signatures of the data as last seen; a page reloads when its topic differs. */
 export const topics = signal<Partial<Record<Topic, string>>>({})
 /** False until the first lists are in, so "empty" and "not here yet" differ. */

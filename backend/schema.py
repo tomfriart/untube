@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 11
+VERSION = 12
 
 TABLES = '''
 CREATE TABLE people (
@@ -319,6 +319,24 @@ UPDATE settings SET value = json_set(value, '$.skip_shorts', json(had.shorts)) F
 UPDATE settings SET value = json_set(value, '$.max_video_duration', json(had.longest)) FROM (SELECT settings -> '$.max_video_duration' AS longest FROM people WHERE role = 'admin' AND json_valid(settings) ORDER BY admin_since, id LIMIT 1) AS had
     WHERE key = 'settings' AND had.longest IS NOT NULL;
 UPDATE people SET settings = json_remove(settings, '$.skip_shorts', '$.max_video_duration') WHERE CASE WHEN json_valid(settings) THEN coalesce(settings -> '$.skip_shorts', settings -> '$.max_video_duration') IS NOT NULL END;
+''', 12: '''
+CREATE TABLE shelves (  -- channels that a grown-up made for a child
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    drawing TEXT NOT NULL DEFAULT '',  -- '' is a face
+    tint INTEGER NOT NULL DEFAULT 0,
+    photo INTEGER NOT NULL DEFAULT 0,  -- its number, 0 is none
+    made TEXT NOT NULL
+);
+CREATE INDEX shelves_of ON shelves(person);
+CREATE TABLE shelf_videos (  -- what is in one, also when it is still on its way
+    shelf INTEGER NOT NULL REFERENCES shelves(id) ON DELETE CASCADE,
+    video TEXT NOT NULL,
+    added TEXT NOT NULL,
+    PRIMARY KEY (shelf, video)
+);
+CREATE INDEX shelf_videos_of ON shelf_videos(video);
 '''}
 
 

@@ -2,9 +2,11 @@ import type { Me } from '../data/me'
 import { Cards } from './Cards'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
+import { Maker } from './Maker'
+import { OnItsWay } from './Parcel'
 import { Pic } from './Pic'
 import { Land, Sun } from './Sky'
-import { choose, hill, ofChannel, only, STARS, words } from './state'
+import { choose, hill, only, STARS, words } from './state'
 import { hush } from './voice'
 
 /** Choosing: the cards in the air, and on the hill who made them. */
@@ -22,8 +24,9 @@ export function Hill({ who, onMe, onAsk }: { who: Me; onMe: () => void; onAsk: (
       </div>
       <Cards />
       <div class="makers">
+        <OnItsWay />
         {channels.map(c => { const on = only.value === c.id; return (
-          <button type="button" key={c.id} aria-pressed={on} onClick={() => pick(c.id)}><Figure look={ofChannel(c.id)} picture={c.picture} mood={tired && !on ? 'sleepy' : 'awake'} /><span>{c.name}</span></button>
+          <button type="button" key={c.id} aria-pressed={on} onClick={() => pick(c.id)}><Maker of={c} mood={tired && !on ? 'sleepy' : 'awake'} /><span>{c.name}</span></button>
         ) })}
       </div>
     </>

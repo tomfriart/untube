@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0] - 2026-12-25
+### Added
+- "On its way": what you send to a child, and what a channel of it brings, shows on the child's page and on your Dashboard while it is downloaded, with how far it is, why it waits, and what went wrong. It can be taken back from there
+- Kids: what somebody sent lies on the hill as a parcel that fills up while it is downloaded, with who it is from. It never shows what is in it. In the look for older children it is a line above the videos
+- Kids: channels that you make yourself. Give one a name, a drawing or a photo and a colour, and put videos in it from your own library or from YouTube. They come first, before the real channels, so a video you chose is not lost among many others. A video can be in several, and stays with the child when the channel goes
+- Sending a video to a child can put it straight into one of those channels
+- Browse videos of a channel: search its titles. What is on the page shows at once, and YouTube looks through the whole channel. What you ticked stays ticked while you search
+
 ## [3.1.0] - 2026-12-25
 ### Added
 - Kids: a profile for a child, added by an admin under Admin, People. Whoever adds it looks after it and finds it in their own menu

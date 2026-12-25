@@ -16,7 +16,7 @@ interface Setup { child?: object | null; answers?: Record<string, Answer>; hash?
 export async function openKids(what: Record<string, unknown> = hill(), { child = FINN, answers = {}, hash = '#feed', sync = false }: Setup = {}) {
   vi.resetModules(); fakeDevice(true); history.replaceState(null, '', hash); sessionStorage.setItem('untube_here', '1')
   if (child) localStorage.setItem('untube_me', JSON.stringify(child))
-  const now = { hill: what, goes_on: true }, how = () => ({ time: now.hill.time, goes_on: now.goes_on, sign: now.hill.sign })
+  const now = { hill: what, goes_on: true }, how = () => ({ time: now.hill.time, goes_on: now.goes_on, sign: now.hill.sign, coming: now.hill.coming ?? null })
   const s = server([], {
     'GET /api/kids': () => now.hill, 'GET /api/kids/now': how, 'POST /api/kids/playing': how, 'GET /api/sponsorblock/train': () => [],
     'GET /api/kids/videos': ({ query }) => (now.hill.videos as typeof FILMS).filter(v => v.channel === query.channel), ...answers,

@@ -1,3 +1,6 @@
+.browse-find { margin-bottom: 8px }
+.browse-find .find { width: 100%; max-width: 560px }
+.browse-more { margin: 24px 0 12px; font-size: 1.125rem }
 .browse-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 44px; margin-bottom: 12px }
 .browse-bar .mut { margin-right: auto }
 .browse-tag { flex: none; padding: 4px 12px; border-radius: 12px; background: var(--c4); font-size: .8125rem; font-weight: 650 }

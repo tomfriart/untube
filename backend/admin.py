@@ -9,6 +9,7 @@ import library
 import people
 import schema
 import settings
+import shelves
 import signing
 import wastebin
 import watching
@@ -134,6 +135,11 @@ def look_after(person):
     return jsonify({'ok': True})
 
 
+def _photos_of_channels(child):
+    """What the photos of the channels made for this child are called."""
+    return [shelves.name_of_file(s['id']) for s in shelves.all_of(g.db, child)]
+
+
 @addresses.post('/api/admin/people/<int:person>/member')
 @level('admin')
 def make_a_member(person):
@@ -142,9 +148,12 @@ def make_a_member(person):
         return no(409, 'This is no Kids profile.')
     password = signing.made_up()
     with schema.step(g.db):
+        own = _photos_of_channels(person)
         kids.grown(g.db, person)
         signing.set_password(g.db, person, password, signing.now())
         signing.settle(g.db)
+    for photo in own:
+        faces.drop(server.data(), photo)
     return jsonify({'ok': True, 'person': person, 'name': people.card(g.db, person)['name'], 'password': password})
 
 
@@ -173,8 +182,10 @@ def remove(person):
         watched = watching.open_now(g.db, person)
         kids.looks_after_nobody(g.db, person, instead=g.person)
         signing.sign_out_everywhere(g.db, person)
+        own = _photos_of_channels(person)
         had, stop = people.remove(g.db, person)
-    faces.drop(server.data(), person)
+    for photo in (person, *own):
+        faces.drop(server.data(), photo)
     server.stop(person, stop)
     server.tidy([vid for vid in had if vid not in watched])
     return jsonify({'ok': True})

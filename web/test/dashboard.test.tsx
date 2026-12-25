@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Download } from '../src/data/types'
 import { many, video, type Answer } from './library'
+import { FINN, ROBIN as GUARDIAN } from './finn'
 import { openApp, titles } from './open'
 
 const HOUR = 3600e3, ago = (ms: number) => new Date(Date.now() - ms).toISOString()
@@ -13,6 +14,12 @@ const STATUS = {
 const LOG = Array.from({ length: 40 }, (_, i) => ({ id: 40 - i, ts: ago(i * HOUR), level: i === 1 ? 'error' : 'success', category: i % 2 ? 'channel' : 'download', message: `Happened ${i}` }))
 const activity: Answer = ({ query }) => LOG.filter(l => !query.category || l.category === query.category).slice(0, Number(query.limit))
 const open = (more: object = {}, answers: Record<string, Answer> = {}, settings: object = {}, videos = [video('a1'), video('a2', { time: 60 })]) => openApp(videos, '#dashboard', { settings, answers: { 'GET /api/status': () => ({ ...STATUS, ...more }), 'GET /api/activity': activity, ...answers } })
+it('says what is on its way to each child one looks after', async () => {
+  const LOU = { ...FINN, id: 5, name: 'Lou' }, coming = (child: number, title: string, more: object) => ({ child, id: title, title, thumbnail: '', duration: 60, status: 'queued', progress: 0, why: '', tries: 0, error: '', ...more })
+  const s = await open(); const { known } = await import('../src/data/me'); act(() => { known({ ...GUARDIAN, children: [FINN, LOU] } as never); s.lib.coming.value = [coming(4, 'Kelp', { status: 'downloading', progress: 7 }), coming(5, 'Zeehonden', {})] as never })
+  const of = async (name: string) => (await screen.findByRole('region', { name })).querySelector('.opt-text')!.textContent; expect([await of('On its way to Finn'), await of('On its way to Lou')]).toEqual(['KelpDownloading, 7%', 'ZeehondenStarts soon'])
+  act(() => { s.lib.coming.value = [] }); await waitFor(() => expect(screen.queryByRole('region', { name: /^On its way/ })).toBeNull()); act(() => known(null))
+})
 const tile = (name: string) => screen.getByRole('link', { name: new RegExp(`^${name}`) })
 const attention = () => screen.queryByRole('region', { name: 'Needs attention' })
 

@@ -4,7 +4,7 @@ import { adding } from '../../add/AddButton'
 import { checking, checkNow } from '../../data/actions'
 import { useGet } from '../../data/get'
 import { downloads } from '../../data/library'
-import { firstTab, mayCheck, rights } from '../../data/me'
+import { firstTab, mayCheck, me, rights } from '../../data/me'
 import { useVideos } from '../../data/list'
 import { phone } from '../../lib/screen'
 import type { Page } from '../../shell/pages'
@@ -14,6 +14,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Card } from '../../video/Card'
 import { Continue } from '../../video/Continue'
 import { Grid, Waiting } from '../../video/Grid'
+import { ComingTo } from '../child/Coming'
 import { Queue } from '../settings/Queue'
 import { Activity } from './Activity'
 import { Attention } from './Attention'
@@ -51,6 +52,7 @@ export const Dashboard: Page = () => {
       {s && <Attention s={s} />}
       {s ? <Figures s={s} /> : status.state.value === 'failed' ? <div class="opts"><div class="opt"><p class="opt-text">The figures could not be loaded</p><Button onClick={() => { void status.reload() }}>Try again</Button></div></div> : <div class="tiles wait" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} class={`tile ${i < 2 ? 'big' : ''}`} />)}</div>}
       {rights().several && <Queue of="own" />}
+      {me.value?.children?.map(c => <ComingTo key={c.id} who={c} />)}
       <Continue />
       <Unopened />
       <Activity again={again} />

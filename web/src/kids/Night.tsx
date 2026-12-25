@@ -2,9 +2,10 @@ import { useState } from 'preact/hooks'
 import type { Me } from '../data/me'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
+import { Maker } from './Maker'
 import { Pic } from './Pic'
 import { Land } from './Sky'
-import { hill, ofChannel, wish, words } from './state'
+import { hill, wish, words } from './state'
 
 const STARS = [[12, 14, 20], [85, 11, 24], [21, 28, 15], [77, 27, 13], [4, 33, 11], [96, 36, 13], [60, 7, 11], [36, 5, 13]] as const
 
@@ -22,9 +23,9 @@ export function Night({ who, onLeave }: { who: Me; onLeave: () => void }) {
         {asks.time === 'may' && <button type="button" class="big more" disabled={how === 'busy'} onClick={ask}><Pic name="hand" size={30} />{w.more}</button>}
         {how === 'failed' ? <p class="so" role="alert">{w.wrong('')}</p> : (asks.time === 'asked' || asks.time === 'no') && <p class="so" role="status">{asks.time === 'no' ? w.notMore : w.asked(guardians)}</p>}
         <div class="sleepers">
-          {channels[0] && <Figure look={ofChannel(channels[0].id)} picture={channels[0].picture} mood="asleep" />}
+          {channels[0] && <Maker of={channels[0]} mood="asleep" />}
           <span class="zz"><Figure look={ofChild(who)} mood="asleep" /></span>
-          {channels[1] && <Figure look={ofChannel(channels[1].id)} picture={channels[1].picture} mood="asleep" />}
+          {channels[1] && <Maker of={channels[1]} mood="asleep" />}
         </div>
         <button type="button" class="quietly" onClick={onLeave}><Pic name="lock" size={20} />{w.grownUps}</button>
       </div>

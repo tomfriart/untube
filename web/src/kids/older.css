@@ -26,6 +26,11 @@
 .kids .o-chips button { flex: none; height: 46px; padding: 0 17px; background: var(--box); color: var(--soft); font-size: 1.1429rem; font-weight: 750 }
 .kids .o-chips [aria-pressed=true] { background: #fff; color: #17184a }
 .older h2 { margin-top: 16px; font-size: 1.7143rem; font-weight: 850; line-height: 1.2; overflow-wrap: anywhere }
+.o-coming { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 12px 18px 12px 14px; border-radius: 26px; background: var(--box); --figure: 48px }
+.o-coming > div { flex: 1; min-width: 0 }
+.o-coming p { font-weight: 700; line-height: 1.3; overflow-wrap: anywhere }
+.o-bit { display: block; height: 8px; margin-top: 8px; border-radius: 4px; background: #17184a; overflow: hidden }
+.o-bit i { display: block; width: calc(var(--at) * 100%); height: 100%; border-radius: 4px; background: #ffcb2e; transition: width 1.2s }
 .o-note { margin-top: 16px; color: var(--soft); font-weight: 650; line-height: 1.35 }
 
 .o-cards, .o-makers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px }

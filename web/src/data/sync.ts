@@ -2,7 +2,7 @@
 import { batch } from '@preact/signals'
 import { api, dropKey, keyVersion, type ApiError } from '../lib/api'
 import { put } from './book'
-import { channels, downloads, laterCount, loadSettings, loaded, newCounts, online, playlists, rejectedCount, requestCount, sentCount, wishCounts, topics } from './library'
+import { channels, coming, downloads, laterCount, loadSettings, loaded, newCounts, online, playlists, rejectedCount, requestCount, sentCount, wishCounts, topics } from './library'
 import { door, known, me, type Me } from './me'
 import type { Changes, Channel, Playlist, Topic } from './types'
 
@@ -46,7 +46,7 @@ export const limit = () => {
 function plan() {
   clearTimeout(timer)
   if (!running || !visible()) return
-  const wait = failures ? Math.min(SLOWEST, RETRY * 2 ** (failures - 1)) : downloads.peek().length ? BUSY : CALM
+  const wait = failures ? Math.min(SLOWEST, RETRY * 2 ** (failures - 1)) : downloads.peek().length || coming.peek().some(c => c.status !== 'waiting') ? BUSY : CALM
   timer = setTimeout(poll, wait)
 }
 
@@ -60,6 +60,7 @@ async function poll() {
     batch(() => {
       online.value = true
       put(downloads, now.downloads)
+      put(coming, now.coming ?? [])
       put(newCounts, now.counts.new)
       laterCount.value = now.counts.later
       rejectedCount.value = now.counts.rejected
