@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import kit
 from kit import backend
 import feed
+import following
 import people
 import playlists
 import watching
@@ -235,6 +236,25 @@ class SignatureTests(FeedTestBase):
         action()
         after = self.sig()
         return {k for k in after if after[k] != before[k]}
+
+    def test_a_channel_that_stays_out_of_the_feed(self):
+        """What somebody only has for a child."""
+        for cid in ('c1', 'c2'):
+            following.follow(self.conn, 1, {'id': cid, 'name': cid})
+        self.video('mine', days=1); self.video('theirs', channel='c2', name='Tide Pool', days=1); self.video('begun', channel='c2', name='Tide Pool', days=1, watched=50)
+        self.sql("UPDATE videos SET file_path = 'begun.mp4' WHERE id = 'begun'"); before = self.sig(); self.assertTrue(following.channel(self.conn, 1, 'c2')['in_feed'])
+        following.change(self.conn, 1, 'c2', {'in_feed': False}); self.assertIs(following.channel(self.conn, 1, 'c2')['in_feed'], False)
+        page = lambda **which: sorted(v['id'] for v in feed.feed_page(self.conn, 1, **which)['videos'])  # noqa: E731
+        for flt in ('All', 'New', 'Unseen', 'This week', 'Unwatched', 'In progress'):
+            self.assertNotIn('theirs', page(flt=flt), flt); self.assertNotIn('begun', page(flt=flt), flt)
+        self.assertEqual((page(), page(channel_id='c2'), page(q='tide'), page(within='continue')), (['mine'], ['begun', 'theirs'], ['begun', 'theirs'], []))
+        self.assertEqual(feed.feed_page(self.conn, 1)['total'], 1); self.assertEqual(feed.counts(self.conn, 1)['new'], {'c1': 1})
+        after = self.sig(); self.assertNotEqual(before['videos'], after['videos'])  # so every open page loads its list again
+        feed.mark_watched(self.conn, 1); self.assertEqual(page(channel_id='c2', watched=False), ['begun', 'theirs'])
+        following.change(self.conn, 1, 'c2', {'in_feed': True}); self.assertEqual((page(), page(within='continue')), (['begun', 'mine', 'theirs'], ['begun'])); self.assertEqual(self.sig()['videos'], before['videos'])
+
+    def test_it_can_be_out_of_the_feed_from_the_start(self):
+        following.follow(self.conn, 1, {'id': 'c3', 'in_feed': False}); self.assertIs(following.channel(self.conn, 1, 'c3')['in_feed'], False)
 
     def test_signatures_stay_equal_without_changes(self):
         self.video('a')

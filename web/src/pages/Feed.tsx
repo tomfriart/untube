@@ -4,6 +4,7 @@ import { useRef, useState } from 'preact/hooks'
 import { adding, AddButton } from '../add/AddButton'
 import { cancelAll, checking, checkNow, markAllWatched, removeChannel, toSent } from '../data/actions'
 import { channelById, channels, downloads, loaded, newCounts, saveSettings, sentCount, settings, sortedChannels } from '../data/library'
+import { feedAct, inFeed, turnInFeed } from '../data/channels'
 import { useVideos, type Query, type VideoList } from '../data/list'
 import { arrived } from '../data/motion'
 import { mayCheck } from '../data/me'
@@ -55,7 +56,7 @@ const choices = <T extends string>(heading: string, options: [T, string][], now:
 function useDownloads(list: VideoList, channel: string | undefined) {
   const last = useRef<Download[]>([])
   return useComputed(() => {
-    const now = downloads.value.filter(d => !channel || d.channel_id === channel), ids = new Set(now.map(d => d.id))
+    const now = downloads.value.filter(d => channel ? d.channel_id === channel : inFeed(channelById.value.get(d.channel_id))), ids = new Set(now.map(d => d.id))
     const finished = last.current.filter(d => !ids.has(d.id))
     arrived(finished.map(d => d.id))
     const shown = list.behind.value ? [...now, ...finished] : now
@@ -82,6 +83,7 @@ export const Feed: Page = ({ route }) => {
   useSignalEffect(() => { if (toSent.value && !id) { toSent.value = false; search(''); setSearching(false); chosen.value = { ...chosen.peek(), filter: 'All' }; const page = root.current?.closest('.page'); if (page) page.scrollTop = 0 } })
 
   const more: MenuItem[] = [
+    ...(small && channel ? [{ ...feedAct(channel), onSelect: () => { void turnInFeed(channel) } }] : []),
     ...(small ? [...choices('Order', SORTS, sort, v => pick({ sort: v })), ...choices('Show as', VIEWS, s.view_mode ?? 'grid', v => { void saveSettings({ view_mode: v }) })] : []),
     ...choices('Thumbnails', SIZES, s.thumbnail_size ?? 'medium', v => { void saveSettings({ thumbnail_size: v }) }),
     ...choices('Spacing', SPACES, s.card_density ?? 'comfortable', v => { void saveSettings({ card_density: v }) }),
@@ -108,11 +110,11 @@ export const Feed: Page = ({ route }) => {
         {small && !id && <a class="logo" href="#feed" aria-hidden="true" tabIndex={-1}><span class="mark"><Icon name="play_arrow" /></span>UnTube</a>}
         {small && !id && <Incognito />}
         <h1 tabIndex={-1} class={small && !id ? 'sr' : ''}>{id ? channel?.name || id : 'Feed'}</h1>
-        {state === 'ready' && (!small || id) && <span class="mut">{count(shown, 'video', 'videos')}{channel && !channel.enabled && ', paused'}</span>}
+        {state === 'ready' && (!small || id) && <span class="mut">{count(shown, 'video', 'videos')}{channel && !channel.enabled && ', paused'}{!inFeed(channel) && ', not in your feed'}</span>}
         <div class="head-acts">
           {small && browse}
           {small ? <IconButton icon="search" label="Search" aria-expanded={searching} onClick={() => { if (searching) search(''); setSearching(!searching) }} /> : field}
-          {progress}{!small && browse}{removeIt}{small && !id ? addHere : id !== 'uncategorized' && check}{small && menu}
+          {progress}{!small && browse}{!small && channel && <IconButton kind="soft" {...feedAct(channel)} onClick={() => { void turnInFeed(channel) }} />}{removeIt}{small && !id ? addHere : id !== 'uncategorized' && check}{small && menu}
         </div>
         {small && !id && <Own />}
       </header>

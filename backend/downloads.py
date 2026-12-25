@@ -8,6 +8,7 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
+import checking
 import following
 import library
 import people
@@ -139,8 +140,23 @@ def want(conn, person, stub, cid, priority=0):
         library.give(conn, person, vid, cid, placed=there['downloaded_at'] if priority < BY_HAND else '')
         if there['channel_id'] in ('', 'uncategorized'):
             conn.execute('UPDATE videos SET channel_id = ? WHERE id = ?', (cid, vid))
+        pass_on(conn, person, vid, cid, priority >= BY_HAND, placed=there['downloaded_at'] if priority < BY_HAND else '')
         library.settle(conn, [vid])
         return 'active'
+
+
+def pass_on(conn, person, vid, cid, by_hand, *, added='', placed=''):
+    """Someone has a video of a channel now. A child they look after that has this channel gets it too: at once, or when somebody looked at it first.
+
+    Not what the child had before, or was not to have. What was not chosen by hand has to be within its limits. Returns who got it.
+    """
+    got = []
+    for child, in conn.execute("SELECT g.child FROM guardians g JOIN subscriptions s ON s.person = g.child AND s.channel = ? WHERE g.person = ? AND s.channel != 'uncategorized' ORDER BY g.child", (cid, person)).fetchall():
+        if library.line(conn, child, vid) or not by_hand and checking.refusal(library.facts(conn, vid), following.channel(conn, child, cid), people.settings(conn, child)):
+            continue
+        library.give(conn, child, vid, cid, added=added, placed=placed)
+        got.append(child)
+    return got
 
 
 def take_out(conn, person, vid):
@@ -173,16 +189,20 @@ def refuse(conn, person, vid, reason):
 
 
 def arrive(conn, new):
-    """The file is there. Returns who wanted it and has it now; for nobody it goes to the bin."""
+    """The file is there. Returns who has it now: who wanted it, and the children they look after. For nobody it goes to the bin."""
     vid = new['id']
     with schema.step(conn):
         library.store(conn, new)
-        who = library.wanted_by(conn, vid)
+        row = conn.execute('SELECT priority FROM downloads WHERE video_id = ?', (vid,)).fetchone()
+        who, by_hand, when = library.wanted_by(conn, vid), bool(row) and row[0] >= BY_HAND, {'added': new['downloaded_at'], 'placed': new['downloaded_at']}
+        channel_of = {person: library.line(conn, person, vid)['channel'] for person in who}
         for person in who:
             was = library.line(conn, person, vid)
-            library.give(conn, person, vid, was['channel'], added=new['downloaded_at'], placed=new['downloaded_at'], looked=bool(was['sent_at']))
+            library.give(conn, person, vid, was['channel'], **when, looked=bool(was['sent_at']))
             if was['sent_at']:
                 library.sent(conn, was['sent_by'], person, vid, was['note'])
+        for person, cid in channel_of.items():  # after everybody who asked for it
+            who += pass_on(conn, person, vid, cid, by_hand, **when)
         conn.execute('DELETE FROM downloads WHERE video_id = ?', (vid,))
         conn.execute('DELETE FROM leftovers WHERE video = ? AND file_path = ?', (vid, new['file_path']))
         library.settle(conn, [vid])

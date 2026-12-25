@@ -6,7 +6,7 @@ import people
 import rules
 
 # The answer of 2.2.0, field by field.
-FIELDS = ['id', 'name', 'url', 'thumbnail', 'subscriber_count', 'download_mode', 'max_days_old', 'enabled', 'received_at', 'quality', 'notify', 'auto_delete_days',
+FIELDS = ['id', 'name', 'url', 'thumbnail', 'subscriber_count', 'download_mode', 'max_days_old', 'enabled', 'in_feed', 'received_at', 'quality', 'notify', 'auto_delete_days',
           'playback_speed', 'last_checked', 'last_error', 'error_count', 'rate_limit_kbps', 'keep_last_n', 'max_storage_gb', 'max_video_duration']
 
 
@@ -31,7 +31,7 @@ class FollowingTests(unittest.TestCase):
         self.assertEqual(self.ids(1), ['z', 'a'])  # the order of adding
         first, second = following.channels(self.conn, 1)
         self.assertEqual(list(first), FIELDS)
-        self.assertEqual(list(first.values()), ['z', 'Channel z', 'https://www.youtube.com/@z', 't.jpg', 5, 'all', 7, True, '', None, False, None, 1.0, '', '', 0, 0, 0, 0.0, None])
+        self.assertEqual(list(first.values()), ['z', 'Channel z', 'https://www.youtube.com/@z', 't.jpg', 5, 'all', 7, True, True, '', None, False, None, 1.0, '', '', 0, 0, 0, 0.0, None])
         self.assertEqual((second['download_mode'], second['max_days_old'], second['subscriber_count']), ('latest', 0, None))
         self.assertEqual(first, following.channel(self.conn, 1, 'z'))
         self.assertIsNone(following.channel(self.conn, 1, 'nobodyknows'))

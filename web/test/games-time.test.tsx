@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { click, games, hub, open, play, start } from './games'
+import { click, games, open, play, start } from './games'
 
 afterEach(() => { vi.useRealTimers() })
 
@@ -13,7 +13,7 @@ describe('levels', () => {
   })
   it('an old level again does not open one', async () => { const s = await open(games({}, { hiding: 5 })), game = await start('hiding'); void game; click(screen.getByRole('button', { name: 'All levels. Level 5' })); click(screen.getByRole('button', { name: 'Level 2' })); await play('hiding', screen.getByRole('region', { name: 'Hide and seek' })); click(within(await screen.findByRole('dialog', {}, { timeout: 5000 })).getByRole('button', { name: 'Go on' })); expect(screen.getByRole('region', { name: 'Hide and seek' }).dataset.level).toBe('3'); expect((s.what.games as ReturnType<typeof games>).open.hiding).toBe(5) })
   it('when a grown-up chooses, the next one does not come', async () => { await open(games({ grow: false })); await play('hiding', await start('hiding')); const end = await screen.findByRole('dialog', {}, { timeout: 5000 }); expect(within(end).queryByRole('button', { name: 'Go on' })).toBeNull(); expect(within(end).getByRole('button', { name: 'Again' })).toBeTruthy(); click(within(end).getByRole('button', { name: 'Other games' })); await screen.findByRole('heading', { name: 'What shall we play?' }) })
-  it('after the last one there is no next', async () => { await open(games({}, { counting: 61 })); await hub(); expect(screen.getByRole('button', { name: 'Counting, level 60' })).toBeTruthy() })
+  it('after the last one there is no next', async () => { await open(games({}, { counting: 61 })); expect((await start('counting')).dataset.level).toBe('60') })
   it('without a connection the next level opens all the same, and it is told later', async () => {
     const s = await open(); const game = await start('hiding'); s.off.value = true
     await play('hiding', game); click(within(await screen.findByRole('dialog', {}, { timeout: 5000 })).getByRole('button', { name: 'Go on' }))

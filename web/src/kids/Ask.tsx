@@ -4,7 +4,7 @@ import { Figure } from './Figure'
 import { ofChild } from './looks'
 import { Pic } from './Pic'
 import { Playground } from './Playground'
-import { hill, wish, words } from './state'
+import { family, hill, wish, words } from './state'
 import { Drawing, lookOf, SUBJECTS, type Subject } from './subjects'
 
 /** So long it says who knows now. */
@@ -14,7 +14,7 @@ const AT_ONCE = 5
 
 /** A child picks what it would like to see, and who looks after it hears that. */
 export function Ask({ who, own = '', onBack }: { who: Me; /** What it was looking for. */ own?: string; onBack: () => void }) {
-  const { asks, guardians, look } = hill.value!, w = words.value, wait = asks.words ?? [], [text, setText] = useState(own), said = text.trim(), [picked, setPicked] = useState<Subject>(), [how, setHow] = useState<'' | 'busy' | 'failed' | 'asked'>('')
+  const { asks, look } = hill.value!, guardians = family.value, w = words.value, wait = asks.words ?? [], [text, setText] = useState(own), said = text.trim(), [picked, setPicked] = useState<Subject>(), [how, setHow] = useState<'' | 'busy' | 'failed' | 'asked'>('')
   useEffect(() => {
     if (how !== 'asked') return undefined
     const t = setTimeout(onBack, SAID)

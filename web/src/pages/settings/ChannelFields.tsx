@@ -1,5 +1,5 @@
 /** Everything one channel can have for itself. */
-import { saveChannel } from '../../data/channels'
+import { inFeed, saveChannel } from '../../data/channels'
 import { useGet } from '../../data/get'
 import { settings } from '../../data/library'
 import { me, rights } from '../../data/me'
@@ -57,6 +57,7 @@ export function ChannelFields({ c }: { c: Channel }) {
   return (
     <div class="chan-more">
       <Field is="enabled"><Switch label={CHANNEL_ITEMS.enabled.title} checked={!!c.enabled} onChange={enabled => save({ enabled })} /></Field>
+      <Field is="in_feed"><Switch label={CHANNEL_ITEMS.in_feed.title} checked={inFeed(c)} onChange={in_feed => save({ in_feed })} /></Field>
       {!(latest && stuck) && <Field is="download_mode" text={stuck && 'Only an admin can choose all videos again.'}><ButtonGroup label={CHANNEL_ITEMS.download_mode.title} value={c.download_mode || 'all'} options={[['all', 'All'], ['latest', 'Newest']]} onChange={download_mode => save({ download_mode })} /></Field>}
       {!latest && number('max_days_old', 36500, 7, DAYS, 'Any age')}
       <Field is="max_video_duration"><Own is="max_video_duration" value={c.max_video_duration ?? null} max={100000} step={15} unit={MINUTES} none="No limit" first={60} save={n => save({ max_video_duration: n })} /></Field>

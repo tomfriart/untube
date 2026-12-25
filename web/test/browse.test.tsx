@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Download } from '../src/data/types'
 import { video, type Answer } from './library'
 import { openApp } from './open'
@@ -17,15 +17,15 @@ describe('browsing a channel', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(3); expect(screen.getByText('Downloaded')).toBeInTheDocument(); expect(screen.getByText('Deleted')).toBeInTheDocument(); expect(screen.getByText('Downloading')).toBeInTheDocument(); expect(screen.getByText('1 downloaded, 2 available')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Downloaded videos' })).toHaveAttribute('href', '#feed/a'); expect(document.querySelector('.picklist img')).toHaveAttribute('src', expect.stringMatching(/^\/api\/thumb\?/))
   })
-  it('downloads what is ticked, five at a time', async () => {
+  it('downloads what is ticked, all at once', async () => {
     const s = await open(() => Array.from({ length: 12 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': ({ body }) => ({ ok: true, queued: (body as { video_ids: string[] }).video_ids.length }) }); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(box(/Film n3/)); await userEvent.click(button('Download 11 videos'))
-    expect(await screen.findByText('11 videos are waiting to be downloaded')).toBeInTheDocument(); const asked = s.sent('POST', '/api/videos/download').map(c => c.body as { video_ids: string[]; channel_id: string }); expect(asked.map(a => a.video_ids.length)).toEqual([5, 5, 1]); expect(asked.flatMap(a => a.video_ids)).not.toContain('n3'); expect(asked[0]!.channel_id).toBe('a')
+    expect(await screen.findByText('11 videos are waiting to be downloaded')).toBeInTheDocument(); const asked = s.sent('POST', '/api/videos/download').map(c => c.body as { video_ids: string[]; channel_id: string }); expect(asked.map(a => a.video_ids.length)).toEqual([11]); expect(asked.flatMap(a => a.video_ids)).not.toContain('n3'); expect(asked[0]!.channel_id).toBe('a')
     expect(screen.getAllByText('Waiting')).toHaveLength(11); expect(screen.getAllByRole('checkbox')).toHaveLength(1); expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull()
   })
   it('"all" leaves out what was deleted, which can still be chosen', async () => { await open(); await screen.findByText('Film v1'); await userEvent.click(button('Select all')); expect(box(/Film v3/)).not.toBeChecked(); expect(button('Download 2 videos')).toBeEnabled(); await userEvent.click(box(/Film v3/)); expect(button('Download 3 videos')).toBeEnabled(); await userEvent.click(button('Select none')); expect(screen.queryByRole('button', { name: /^Download \d/ })).toBeNull() })
-  it('stops when one group is refused, and keeps the rest ticked', async () => {
-    let n = 0; await open(() => Array.from({ length: 8 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': () => ++n > 1 ? new Error('Disk full') : { ok: true, queued: 5 } }); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 8 videos'))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not all were added: Disk full'); expect(button('Download 3 videos')).toBeEnabled(); expect(screen.getAllByText('Waiting')).toHaveLength(5)
+  it('keeps them ticked when the server refuses', async () => {
+    await open(() => Array.from({ length: 8 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': () => new Error('Disk full') }); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 8 videos'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not added: Disk full'); expect(button('Download 8 videos')).toBeEnabled(); expect(screen.queryByText('Waiting')).toBeNull()
   })
   it('says how many were left out by the settings', async () => { await open(undefined, { 'POST /api/videos/download': () => ({ ok: true, queued: 1 }) }); await screen.findByText('Film v1'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 2 videos')); expect(await screen.findByText('1 video is waiting to be downloaded, 1 was skipped before')).toBeInTheDocument() })
   it('looks further back when there may be more', async () => {
@@ -40,8 +40,16 @@ describe('browsing a channel', () => {
     let answer = (_: unknown) => {}; await openApp([video('x')], '#later', { answers: { 'GET /api/channels/a/browse': () => new Promise(ok => { answer = ok }) } }); act(() => { location.hash = '#browse/a' }); await screen.findByText(/Asking YouTube/); act(() => { location.hash = '#library' }); await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Library')); await act(async () => { answer(LIST); await new Promise(r => setTimeout(r, 30)) }); expect(screen.queryByText('Film v1')).toBeNull(); expect(screen.queryByRole('alert')).toBeNull()
   })
   it('goes on adding after leaving, and says when it is done', async () => {
-    const next: (() => void)[] = []; const s = await open(() => Array.from({ length: 7 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': ({ body }) => new Promise(ok => next.push(() => ok({ ok: true, queued: (body as { video_ids: string[] }).video_ids.length }))) }); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 7 videos')); await waitFor(() => expect(next).toHaveLength(1)); expect(button('Adding 5 of 7')).toBeDisabled()
-    act(() => { location.hash = '#library' }); next[0]!(); await waitFor(() => expect(next).toHaveLength(2)); next[1]!(); expect(await screen.findByText('7 videos are waiting to be downloaded')).toBeInTheDocument(); expect(s.sent('POST', '/api/videos/download')).toHaveLength(2)
+    const next: (() => void)[] = []; const s = await open(() => Array.from({ length: 7 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': ({ body }) => new Promise(ok => next.push(() => ok({ ok: true, queued: (body as { video_ids: string[] }).video_ids.length }))) }); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 7 videos')); await waitFor(() => expect(next).toHaveLength(1)); expect(button('Adding 7 videos')).toBeDisabled()
+    act(() => { location.hash = '#library' }); next[0]!(); expect(await screen.findByText('7 videos are waiting to be downloaded')).toBeInTheDocument(); expect(s.sent('POST', '/api/videos/download')).toHaveLength(1)
+  })
+  it('asks again when the answer got lost, as an iPhone does with an app one leaves', async () => {
+    let n = 0; const s = await open(() => Array.from({ length: 7 }, (_, i) => stub(`n${i}`)), { 'POST /api/videos/download': () => { if (++n === 1) throw new TypeError('Load failed'); return { ok: true, queued: 7 } } }), seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); await screen.findByText('Film n0'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 7 videos'))
+    await waitFor(() => expect(n).toBe(1)); await new Promise(r => setTimeout(r, 1300)); expect(n).toBe(1); expect(screen.queryByRole('alert')).toBeNull(); seen.mockReturnValue('visible'); document.dispatchEvent(new Event('visibilitychange'))
+    expect(await screen.findByText('7 videos are waiting to be downloaded')).toBeInTheDocument(); expect(s.sent('POST', '/api/videos/download')).toHaveLength(2); seen.mockRestore()
+  })
+  it('says so when there really is no connection', async () => {
+    let n = 0; await open(undefined, { 'POST /api/videos/download': () => { n++; throw new TypeError('Load failed') } }); await screen.findByText('Film v1'); await userEvent.click(button('Select all')); await userEvent.click(button('Download 2 videos')); expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('Not added: No connection to UnTube.'); expect(n).toBe(2); expect(button('Download 2 videos')).toBeEnabled()
   })
   it('a channel that is gone says so', async () => { const s = await openApp([video('x')], '#browse/zzz', {}); expect(await screen.findByText('This channel is not here')).toBeInTheDocument(); expect(s.sent('GET', '/api/channels/zzz/browse')).toEqual([]) })
 })

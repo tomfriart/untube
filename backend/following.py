@@ -24,6 +24,7 @@ _WISHES = {
     'enabled': _flag,
     'quality': lambda v: v or None,
     'notify': _flag,
+    'in_feed': _flag,
     'auto_delete_days': lambda v: None if v is None else int(v),
     'playback_speed': lambda v: max(0.25, min(4.0, float(v))),
     'keep_last_n': _within(0, 100_000),
@@ -33,14 +34,14 @@ _WISHES = {
 FACTS, WISHES = tuple(_FACTS), tuple(_WISHES)
 
 _CHANNEL = """
-    SELECT c.id, c.name, c.url, c.thumbnail, c.subscriber_count, s.download_mode, s.max_days_old, s.enabled AND NOT c.paused AS enabled,
+    SELECT c.id, c.name, c.url, c.thumbnail, c.subscriber_count, s.download_mode, s.max_days_old, s.enabled AND NOT c.paused AS enabled, s.in_feed,
         '' AS received_at, s.quality, s.notify, s.auto_delete_days, s.playback_speed, c.last_checked, c.last_error, c.error_count,
         c.rate_limit_kbps, s.keep_last_n, s.max_storage_gb, s.max_video_duration
     FROM subscriptions s JOIN channels c ON c.id = s.channel WHERE s.person = ?"""
 
 
 def _shown(row):
-    return {**dict(row), 'enabled': bool(row['enabled']), 'notify': bool(row['notify'])}
+    return {**dict(row), **{k: bool(row[k]) for k in ('enabled', 'notify', 'in_feed')}}
 
 
 def channels(conn, person):
@@ -71,6 +72,8 @@ def follow(conn, person, ch):
         _set(conn, 'channels', {**new, **({'paused': 0} if enabled else {})}, 'id = ?', (ch['id'],))
         conn.execute('INSERT INTO subscriptions (person, channel, download_mode, max_days_old, enabled) VALUES (?,?,?,?,?)',
                      (person, ch['id'], ch.get('download_mode', 'latest'), int(ch.get('max_days_old') or 0), enabled))
+        if ch.get('in_feed') is False:
+            _set(conn, 'subscriptions', {'in_feed': 0}, 'person = ? AND channel = ?', (person, ch['id']))
         return True
 
 

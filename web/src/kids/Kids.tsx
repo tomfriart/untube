@@ -13,6 +13,7 @@ import { Later } from '../shell/Later'
 import { Night } from './Night'
 import { Older } from './Older'
 import { Land } from './Sky'
+import { loadVoice, speaks, wake } from './sound'
 import { ask, film, hill, lost, startKids, words } from './state'
 import { findVoices } from './voice'
 import { Watch } from './Watch'
@@ -54,8 +55,8 @@ export function Kids() {
     return () => { clearTimeout(t); for (const e of TOUCHES) removeEventListener(e, again) }
   }, [at])
 
-  const part = there?.time.part ?? 'day', games = !!there?.games, onGames = () => setAt('games')
-  useEffect(() => { if (!games) return undefined; const t = setTimeout(() => { void loadGames().catch(() => {}) }, 4000); return () => clearTimeout(t) }, [games])
+  const part = there?.time.part ?? 'day', games = !!there?.games, onGames = () => { wake(); setAt('games') }
+  useEffect(() => { if (!games) return undefined; const t = setTimeout(() => { void loadGames().catch(() => {}); if (speaks.peek()) void loadVoice().catch(() => {}) }, 4000); return () => clearTimeout(t) }, [games])
   return (
     <main class="kids" lang={there?.language ?? 'en'} data-part={part} onContextMenu={e => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
       {!there ? <><Land /><i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>

@@ -158,6 +158,24 @@ class AskTests(AskingCase):
         row = self.conn.execute("SELECT channel FROM library WHERE person = ? AND state = 'wanted'", (self.who['Sam'],)).fetchone()
         self.assertEqual(row['channel'], B)
 
+    def test_what_browsing_showed_is_not_asked_for_again(self):
+        """Eight chosen videos took half a minute, and were lost when the page was left."""
+        following.follow(self.conn, self.who['Robin'], {**CHANNEL, 'download_mode': 'latest'}); following.follow(self.conn, self.who['Sam'], {**CHANNEL, 'download_mode': 'latest'})
+        ids = [f'browse{n:05}' for n in range(8)]; shown = [{'id': vid, 'title': f'Ride {n}', 'url': f'https://www.youtube.com/watch?v={vid}', 'duration': 60 + n, 'thumbnail': ''} for n, vid in enumerate(ids)]
+        with mock.patch.object(backend, 'fetch_channel_videos', return_value=(shown[:5], '')), mock.patch.object(backend, 'search_channel', return_value=shown[5:]):
+            self.robin.get(f'/api/channels/{B}/browse'); self.robin.get(f'/api/channels/{B}/browse?q=ride')
+        with mock.patch.object(backend, 'fetch_video_stub', side_effect=AssertionError('asks YouTube')), mock.patch.object(backend, '_wake'):
+            self.assertEqual(self.post(self.robin, '/api/videos/download', video_ids=ids, channel_id=B), (200, {'ok': True, 'queued': 8}))
+            self.assertEqual(self.post(self.sam, '/api/videos/download', video_ids=ids[:1], channel_id=B)[1]['queued'], 1)
+            # Sent again, because the answer got lost: they still wait, and nothing is there twice.
+            self.assertEqual(self.post(self.robin, '/api/videos/download', video_ids=ids, channel_id=B), (200, {'ok': True, 'queued': 8}))
+        self.assertEqual([tuple(r) for r in self.conn.execute('SELECT video_id, title, duration FROM downloads ORDER BY video_id')], [(vid, f'Ride {n}', 60 + n) for n, vid in enumerate(ids)])
+
+    def test_it_does_not_remember_without_end(self):
+        with mock.patch.object(backend, 'SEEN', 3):
+            backend._saw([{'id': str(n)} for n in range(5)]); backend._saw([{'id': '3', 'title': 'again'}])
+            self.assertEqual({k: v.get('title') for k, v in backend._seen.items()}, {'2': None, '4': None, '3': 'again'})
+
     def test_browsing_shows_what_was_asked(self):
         following.follow(self.conn, self.who['Sam'], {**CHANNEL, 'download_mode': 'latest'})
         ids = [f'browse{n:05}' for n in range(3)]

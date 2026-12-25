@@ -4,7 +4,7 @@ import { toldAsked } from '../data/actions'
 import { channelById, downloads, loaded } from '../data/library'
 import { rights } from '../data/me'
 import { refreshNow } from '../data/sync'
-import { api } from '../lib/api'
+import { api, type ApiError } from '../lib/api'
 import { count } from '../lib/format'
 import { plain } from '../lib/text'
 import type { Page } from '../shell/pages'
@@ -21,12 +21,24 @@ import './browse.css'
 type Status = 'available' | 'downloaded' | 'deleted' | 'downloading' | 'asked'
 interface Found extends Pickable { status: Status }
 const nameOf = (s: Status): string | undefined => ({ downloaded: 'Downloaded', downloading: 'Downloading', asked: rights().asks ? 'Asked' : 'Waiting' } as Partial<Record<Status, string>>)[s]
-/** The server looks each one up on YouTube, so many at once would take too long for one answer. */
-const GROUP = 5, FIRST = 100, MOST = 200
+const FIRST = 100, MOST = 200
 /** A search of the whole channel: so many answers, after so many ms without a key. */
 const ANSWERS = 60, TYPED = 800
 /** Questions at a time, as on the server. */
 const AT_ONCE = 10
+/** So long before the same is asked again, when no answer came. */
+const AGAIN = 1000
+
+interface Sent { queued: number; asked?: number }
+/** All in one go: the server goes on with it, also when somebody leaves. An iPhone drops the answer for an app that is not on the screen; what was added already is not added twice. */
+async function send(json: { video_ids: string[]; channel_id: string }) {
+  const go = () => api<Sent>('/api/videos/download', { method: 'POST', json, keepalive: true })
+  try { return await go() } catch (e) {
+    if ((e as ApiError).status !== 0) throw e
+    await new Promise<void>(back => { const look = () => { if (document.visibilityState === 'hidden') return; document.removeEventListener('visibilitychange', look); setTimeout(back, AGAIN) }; document.addEventListener('visibilitychange', look); look() })
+    return go()
+  }
+}
 
 export const Browse: Page = ({ route }) => {
   const id = route.page === 'browse' ? route.channel : '', channel = channelById.value.get(id)
@@ -39,7 +51,7 @@ export const Browse: Page = ({ route }) => {
 
 function List({ id }: { id: string }) {
   const [max, setMax] = useState(FIRST), [videos, setVideos] = useState<Found[] | null>(null), [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set()), [asked, setAsked] = useState<ReadonlySet<string>>(new Set()), [sending, setSending] = useState<[done: number, all: number] | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set()), [asked, setAsked] = useState<ReadonlySet<string>>(new Set()), [sending, setSending] = useState(0)
   const [text, setText] = useState(''), [words, setWords] = useState(''), [found, setFound] = useState<Found[] | string | null>(null)
   /** Every video seen here, so that what was ticked stays when something else is searched. */
   const [pool, setPool] = useState<ReadonlyMap<string, Found>>(new Map()), learn = (got: Found[]) => setPool(was => new Map([...was, ...got.map((v): [string, Found] => [v.id, v])]))
@@ -76,21 +88,14 @@ function List({ id }: { id: string }) {
 
   const { asks } = rights(), many = asks && chosen.length > AT_ONCE
   const download = async () => {
-    let queued = 0, waits = 0, done = 0
+    setSending(chosen.length)
     try {
-      for (; done < chosen.length; done += GROUP) {
-        setSending([done, chosen.length])
-        const some = chosen.slice(done, done + GROUP)
-        const got = await api<{ queued: number; asked?: number }>('/api/videos/download', { method: 'POST', json: { video_ids: some, channel_id: id } })
-        queued += got.queued; waits += got.asked ?? 0
-        setAsked(a => new Set([...a, ...some]))
-        setPicked(p => new Set([...p].filter(x => !some.includes(x))))
-      }
-      const left = chosen.length - queued - waits
+      const { queued, asked: waits = 0 } = await send({ video_ids: chosen, channel_id: id }), left = chosen.length - queued - waits
+      setAsked(a => new Set([...a, ...chosen])); setPicked(p => new Set([...p].filter(x => !chosen.includes(x))))
       if (waits) toldAsked(`Asked for ${count(waits, 'video', 'videos')}${queued ? `, ${queued.toLocaleString('en')} ${queued === 1 ? 'is' : 'are'} waiting to be downloaded` : ''}. You see the ${waits === 1 ? 'answer' : 'answers'} under Channels.`)
       else toast(`${count(queued, 'video is', 'videos are')} waiting to be downloaded${left ? `, ${left.toLocaleString('en')} ${left === 1 ? 'was' : 'were'} skipped before` : ''}`)
-    } catch (e) { toast(`Not all were added: ${(e as Error).message}`, { kind: 'error' }) }
-    setSending(null)
+    } catch (e) { toast(`Not added: ${(e as Error).message}`, { kind: 'error' }) }
+    setSending(0)
     refreshNow()
   }
 
@@ -111,7 +116,7 @@ function List({ id }: { id: string }) {
         : words !== asking || !found ? <p class="mut after wait" role="status">Looking through the whole channel</p> : !shown.length && <p class="mut after" role="status">Nothing on this channel has “{asking}” in its title.</p>)}
       {others.length > 0 && <><h2 class="browse-more">Also found by YouTube</h2>{list('Also found by YouTube', others)}</>}
       {!wanted.length && videos.length >= max && max < MOST && <Button class="after" busy={state === 'loading'} onClick={() => { void look(MOST) }}>Look further back</Button>}
-      {(chosen.length > 0 || sending) && <div class="browse-go"><Button kind="fill" icon="download" busy={!!sending} disabled={many} onClick={() => { void download() }}>{sending ? `Adding ${Math.min(sending[0] + GROUP, sending[1])} of ${sending[1]}` : many ? `${chosen.length} chosen, at most ${AT_ONCE} at a time` : `${asks ? 'Ask for' : 'Download'} ${count(chosen.length, 'video', 'videos')}`}</Button></div>}
+      {(chosen.length > 0 || sending > 0) && <div class="browse-go"><Button kind="fill" icon="download" busy={sending > 0} disabled={many} onClick={() => { void download() }}>{sending ? `Adding ${count(sending, 'video', 'videos')}` : many ? `${chosen.length} chosen, at most ${AT_ONCE} at a time` : `${asks ? 'Ask for' : 'Download'} ${count(chosen.length, 'video', 'videos')}`}</Button></div>}
     </>
   )
 }

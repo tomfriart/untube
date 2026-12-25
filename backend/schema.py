@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 14
+VERSION = 16
 
 TABLES = '''
 CREATE TABLE people (
@@ -224,6 +224,15 @@ CREATE INDEX idx_activity_ts ON activity_log(ts DESC);
 CREATE INDEX idx_activity_category ON activity_log(category, ts DESC);
 '''
 
+# Until 3.3.0 a child with all of a channel did not get what a grown-up fetched of it by hand.
+MISSED = """
+    INSERT INTO library (person, video, state, channel, added, placed, since)
+    SELECT s.person, l.video, CASE WHEN v.adult THEN 'waiting' ELSE 'active' END, l.channel, l.added, l.placed, l.since
+    FROM subscriptions s JOIN guardians g ON g.child = s.person JOIN library l ON l.person = g.person AND l.channel = s.channel AND l.state = 'active' JOIN videos v ON v.id = l.video
+    WHERE NOT s.look_first AND s.channel != 'uncategorized' AND v.file_path != '' AND NOT EXISTS (SELECT 1 FROM library WHERE person = s.person AND video = l.video)
+    GROUP BY s.person, l.video;
+"""
+
 LATER = {8: '''
 -- people: how they sign in (scrypt; '' is none), their picture, and whether they have to ask first
 ALTER TABLE people ADD COLUMN password TEXT NOT NULL DEFAULT '';
@@ -365,7 +374,15 @@ CREATE INDEX drawings_of ON drawings(person);
 -- seconds of this "day" that do not count any more, since the day began anew for the child
 ALTER TABLE kids ADD COLUMN watched_before INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE kids ADD COLUMN played_before INTEGER NOT NULL DEFAULT 0;
+''', 15: '''
+-- A voice in the games names the letters.
+ALTER TABLE kids ADD COLUMN games_aloud INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE subscriptions ADD COLUMN in_feed INTEGER NOT NULL DEFAULT 1;  -- its videos are in the feed, not only on its own page
+''' + MISSED, 16: '''
+-- dad, mom, brother, sister, grandpa, grandma, uncle, aunt, or a word of their own; '' is by name
+ALTER TABLE guardians ADD COLUMN called TEXT NOT NULL DEFAULT '';
 '''}
+
 
 
 def now():

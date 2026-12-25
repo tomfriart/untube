@@ -36,6 +36,7 @@ _FLAGS = ('ghost', 'there', 'watched', 'fresh', 'later')
 # Playable, of known length and not watched: what "mark all watched" changes.
 _TO_WATCH = f'(v.ghost = 0 AND v.duration > 0 AND NOT {_WATCHED})'
 CONTINUE_LIMIT = 12
+_NOT_IN_FEED = '(SELECT channel FROM subscriptions WHERE person = :person AND NOT in_feed)'
 
 
 def _card(row):
@@ -86,6 +87,8 @@ def _select(conn, person, *, flt='All', sort='date', q='', channel_id=None, with
         order = 'pv.position, pv.added_at, v.id'
     else:
         raise ValueError(f'Unknown list: {within}')
+    if within in ('', 'continue') and not channel_id and not q.strip():
+        where.append(f'v.channel_id NOT IN {_NOT_IN_FEED}')  # those are on the page of their channel, and can be found
     if not watched:
         where.append(f'NOT {_WATCHED}')
     if channel_id:
@@ -173,6 +176,9 @@ def _hash(rows):
 def signatures(conn, person, settings):
     """A short text per subject that differs when that subject changed."""
     out = {topic: _hash(conn.execute(sql, {'person': person})) for topic, sql in _TOPICS.items()}
+    away = conn.execute('SELECT channel FROM subscriptions WHERE person = ? AND NOT in_feed ORDER BY channel', (person,)).fetchall()
+    if away:
+        out['videos'] = _hash([(out['videos'],), *away])  # the lists change with it
     out['channels'] = _hash(ch.values() for ch in following.channels(conn, person))
     out['playlists'] = _hash(
         [*conn.execute('SELECT * FROM playlists WHERE person = ? ORDER BY id', (person,)),
@@ -195,7 +201,7 @@ def counts(conn, person, new_days=2):
     """The numbers in the menu, by the same rules as the lists they open."""
     fresh_after = (datetime.now(timezone.utc) - timedelta(days=new_days)).isoformat()
     new = conn.execute(f"SELECT v.channel_id, COUNT(*){_FROM} WHERE {_FRESH}"
-                       " AND v.status != 'rejected' GROUP BY v.channel_id",
+                       f" AND v.status != 'rejected' AND v.channel_id NOT IN {_NOT_IN_FEED} GROUP BY v.channel_id",
                        {'person': person, 'fresh_after': fresh_after})
     rejected, sent = conn.execute("SELECT COALESCE(SUM(state = 'rejected'), 0), COALESCE(SUM(state = 'active' AND sent_at != ''), 0) FROM library WHERE person = ?", (person,)).fetchone()
     return {

@@ -10,8 +10,14 @@ import { confirm } from '../../ui/Confirm'
 import { Dialog } from '../../ui/Dialog'
 import { Face } from '../../ui/Face'
 import { toast } from '../../ui/Toast'
-import { Section } from '../settings/Row'
+import { Select } from '../../ui/Select'
+import { TextField } from '../../ui/TextField'
+import { callsFor, isRelative, type Relative } from '../../kids/family'
+import { Row, Section } from '../settings/Row'
 import type { Child } from './Child'
+
+export interface Guardian extends Card { /** What the child calls them: one of the relatives, a word of their own, or '' for the name. */ called?: string }
+const RELATIVES: [Relative, string][] = [['dad', 'Dad'], ['mom', 'Mom'], ['brother', 'Brother'], ['sister', 'Sister'], ['grandpa', 'Grandpa'], ['grandma', 'Grandma'], ['uncle', 'Uncle'], ['aunt', 'Aunt']]
 
 const isMe = (p: Card) => p.id === me.value?.id
 /** "Noor, Sam and you": oneself comes last. */
@@ -21,7 +27,9 @@ export function namesOf(all: readonly Card[]) {
   return text === 'you' ? 'You' : text
 }
 
-export function Guardians({ child, onSaved }: { child: Child; onSaved: (got: Child) => void }) {
+type Save = (patch: Partial<Child>, send?: () => Promise<Child>) => Promise<void>
+
+export function Guardians({ child, save, onSaved }: { child: Child; save: Save; onSaved: (got: Child) => void }) {
   const { guardians: all, could } = child, [open, setOpen] = useState(false)
   return (
     <Section title="Looked after by">
@@ -30,8 +38,22 @@ export function Guardians({ child, onSaved }: { child: Child; onSaved: (got: Chi
         <div class="opt-text"><strong>{namesOf(all)}</strong><p class="mut">{all.length > 2 ? 'All get the questions.' : all.length > 1 ? 'Both get the questions.' : `You get the questions.${could.length ? '' : ' An admin chooses who else may look after children.'}`}</p></div>
         {all.length + could.length > 1 && <Button onClick={() => setOpen(true)}>Change</Button>}
       </div>
+      {all.map(p => <Calls key={p.id} child={child} who={p} save={save} />)}
       {open && <Choose child={child} onSaved={onSaved} onClose={() => setOpen(false)} />}
     </Section>
+  )
+}
+
+/** Dad, mom, or by name: what the child reads. */
+function Calls({ child, who, save }: { child: Child; who: Guardian; save: Save }) {
+  const { name, language, guardians } = child, { called = '' } = who, own = !!called && !isRelative(called), [typing, setTyping] = useState(false), you = isMe(who) ? 'you' : who.name, title = `${name} calls ${you}`
+  const choose = (word: string) => { setTyping(false); if (word !== called) void save({ guardians: guardians.map(g => g.id === who.id ? { ...g, called: word } : g) }, () => api<Child>(`/api/children/${child.id}/guardians/${who.id}`, { method: 'PUT', json: { called: word } })) }
+  const shown = callsFor(who.name, Object.fromEntries(guardians.filter(g => g.called).map(g => [g.name, g.called!])), language)
+  return (
+    <Row title={title} text={called ? `“${shown}” on ${name}’s screen.` : `By name, on ${name}’s screen.`}><div class="hours">
+      {(own || typing) && <TextField label={`The word for ${you}`} value={own ? called : ''} onChange={choose} />}
+      <Select label={title} value={own || typing ? 'own' : called} options={[['', who.name], ...RELATIVES, ['own', 'Another word']]} onChange={word => { if (word === 'own') setTyping(true); else choose(word) }} />
+    </div></Row>
   )
 }
 

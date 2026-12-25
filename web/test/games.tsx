@@ -20,7 +20,7 @@ export async function open(g: ReturnType<typeof games> | null = games(), more: o
 }
 export const click = (el: Element) => { fireEvent.click(el) }
 export const hub = async (dutch = false) => { click(await screen.findByRole('button', { name: dutch ? 'Spelletjes' : 'Games' })); await screen.findByRole('heading', { name: dutch ? 'Wat gaan we spelen?' : 'What shall we play?' }, { timeout: 5000 }) }
-export const start = async (id: Id, dutch = false) => { await hub(dutch); click(screen.getByRole('button', { name: new RegExp(`^${NAMES[id][dutch ? 1 : 0].replace('?', '\\?')},`) })); return screen.findByRole('region', { name: NAMES[id][dutch ? 1 : 0] }) }
+export const start = async (id: Id, dutch = false) => { await hub(dutch); click(screen.getByRole('button', { name: NAMES[id][dutch ? 1 : 0] })); return screen.findByRole('region', { name: NAMES[id][dutch ? 1 : 0] }) }
 export const buttons = (game: Element, kind: string) => [...game.querySelectorAll<HTMLButtonElement>(kind)]
 
 /** Plays a level as a child would that tries everything. */

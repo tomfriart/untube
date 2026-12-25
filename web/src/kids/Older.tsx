@@ -7,7 +7,7 @@ import { Maker } from './Maker'
 import './older.css'
 import { Line } from './Parcel'
 import { Pic } from './Pic'
-import { cards, failed, fresh, hill, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
+import { calls, cards, failed, family, fresh, hill, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
 
 /** So long after the last letter it looks. */
 const STOPPED = 300
@@ -21,7 +21,7 @@ const Card = ({ f }: { f: Film }) => {
     <button type="button" class="o-card" aria-label={w.play(f.title)} style={{ '--c': colour, '--ink': ink }} onClick={() => watch(f)}>
       <span class="o-still">
         <img src={f.picture} alt="" loading="lazy" decoding="async" draggable={false} onError={e => { e.currentTarget.hidden = true }} />
-        {f.sent && <span class="o-from">{w.from(f.sent.name)}</span>}
+        {f.sent && <span class="o-from">{w.from(calls(f.sent.name))}</span>}
         {f.star && <span class="o-star"><Pic name="star" size={16} /></span>}
         {f.duration > 0 && <span class="o-long">{duration(f.duration)}</span>}
         {f.time > 0 && f.duration > 0 && <i class="o-far" style={{ '--at': Math.min(1, f.time / f.duration) }} />}
@@ -33,7 +33,7 @@ const Card = ({ f }: { f: Film }) => {
 
 /** For who can read: more at once, a search, and the same night. */
 export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void; onAsk: (words?: string) => void; onGames: () => void }) {
-  const { channels, time, guardians } = hill.value!, w = words.value, key = only.value, all = cards.value, minutes = Math.ceil(time.left / 60), short = time.part === 'evening'
+  const { channels, time } = hill.value!, guardians = family.value, w = words.value, key = only.value, all = cards.value, minutes = Math.ceil(time.left / 60), short = time.part === 'evening'
   const looked = key.startsWith(LOOKS) ? new URLSearchParams(key.slice(1)).get('q')! : ''
   const [typed, setTyped] = useState(looked), [picking, setPicking] = useState(false), page = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const channel = channels.find(c => c.id === key), stars = key === STARS

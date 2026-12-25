@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.4.0] - 2026-12-25
+### Added
+- Kids: a human voice names the letter when a level with a letter begins, in the language of the child: a Flemish voice in Dutch, a British one in English. A tap on the task says it again, and the loudspeaker beside it turns the voice off and on. What it says is recorded beforehand and comes with the app, so nothing goes to another service. Under Games on the child's page, "Read aloud" turns it off as well
+- A channel can stay out of your feed, for when you only have it for a child: "Hide from my feed" on its page and in its menu, "In my feed" with its settings and while adding it. Its videos stay on its own page, search still finds them, and children get them as before. It is each person's own choice
+- Kids: choose who is dad, mom, brother, sister, grandpa, grandma, uncle or aunt, or type a word of your own, under "Looked after by" on the child's page. The child reads that instead of the name, in its own language
+
+### Changed
+- Kids: choosing a game is simpler. One row of large cards that slides, with an arrow to go on, and no numbers. It opens at the game that was played last
+
+### Fixed
+- Kids: the rocket of the shapes lay on its side on some screens, and then flew up sideways. It stands on every screen now and flies the way it points
+- A child that has a channel "All at once" now also gets the videos that you choose from it yourself under Browse. Until now it only got what the check found. What was missed is added with this update
+- Adding many videos of a channel at once took long, and stopped when you left the page. Now they are all on the list right away
+- Kids on an iPhone: after typing, or after turning the phone, buttons could lie beside where one saw them, so the way out was hard to hit. The page now puts itself back in its place
+- Kids: with the phone on its side the numbers for the PIN fell off the screen
+
 ## [3.3.0] - 2026-12-25
 ### Added
 - Kids: thirteen games, on a playground of their own behind a new button on the hill, or a tab in the look for older children: a puzzle, drawing, shapes, sorting on a train, pairs, counting, tracing, writing, one's own name, first letters, what's next, music, and hide and seek. The child chooses what to play. Everything is in English or Dutch, as its profile says

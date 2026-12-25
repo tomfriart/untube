@@ -185,6 +185,7 @@ export type ItemName = keyof typeof ITEMS
 /** What each channel can have for itself, shown when it is opened. */
 export const CHANNEL_ITEMS = describe({
   enabled: { tab: 'channels', title: 'Look for new videos', text: 'Off pauses this channel. Its videos stay.', words: 'pause resume enable' },
+  in_feed: { tab: 'channels', title: 'In my feed', text: 'Off keeps its videos on its own page. Search still finds them.', words: 'hide hidden show child' },
   download_mode: { tab: 'channels', title: 'Download', text: 'Everything, or only the newest video from now on.', words: 'mode latest all' },
   max_days_old: { tab: 'channels', title: 'Not older than', text: 'Older videos are left alone.', words: 'age days maximum' },
   max_video_duration: { tab: 'channels', title: 'Longest video', text: 'Longer ones are skipped.', words: 'duration length limit minutes' },

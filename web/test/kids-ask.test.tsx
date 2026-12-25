@@ -33,6 +33,7 @@ describe('asking for something to see', () => {
   it('two who look after the child', async () => {
     await asking(hill({ guardians: ['Robin', 'Noor'] })); await press('Ask for something'); await pick('Surprise!'); await press('Ask'); await screen.findByRole('heading', { name: 'Robin and Noor know now!' }); await press('Back to all videos'); await button('Watch The night train')
   })
+  it('calls them as the child does', async () => { await asking(hill({ language: 'nl', guardians: ['Robin'], called: { Robin: 'dad' } })); await press('Vraag iets'); await pick('Treinen'); await press('Vraag het aan papa'); await screen.findByRole('heading', { name: 'Papa weet het nu!' }) })
   it('it did not work: says so, and it can be asked again', async () => {
     let down = true; await openKids(hill(), { answers: { 'POST /api/kids/ask': () => down ? refuse(502, {}) : { asks: { time: '', subjects: ['sea'] }, sign: 'x' } } })
     await press('Ask for something'); await pick('The sea'); await press('Ask Robin'); expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Try again.'); down = false; await press('Ask Robin'); await screen.findByRole('heading', { name: 'Robin knows now!' })
@@ -75,4 +76,5 @@ describe('asking for more time', () => {
     await openKids(night({ asks: { time: 'may', subjects: [] } }), { answers: { 'POST /api/kids/ask': () => refuse(502, {}) } }); await press('Ask for more time'); expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Try again.'); await waitFor(async () => expect(await button('Ask for more time')).toBeEnabled())
   })
   it('in Dutch', async () => { await asking(night({ language: 'nl', guardians: ['Robin', 'Noor'] }), 'may'); await press('Vraag om meer tijd'); await screen.findByText('Robin en Noor weten dat je het vroeg.') })
+  it('by what the child calls them', async () => { await asking(night({ language: 'nl', guardians: ['Robin', 'Noor'], called: { Robin: 'mom', Noor: 'sister' } }), 'may'); await press('Vraag om meer tijd'); await screen.findByText('Mama en je zus Noor weten dat je het vroeg.') })
 })

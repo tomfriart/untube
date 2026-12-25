@@ -13,14 +13,14 @@ import type { ThingName } from './things'
 const LOOK = 1100, TOP = 20, RED = '#d63a24', PALE = '#c3cfe6'
 const word = (text: string): Item[] => itemsOf([...text].map(sign => ({ sign, mark: '' })), 'print')
 
-function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone }: Playing<First>) {
+function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<First>) {
   const [turn, setTurn] = useState(0), [filled, setFilled] = useState(0), [right, setRight] = useState(false), [said, setSaid] = useState<ThingName[]>([]), [no, setNo] = useState(''), [used, setUsed] = useState<number[]>([]), later = useLater(), rests = useRef(false)
   const ask: Ask = asks[turn]!, { thing, pictures, letter, gaps = [], choices = [] } = ask, [board, tray] = sides({ w: box.w, h: box.h - TOP }, box.w > box.h ? .4 : pictures ? .34 : .46).map(a => ({ ...a, y: a.y + TOP })) as [Area, Area]
   const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo('')); onMiss() }
   const whole = () => {
     rests.current = true; setRight(true); onGood()
     if (turn === asks.length - 1) { later.after(LOOK * .5, onDone); return }
-    later.after(LOOK, () => { rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]) })
+    later.after(LOOK, () => { rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]); onTurn(turn + 1) })
   }
   const tapPicture = (p: ThingName) => { if (rests.current) return; if (p === thing) { whole(); return } setSaid([...said, p]); wrong(p) }
   const tapLetter = (i: number) => {
@@ -53,4 +53,4 @@ function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone }: P
     </>
   )
 }
-export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], end: w => w.reads, back: ['#ffe08a', '#ffd55e'], Play }
+export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], letters: ({ asks }, turn) => { const { letter } = asks[turn]!; return letter ? [letter] : [] }, end: w => w.reads, back: ['#ffe08a', '#ffd55e'], Play }

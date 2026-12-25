@@ -12,6 +12,7 @@ import { Button } from '../ui/Button'
 import { ButtonGroup } from '../ui/ButtonGroup'
 import { Dialog } from '../ui/Dialog'
 import { MORE } from '../ui/more'
+import { Switch } from '../ui/Switch'
 import { toast } from '../ui/Toast'
 import { Told } from '../ui/Told'
 import { adding } from './AddButton'
@@ -45,7 +46,7 @@ function AddLink() {
   const [text, setText] = useState(''), [mode, setMode] = useState<'all' | 'latest'>('latest'), [days, setDays] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [take, setTake] = useState<Take>('there')
   const link = readLink(text), right = link.kind === what, [here, setHere] = useHere(what === 'channel' && right && 'url' in link ? link.url : ''), choice = !!here && !here.mine
-  const { asks, all } = rights(), old = choice ? take === 'older' : mode === 'all'
+  const { asks, all, kids } = rights(), [inFeed, setInFeed] = useState(true), old = choice ? take === 'older' : mode === 'all'
   const add = async (e: Event) => {
     e.preventDefault()
     if (busy || !right || !('url' in link) || here?.mine) return
@@ -58,7 +59,7 @@ function AddLink() {
         else toast(`Download started${title}`)
       } else {
         const max_days_old = old ? days : 0
-        const c = await api<Channel & { taken?: number; asked?: boolean }>('/api/channels', { method: 'POST', json: here ? { url: `https://www.youtube.com/channel/${here.id}`, take, max_days_old } : { url: link.url, download_mode: mode, max_days_old } })
+        const c = await api<Channel & { taken?: number; asked?: boolean }>('/api/channels', { method: 'POST', json: { ...(here ? { url: `https://www.youtube.com/channel/${here.id}`, take } : { url: link.url, download_mode: mode }), max_days_old, ...(!inFeed && { in_feed: false }) } })
         if (c.asked && !c.id) toldAsked()
         else toast(`${c.name || 'Channel'} added${c.taken ? `, with ${count(c.taken, 'video', 'videos')}` : ''}${c.asked ? '. Asked for the older ones.' : ''}`, { action: ['Open', () => go({ page: 'feed', channel: c.id })] })
       }
@@ -84,6 +85,7 @@ function AddLink() {
           {choice ? <div class="stack fits"><span class="lbl">Which videos</span><ButtonGroup label="Which videos" value={take} options={[['there', here.there === 1 ? 'This one' : `All ${here.there.toLocaleString('en')}`], ['new', 'Only new ones'], ...(all || asks ? [['older', 'Older too']] as const : [])]} onChange={setTake} /></div>
             : all && <div class="stack"><span class="lbl">Download</span><ButtonGroup label="Download" value={mode} options={[['latest', 'Only the latest'], ['all', 'All videos']]} onChange={setMode} /></div>}
           {asks ? choice && old && <p class="mut">An admin looks at the older ones first.</p> : old && <div class="stack"><span class="lbl">Not older than</span><Amount label="Not older than" value={days} max={9999} step={10} unit={['day', 'days']} none="No limit" onChange={setDays} /></div>}
+          {kids && <div class="with"><div class="opt-text"><strong>In my feed</strong><p class="mut">Turn it off when it is only for a child.</p></div><Switch label="In my feed" checked={inFeed} onChange={setInFeed} /></div>}
         </>}
         <div class="dlg-acts"><Button kind="text" onClick={close}>Cancel</Button><Button kind="fill" type="submit" busy={busy} disabled={!right || !!here?.mine}>{busy ? 'One moment' : asks && !here ? 'Ask' : what === 'video' ? 'Download' : 'Add'}</Button></div>
       </form>

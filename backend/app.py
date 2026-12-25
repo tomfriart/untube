@@ -153,7 +153,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '3.3.0'
+APP_VERSION = '3.4.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -794,6 +794,20 @@ def _search_youtube(words, n):
 def _stub(e):
     return {'id': e['id'], 'title': e.get('title') or 'Untitled', 'url': e.get('url') or f"https://www.youtube.com/watch?v={e['id']}",
             'duration': e.get('duration'), 'thumbnail': e['thumbnails'][-1].get('url', '') if e.get('thumbnails') else ''}
+
+
+SEEN = 5000
+_seen, _seen_lock = {}, threading.Lock()  # what YouTube said lately of the videos of a channel, the last one at the end
+
+
+def _saw(stubs):
+    """Somebody looks at these now. What they choose of them does not have to be looked up again."""
+    with _seen_lock:
+        for s in stubs:
+            _seen.pop(s['id'], None)
+            _seen[s['id']] = s
+        for vid in list(_seen)[:max(0, len(_seen) - SEEN)]:
+            del _seen[vid]
 
 
 def fetch_channel_videos(channel_url, max_items=30):
@@ -1860,7 +1874,7 @@ def r_add():
     older = access.asks() and info['download_mode'] != 'latest'
     if not access.is_admin():
         info['download_mode'] = 'latest'
-    info['enabled'] = True
+    info['enabled'], info['in_feed'] = True, d.get('in_feed') is not False
     with schema.step(conn):
         if not following.follow(conn, me(), info):
             return jsonify({'error': 'Already added'}), 409
@@ -3481,6 +3495,7 @@ def r_browse(cid):
     stubs = search_channel(ch['url'], words, max_items) if words else fetch_channel_videos(ch['url'], max_items)[0]
     if stubs is None:
         return jsonify({'error': 'YouTube does not answer. Try again in a moment.'}), 502
+    _saw(stubs)
 
     mine, of_channel = library.states(_get_conn(), me()), library.states(_get_conn(), me(), cid)
     downloading_ids = {d['id'] for d in _on_the_way(me())[0] if d['channel_id'] == cid}
@@ -3586,10 +3601,10 @@ def r_manual_download():
     queued = asked = 0
 
     for vid in video_ids:
-        if mine.get(vid) in library.THERE or vid in skipped or vid in active:
+        if mine.get(vid) in library.THERE or vid in skipped:
             continue
-        if _get(vid, ch['id']) in ('there', 'wanted'):
-            queued += 1
+        if vid in active or _get(vid, ch['id'], _seen.get(vid)) in ('there', 'wanted'):
+            queued += 1  # also what waits already: the same can be sent twice
         else:
             asked += 1
 

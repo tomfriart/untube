@@ -4,6 +4,7 @@ import type { Me } from '../data/me'
 import { Figure } from '../kids/Figure'
 import { nth, ofChild } from '../kids/looks'
 import { Pic } from '../kids/Pic'
+import { hush, say, speak, speaks, voiceOn } from '../kids/sound'
 import { hill } from '../kids/state'
 import { chance, LEVELS } from './chance'
 import type { About, Game } from './game'
@@ -23,22 +24,36 @@ export const Bar = ({ w, onHome, children, end }: { w: Words; onHome: () => void
   <header class="g-bar"><button type="button" class="g-round" aria-label={w.games} onClick={onHome}><Pic name="home" size={36} /></button>{children}{end ?? <span class="g-round none" />}</header>
 )
 
+/** What to do. Where the voice names a letter a tap says it again, and the loudspeaker turns the voice off and on. */
+function Task({ text, lines, w }: { text: string; lines: string[]; w: Words }) {
+  if (!lines.length || !voiceOn.value) return <h1 class="g-task">{text}</h1>
+  const on = speaks.value, again = () => say(...lines)
+  return (
+    <div class="g-task heard">
+      <button type="button" class="g-loud" aria-label={w.voice} aria-pressed={on} onClick={() => { speak(!on); if (!on) again() }}><Pic name={on ? 'loud' : 'quiet'} size={26} /></button>
+      <h1>{on ? <button type="button" aria-label={`${text}${/[.?!]$/.test(text) ? '' : '.'} ${w.repeat}`} onClick={again}>{text}</button> : text}</h1>
+    </div>
+  )
+}
+
 export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: Me; onHome: () => void; /** An empty sheet, only of drawing. */ onSheet?: (() => void) | undefined }) {
   const games = hill.value?.games, far = openOf(game.id), open = Math.min(LEVELS, Math.max(1, far)), w = wordsOf(), later = useLater(), [ref, box] = useBox()
-  const [level, setLevel] = useState(open), [turn, setTurn] = useState(() => Math.floor(Math.random() * 1e6)), [won, setWon] = useState(false), [but, setBut] = useState(''), [picking, setPicking] = useState(false), [good, setGood] = useState(0), [wrong, setWrong] = useState(0), [slow, setSlow] = useState(false), won_ = useRef(false)
+  const [level, setLevel] = useState(open), [turn, setTurn] = useState(() => Math.floor(Math.random() * 1e6)), [won, setWon] = useState(false), [but, setBut] = useState(''), [picking, setPicking] = useState(false), [good, setGood] = useState(0), [wrong, setWrong] = useState(0), [slow, setSlow] = useState(false), [asked, setAsked] = useState(0), won_ = useRef(false)
   const about = useMemo<About>(() => ({ name: who.name, language: hill.peek()?.language ?? 'en', pictures: (hill.peek()?.videos ?? []).map(f => f.picture) }), [])
   const round = useMemo(() => game.make(level, chance(level * 7919 + turn), about), [level, turn]), out = left() === 0, over = out && !games?.finish
   useEffect(() => { setSlow(false); if (won) return undefined; const t = setTimeout(() => setSlow(true), SLOW); return () => clearTimeout(t) }, [good, level, turn, won])
   useEffect(() => { if (over) { onHome(); return undefined } if (!out || won) return undefined; const t = setTimeout(onHome, FINISH); return () => clearTimeout(t) }, [out, over, won])
 
-  const go = (to: number) => { later.stop(); won_.current = false; setWon(false); setPicking(false); setGood(0); setWrong(0); setLevel(to); setTurn(turn + 1) }
+  const go = (to: number) => { later.stop(); won_.current = false; setWon(false); setPicking(false); setGood(0); setWrong(0); setAsked(0); setLevel(to); setTurn(turn + 1) }
   const done = (but = '') => { if (won_.current) return; won_.current = true; setBut(but); finished(game.id, level); later.after(LOOK, () => setWon(true)) }
-  const next = level < LEVELS && level < far, task = game.task(round, w)
+  const next = level < LEVELS && level < far, lines = [...new Set((game.letters?.(round, asked) ?? []).map(l => w.letter(l.toUpperCase())))]
+  useEffect(() => { if (lines.length) say(...lines); return hush }, [level, turn, asked])
+  useEffect(() => { if (picking) hush() }, [picking])
   if (picking) return <Steps id={game.id} open={Math.max(1, far)} who={who} w={w} at={level} onPick={go} onBack={() => setPicking(false)} onSheet={onSheet} />
   return (
     <section class="g-game" style={{ '--back': game.back[0], '--deco': game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
-      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><h1 class="g-task">{task}</h1></Bar>
-      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} />}</div>
+      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={game.task(round, w)} lines={lines} w={w} /></Bar>
+      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} onTurn={setAsked} />}</div>
       {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
     </section>
   )

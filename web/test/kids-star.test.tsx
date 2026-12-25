@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/preact'
+import { act, cleanup, screen, waitFor } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { film, FILMS, hill, openKids, time } from './kids'
@@ -52,5 +52,6 @@ describe('what a grown-up sent', () => {
   it('says from whom it is', async () => {
     await openKids(hill({ videos: [film('kite', 'Kites over the dunes', 'uncategorized', { sent: { name: 'Robin', shape: '', tint: 0 } }), ...FILMS] })); await button('Watch Kites over the dunes')
     expect(screen.getByText('From Robin')).toBeInTheDocument(); expect(document.querySelectorAll('.gift')).toHaveLength(1); expect(document.querySelector('.gift b')).toHaveTextContent('R')
+    cleanup(); await openKids(hill({ called: { Robin: 'dad' }, videos: [film('kite', 'Kites over the dunes', 'uncategorized', { sent: { name: 'Robin', shape: '', tint: 0 } })] })); await screen.findByText('From Dad'); expect(document.querySelector('.gift b')).toHaveTextContent('D')
   })
 })

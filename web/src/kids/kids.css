@@ -9,7 +9,8 @@
   --u: min(1px, 100vw / 1180, 100dvh / 820);
   /* The room above the cards and below them, and what stands in a card besides the picture. */
   --top: calc(146 * var(--u)); --foot: calc(216 * var(--u)); --rest: calc(116 * var(--u)); --beside: calc(36 * var(--u)); --shape: 16 / 9; --figure: calc(104 * var(--u)); --round: calc(44 * var(--u));
-  position: fixed; inset: 0; overflow: hidden; background: var(--sky); color: var(--text); font-family: 'Google Sans Flex', 'Google Sans', system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: --sky 2s, --haze 2s, --far 2s, --front 2s }
+  /* Not fixed: iOS can draw what is fixed in one place and take a finger for it in another, after its keyboard or after turning. */
+  position: absolute; inset: 0; overflow: hidden; background: var(--sky); color: var(--text); font-family: 'Google Sans Flex', 'Google Sans', system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; transition: --sky 2s, --haze 2s, --far 2s, --front 2s }
 .kids[data-part=evening] { --sky: #ffac7d; --haze: #ffd6a1; --far: #2f8f78; --front: #46ab88; --text: #33174a; --sun: #ff8b3d; --glow: #ffc27a; --lines: #5a2a00 }
 .kids[data-part=night] { --sky: #1e1c5c; --haze: #2f2d80; --far: #1f4a6b; --front: #2a6180; --text: #fff }
 .kids button { border-radius: 999px; transition: transform .35s cubic-bezier(.3, 1.35, .5, 1) }
@@ -190,7 +191,7 @@
 }
 @media (max-width: 600px) {
   .kids { --u: min(1px, 100vw / 390, 100dvh / 844); --beside: calc(36 * var(--u)); --top: calc(max(env(safe-area-inset-top), 20 * var(--u)) + 226 * var(--u)); --rest: calc(100 * var(--u)); --shape: 11 / 8; --round: calc(40 * var(--u)) }
-  .making { gap: calc(18 * var(--u)); padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 20px); --each: max(44px, calc(70 * var(--u))) }
+  .making { gap: calc(18 * var(--u)); padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px); --each: max(44px, calc(70 * var(--u))) }
   .making .big-me { width: calc(212 * var(--u)) }
   .making h1 { font-size: clamp(1.5rem, calc(32 * var(--u)), 2rem) }
   .parts { gap: calc(16 * var(--u)) }
@@ -267,6 +268,7 @@
   .sleepers { margin: 14px 0 8px }
   .night .quietly { margin-top: auto }
   .own-page { gap: 12px }
+  .kids .own-page .white { width: 56px; height: 56px; top: calc(env(safe-area-inset-top) + 10px) }
   .making { gap: calc(10 * var(--u)) calc(28 * var(--u)); --each: max(44px, calc(58 * var(--u))) }
   .making .big-me { width: calc(166 * var(--u)); margin-top: calc(24 * var(--u)) }
   .making h1 { font-size: 1.5rem }
@@ -281,10 +283,11 @@
 }
 /* Beside each other where the door has them so. */
 @media (max-height: 560px) and (orientation: landscape) {
-  .own-page .pin > .quietly { justify-self: center }
-  .own-page .pin { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 40px }
-  .own-page .keys { grid-column: 2; grid-row: 1 / 5; gap: 8px 16px }
-  .own-page .keys button { height: 60px }
+  /* The digits take the whole height: with the words above them the last row fell off an iPhone. */
+  .leaving:has(.pin) { display: grid; grid-template: repeat(4, auto) / auto auto; place-content: safe center; place-items: center; gap: 8px 56px; padding-top: calc(env(safe-area-inset-top) + 12px); padding-bottom: calc(env(safe-area-inset-bottom) + 12px) }
+  .leaving .pin { display: contents }
+  .leaving .keys { grid-column: 2; grid-row: 1 / 5; gap: 8px 16px }
+  .leaving .keys button { height: min(64px, (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 48px) / 4) }
 }
 /* Too low for a dream between the words and who sleeps. */
 @media (max-height: 700px) { .zz::before, .zz::after { display: none } }

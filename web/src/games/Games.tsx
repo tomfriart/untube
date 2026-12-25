@@ -1,18 +1,18 @@
 /** The playground: all games there are for the child, and what it drew. */
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { me } from '../data/me'
 import { Pic } from '../kids/Pic'
 import { Playground } from '../kids/Playground'
+import { wake } from '../kids/sound'
 import { words } from '../kids/state'
-import { LEVELS } from './chance'
 import { counting } from './PlayCounting'
 import { drawing, Sheet } from './PlayDrawing'
 import type { Game } from './game'
 import './games.css'
 import { hiding } from './PlayHiding'
 import { Level, wordsOf } from './Level'
-import { Badge, GAMES, Grown, type GameId } from './list'
-import { music, wake } from './PlayMusic'
+import { Badge, colourOf, GAMES, type GameId } from './list'
+import { music } from './PlayMusic'
 import { next } from './PlayNext'
 import { pairs } from './PlayPairs'
 import { clock, left, openOf } from './play'
@@ -22,12 +22,34 @@ import { Room } from './Room'
 import { shapes } from './PlayShapes'
 import { tracing } from './PlayTracing'
 import { train } from './PlayTrain'
+import type { Words } from './words'
 import { name, writing } from './PlayWriting'
 
 const ALL = { puzzle, drawing, shapes, train, pairs, counting, tracing, writing, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
+/** The game of just now: there the row begins. */
+let latest: GameId | undefined
+/** Large cards that one slides through, as with the videos; the arrows are for who can not slide yet, and for a mouse. */
+function Row({ there, w, onPick }: { there: GameId[]; w: Words; onPick: (g: GameId) => void }) {
+  const row = useRef<HTMLDivElement>(null), [ends, setEnds] = useState([true, true]), look = () => { const r = row.current; if (r) setEnds([r.scrollLeft < 8, r.scrollLeft + r.clientWidth > r.scrollWidth - 8]) }
+  useLayoutEffect(() => {
+    const r = row.current!, card = r.children[there.indexOf(latest!)] as HTMLElement | undefined
+    if (card) r.scrollTo?.({ left: card.offsetLeft + card.offsetWidth / 2 - r.clientWidth / 2, behavior: 'instant' })
+    look(); addEventListener('resize', look); return () => removeEventListener('resize', look)
+  }, [there.length])
+  /** So many cards as one sees whole, but one. */
+  const go = (way: number) => { const r = row.current!, [a, b] = r.children as unknown as HTMLElement[], wide = b ? b.offsetLeft - a!.offsetLeft : r.clientWidth; r.scrollBy({ left: way * wide * Math.max(1, Math.floor(r.clientWidth / wide) - 1) }) }
+  const arrow = (way: number, name: string) => <button type="button" class="g-round g-arrow" data-way={way} aria-label={name} onClick={() => go(way)}><svg viewBox="0 0 40 40" aria-hidden="true"><path d={way < 0 ? 'M25 8 13 20l12 12' : 'M15 8l12 12-12 12'} fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+  return (
+    <div class="g-row">
+      <div class="g-all" ref={row} role="group" aria-label={w.what} onScroll={look}>{there.map(g => <button type="button" key={g} style={{ '--of': colourOf(g) }} onClick={() => { latest = g; onPick(g) }}><Badge of={g} /><span>{w.names[g]}</span></button>)}</div>
+      {!ends[0] && arrow(-1, w.earlier)}{!ends[1] && arrow(1, w.later)}
+    </div>
+  )
+}
+
 export function Games({ onBack }: { onBack: () => void }) {
-  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), far = (g: GameId) => Math.min(LEVELS, openOf(g)), seconds = left(), plays = at !== '' && at !== 'room', home = () => setAt('')
+  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at !== '' && at !== 'room', home = () => setAt('')
   useEffect(() => { for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, true); return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, wake, true) } }, [])
   useEffect(() => plays ? clock() : undefined, [plays])
   // Nothing to play any more: a grown-up switched them off, or the time is up.
@@ -43,7 +65,7 @@ export function Games({ onBack }: { onBack: () => void }) {
         {there.includes('drawing') ? <button type="button" class="g-round" aria-label={w.room} onClick={() => setAt('room')}><svg viewBox="0 0 40 40" width="40" aria-hidden="true"><path d="M9 14 20 5l11 9" fill="none" stroke="#0e2350" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><rect x="5" y="14" width="30" height="22" rx="3" fill="#ffcb2e" /><path d="M9 18h22v14H9z" fill="#fff" /><path d="M9 32l7-8 5 5 4-4 6 7z" fill="#33bd74" /></svg></button> : <span class="g-round none" />}
       </header>
       {seconds !== null && <p class="g-left" role="status"><i aria-hidden="true" />{words.value.left(Math.max(1, Math.ceil(seconds / 60)))}</p>}
-      <div class="g-all">{there.map(g => <button type="button" key={g} onClick={() => setAt(g)} aria-label={`${w.names[g]}, ${w.level(far(g)).toLowerCase()}`}><span class="g-pic"><Badge of={g} /><span class="g-far"><Grown level={far(g)} /><b>{far(g)}</b></span></span><span>{w.names[g]}</span></button>)}</div>
+      <Row there={there} w={w} onPick={setAt} />
     </Playground>
   )
 }

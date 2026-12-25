@@ -2,18 +2,15 @@ import { useEffect, useState } from 'preact/hooks'
 import { Figure } from '../kids/Figure'
 import { COLOURS, SHAPES } from '../kids/looks'
 import { Pic } from '../kids/Pic'
+import { place } from '../kids/sound'
 import type { Game, Playing } from './game'
 import { grid } from './lay'
 import { make, toneOf, type Music } from './music'
 import { at, Hand, useLater } from './parts'
 
-let audio: AudioContext | undefined
-/** A browser only makes a sound after a tap. */
-export function wake() {
-  try { const A = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; audio ??= A && new A(); if (audio && audio.state !== 'running') void audio.resume() } catch { /* then without sound: one sees who sings */ }
-}
 function sound(tone: number, long: number) {
-  if (audio?.state !== 'running') return
+  const audio = place()
+  if (!audio) return
   const t = audio.currentTime, all = audio.createGain()
   all.gain.setValueAtTime(.0001, t); all.gain.linearRampToValueAtTime(.3, t + .025); all.gain.exponentialRampToValueAtTime(.12, t + long * .5); all.gain.exponentialRampToValueAtTime(.0001, t + long)
   all.connect(audio.destination)

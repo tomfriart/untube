@@ -6,7 +6,7 @@ import { Figure } from './Figure'
 import { COLOURS, ofChild, shapeOfChild, SHAPES } from './looks'
 import { Pic } from './Pic'
 import { Playground } from './Playground'
-import { hill, words } from './state'
+import { family, hill, words } from './state'
 
 /** The child itself, as it wants to look, and the door that only a grown-up opens. */
 export function Me({ who, onBack, onLeave }: { who: Who; onBack: () => void; onLeave: () => void }) {
@@ -32,7 +32,7 @@ export function Me({ who, onBack, onLeave }: { who: Who; onBack: () => void; onL
         {how === 'failed' && <p role="alert">{w.wrong('')}</p>}
         <button type="button" class="big" disabled={how === 'busy'} onClick={keep}>{w.itsMe}</button>
       </div>
-      {hill.value?.look === 'older' && <p class="sees">{w.sees(hill.value.guardians)}</p>}
+      {hill.value?.look === 'older' && <p class="sees">{w.sees(family.value)}</p>}
       <button type="button" class="quietly" onClick={onLeave}><Pic name="lock" size={20} />{w.grownUps}</button>
     </Playground>
   )

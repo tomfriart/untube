@@ -57,6 +57,34 @@ class WhoTests(Several):
         self.assertEqual((self.r.post(f'/admin/people/{self.sam}/look-after')[0], self.r.post('/admin/people/99/look-after')[0], self.n.post(f'/admin/people/{self.finn}/look-after')[0]), (404, 404, 403))
 
 
+class CalledTests(Several):
+    """What the child calls who looks after it."""
+
+    def call(self, who, word, b=None):
+        return (b or self.r).put(f'{self.at}/guardians/{self.who[who]}', {'called': word})
+
+    def known(self):
+        return self.tablet().get('/kids')[1]['called']
+
+    def test_the_child_hears_which_word(self):
+        self.look('Robin', 'Noor'); self.assertEqual((self.known(), [p['called'] for p in self.r.get(self.at)[1]['guardians']]), ({}, ['', '']))
+        t = self.tablet(); was = t.get('/kids')[1]['sign']; status, got = self.call('Robin', 'dad'); self.assertEqual((status, [p['called'] for p in got['guardians']]), (200, ['dad', '']))
+        self.assertNotEqual(t.get('/kids/now')[1]['sign'], was); self.assertEqual(self.call('Noor', '  Tante   Nono ', b=self.n)[0], 200)
+        got = t.get('/kids')[1]; self.assertEqual((got['called'], got['guardians']), ({'Robin': 'dad', 'Noor': 'Tante Nono'}, ['Robin', 'Noor'])); self.call('Robin', ''); self.assertEqual(self.known(), {'Noor': 'Tante Nono'})
+
+    def test_each_child_has_its_own(self):
+        self.look('Robin', 'Noor'); self.call('Noor', 'sister'); self.assertEqual([p['called'] for p in self.n.get(f'/children/{self.lou}')[1]['guardians']], [''])
+
+    def test_it_stays_when_somebody_comes_and_goes_with_who_goes(self):
+        self.call('Robin', 'mom'); self.look('Robin', 'Noor'); self.call('Noor', 'aunt'); self.assertEqual(self.known(), {'Robin': 'mom', 'Noor': 'aunt'})
+        self.look('Robin'); self.assertEqual(self.known(), {'Robin': 'mom'}); self.look('Robin', 'Noor'); self.assertEqual(self.known(), {'Robin': 'mom'})
+
+    def test_only_a_short_word_for_who_looks_after_it(self):
+        for wrong in ('x' * 21, None, 3, ['dad'], 'a\nb' * 9): self.assertEqual(self.call('Robin', wrong)[0], 400, wrong)
+        self.assertEqual((self.call('Noor', 'mom'), self.call('Robin', 'dad', b=self.n), self.call('Robin', 'dad', b=self.s)[0] in (403, 404), self.known()), (NOT_FOUND, NOT_FOUND, True, {}))
+        self.assertEqual((self.call('Robin', 'x' * 20)[0], self.tablet().put(f'{self.at}/guardians/{self.robin}', {'called': 'dad'})[0]), (200, 403))
+
+
 class MayTests(Several):
     def test_an_admin_says_who_may(self):
         rows = {p['name']: p['may_look'] for p in self.r.get('/admin/people')[1]}; self.assertEqual(rows, {'Robin': False, 'Noor': True, 'Sam': False, 'Finn': False, 'Lou': False})

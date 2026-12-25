@@ -8,6 +8,7 @@ const PICS = {
   send: <path d="M12.500 45.500 81 12.500a5 5 0 0 1 6.600 6.500L63 87a5 5 0 0 1-9.300.300L43.500 62 66 35 38.500 56.500 12.700 54.500a5 5 0 0 1-.2-9z" stroke="currentColor" stroke-width="5" stroke-linejoin="round" />,
   check: <path d="m22 53 19 19 38-42" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />,
   back: <path d="M58 20 28 50l30 30M30 50h48" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />,
+  quiet: <><path d="M12 40v20a5 5 0 0 0 5 5h13l19 16a4 4 0 0 0 6.500-3V22a4 4 0 0 0-6.500-3L30 35H17a5 5 0 0 0-5 5z" /><path d="M68 39l22 22M90 39 68 61" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" /></>,
   loud: <><path d="M12 40v20a5 5 0 0 0 5 5h13l19 16a4 4 0 0 0 6.500-3V22a4 4 0 0 0-6.500-3L30 35H17a5 5 0 0 0-5 5z" /><path d="M68 36q10 14 0 28M80 24q20 26 0 52" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" /></>,
   find: <><circle cx="42" cy="42" r="27" fill="none" stroke="currentColor" stroke-width="11" /><path d="m63 63 23 23" stroke="currentColor" stroke-width="13" stroke-linecap="round" /></>,
   cross: <path d="m22 22 56 56M78 22 22 78" stroke="currentColor" stroke-width="14" stroke-linecap="round" />,

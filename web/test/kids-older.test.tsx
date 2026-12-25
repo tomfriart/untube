@@ -91,6 +91,7 @@ describe('a long list', () => {
 })
 
 describe('the own page', () => {
+  it('says who sees what it watches as the child calls them', async () => { await older({ guardians: ['Noor', 'Robin'], called: { Noor: 'grandma' } }); await press('Finn'); await screen.findByText('Grandma and Robin can see what you watch.') })
   it('says who sees what it watches', async () => { await older({ guardians: ['Noor', 'Robin'] }); await press('Finn'); await screen.findByText('Noor and Robin can see what you watch.') })
   it('not for who can not read yet', async () => { await openKids(); await press('Finn'); await button('That’s me!'); expect(screen.queryByText(/can see what you watch/)).toBeNull() })
 })

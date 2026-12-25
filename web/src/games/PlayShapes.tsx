@@ -8,29 +8,30 @@ import { at, Hand, useLater } from './parts'
 import { fits, make, SMALL, type Shapes } from './shapes'
 import { Shape } from './Thing'
 
-/** How long it flies before the end is said. */
-const FLIGHT = 1300, ROOM = 46
+/** How long it flies before the end is said; how large a hole should be, and how large it always is. */
+const FLIGHT = 1300, ROOM = 46, LEAST = 40
+/** How slim a rocket is and how wide for its height, from the finest to the one with the most room. */
+const ROCKETS = [[1, 1.12], [.75, 1.12], [.6, 1.12], [.6, 1.3], [.5, 1.5], [.4, 1.5], [.2, 1.5]] as const
 const STARS = Array.from({ length: 44 }, (_, i) => ({ x: i * 37 % 100, y: i * 61 % 97, r: 1.4 + i % 3, warm: i % 7 === 0 }))
-/** A rocket as large as the place it has: upright, or on its side with its nose to the right. The holes are in its belly. */
-function rocketIn(a: Area, slim: number) {
-  const lies = a.w > a.h * 1.12, long = lies ? a.w : a.h, wide = lies ? a.h : a.w, nose = Math.min(long * .3, wide * .42) * slim, tail = long * (.04 + .06 * slim), fin = wide * (.03 + .07 * slim)
-  const body: Area = lies ? { x: a.x + tail + 6, y: a.y + fin, w: long - nose * .92 - tail - 10, h: wide - 2 * fin } : { x: a.x + fin, y: a.y + nose * .92, w: wide - 2 * fin, h: long - nose * .92 - tail - 6 }
-  return { lies, long, wide, nose, tail, fin, body }
+/** A rocket as large as the place it has, with its nose up. The holes are in its belly. */
+function rocketIn({ x, y, w, h }: Area, slim: number) {
+  const nose = Math.min(h * .3, w * .42) * slim, tail = h * (.04 + .06 * slim), fin = w * (.03 + .07 * slim), body: Area = { x: x + fin, y: y + nose * .92, w: w - 2 * fin, h: h - nose * .92 - tail - 6 }
+  return { nose, tail, fin, body }
 }
-/** On a small screen with many holes the rocket is less slim, so that a finger can hit each. */
-function lay(half: Area, n: number) {
-  const tries = [1, .75, .5, .25].map(slim => { const wide = half.w / half.h, thin = slim === 1 ? .62 + .02 * n : 9, board = inside(half, wide > 1.12 ? Math.min(wide, Math.max(1.12, 1 / thin * (slim === 1 ? 1 : 99))) : Math.min(wide, thin)), { body } = rocketIn(board, slim); return { board, slim, in_: grid(n, { x: body.x + 6, y: body.y + 6, w: body.w - 12, h: body.h - 12 }) } })
-  return tries.find(t => t.in_.size >= ROOM) ?? tries.at(-1)!
+/** On a small screen with many holes the rocket is wider and less slim, so that a finger can hit each. */
+export function lay(half: Area, n: number) {
+  const tries = [[1, Math.min(1.12, .62 + .02 * n)] as const, ...ROCKETS].map(([slim, wide]) => { const board = inside(half, Math.min(half.w / half.h, wide)), { body } = rocketIn(board, slim); return { board, slim, in_: grid(n, { x: body.x + 6, y: body.y + 6, w: body.w - 12, h: body.h - 12 }) } })
+  return tries.find(t => t.in_.size >= ROOM) ?? tries.slice(-2).find(t => t.in_.size >= LEAST) ?? tries.at(-1)!
 }
 function Rocket({ area, slim, flies }: { area: Area; slim: number; flies: boolean }) {
-  const { lies, long, wide, nose, tail, fin } = rocketIn(area, slim), l = fin, r = wide - fin, end = long - tail, m = wide / 2, hull = `M${m} 4C${m + (r - m) * .5} ${nose * .28} ${r} ${nose * .7} ${r} ${nose * 1.25}V${end - 22}a22 22 0 0 1-22 22H${l + 22}a22 22 0 0 1-22-22V${nose * 1.25}C${l} ${nose * .7} ${m - (m - l) * .5} ${nose * .28} ${m} 4z`
+  const { w: wide, h: long } = area, { nose, tail, fin } = rocketIn(area, slim), l = fin, r = wide - fin, end = long - tail, m = wide / 2, fire = tail * (flies ? 2.4 : 1), hull = `M${m} 4C${m + (r - m) * .5} ${nose * .28} ${r} ${nose * .7} ${r} ${nose * 1.25}V${end - 22}a22 22 0 0 1-22 22H${l + 22}a22 22 0 0 1-22-22V${nose * 1.25}C${l} ${nose * .7} ${m - (m - l) * .5} ${nose * .28} ${m} 4z`
   return (
-    <svg class="g-rocket" viewBox={`0 0 ${area.w} ${area.h}`} style={{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.w}px`, height: `${area.h}px` }} aria-hidden="true"><g transform={lies ? `translate(${long} 0) rotate(90)` : undefined}>
-      <path class="g-flame" d={`M${m - wide * .2} ${end - 4}h${wide * .4}q${wide * .02} ${tail * .6}-${wide * .2} ${tail * (flies ? 2.4 : 1)}q-${wide * .22}-${tail * .5}-${wide * .2}-${tail}z`} fill="#ff8a2b" />
+    <svg class="g-rocket" viewBox={`0 0 ${area.w} ${area.h}`} style={{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.w}px`, height: `${area.h}px` }} aria-hidden="true">
+      <path class="g-flame" d={`M${m - wide * .2} ${end - 4}h${wide * .4}q${wide * .02} ${fire * .6}-${wide * .2} ${fire}q-${wide * .22}-${fire * .4}-${wide * .2}-${fire}z`} fill="#ff8a2b" />
       <path d={`M${l + 2} ${end * .62} 0 ${end * .84}v${long * .1}l${l + 14}-${long * .03}zM${r - 2} ${end * .62} ${wide} ${end * .84}v${long * .1}l-${l + 14}-${long * .03}z`} fill="#f2543d" stroke="#f2543d" stroke-width="8" stroke-linejoin="round" />
       <path d={hull} fill="#fff" />
       <clipPath id="g-hull"><path d={hull} /></clipPath><path clip-path="url(#g-hull)" d={`M0 0h${wide}v${nose * .8}Q${m} ${nose * .96} 0 ${nose * .8}z`} fill="#b394ff" />
-    </g></svg>
+    </svg>
   )
 }
 

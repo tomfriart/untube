@@ -11,6 +11,7 @@ import kit
 import library
 import messages
 import people
+import schema
 import signing
 import watching
 import wishes
@@ -600,6 +601,52 @@ class LookingFirstTests(Home):
         self.assertEqual(self.states(), {'a1': 'active', 'a2': 'active', 'a3': 'active'}); self.comes('a4'); self.assertEqual(self.states()['a4'], 'waiting')
         self.assertEqual(self.r.put(self.at + '/channels/UCa', {'how': 'all'})[0], 200); self.assertEqual((self.states()['a4'], self.new()), ('active', []))
         self.assertEqual(self.r.put(self.at + '/channels/UCa', {'how': 'some'})[0], 400)
+
+    def by_hand(self, vid, priority=downloads.BY_HAND, **facts):
+        """Robin chose it, and it was downloaded. Returns who has it."""
+        downloads.want(self.conn, self.robin, {'id': vid, 'title': vid, 'url': vid}, 'UCa', priority)
+        kit.video(self.conn, vid, None); who = downloads.arrive(self.conn, {**library.facts(self.conn, vid), **facts}); self.conn.commit()
+        return who
+
+    def test_all_at_once_is_also_what_a_grown_up_fetches_by_hand(self):
+        self.by_hand('a0'); self.assertEqual(self.states(), {})  # Finn does not have the channel yet
+        self.give(robin=self.r); self.assertEqual(self.by_hand('a4'), [self.robin, self.finn]); self.assertEqual(self.states()['a4'], 'active')
+        self.assertIn('a4', [v['id'] for v in self.tablet().get('/kids')[1]['videos']]); self.assertEqual(library.states(self.conn, self.lou), {})
+        # What is on the server already Robin has at once, and Finn too.
+        kit.video(self.conn, 'a5', self.sam, channel_id='UCa'); self.assertEqual(downloads.want(self.conn, self.robin, {'id': 'a5'}, 'UCa', downloads.BY_HAND), 'active'); self.assertEqual(self.states()['a5'], 'active')
+        # For 18 and over waits, as always.
+        self.by_hand('a6', adult=1); self.assertEqual(self.states()['a6'], 'waiting')
+
+    def test_out_of_the_feed_of_a_grown_up_is_not_out_of_what_the_child_sees(self):
+        following.change(self.conn, self.robin, 'UCa', {'in_feed': False}); self.give(robin=self.r); self.assertIs(following.channel(self.conn, self.finn, 'UCa')['in_feed'], True)
+        self.assertEqual({v['id'] for v in self.tablet().get('/kids')[1]['videos']}, {'a1', 'a2', 'a3'})
+
+    def test_somebody_looks_first_at_what_was_fetched_by_hand(self):
+        self.first('a1'); self.by_hand('a4'); self.assertEqual((self.states()['a4'], self.new()), ('waiting', ['a4']))
+
+    def test_what_a_child_threw_away_does_not_come_back_by_hand(self):
+        self.give(robin=self.r); library.remove(self.conn, self.finn, ['a1']); library.skip(self.conn, self.finn, 'a4', 'UCa', 'not picked'); self.conn.commit()
+        self.assertEqual(self.by_hand('a4'), [self.robin]); library.give(self.conn, self.robin, 'a1', 'UCa'); downloads.want(self.conn, self.robin, {'id': 'a1'}, 'UCa', downloads.BY_HAND)
+        self.assertEqual((self.states()['a1'], self.states()['a4']), ('removed', 'skipped'))
+
+    def test_the_limits_of_a_child_hold_for_what_comes_by_itself(self):
+        self.give(robin=self.r); following.change(self.conn, self.finn, 'UCa', {'max_video_duration': 1})
+        self.assertEqual(self.by_hand('a4', 0), [self.robin]); self.assertEqual(self.by_hand('a5'), [self.robin, self.finn])  # five minutes each
+
+    def test_singles_are_not_a_channel_of_a_child(self):
+        following.singles(self.conn, self.robin); following.singles(self.conn, self.finn); downloads.want(self.conn, self.robin, {'id': 's1', 'title': 's1', 'url': 's1'}, 'uncategorized', downloads.BY_HAND)
+        kit.video(self.conn, 's1', None); self.assertEqual(downloads.arrive(self.conn, library.facts(self.conn, 's1')), [self.robin])
+
+    def test_an_older_library_gives_what_was_missed(self):
+        """Until 3.3.0 a child did not get what was fetched by hand."""
+        self.give(robin=self.r); self.first('a1'); self.r.put(self.at + '/channels/UCa', {'how': 'all'})
+        for vid in ('a4', 'a5'): kit.video(self.conn, vid, self.robin, channel_id='UCa')
+        kit.video(self.conn, 'a6', self.robin, channel_id='UCa', adult=1); kit.video(self.conn, 'n1', self.sam, channel_id='UCa'); library.remove(self.conn, self.robin, ['a5']); before = self.states()
+        with schema.step(self.conn): self.conn.execute(schema.MISSED)
+        self.assertEqual(self.states(), {**before, 'a4': 'active', 'a6': 'waiting'}); mine, his = (library.line(self.conn, p, 'a4') for p in (self.robin, self.finn)); self.assertEqual(his['placed'], mine['placed'])
+        kids.look_first(self.conn, self.finn, 'UCa', True); kit.video(self.conn, 'a7', self.robin, channel_id='UCa')
+        with schema.step(self.conn): self.conn.execute(schema.MISSED)
+        self.assertNotIn('a7', self.states())
 
     def test_what_there_is_to_pick_from(self):
         self.first('a1'); self.comes('a4', adult=1); kit.video(self.conn, 'a5', self.noor, channel_id='UCa'); library.remove(self.conn, self.robin, ['a3']); self.conn.commit()

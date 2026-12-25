@@ -27,6 +27,8 @@ export const GAMES = Object.keys(ALL) as GameId[]
 /** As the child sees it: its shape in its colour, with the drawing on it. */
 export const Badge = ({ of }: { of: GameId }) => { const [shape, colour, drawing] = ALL[of]; return <span class="game-badge" aria-hidden="true" style={{ '--c': COLOURS[colour]![0], '--ink': COLOURS[colour]![1], clipPath: `var(--x-${shape})` }}><svg viewBox="0 0 100 100">{drawing}</svg></span> }
 
+export const colourOf = (id: GameId) => COLOURS[ALL[id][1]]![0]
+
 /** How far one is: a sprout, a flower, a sunflower, a tree, one in blossom, and one with apples. Ten levels each. */
 const GROWN = [
   <><path d="M20 36V20" stroke="#1d7a46" stroke-width="4" stroke-linecap="round" /><path d="M20 23C10 23 5 16 5 8c10 0 15 6 15 15zM20 20c0-9 5-14 15-14 0 9-6 14-15 14z" fill="#33bd74" /></>,

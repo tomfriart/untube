@@ -94,7 +94,7 @@ class TimeTests(Play):
         self.assertEqual(games.played(self.conn, self.finn, now), 67)
 
     def test_only_what_there_is_to_choose(self):
-        for no in ({'games_time': 'later'}, {'games_minutes': -5}, {'games_minutes': '20'}, {'games': 1}, {'games_grow': None}):
+        for no in ({'games_time': 'later'}, {'games_minutes': -5}, {'games_minutes': '20'}, {'games': 1}, {'games_grow': None}, {'games_aloud': 1}):
             with self.assertRaises(ValueError): self.set(**no)
 
 
@@ -123,6 +123,10 @@ class LevelTests(Play):
 
     def test_none_at_all(self):
         self.set(games=False); self.assertIsNone(games.how(self.conn, self.finn, at('10:00')))
+
+    def test_a_voice_reads_in_them_unless_it_is_switched_off(self):
+        self.assertIs(games.how(self.conn, self.finn, at('10:00'))['aloud'], True)
+        self.set(games_aloud=False); self.assertIs(games.how(self.conn, self.finn, at('10:00'))['aloud'], False); self.assertIs(kids.of(self.conn, self.finn)['games_aloud'], False)
 
     def test_what_there_is_not(self):
         for no in ({'level': 0}, {'level': 62}, {'level': True}, {'on': 1}, {}):
@@ -153,7 +157,7 @@ class AddressTests(Home):
         return b.client.get(at, base_url=b.at)
 
     def test_what_the_tablet_hears(self):
-        self.assertEqual(self.t.get('/kids')[1]['games'], {'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}, 'grow': True})
+        self.assertEqual(self.t.get('/kids')[1]['games'], {'aloud': True, 'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}, 'grow': True})
         got = self.t.post('/kids/games/playing', {'seconds': 60})[1]; self.assertEqual((got['games']['left'], got['time']['left']), (59 * MIN, 59 * MIN))
         self.assertEqual(self.t.post('/kids/games/train', {'level': 1})[1]['games']['open']['train'], 2); self.assertEqual(self.now()['open']['train'], 2)
 
@@ -164,6 +168,7 @@ class AddressTests(Home):
         was = self.r.get(f'/children/{self.finn}')[1]; self.assertEqual((was['games'], was['games_time'], was['games_minutes'], was['games_grow'], was['play']['played'], was['play']['games']['pairs']), (True, 'together', 30, True, 0, {'level': 1, 'on': True}))
         sign = self.t.get('/kids')[1]['sign']; got = self.r.put(f'/children/{self.finn}/games/pairs', {'level': 9})[1]; self.assertEqual(got['play']['games']['pairs']['level'], 9)
         self.r.put(f'/children/{self.finn}/games/music', {'on': False}); self.assertEqual((self.now()['open']['pairs'], 'music' in self.now()['open']), (9, False))
+        sign = self.t.get('/kids')[1]['sign']; self.assertIs(self.r.put(f'/children/{self.finn}', {'games_aloud': False})[1]['games_aloud'], False); self.assertEqual((self.now()['aloud'], self.t.get('/kids')[1]['sign'] == sign), (False, False)); sign = self.t.get('/kids')[1]['sign']
         self.r.put(f'/children/{self.finn}', {'games': False}); self.assertIsNone(self.now()); self.assertNotEqual(self.t.get('/kids')[1]['sign'], sign)
         self.assertEqual([self.t.post('/kids/games/pairs', {'level': 9})[0], self.t.post('/kids/games/playing', {'seconds': 9})[0]], [404, 404])
 
@@ -202,7 +207,7 @@ class OlderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = kit.library_12(Path(folder) / 'db.sqlite'); conn = sqlite3.connect(str(path), isolation_level=None); conn.row_factory = sqlite3.Row
             with schema.step(conn): schema.add(conn, 12)
-            self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True}); conn.close()
+            self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True}); conn.close()
 
 
 if __name__ == '__main__':

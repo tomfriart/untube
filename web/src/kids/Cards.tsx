@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Pic } from './Pic'
-import { at as middle, cards, hill, move as moveTo, ofChannel, only, STARS, watch, words } from './state'
+import { at as middle, calls, cards, hill, initial, move as moveTo, ofChannel, only, STARS, watch, words } from './state'
 import { say, voice } from './voice'
 
 /** From so many pixels on it is a swipe. Less is a finger that does not hold still. */
@@ -43,7 +43,7 @@ export function Cards() {
   /** The finger that swiped is no tap. */
   const tapped = (e: MouseEvent) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false } }
 
-  if (!all.length) return <p class="nothing">{only.value !== STARS ? hill.value?.coming ? w.coming(hill.value.coming.videos, hill.value.coming.from) : w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
+  if (!all.length) return <p class="nothing">{only.value !== STARS ? hill.value?.coming ? w.coming(hill.value.coming.videos, hill.value.coming.from.map(calls)) : w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
   return (
     <div class={`deck ${pull ? 'held' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClickCapture={tapped}>
       {all.slice(Math.max(0, near - 2), near + 3).map(f => {
@@ -51,7 +51,7 @@ export function Cards() {
         return (
           <article key={f.id} class="film" style={{ '--d': lies, '--off': Math.abs(lies), zIndex: 3 - Math.min(3, Math.round(Math.abs(lies))), '--c': colour, '--ink': ink }}>
             <span class="still"><img src={f.picture} alt="" draggable={false} decoding="async" onError={e => { e.currentTarget.hidden = true }} /></span>
-            {f.sent && <span class="gift"><b aria-hidden="true">{[...f.sent.name][0]}</b>{w.from(f.sent.name)}</span>}
+            {f.sent && <span class="gift"><b aria-hidden="true">{initial(f.sent.name)}</b>{w.from(calls(f.sent.name))}</span>}
             <span class="name">
               {voice.value && (here ? <button type="button" class="loud" aria-label={w.aloud} onClick={() => say(f.title)}><Pic name="loud" size={26} /></button> : <span class="loud"><Pic name="loud" size={26} /></span>)}
               <strong>{f.title}</strong>

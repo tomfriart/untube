@@ -28,7 +28,7 @@ import type { Room } from '../settings/Space'
 import { Channels } from './Channels'
 import { ComingTo } from './Coming'
 import { ChildGames, howGames, type GamesOf } from './Games'
-import { Guardians } from './Guardians'
+import { Guardians, type Guardian } from './Guardians'
 import { useKept } from './kept'
 import { LANGUAGES } from './languages'
 import { Looks } from './Looks'
@@ -44,7 +44,7 @@ export interface Given { id: string; name: string; thumbnail: string; how: 'no' 
 export interface Child extends Card, GamesOf {
   time: Time; /** Minutes a day. */ school: number; weekend: number; /** '' without hours. */ opens: string; closes: string; finish: boolean
   language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; leave_digits: number; channels: Given[]; /** Made for it. */ own: OwnChannel[]; space: Room
-  guardians: Card[]; /** Who else may look after it. */ could: Card[]
+  guardians: Guardian[]; /** Who else may look after it. */ could: Card[]
   /** For more time, once the day is over. */ may_ask: boolean; wishes: Wish[]; /** How many single videos it has. */ singles: number
 }
 const DAY = 24 * 60, MINUTES: [string, string] = ['minute', 'minutes'], HOURS = { opens: '07:00', closes: '19:00' }, NONE = { opens: '', closes: '' }
@@ -85,7 +85,7 @@ function Rows({ got, reload }: { got: Child; reload: () => Promise<unknown> }) {
         </div></Row>
       </Section>
       <Watched child={child} />
-      <Guardians child={child} onSaved={next => { take(next); void reload() }} />
+      <Guardians child={child} save={save} onSaved={next => { take(next); void reload() }} />
       {pin && <ChoosePin of="PIN to leave" who={child} done="The PIN is set" save={async pin => { take(await api<Child>(`${at}/pin`, { method: 'PUT', json: { pin } })); void reload() }} onClose={() => setPin(false)} />}
     </div>
   )

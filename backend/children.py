@@ -80,7 +80,7 @@ def hill():
     child, now = _child(), kids.now()
     s, asks = kids.of(g.db, child), wishes.how(g.db, child, now)
     return jsonify({**{k: s[k] for k in ('language', 'look', 'aloud')}, 'time': kids.time(g.db, child, now), 'sign': _sign(child, now, asks), 'coming': _comes(child), 'games': games.how(g.db, child, now),
-                    'asks': asks, 'guardians': [people.card(g.db, p)['name'] for p in kids.guardians(g.db, child)], 'channels': kids.channels(g.db, child), 'videos': kids.cards(g.db, child, now),
+                    'asks': asks, 'guardians': [people.card(g.db, p)['name'] for p in kids.guardians(g.db, child)], 'called': {people.card(g.db, p)['name']: word for p, word in kids.called(g.db, child).items()}, 'channels': kids.channels(g.db, child), 'videos': kids.cards(g.db, child, now),
                     'leave': {'pin': bool(signing.leave_pins(g.db, g.device, child)), 'people': [{k: people.card(g.db, p)[k] for k in ('id', 'name')} for p in _grown_ups()]}})
 
 
@@ -284,9 +284,9 @@ def _about(child):
 
 
 def _all_about(child):
-    now = kids.now()
+    now, called = kids.now(), kids.called(g.db, child)
     return {**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
-                    'guardians': [people.card(g.db, p) for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
+                    'guardians': [{**people.card(g.db, p), 'called': called.get(p, '')} for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
                     'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child)),
                     'play': {'played': kids.in_games(g.db, child, now), 'left': kids.to_play(g.db, child, now), 'games': games.all_of(g.db, child), 'drawings': len(games.drawings(g.db, child))}}
 
@@ -330,6 +330,17 @@ def looked_after_by(child):
     kids.looked_after_by(g.db, child, set(who))
     signing.settle(g.db)
     return _about(child) if g.person in who else jsonify({'mine': False})
+
+
+@addresses.put('/api/children/<int:child>/guardians/<int:person>')
+@level('member')
+def calls(child, person):
+    """What the child calls somebody who looks after it."""
+    _mine(child)
+    if not kids.looks_after(g.db, person, child):
+        abort(no(404, 'Not found'))
+    kids.calls(g.db, child, person, _sent().get('called'))
+    return _about(child)
 
 
 @addresses.get('/api/children/<int:child>')
@@ -384,7 +395,7 @@ def leave_pin(child):
     return _about(child)
 
 
-OWN = ('notify', 'playback_speed', 'download_mode')  # wishes for a channel that a child does not take over
+OWN = ('notify', 'in_feed', 'playback_speed', 'download_mode')  # wishes for a channel that a child does not take over
 OPTIONS = ('keep_last_n', 'max_storage_gb')  # what is set for a channel of a child
 
 

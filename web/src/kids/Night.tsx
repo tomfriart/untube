@@ -5,13 +5,13 @@ import { ofChild } from './looks'
 import { Maker } from './Maker'
 import { Pic } from './Pic'
 import { Land } from './Sky'
-import { hill, mayPlay, wish, words } from './state'
+import { family, hill, mayPlay, wish, words } from './state'
 
 const STARS = [[12, 14, 20], [85, 11, 24], [21, 28, 15], [77, 27, 13], [4, 33, 11], [96, 36, 13], [60, 7, 11], [36, 5, 13]] as const
 
 /** No more videos for now: everybody sleeps, and it says when the sun is back. */
 export function Night({ who, onLeave, onGames }: { who: Me; onLeave: () => void; onGames: () => void }) {
-  const { time, channels, asks, guardians } = hill.value!, w = words.value, early = time.why === 'early' && time.back, [how, setHow] = useState<'' | 'busy' | 'failed'>('')
+  const { time, channels, asks } = hill.value!, guardians = family.value, w = words.value, early = time.why === 'early' && time.back, [how, setHow] = useState<'' | 'busy' | 'failed'>('')
   const plays = mayPlay(hill.value!.games), ask = () => { setHow('busy'); wish({ time: true }).then(() => setHow(''), () => setHow('failed')) }
   return (
     <>

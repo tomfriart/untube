@@ -23,6 +23,7 @@ LOOKS = ('younger', 'older')
 GAMES_TIME = ('together', 'own', 'free')  # playing uses the minutes of watching, has minutes of its own, or no limit
 EVENING = 10 * 60  # seconds left from which on it is evening
 FINISH = timedelta(minutes=30)  # so much longer the last video may go on
+WORD = 20  # the most characters of what a child calls somebody
 REPORT = 60  # the most seconds one report of a player counts for
 
 
@@ -44,6 +45,20 @@ def guardians(conn, child):
     return [r[0] for r in conn.execute('SELECT person FROM guardians WHERE child = ? ORDER BY person', (child,))]
 
 
+def called(conn, child):
+    """What the child calls them, by their number; not who goes by name."""
+    return dict(conn.execute("SELECT person, called FROM guardians WHERE child = ? AND called != '' ORDER BY person", (child,)).fetchall())
+
+
+def calls(conn, child, person, word):
+    """The child calls who looks after it so; '' is by name. ValueError: not a short word."""
+    word = ' '.join(word.split()) if isinstance(word, str) else None
+    if word is None or len(word) > WORD:
+        raise ValueError(f'Use a word of at most {WORD} characters.')
+    with schema.step(conn):
+        conn.execute('UPDATE guardians SET called = ? WHERE child = ? AND person = ?', (word, child, person))
+
+
 def children_of(conn, person):
     return [r[0] for r in conn.execute('SELECT child FROM guardians WHERE person = ? ORDER BY child', (person,))]
 
@@ -53,8 +68,8 @@ def looked_after_by(conn, child, who):
     if not who or not all(people.may_look_after(conn, person) for person in who):
         raise ValueError('Choose who looks after the child.')
     with schema.step(conn):
-        conn.execute('DELETE FROM guardians WHERE child = ?', (child,))
-        conn.executemany('INSERT INTO guardians (child, person) VALUES (?,?)', [(child, person) for person in sorted(set(who))])
+        conn.executemany('DELETE FROM guardians WHERE child = ? AND person = ?', [(child, person) for person in guardians(conn, child) if person not in who])
+        conn.executemany('INSERT OR IGNORE INTO guardians (child, person) VALUES (?,?)', [(child, person) for person in sorted(set(who))])
 
 
 def looks_after_nobody(conn, person, instead):
@@ -90,7 +105,7 @@ def _row(conn, child):
 
 def of(conn, child):
     row = _row(conn, child)
-    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow')}}
+    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud')}}
 
 
 def _minutes(n):
@@ -131,11 +146,11 @@ def _hour(v):
 
 
 _FIT = {'school': _minutes, 'weekend': _minutes, 'aloud': _flag, 'finish': _flag, 'may_ask': _flag, 'language': _language, 'look': _look, 'opens': _hour, 'closes': _hour,
-        'games': _flag, 'games_grow': _flag, 'games_time': _games_time, 'games_minutes': _minutes}
+        'games': _flag, 'games_grow': _flag, 'games_aloud': _flag, 'games_time': _games_time, 'games_minutes': _minutes}
 
 
 def change(conn, child, **values):
-    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes and games_grow. Without hours both are ''."""
+    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes, games_grow and games_aloud. Without hours both are ''."""
     if not values.keys() <= _FIT.keys():
         raise ValueError('There is no such setting.')
     values = {k: _FIT[k](v) for k, v in values.items()}
@@ -386,7 +401,7 @@ def sign(conn, child, now):
     names = conn.execute("SELECT GROUP_CONCAT(c.id || c.name || COALESCE(c.thumbnail, ''), '|') FROM subscriptions s JOIN channels c ON c.id = s.channel WHERE s.person = ?", (child,)).fetchone()
     stars = conn.execute('SELECT COUNT(*), MAX(scheduled_at) FROM watch_later WHERE person = ?', (child,)).fetchone()
     own = conn.execute("SELECT GROUP_CONCAT(id || name || drawing || tint || '.' || photo, '|') FROM shelves WHERE person = ?", (child,)).fetchone()
-    about = [*lists, *names, *stars, *own, shelves.holding(conn, child), guardians(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
+    about = [*lists, *names, *stars, *own, shelves.holding(conn, child), guardians(conn, child), called(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
     return hashlib.blake2b(json.dumps(about).encode(), digest_size=8).hexdigest()
 
 

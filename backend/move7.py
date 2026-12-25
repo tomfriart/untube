@@ -287,7 +287,7 @@ def _channels(conn):
     """The facts, and person 1 who follows all of them. A channel that was paused becomes a pause of person 1."""
     names = _columns(conn, 'channels')
     conn.execute(f'INSERT INTO channels ({names}) SELECT {names} FROM old_channels ORDER BY rowid')
-    wishes = ', '.join(following.WISHES)
+    wishes = ', '.join(k for k in following.WISHES if k != 'in_feed')  # which came with version 15
     values = wishes.replace('enabled', 'COALESCE(enabled, 0)').replace('notify', 'COALESCE(notify, 0)')
     conn.execute(f'INSERT INTO subscriptions (person, channel, {wishes}) SELECT 1, id, {values} FROM old_channels ORDER BY rowid')
 

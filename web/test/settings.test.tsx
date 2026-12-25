@@ -109,7 +109,7 @@ describe('finding a setting', () => {
     await openSettings('downloads?at=quality'); await waitFor(() => expect(row('quality')).toHaveFocus()); fireEvent.click(screen.getByRole('link', { name: 'Playback' })); await waitFor(() => row('autoplay')); const jump = vi.fn(); HTMLElement.prototype.scrollIntoView = jump
     history.back(); await waitFor(() => row('quality')); await new Promise(r => setTimeout(r, 80)); expect(jump.mock.contexts.some(e => (e as HTMLElement).dataset.at === 'quality')).toBe(false)
   })
-  it('names what each channel can have for itself', () => { expect(Object.keys(CHANNEL_ITEMS)).toHaveLength(13) })
+  it('names what each channel can have for itself', () => { expect(Object.keys(CHANNEL_ITEMS)).toHaveLength(14) })
 })
 
 it('saving a setting does not move the page', async () => {

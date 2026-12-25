@@ -18,7 +18,7 @@ import { Row, Section } from '../settings/Row'
 import type { Child } from './Child'
 import { useKept } from './kept'
 
-export interface GamesOf { games: boolean; games_time: 'together' | 'own' | 'free'; /** A day, when they have minutes of their own. */ games_minutes: number; /** A finished level opens the next. */ games_grow: boolean; play: { /** Seconds today. */ played: number; left: number | null; drawings: number; games: Record<GameId, { level: number; on: boolean }> } }
+export interface GamesOf { games: boolean; games_time: 'together' | 'own' | 'free'; /** A day, when they have minutes of their own. */ games_minutes: number; /** A finished level opens the next. */ games_grow: boolean; /** A voice says what to do. */ games_aloud: boolean; play: { /** Seconds today. */ played: number; left: number | null; drawings: number; games: Record<GameId, { level: number; on: boolean }> } }
 interface Drawing { id: number; made: string; picture: string }
 const STEP = 5, DAY = 24 * 60, MINUTES: [string, string] = ['minute', 'minutes']
 const TIME = [['together', 'With the videos'], ['own', 'Own minutes'], ['free', 'No limit']] as const, GROW = [['grow', 'Grows by itself'], ['choose', 'I choose']] as const
@@ -37,6 +37,7 @@ export function ChildGames({ child: got, reload }: { child: Child; reload: () =>
     <div class="about-child">
       <div class="opts"><Row title="Games" text={`${child.look === 'younger' ? `A button on ${name}’s hill` : `A tab at the bottom of ${name}’s screen`}. All in ${child.language === 'nl' ? 'Dutch' : 'English'}, the language of the profile.`}><Switch label="Games" checked={child.games} onChange={games => { void save({ games }) }} /></Row></div>
       {child.games && <>
+        <div class="opts"><Row title="Read aloud" text={`A voice names the letter when a level with a letter begins, in ${child.language === 'nl' ? 'Dutch' : 'English'}. ${name} can also turn it off in the game, with the loudspeaker.`}><Switch label="Read aloud" checked={child.games_aloud} onChange={games_aloud => { void save({ games_aloud }) }} /></Row></div>
         <Section title="Time">
           <Row wide title="How long" text={{ together: 'Playing uses the same minutes as watching: one sun for both.', own: 'When these are used up the games close, and the videos keep theirs.', free: 'Also when the watching time is over.' }[time] + (time === 'together' ? '' : ' “Only between” and “Stop for today” count for games too.')}><ButtonGroup label="How long" value={time} options={TIME} onChange={games_time => { void save({ games_time }) }} /></Row>
           {time === 'own' && <Row title="Minutes for games" text="Every day."><Amount label="Minutes for games" value={child.games_minutes} max={DAY} step={STEP} unit={MINUTES} none="No time" onChange={games_minutes => { void save({ games_minutes }) }} /></Row>}

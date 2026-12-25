@@ -1,4 +1,4 @@
-/** All that the games say, in the languages a child can have. Nothing is read aloud: a hand shows what to do. */
+/** All that the games say, in the languages a child can have. Only a letter is said aloud; that is in voice/: after a change of `letter`, run scripts/voice.mjs. */
 import type { Form } from './forms'
 import type { GameId } from './list'
 import type { Picture } from './pictures'
@@ -9,7 +9,7 @@ import type { By } from './train'
 const en = {
   what: 'What shall we play?', home: 'Back to the videos', games: 'Back to the games', room: 'My drawings', noDrawings: 'Nothing hangs here yet. Make a drawing!', blank: 'An empty sheet',
   names: { puzzle: 'Puzzle', drawing: 'Drawing', shapes: 'Shapes', train: 'Sorting', pairs: 'Pairs', counting: 'Counting', tracing: 'Tracing', next: 'What’s next?', music: 'Music', hiding: 'Hide and seek', writing: 'Writing', name: 'My name', first: 'First letter' } as Record<GameId, string>,
-  level: (n: number) => `Level ${n}`, levels: 'All levels', closed: (n: number) => `Level ${n}, not open yet`, done: 'Well done!', on: 'Go on', again: 'Again', others: 'Other games', over: 'That was all for today', all: 'You did all levels!',
+  level: (n: number) => `Level ${n}`, levels: 'All levels', closed: (n: number) => `Level ${n}, not open yet`, done: 'Well done!', on: 'Go on', again: 'Again', repeat: 'Say it again', voice: 'Voice', earlier: 'Previous games', later: 'Next games', others: 'Other games', over: 'That was all for today', all: 'You did all levels!',
   colours: ['Purple', 'Orange', 'Turquoise', 'Light green', 'Coral', 'Blue', 'Pink', 'Yellow'],
   puzzle: 'Make the picture whole', piece: (n: number) => `Piece ${n}`, place: (n: number) => `Place ${n}`,
   draw: { free: 'Colour it in as you like', dots: 'The dots say which colour', like: 'Make it look the same', blank: 'Draw what you like' }, example: 'So it should look', part: (n: number) => `Part ${n}`, paints: 'Colours', paint: ['Red', 'Yellow', 'Blue', 'Green', 'Orange', 'Purple', 'Pink', 'Brown', 'Light blue', 'Grey', 'Black', 'White'], fill: 'Fill a part', crayon: 'Draw', wipe: 'Start again', hang: 'Ready: hang it up', hangs: 'It hangs with your drawings!', notKept: 'It could not be kept. Try again.',
@@ -33,7 +33,7 @@ export type Words = typeof en
 const nl: Words = {
   what: 'Wat gaan we spelen?', home: 'Terug naar de filmpjes', games: 'Terug naar de spelletjes', room: 'Mijn tekeningen', noDrawings: 'Hier hangt nog niets. Maak een tekening!', blank: 'Een leeg blad',
   names: { puzzle: 'Puzzel', drawing: 'Tekenen', shapes: 'Vormen', train: 'Sorteren', pairs: 'Memory', counting: 'Tellen', tracing: 'Overtrekken', next: 'Wat volgt?', music: 'Muziek', hiding: 'Verstoppertje', writing: 'Schrijven', name: 'Mijn naam', first: 'Beginletter' },
-  level: n => `Stap ${n}`, levels: 'Alle stappen', closed: n => `Stap ${n}, nog niet open`, done: 'Goed zo!', on: 'Verder', again: 'Nog eens', others: 'Andere spelletjes', over: 'Dat was het voor vandaag', all: 'Je hebt alles gedaan!',
+  level: n => `Stap ${n}`, levels: 'Alle stappen', closed: n => `Stap ${n}, nog niet open`, done: 'Goed zo!', on: 'Verder', again: 'Nog eens', repeat: 'Zeg het nog eens', voice: 'Stem', earlier: 'Vorige spelletjes', later: 'Volgende spelletjes', others: 'Andere spelletjes', over: 'Dat was het voor vandaag', all: 'Je hebt alles gedaan!',
   colours: ['Paars', 'Oranje', 'Turkoois', 'Lichtgroen', 'Koraal', 'Blauw', 'Roze', 'Geel'],
   puzzle: 'Maak de plaat weer heel', piece: n => `Stukje ${n}`, place: n => `Plek ${n}`,
   draw: { free: 'Kleur het zoals jij wilt', dots: 'De stippen zeggen welke kleur', like: 'Maak hem precies zo', blank: 'Teken wat je wilt' }, example: 'Zo moet het worden', part: n => `Vlak ${n}`, paints: 'Kleuren', paint: ['Rood', 'Geel', 'Blauw', 'Groen', 'Oranje', 'Paars', 'Roze', 'Bruin', 'Lichtblauw', 'Grijs', 'Zwart', 'Wit'], fill: 'Een vlak vullen', crayon: 'Tekenen', wipe: 'Opnieuw beginnen', hang: 'Klaar: hang maar op', hangs: 'Hij hangt bij je tekeningen!', notKept: 'Bewaren lukte niet. Probeer het nog eens.',

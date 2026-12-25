@@ -93,7 +93,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | **Looking after a child** | **People, for admins** |
 | ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
 | **Games** | **Writing one's own name** |
-| ![The games of a child, each with the level it has reached](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
+| ![Large cards to choose a game from](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
 | **First letters** | **A child's player** |
 | ![A letter, and four pictures to choose from](screenshots/game-first.webp) | ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) |
 | **Player** | **Dashboard** |
@@ -162,13 +162,13 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.3.0`), a tag for its minor version (`3.3`) that moves to the
+(for example `3.4.0`), a tag for its minor version (`3.4`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5, 2.x, 3.1 or 3.2?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in who did not before. The first start of 3.3 moves the
+**Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
+same, and nobody has to sign in who did not before. The first start of 3.4 moves the
 library to a new form, which takes a few seconds. Before that it writes a backup,
-`data/backups/db-…-before-v14.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v16.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -176,9 +176,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v14.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v16.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.2.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.3.0`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -221,6 +221,9 @@ others under Admin → People. While you are the only one, you can turn it off a
   and what the server already has comes into a new list without a download. A file
   stays as long as somebody has the video. Then it is in the bin for 7 days (Admin →
   Storage), and whoever wants it back has it at once.
+- **Out of your feed**: a channel you only have for a child can stay out of your own
+  feed. "Hide from my feed" stands on its page and in its menu. Its videos stay on its
+  own page, and search still finds them.
 - **Limits**: an admin sets the most space and the highest quality of each person, and
   whether they ask before the server gets a channel or video it does not have yet. The
   questions stand under Admin → Requests.
@@ -273,10 +276,14 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   shapes, sorting, pairs, counting, tracing, writing letters and one's own name, first
   letters, patterns, music, and hide and seek. On the child's page you choose which ones
   there are, whether playing counts as watching time, and whether the levels grow by
-  themselves.
+  themselves. A human voice names the letters, in English or Dutch; you and the child
+  can both turn it off. It is recorded beforehand and comes with the app, made with
+  [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
+  (public domain).
 - **Older children** get a look with more videos at once and a search in what they have.
 - **Who looks after it**: several grown-ups can. An admin lets a member do so under
-  Admin → People; that member then adds Kids profiles under Settings → You.
+  Admin → People; that member then adds Kids profiles under Settings → You. Say who is
+  dad, mom, brother or sister, and the child reads that instead of the name.
 - **A tablet of its own**: "Always open as" on the child's page makes a device open with
   the child by itself.
 - **Growing up**: a Kids profile becomes a member under Admin → People, with everything

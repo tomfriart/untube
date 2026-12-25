@@ -7,6 +7,7 @@ import type { GameId } from '../games/list'
 import { go, route } from '../shell/router'
 import { nth, ofTint } from './looks'
 import type { Subject } from './subjects'
+import { callsFor } from './family'
 import { WORDS } from './words'
 
 const CALM = 15_000, RETRY = 5000, WAITS = 5000
@@ -21,9 +22,9 @@ export interface KidsChannel { id: string; name: string; picture: string; videos
 interface Coming { videos: number; progress: number; from: string[] }
 /** Whether it may ask for more time now, and what it waits for. */
 interface Asks { time: '' | 'may' | 'asked' | 'no'; subjects: string[]; /** In its own words, only in the older look. */ words?: string[] }
-/** The games: how many seconds there are for them, null without an end; whether a level may be finished once those are over; of each game the child has the level that is open, 41 when all are done; and whether finishing one opens the next. */
-export interface GamesNow { left: number | null; finish: boolean; open: Partial<Record<GameId, number>>; grow: boolean }
-interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; coming?: Coming | null; games?: GamesNow | null }
+/** The games: how many seconds there are for them, null without an end; whether a level may be finished once those are over; of each game the child has the level that is open, 41 when all are done; whether finishing one opens the next, and whether the voice reads. */
+export interface GamesNow { left: number | null; finish: boolean; open: Partial<Record<GameId, number>>; grow: boolean; aloud?: boolean }
+interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; /** What the child calls some of them, by their name. */ called?: Record<string, string>; coming?: Coming | null; games?: GamesNow | null }
 export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null; games?: GamesNow | null }
 
 export const hill = signal<Hill | null>(null)
@@ -48,6 +49,12 @@ export const film = signal<Film | null>(null)
 /** One that was made for the child has the colour it was given; the others have their place among themselves. */
 export const ofChannel = (id: string) => { const all = hill.value?.channels ?? [], tint = all.find(c => c.id === id)?.tint; return tint === undefined ? nth(Math.max(0, all.filter(c => c.tint === undefined).findIndex(c => c.id === id)), me.value) : ofTint(tint) }
 export const words = computed(() => WORDS[hill.value?.language ?? 'en'])
+/** What the child calls somebody. */
+export const calls = (name: string) => callsFor(name, hill.value?.called ?? {}, hill.value?.language ?? 'en')
+/** The letter in front of what they gave: of the name, when that is part of it. */
+export const initial = (name: string) => { const word = calls(name); return [...(word.endsWith(name) ? name : word)][0]?.toUpperCase() }
+/** Who looks after it, as the child calls them. */
+export const family = computed(() => hill.value?.guardians.map(calls) ?? [])
 
 /** So many come at a time. */
 const PAGE = 40

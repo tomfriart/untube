@@ -131,6 +131,8 @@ function Signs({ item, at, thick, joined, arrows, from }: { item: Item; at: (i: 
   )
 }
 
-const task = (kind: 'name' | 'letters') => (r: Writing, w: Parameters<Game<Writing>['task']>[1]) => kind === 'name' ? r.help === 'memory' ? w.writing.heart : w.tracing.name : r.hand === 'joined' && r.signs.length > 2 && !r.signs.some(s => s.sign === ' ') ? w.writing.word : w.writing.letters
+/** One or two letters; none when it is a word. */
+const lettersOf = ({ signs }: Writing) => { const all = signs.map(s => s.sign).filter(s => s !== ' '); return all.length > 2 ? [] : all }
+const task = (kind: 'name' | 'letters') => (r: Writing, w: Parameters<Game<Writing>['task']>[1]) => kind === 'name' ? r.help === 'memory' ? w.writing.heart : w.tracing.name : lettersOf(r).length ? w.writing.letters : w.writing.word
 export const name: Game<Writing> = { id: 'name', make: makeName, task: task('name'), end: w => w.looks, back: ['#ffd0b0', '#ffc097'], Play }
-export const writing: Game<Writing> = { id: 'writing', make: makeWriting, task: task('letters'), end: w => w.looks, back: ['#bfe0ff', '#a9d3ff'], Play }
+export const writing: Game<Writing> = { id: 'writing', make: makeWriting, task: task('letters'), letters: lettersOf, end: w => w.looks, back: ['#bfe0ff', '#a9d3ff'], Play }

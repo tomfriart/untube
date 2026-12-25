@@ -10,6 +10,12 @@
 .g-step .g-grown { width: 58%; margin-bottom: 6% }
 .g-step b { position: absolute; right: -6%; bottom: -8%; display: grid; place-items: center; min-width: 46%; height: 42%; padding: 0 7px; border-radius: 99px; background: #0e2350; color: #fff; font-size: calc(var(--round) * .26); font-weight: 850; line-height: 1 }
 .g-task { min-width: 0; padding: .4em 1em; border-radius: 1.500em; background: rgb(255 255 255 / .92); font-size: clamp(1.0625rem, 3.400dvh, 1.750rem); font-weight: 800; line-height: 1.15; text-align: center; text-wrap: balance }
+.g-task.heard { display: flex; align-items: center; padding: 0 1em 0 0 }
+.g-task h1 { font: inherit }
+.kids .g-task h1 button { min-height: 44px; padding: .3em 0; border-radius: .5em; font: inherit; line-height: 1.15; text-wrap: balance }
+.kids .g-loud { display: grid; place-items: center; flex: none; width: max(44px, 2.100em); height: max(44px, 1.900em); border-radius: 1.500em; color: #2f6bff }
+.g-loud[aria-pressed=false] { color: #5b6786 }
+.g-loud svg { width: 1.350em; height: auto }
 .g-field { position: relative; z-index: 1; flex: 1; min-height: 0; margin: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
 .g-thing { display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none }
 .g-what { display: block; aspect-ratio: 1; margin: auto }
@@ -45,18 +51,25 @@
 .kids .g-big.sun-coloured { background: #ffcb2e; color: #453200 }
 
 /* The playground. */
-.g-hub { --bar: clamp(68px, 12.700dvh, 104px); --round: clamp(52px, 9.500dvh, 80px); --t: min(18.200vw, 24.500dvh) }
+.g-hub { --bar: clamp(68px, 12.700dvh, 104px); --round: clamp(52px, 9.500dvh, 80px); --t: min(26vw, 46dvh) }
 .kids .g-hub { padding: calc(var(--bar) + env(safe-area-inset-top)) 12px calc(env(safe-area-inset-bottom) + 12px) }
 .g-hub .g-bar { position: absolute; inset: 0 0 auto }
 .g-hub .g-bar h1 { font-size: clamp(1.375rem, 4.900dvh, 2.500rem); text-align: center; text-wrap: balance }
 .g-left { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 20px 6px 8px; border-radius: 99px; background: #fff; color: #0e2350; font-size: 1.125rem; font-weight: 750 }
 .g-left i { width: 30px; height: 30px; background: #ffcb2e; clip-path: var(--x-sun) }
-.g-all { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.200dvh 1.500vw; width: 100%; max-width: calc(5 * var(--t) + 4 * 1.500vw + 4px) }
-.kids .g-all button { display: flex; flex-direction: column; align-items: center; gap: 1dvh; width: var(--t); border-radius: 28px }
-.g-all button > span:last-child { padding: .1em .7em; border-radius: 99px; background: #fff; color: #0e2350; font-size: clamp(.875rem, 2.700dvh, 1.312rem); font-weight: 800; line-height: 1.4; white-space: nowrap }
-.g-pic { position: relative; width: calc(var(--t) * .82) }
-.g-far { position: absolute; right: -8%; bottom: -2%; display: flex; align-items: center; gap: 2px; height: 32%; padding: 0 9% 0 5%; border-radius: 99px; background: #fff; color: #0e2350; font-size: clamp(.875rem, calc(var(--t) * .13), 1.500rem); line-height: 1 }
-.g-far b { font-weight: 850 }
+.g-row { position: relative; z-index: 1; align-self: stretch; margin: 0 -12px }
+.g-all { position: relative; display: flex; gap: calc(var(--t) * .08); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 12px calc(var(--t) * .2) 24px }
+.g-all::-webkit-scrollbar { display: none }
+.kids .g-all button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--t) * .07); flex: none; width: var(--t); height: calc(var(--t) * 1.22); border-radius: calc(var(--t) * .16); background: color-mix(in srgb, var(--of) 26%, #fff); color: #0e2350; box-shadow: 0 8px 0 color-mix(in srgb, var(--of) 70%, #0e2350); scroll-snap-align: center }
+.kids .g-all button:active { translate: 0 5px; box-shadow: 0 3px 0 color-mix(in srgb, var(--of) 70%, #0e2350) }
+/* A few of them stand in the middle. */
+.g-all button:first-child { margin-left: auto }
+.g-all button:last-child { margin-right: auto }
+.g-all .game-badge { width: calc(var(--t) * .72) }
+.g-all button > span:last-child { font-size: calc(var(--t) * .115); font-weight: 850; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap }
+.kids .g-arrow { position: absolute; top: calc(50% - var(--round) / 2 - 6px); left: max(10px, env(safe-area-inset-left)); box-shadow: 0 5px 0 rgb(14 35 80 / .25) }
+.kids .g-arrow[data-way="1"] { left: auto; right: max(10px, env(safe-area-inset-right)) }
+@media (prefers-reduced-motion: no-preference) { .g-all { scroll-behavior: smooth } }
 .g-grown { display: block; flex: none; width: 1.300em; overflow: visible }
 
 /* The way of all stones. */
@@ -82,7 +95,6 @@
 .g-fly, .g-train { position: absolute; inset: 0 }
 .g-fly[data-flies] { translate: 0 -130%; transition: translate 1.250s cubic-bezier(.6, 0, .9, .5) }
 .g-rocket { position: absolute; overflow: visible }
-@media (orientation: landscape) { .g-fly[data-flies] { translate: 0 -130% } }
 
 /* The train. */
 .g-track { position: absolute; left: -10px; right: -10px; height: 12px; border-top: 5px solid #c9d3f2; background: repeating-linear-gradient(90deg, #5a3413 0 22px, #7a4a20 22px 44px) }
@@ -234,9 +246,7 @@
 @media (max-aspect-ratio: 1/1) {
   .g-game, .g-steps, .g-hub { --bar: clamp(76px, 11dvh, 104px); --round: clamp(52px, 13.500vw, 80px) }
   .g-task { font-size: clamp(1.0625rem, 4.700vw, 1.750rem) }
-  .g-hub { --t: min(29vw, 14.200dvh) }
-  .g-all { max-width: calc(3 * var(--t) + 2 * 1.500vw + 4px) }
-  .g-all button > span:last-child { font-size: clamp(.875rem, 3.600vw, 1.312rem) }
+  .g-hub { --t: min(64vw, 38dvh) }
   .g-hub .g-bar h1 { font-size: clamp(1.250rem, 5.600vw, 2.250rem) }
   .g-acts { flex-direction: column; align-self: stretch }
   .g-hand { width: 54px }
@@ -247,8 +257,7 @@
   .kids .g-big { min-height: 52px; padding: 0 22px; font-size: 1.125rem }
   .kids .g-hub { gap: 6px }
   .g-hub .g-left { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + var(--round) + 12px); top: calc(env(safe-area-inset-top) + 14px); font-size: 1rem }
-  .g-hub { --t: min(12.500vw, 34dvh) }
-  .g-all { max-width: calc(7 * var(--t) + 6 * 1.500vw + 4px) }
+  .g-hub { --t: min(29vw, 50dvh) }
 }
 @media (prefers-reduced-motion: reduce) {
   .g-bush[data-ducks] > span, .g-steam, .g-goal:not(:disabled)::after { animation: none }

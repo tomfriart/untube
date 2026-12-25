@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { adding } from '../../add/AddButton'
 import { checkNow, removeChannel } from '../../data/actions'
-import { saveChannel } from '../../data/channels'
+import { feedAct, inFeed, saveChannel, turnInFeed } from '../../data/channels'
 import { useGet, useNews } from '../../data/get'
 import { channels } from '../../data/library'
 import { outcome, type Question } from '../../data/questions'
@@ -36,6 +36,7 @@ const folder = (c: Channel) => (c.name || '').replace(/[^\p{L}\p{N} \-_]/gu, '')
 function summary(c: Channel, size?: number): string {
   const parts = [
     !c.enabled && 'paused',
+    !inFeed(c) && 'not in your feed',
     c.download_mode === 'latest' ? 'only the newest video' : c.max_days_old ? `not older than ${count(c.max_days_old, 'day', 'days')}` : 'all videos',
     c.quality && (QUALITIES.find(([q]) => q === c.quality)?.[1] ?? c.quality),
     c.rate_limit_kbps > 0 && `${c.rate_limit_kbps} KB/s`,
@@ -58,6 +59,7 @@ function One({ c, size, open, flip }: { c: Channel; size: number | undefined; op
     ...(mayCheck() ? [{ label: 'Check for new videos', icon: 'refresh' as const, onSelect: () => { void checkNow(c) } }] : []),
     { label: 'Test the connection', icon: MORE.monitor_heart, onSelect: () => { void test() } },
     { label: c.enabled ? 'Pause' : 'Resume', icon: c.enabled ? MORE.pause : 'play_arrow', onSelect: () => { void saveChannel(c, { enabled: !c.enabled }) } },
+    { ...feedAct(c), onSelect: () => { void turnInFeed(c) } },
     { label: 'Browse all videos', icon: 'search', onSelect: () => go({ page: 'browse', channel: c.id }) },
     { label: 'Remove', icon: 'delete', danger: true, onSelect: () => { void removeChannel(c) } },
   ]

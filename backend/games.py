@@ -29,11 +29,11 @@ def all_of(conn, child):
 
 
 def how(conn, child, now):
-    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next."""
+    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters."""
     s = kids.of(conn, child)
     if not s['games']:
         return None
-    return {'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}, 'grow': bool(s['games_grow'])}
+    return {'aloud': s['games_aloud'], 'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}, 'grow': bool(s['games_grow'])}
 
 
 def _game(name):

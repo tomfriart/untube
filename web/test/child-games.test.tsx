@@ -7,7 +7,7 @@ import { time } from './kids'
 import type { Answer } from './library'
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
-const GAMES = { games: true, games_time: 'together', games_minutes: 20, games_grow: true, play: { played: 480, left: 2400, drawings: 0, games: Object.fromEntries(IDS.map((g, i) => [g, { level: i + 1, on: g !== 'music' }])) } }
+const GAMES = { games: true, games_time: 'together', games_minutes: 20, games_grow: true, games_aloud: true, play: { played: 480, left: 2400, drawings: 0, games: Object.fromEntries(IDS.map((g, i) => [g, { level: i + 1, on: g !== 'music' }])) } }
 const open = async (child: object = {}, answers: Record<string, Answer> = {}) => {
   const s = await openFinn({ hash: '#child/4/games', child: { ...GAMES, ...child }, answers: { 'GET /api/children/4/drawings': () => ({ drawings: [] }),
     ...Object.fromEntries(IDS.map((g): [string, Answer] => [`PUT /api/children/4/games/${g}`, c => { const now = s.now.child as unknown as typeof GAMES; return (s.now.child = { ...now, play: { ...now.play, games: { ...now.play.games, [g]: { ...now.play.games[g], ...(c.body as object) } } } } as never) }])), ...answers } })
@@ -28,6 +28,7 @@ describe('the games on the page of a child', () => {
 })
 
 describe('the page about the games', () => {
+  it.each([['en', 'in English'], ['nl', 'in Dutch']])('a voice reads in %s, or not', async (language, words) => { const s = await open({ language }); expect(screen.getByRole('switch', { name: 'Read aloud' })).toBeChecked(); screen.getByText(`A voice names the letter when a level with a letter begins, ${words}. Finn can also turn it off in the game, with the loudspeaker.`); await flip('Read aloud'); expect(s.saves()).toEqual([{ games_aloud: false }]) })
   it('has all thirteen, each with what it is good for and how far it is', async () => {
     await open(); expect(screen.getByRole('heading', { level: 1, name: 'Games' })).toBeInTheDocument(); const list = within(screen.getByRole('region', { name: 'Which games' }))
     expect(list.getAllByRole('switch').map(s => s.getAttribute('aria-label'))).toEqual(['Puzzle', 'Drawing', 'Shapes', 'Sorting', 'Pairs', 'Counting', 'Tracing', 'Writing', 'My name', 'First letter', 'What’s next?', 'Music', 'Hide and seek'])

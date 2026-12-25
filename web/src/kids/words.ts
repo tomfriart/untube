@@ -1,8 +1,11 @@
 /** All that the Kids look says, in the languages a child can have. */
+import type { Relative } from './family'
 import type { Back } from './state'
 
 const some = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
 const all = (names: string[], and: string) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`
+/** At the beginning of a sentence. */
+const first = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], DAGEN = ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag', 'Zaterdag', 'Zondag']
 
 /** An hour on a clock with hands, and which part of the day it is in: 0 is the night. */
@@ -22,14 +25,14 @@ const en = {
   empty: 'No videos yet. Ask a grown-up to pick some.',
   star: 'Favourite', stars: 'My favourites', noStars: 'No favourites yet. Tap the star while you watch.', noShort: 'No short favourites. Pick another one!', from: (name: string) => `From ${name}`,
   onItsWay: 'On its way', coming: (n: number, from: string[]) => `${n === 1 ? 'A video' : `${n} videos`}${from.length ? ` from ${all(from, 'and')}` : ''} ${n === 1 ? 'is on its way' : 'are on their way'}`,
-  askFor: 'Ask for something', wish: 'What would you like to see?', ask: (names: string[]) => names.length === 1 ? `Ask ${names[0]}` : 'Ask', knows: (names: string[]) => `${all(names, 'and')} ${names.length === 1 ? 'knows' : 'know'} now!`, waits: (subject: string) => `${subject}: asked`,
+  askFor: 'Ask for something', wish: 'What would you like to see?', ask: (names: string[]) => names.length === 1 ? `Ask ${names[0]}` : 'Ask', knows: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} now!`, waits: (subject: string) => `${subject}: asked`,
   subjects: { trains: 'Trains', sea: 'The sea', space: 'Space', boats: 'Boats', bikes: 'Bikes', plants: 'Plants', music: 'Music', cooking: 'Cooking', surprise: 'Surprise!' },
-  more: 'Ask for more time', asked: (names: string[]) => `${all(names, 'and')} ${names.length === 1 ? 'knows' : 'know'} that you asked.`, notMore: 'Not today any more. Sleep well!',
+  more: 'Ask for more time', asked: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} that you asked.`, notMore: 'Not today any more. Sleep well!',
   shape: 'Shape', colour: 'Colour', itsMe: 'That’s me!', shapes: { c9: 'Cookie', c6: 'Flower', c12: 'Bottle cap', clover: 'Clover', circle: 'Circle', sq: 'Square', sun: 'Sun', c4: 'Cushion' }, colours: ['Purple', 'Orange', 'Turquoise', 'Light green', 'Coral', 'Blue', 'Pink', 'Yellow'],
   hi: (name: string) => `Hi ${name}`, brief: (minutes: number) => minutes < 100 ? `${minutes} min` : some(Math.round(minutes / 60), 'hour', 'hours'), watchTab: 'Watch', starsTab: 'Favourites', askTab: 'Ask', games: 'Games', still: 'You can still play a game',
   find: 'Find in your videos', clear: 'Clear', all: 'All', fresh: 'New', unfinished: 'Not finished', channels: 'Channels', further: 'Show more', shortOnes: 'Only short videos now. The time is almost up.',
   nothing: (typed: string) => `Nothing found for “${typed}”.`, noNew: 'Nothing new right now.', noUnfinished: 'Nothing to finish. Pick something new!',
-  ownWords: 'Or in your own words', askedNow: 'You asked for', enough: 'Five of your questions wait already.', sees: (names: string[]) => `${all(names, 'and')} can see what you watch.`,
+  ownWords: 'Or in your own words', askedNow: 'You asked for', enough: 'Five of your questions wait already.', sees: (names: string[]) => `${first(all(names, 'and'))} can see what you watch.`,
   home: 'Back to all videos', pause: 'Pause', resume: 'Play', far: 'How far the video is', place: (now: number, all: number) => `${now} of ${some(all, 'minute', 'minutes')}`, broken: 'This video does not work.',
   done: 'All done for today',
   back: (b: Back | null) => {
@@ -39,6 +42,7 @@ const en = {
   },
   soon: (at: string): string => hour(at).part < 2 ? 'It is still night' : 'Not yet',
   early: (at: string) => `The sun comes up at\u00a0${clock(at)}${IN[hour(at).part]}.`,
+  family: { dad: 'Dad', mom: 'Mom', brother: 'your brother', sister: 'your sister', grandpa: 'Grandpa', grandma: 'Grandma', uncle: 'Uncle', aunt: 'Aunt' } as Record<Relative, string>,
   grownUps: 'For grown-ups', return: 'Back', pin: 'Type your PIN, or the PIN to leave.', digits: (n: number) => some(n, 'digit', 'digits'), erase: 'Delete the last digit', ok: 'OK',
   instead: 'Password instead', password: 'Password', whose: 'Whose password?',
   tooMany: (s: number) => `Too many wrong tries. You can try again in ${s < 90 ? some(s, 'second', 'seconds') : some(Math.ceil(s / 60), 'minute', 'minutes')}.`,
@@ -53,14 +57,14 @@ const nl: Words = {
   empty: 'Nog geen filmpjes. Vraag een groot mens om er een paar te kiezen.',
   star: 'Lievelingsfilmpje', stars: 'Mijn lievelingsfilmpjes', noStars: 'Nog geen lievelingsfilmpjes. Tik op de ster als je kijkt.', noShort: 'Geen korte lievelingsfilmpjes. Kies een ander!', from: name => `Van ${name}`,
   onItsWay: 'Onderweg', coming: (n, from) => `Er ${n === 1 ? 'is een filmpje' : `zijn ${n} filmpjes`}${from.length ? ` van ${all(from, 'en')}` : ''} onderweg`,
-  askFor: 'Vraag iets', wish: 'Wat wil je graag zien?', ask: names => names.length === 1 ? `Vraag het aan ${names[0]}` : 'Vraag het', knows: names => `${all(names, 'en')} ${names.length === 1 ? 'weet' : 'weten'} het nu!`, waits: subject => `${subject}: gevraagd`,
+  askFor: 'Vraag iets', wish: 'Wat wil je graag zien?', ask: names => names.length === 1 ? `Vraag het aan ${names[0]}` : 'Vraag het', knows: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} het nu!`, waits: subject => `${subject}: gevraagd`,
   subjects: { trains: 'Treinen', sea: 'De zee', space: 'De ruimte', boats: 'Boten', bikes: 'Fietsen', plants: 'Planten', music: 'Muziek', cooking: 'Koken', surprise: 'Verrassing!' },
-  more: 'Vraag om meer tijd', asked: names => `${all(names, 'en')} ${names.length === 1 ? 'weet' : 'weten'} dat je het vroeg.`, notMore: 'Vandaag niet meer. Slaap lekker!',
+  more: 'Vraag om meer tijd', asked: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} dat je het vroeg.`, notMore: 'Vandaag niet meer. Slaap lekker!',
   shape: 'Vorm', colour: 'Kleur', itsMe: 'Dat ben ik!', shapes: { c9: 'Koekje', c6: 'Bloem', c12: 'Kroonkurk', clover: 'Klavertje', circle: 'Rondje', sq: 'Vierkant', sun: 'Zon', c4: 'Kussen' }, colours: ['Paars', 'Oranje', 'Turkoois', 'Lichtgroen', 'Koraal', 'Blauw', 'Roze', 'Geel'],
   hi: name => `Hoi ${name}`, brief: minutes => minutes < 100 ? `${minutes} min` : `${Math.round(minutes / 60)} uur`, watchTab: 'Kijken', starsTab: 'Favorieten', askTab: 'Vraag', games: 'Spelletjes', still: 'Je kunt nog een spelletje spelen',
   find: 'Zoek in je filmpjes', clear: 'Wissen', all: 'Alles', fresh: 'Nieuw', unfinished: 'Niet afgekeken', channels: 'Kanalen', further: 'Meer laten zien', shortOnes: 'Alleen nog korte filmpjes. De tijd is bijna om.',
   nothing: typed => `Niets gevonden voor “${typed}”.`, noNew: 'Nu even niets nieuws.', noUnfinished: 'Alles is afgekeken. Kies iets nieuws!',
-  ownWords: 'Of in je eigen woorden', askedNow: 'Je vroeg om', enough: 'Er wachten al vijf vragen van je.', sees: names => `${all(names, 'en')} ${names.length === 1 ? 'kan' : 'kunnen'} zien wat je kijkt.`,
+  ownWords: 'Of in je eigen woorden', askedNow: 'Je vroeg om', enough: 'Er wachten al vijf vragen van je.', sees: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'kan' : 'kunnen'} zien wat je kijkt.`,
   home: 'Terug naar alle filmpjes', pause: 'Pauze', resume: 'Speel', far: 'Hoe ver het filmpje is', place: (now, all) => `${now} van ${some(all, 'minuut', 'minuten')}`, broken: 'Dit filmpje doet het niet.',
   done: 'Klaar voor vandaag',
   back: b => {
@@ -69,6 +73,7 @@ const nl: Words = {
   },
   soon: at => hour(at).part < 2 ? 'Het is nog nacht' : 'Nog even wachten',
   early: at => `Om ${klok(at)}${TOEN[hour(at).part]} komt de zon op.`,
+  family: { dad: 'papa', mom: 'mama', brother: 'je broer', sister: 'je zus', grandpa: 'opa', grandma: 'oma', uncle: 'nonkel', aunt: 'tante' },
   grownUps: 'Voor grote mensen', return: 'Terug', pin: 'Typ je pincode, of de pincode om weg te gaan.', digits: n => some(n, 'cijfer', 'cijfers'), erase: 'Wis het laatste cijfer', ok: 'OK',
   instead: 'Liever een wachtwoord', password: 'Wachtwoord', whose: 'Wiens wachtwoord?',
   tooMany: s => `Te vaak fout. Over ${s < 90 ? some(s, 'seconde', 'seconden') : some(Math.ceil(s / 60), 'minuut', 'minuten')} kan het weer.`,

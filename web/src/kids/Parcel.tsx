@@ -1,6 +1,6 @@
 /** A video that somebody sent and that is still being downloaded: a parcel that fills up. What is in it shows only when it is there. */
 import { useState } from 'preact/hooks'
-import { hill, words } from './state'
+import { calls, hill, words } from './state'
 import { say } from './voice'
 
 const Box = ({ box, lid, band }: { box: string; lid: string; band: string }) => (
@@ -13,7 +13,7 @@ const Box = ({ box, lid, band }: { box: string; lid: string; band: string }) => 
 export const Parcel = ({ progress }: { progress: number }) => (
   <span class="fig parcel" style={{ '--full': Math.min(100, Math.max(0, progress)) / 100 }}><Box box="#d9f3ff" lid="#fff" band="#a9d8f2" /><span class="full"><Box box="#ff8a6b" lid="#f0714f" band="#ffcb2e" /></span></span>
 )
-const text = () => { const c = hill.value!.coming!; return words.value.coming(c.videos, c.from) }
+const text = () => { const c = hill.value!.coming!; return words.value.coming(c.videos, c.from.map(calls)) }
 
 /** On the hill, in front of the channels. */
 export function OnItsWay() {
