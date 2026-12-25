@@ -17,9 +17,9 @@ export function useBox(): [(el: HTMLElement | null) => void, Box] {
 }
 /** Things that happen a little later, unless the game is gone by then. */
 export function useLater() {
-  const all = useRef(new Set<ReturnType<typeof setTimeout>>())
-  useEffect(() => () => all.current.forEach(clearTimeout), [])
-  return useRef({ after: (ms: number, f: () => void) => { const t = setTimeout(() => { all.current.delete(t); f() }, ms); all.current.add(t) }, stop: () => { all.current.forEach(clearTimeout); all.current.clear() } }).current
+  const all = useRef(new Set<ReturnType<typeof setTimeout>>()), gone = useRef(false)
+  useEffect(() => () => { gone.current = true; all.current.forEach(clearTimeout) }, [])
+  return useRef({ after: (ms: number, f: () => void) => { if (gone.current) return; const t = setTimeout(() => { all.current.delete(t); f() }, ms); all.current.add(t) }, stop: () => { all.current.forEach(clearTimeout); all.current.clear() } }).current
 }
 /** The middle of something that is `size` large, as a style. */
 export const at = ({ x, y }: Point, w: number, h = w) => ({ left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px` })

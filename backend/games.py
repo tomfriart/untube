@@ -6,7 +6,7 @@ one that is open, and finishing that one opens the next, unless a grown-up choos
 import kids
 import schema
 
-GAMES = ('puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'name', 'first', 'next', 'music', 'hiding')
+GAMES = ('puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
 LEVELS = 60  # as in web/src/games/chance.ts
 HANG = 100  # so many drawings are kept; the oldest goes for a new one
 
@@ -29,7 +29,7 @@ def all_of(conn, child):
 
 
 def how(conn, child, now):
-    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters."""
+    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters and numbers."""
     s = kids.of(conn, child)
     if not s['games']:
         return None

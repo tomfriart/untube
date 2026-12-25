@@ -42,6 +42,12 @@ describe('the voice', () => {
     kid({ games: { left: null, finish: true, open: {}, grow: true, aloud: false } }); s.wake(); s.say('Appel'); await go(); expect(started).toHaveLength(0); expect(asked).toHaveLength(0); expect(s.voiceOn.value).toBe(false)
     kid(); s.say('Peer', 'Appel'); await go(); expect(started.map(x => x.bytes)).toEqual([2])
   })
+  it('tells when it is over: at the end, when it is stopped, and at once when nothing is said', async () => {
+    const over: string[] = [], say = (name: string, ...lines: string[]) => { void s.say(...lines).then(() => over.push(name)) }
+    s.wake(); say('two', 'Appel', '3'); await go(); started[0]!.end(); await go(); expect(over).toEqual([]); started[1]!.end(); await go(); expect(over).toEqual(['two'])
+    say('stopped', 'Appel'); await go(); s.hush(); started[2]!.end(); await go(); expect(over).toEqual(['two', 'stopped'])
+    say('unknown', 'Peer'); await go(); s.speak(false); say('off', 'Appel'); await go(); expect(over).toEqual(['two', 'stopped', 'unknown', 'off'])
+  })
   it('does not say something that comes too late', async () => {
     let come: (v: unknown) => void = () => {}; vi.stubGlobal('fetch', () => new Promise(r => { come = r })); const now = vi.spyOn(Date, 'now'), t = Date.now(); s.wake(); now.mockReturnValue(t); s.say('Appel'); now.mockReturnValue(t + 9000)
     come({ ok: true, arrayBuffer: () => Promise.resolve(file()) }); await go(); expect(started).toHaveLength(0); s.say('Appel'); await go(); expect(started).toHaveLength(1); now.mockRestore()

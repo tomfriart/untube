@@ -3,9 +3,9 @@ import { act, fireEvent, screen } from '@testing-library/preact'
 import { expect } from 'vitest'
 import { hill, openKids } from './kids'
 
-export const IDS = ['puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'name', 'first', 'next', 'music', 'hiding'] as const
+export const IDS = ['puzzle', 'drawing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
 export type Id = typeof IDS[number]
-export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], drawing: ['Drawing', 'Tekenen'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
+export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], drawing: ['Drawing', 'Tekenen'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
 export const games = (more: object = {}, open: Partial<Record<Id, number>> = {}) => ({ left: 1800, finish: true, grow: true, open: { ...Object.fromEntries(IDS.map(g => [g, 1])), ...open }, ...more })
 /** What the server says about the games, which changes as it would there. */
 export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}) {
@@ -35,6 +35,6 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   music: async game => { await act(() => new Promise(go => setTimeout(go, 10))); for (let i = 0; i < 8; i++) for (const s of buttons(game, '.g-singer')) if (game.querySelector('.g-tune i:not([data-on])')) click(s) },
   hiding: game => { for (const b of buttons(game, '.g-bush')) click(b) },
 }
-PLAY.name = PLAY.writing!
+PLAY.name = PLAY.writing!; PLAY.numbers = PLAY.writing!
 export const play = (id: Id, game: HTMLElement) => (PLAY[id] ?? PLAY.carry!)(game)
 

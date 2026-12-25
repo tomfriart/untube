@@ -1,4 +1,4 @@
-/** What a child hears in the games: the voice that names a letter, of which every line was made beforehand, and the place where all sounds go. */
+/** What a child hears in the games: the voice that names a letter or number, of which every line was made beforehand, and the place where all sounds go. */
 import { computed, signal } from '@preact/signals'
 import english from '../games/voice/en.voice?url'
 import dutch from '../games/voice/nl.voice?url'
@@ -46,13 +46,13 @@ export function loadVoice(): Promise<Voice> {
 
 let turn = 0, plays: AudioBufferSourceNode | undefined
 export function hush() { turn++; try { plays?.stop() } catch { /* it was over */ } plays = undefined }
-/** Says these lines after each other, and nothing else any more. */
-export function say(...lines: string[]) {
+/** Says these lines after each other, and nothing else any more. The promise is kept once that is over, was stopped, or could not be. */
+export function say(...lines: string[]): Promise<void> {
   hush()
   const to = audio
-  if (!to || !speaks.peek()) return
+  if (!to || !speaks.peek()) return Promise.resolve()
   const mine = turn, since = Date.now()
-  void (async () => {
+  return (async () => {
     const [{ index, clips }] = await Promise.all([loadVoice(), to.state === 'running' || to.resume()])
     if (mine !== turn || Date.now() - since > LATE) return
     for (const line of lines) {

@@ -1,5 +1,5 @@
-/** Letters as one learns to write them: every stroke in its order and in its direction. The line above is at 0, the one below at 1; tails go down to 1.4. */
-import { drawn, type Road } from './roads'
+/** Letters and digits as one learns to write them: every stroke in its order and in its direction. The line above is at 0, the one below at 1; tails go down to 1.4. */
+import { DIGITS, drawn, type Road } from './roads'
 
 export interface Glyph { /** With the same measure as the height. */ wide: number; strokes: Road[] }
 export type Hand = 'print' | 'joined'
@@ -36,7 +36,10 @@ const JOINED: Record<string, [number, string]> = {
 const sized = ([wide, how]: [number, string], x: number, y = (n: number) => n): Glyph => ({ wide: wide / 100, strokes: drawn(how).map(r => r.map(([a, b]) => [a * x, y(b)])) })
 /** Small letters of print are a little higher than half. */
 const higher = (y: number) => y >= .5 && y <= 1 ? 1 - (1 - y) * 1.2 : y < .5 ? y * .8 : y
+/** A digit is as high as a capital and a little narrower than it is drawn. */
+const digit = (roads: Road[]): Glyph => { const x = roads.flat().map(p => p[0]), low = Math.min(...x), k = .74, edge = .04; return { wide: (Math.max(...x) - low) * k + 2 * edge, strokes: roads.map(r => r.map(([a, b]) => [(a - low) * k + edge, b])) } }
 const PRINT: Record<string, Glyph> = {
+  ...Object.fromEntries(Object.entries(DIGITS).map(([d, roads]) => [d, digit(roads)])),
   ...Object.fromEntries(Object.entries(CAPITALS).map(([l, how]) => [l, sized(how, how[0] / 100)])),
   ...Object.fromEntries(Object.entries(SMALL).map(([l, how]) => [l, { ...sized(how, 1.15, higher), wide: how[0] * 1.15 / 100 }])),
 }
@@ -61,6 +64,7 @@ function joined(word: Sign[]): Glyph {
 
 /** One letter of a name, and what stands on it. */
 export interface Sign { sign: string; mark: string }
+export const isDigit = ({ sign }: Sign) => /\d/.test(sign)
 const OTHER: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', þ: 'th', ı: 'i' }, FRIEND = { en: 'Friend', nl: 'Vriend' }, MOST = 12
 /** Marks around the middle of a letter, from their own middle. */
 const MARKS: Record<string, string> = { '\u0308': 'l -15 0 -15 5|l 15 0 15 5', '\u0301': 'l 10 -8 -6 8', '\u0300': 'l -10 -8 6 8', '\u0302': 'l -13 8 0 -8 13 8', '\u030c': 'l -13 -8 0 8 13 -8', '\u0303': 's -16 4 -8 -6 6 5 16 -5', '\u030a': 's 0 -9 -9 0 0 9 9 0 0 -9', '\u0304': 'l -13 0 13 0', '\u0327': 's 3 0 9 10 0 18 -8 16' }
@@ -87,15 +91,15 @@ function marked({ sign, mark }: Sign, hand: Hand): Glyph {
 
 /** What is written in one go: a letter, or several that are joined. */
 export interface Item { /** Its first letter, counted from the start, and the one after its last. */ from: number; to: number; signs: string; glyph: Glyph; x: number }
-/** Between two letters, and for a space. */
-const APART = .26, SPACE = .5
+/** Between two letters, for a space, and for one between two numbers, which would look like one otherwise. */
+const APART = .26, SPACE = .5, NUMBERS = .95
 export function itemsOf(all: Sign[], hand: 'capitals' | Hand): Item[] {
   const items: Item[] = []
   let x = 0
   const add = (from: number, to: number, signs: string, g: Glyph) => { items.push({ from, to, signs, glyph: g, x }); x += g.wide + APART }
   for (let i = 0; i < all.length; i++) {
     const s = all[i]!
-    if (s.sign === ' ') { x += SPACE - APART; continue }
+    if (s.sign === ' ') { x += (i && isDigit(all[i - 1]!) ? NUMBERS : SPACE) - APART; continue }
     if (hand === 'capitals') { const big = { ...s, sign: s.sign.toUpperCase() }; add(i, i + 1, big.sign + s.mark, marked(big, 'print')) }
     else if (hand === 'print' || !known(s.sign, 'joined')) add(i, i + 1, s.sign + s.mark, marked(s, 'print'))
     else { let to = i; while (to + 1 < all.length && known(all[to + 1]!.sign, 'joined')) to++; const run = all.slice(i, to + 1); add(i, to + 1, run.map(r => r.sign + r.mark).join(''), joined(run)); i = to }

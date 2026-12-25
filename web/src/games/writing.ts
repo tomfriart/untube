@@ -1,8 +1,8 @@
-/** Writing: its own name, letters and words. How much help there is, and how the letters lie on the screen. */
+/** Writing: its own name, letters, words and numbers. How much help there is, and how the letters lie on the screen. */
 import { LEVELS, type Chance } from './chance'
 import type { About } from './game'
 import type { Area } from './lay'
-import { itemsOf, signsOf, type Hand, type Item, type Sign } from './letters'
+import { isDigit, itemsOf, signsOf, type Hand, type Item, type Sign } from './letters'
 
 /** Each a little less than the one before it: a road for the pen; writing by oneself, first without a way to leave the letter; the letter behind it, and fainter; dots; only where a stroke begins; only the lines, with the word above them; and that goes too. */
 export const HELP = ['road', 'inside', 'over', 'faint', 'dots', 'starts', 'lines', 'memory'] as const
@@ -35,6 +35,10 @@ export function makeWriting(level: number, _: Chance, { language }: About): Writ
   throw new RangeError(`${level}`)
 }
 
+/** From 1 to 100: one in a level, and from the 21st on two. */
+const NUMBERS: [Help, number][] = [['road', 10], ['inside', 6], ['over', 8], ['faint', 9], ['dots', 9], ['starts', 8], ['lines', 7], ['memory', 3]]
+export const makeNumbers = (level: number): Writing => ({ signs: plain(level > 20 ? `${level * 2 - 21} ${level * 2 - 20}` : `${level}`), hand: 'print', ...helped(level - 1, NUMBERS) })
+
 /** A sheet with some of the letters: `unit` pixels is the height of a capital, and (x, y) is where the first one begins, at the upper line. */
 export interface Sheet { items: Item[]; unit: number; x: number; y: number; /** From here to there there are lines. */ wide: number }
 /** Around a letter, for how wide it is itself. */
@@ -43,9 +47,10 @@ export const THICK = { capitals: .17, print: .16, joined: .13 }
 const GOOD = { capitals: 150, print: 160, joined: 140 }
 export function sheetsOf({ signs, hand }: Pick<Writing, 'signs' | 'hand'>, area: Area): Sheet[] {
   const edge = THICK[hand] * 1.5, all = itemsOf(signs, hand).flatMap(i => i.glyph.strokes.flat()), up = Math.min(0, ...all.map(p => p[1])), down = Math.max(1, ...all.map(p => p[1])), high = area.h / (down - up + edge)
-  const letters = signs.filter(s => s.sign !== ' ').length
+  const letters = signs.filter(s => s.sign !== ' ').length, spaces = signs.length - letters, numbers = signs.some(isDigit)
   let best: Sheet[] = []
-  for (let n = 1; n <= letters; n++) {
+  // Every number has a sheet of its own.
+  for (let n = numbers ? spaces + 1 : 1; n <= (numbers ? spaces + 1 : letters); n++) {
     // About as many letters on each.
     const parts: Item[][] = [], cuts = Array.from({ length: n + 1 }, (_, i) => Math.round(signs.length * i / n))
     for (let i = 0; i < n; i++) { const from = cuts[i]!; parts.push(itemsOf(signs.slice(from, cuts[i + 1]!), hand).map(x => ({ ...x, from: x.from + from, to: x.to + from }))) }

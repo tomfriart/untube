@@ -47,4 +47,4 @@ function Play({ round: { sheets, wide }, box, w, hint, onGood, onMiss, onDone }:
     </div>
   )
 }
-export const tracing: Game<Tracing> = { id: 'tracing', make, task: (r, w) => w.tracing[r.what], letters: r => r.what === 'letters' ? r.sheets.map(s => s.sign) : [], end: w => w.there, back: ['#9be8e0', '#85ddd4'], Play }
+export const tracing: Game<Tracing> = { id: 'tracing', make, task: (r, w) => w.tracing[r.what], says: (r, _, w) => r.what === 'letters' ? r.sheets.map(s => w.letter(s.sign)) : [], end: w => w.there, back: ['#9be8e0', '#85ddd4'], Play }

@@ -1,6 +1,7 @@
 /** Writing with a finger: along the road, inside the letter, by oneself, and what happens when it does not work out. */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
+import { glyph } from '../src/games/letters'
 import { buttons, click, games, open, start, type Id } from './games'
 
 type P = [number, number]
@@ -11,6 +12,22 @@ const letter = (game: Element, shift?: P) => { for (const w of ways(game)) strok
 const inked = (game: Element): P[] => [...game.querySelectorAll('.g-ink path')].flatMap(p => p.getAttribute('d')!.slice(1).split('L').map(s => s.split(' ').map(parseFloat) as P))
 const now = (game: Element) => game.querySelector('.g-strokes')?.getAttribute('data-item')
 const at = async (id: Id, level: number, more: object = {}) => { const s = await open(games({}, { [id]: level }), more), game = await start(id); await waitFor(() => expect(pad(game)).toBeTruthy()); return { s, game } }
+
+describe('numbers', () => {
+  it('one digit after the other, and both numbers of the level', async () => {
+    const { s, game } = await at('numbers', 30); expect(screen.getByRole('heading').textContent).toBe('Write the numbers'); const seen: (string | null | undefined)[] = []
+    for (let i = 0; i < 4; i++) { seen.push(now(game)); letter(game); await act(() => new Promise(r => setTimeout(r, 750))) }
+    expect(seen).toEqual(['3', '9', '4', '0']); await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'numbers')).toEqual([['numbers', { level: 30 }]])
+  })
+  it('by heart: above it only until the first stroke, for each of the two', async () => {
+    const { game } = await at('numbers', 60), shown = () => !!game.querySelector('.g-sample'), nines = ways(game); expect(shown()).toBe(true); stroke(game, nines[0]!.slice(0, 8)); expect(shown()).toBe(false); click(within(game).getByRole('button', { name: 'Start again' })); letter(game); expect(now(game)).toBe('9'); expect(shown()).toBe(false); letter(game)
+    await waitFor(() => expect(now(game)).toBe('1'), { timeout: 2000 }); expect(shown()).toBe(true)
+  })
+  it('a 3 is not an 8: the child may go on, or begin again', async () => {
+    const { game } = await at('numbers', 51); expect(now(game)).toBe('8'); const eight = ways(game).flat(), of = glyph('8').strokes.flat(), k = (Math.max(...eight.map(p => p[1])) - Math.min(...eight.map(p => p[1]))) / (Math.max(...of.map(p => p[1])) - Math.min(...of.map(p => p[1]))), x = eight[0]![0] - of[0]![0] * k, y = eight[0]![1] - of[0]![1] * k
+    const three = glyph('3').strokes.map(w => w.map(([a, b]): P => [x + a * k, y + b * k])); for (const w of three) stroke(game, w); expect(now(game)).toBe('8'); click(within(game).getByRole('button', { name: 'Start again' })); letter(game); expect(now(game)).toBe('1')
+  })
+})
 
 describe('its name', () => {
   it('assisted: the pencil only goes along the letters, one after the other, and then the level is done', async () => {

@@ -6,7 +6,7 @@ import { time } from './kids'
 describe('the way there', () => {
   it('a child without games does not see them', async () => { await open(null); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
   it('nor when the time for them is up, or every game is off', async () => { await open(games({ left: 0 })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull(); document.body.innerHTML = ''; await open(games({ open: {} })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
-  it('the hill leads to all thirteen, with the time that is left', async () => {
+  it('the hill leads to all fourteen, with the time that is left', async () => {
     await open(games({}, { train: 12 })); await hub()
     expect([...screen.getByRole('group', { name: 'What shall we play?' }).children].map(b => b.textContent)).toEqual(IDS.map(id => NAMES[id][0]))
     expect(screen.getByRole('status').textContent).toBe('30 minutes')
@@ -31,7 +31,7 @@ it('says the same things in both languages, and nothing was left in the other on
   const look = (a: unknown, b: unknown, path: string) => {
     expect(typeof b, path).toBe(typeof a)
     if (typeof a === 'string') { if (!same.has(a)) expect(b, path).not.toBe(a) }
-    else if (typeof a === 'function') { const n = a.length, args = [3, 5].slice(0, n), [x, y] = [a(...args), (b as typeof a)(...args)]; expect(y, path).toMatch(/\S/); if (/[a-z]/.test(x)) expect(y, path).not.toBe(x) }
+    else if (typeof a === 'function') { const n = a.length, args = path.endsWith('.isFor') ? ['n', 'nose'] : [3, 5].slice(0, n), [x, y] = [a(...args), (b as typeof a)(...args)]; expect(y, path).toMatch(/\S/); if (/[a-z]/.test(x)) expect(y, path).not.toBe(x) }
     else { expect(Object.keys(b as object), path).toEqual(Object.keys(a as object)); for (const k of Object.keys(a as object)) look((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`) }
   }
   look(en, nl, 'words')

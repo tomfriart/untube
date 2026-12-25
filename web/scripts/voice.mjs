@@ -1,4 +1,4 @@
-// Makes src/games/voice/<language>.voice: every letter the games can name, spoken once by Piper (https://github.com/OHF-Voice/piper1-gpl).
+// Makes src/games/voice/<language>.voice: every letter, number and first word the games can say, spoken once by Piper (https://github.com/OHF-Voice/piper1-gpl).
 //   node scripts/voice.mjs lines <folder>   writes <folder>/<language>.json, the lines and how the voice should read them
 //   python scripts/voice.py <model.onnx> <folder>/<language>.json <folder>/<language> [slowness]   speaks them, needs ffmpeg
 //   node scripts/voice.mjs pack <folder>    puts the clips into one file per language
@@ -9,12 +9,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
-/** Lines the voice says better when they are written differently. */
-const READS = { nl: { 'De letter W': 'De letter wee', 'De letter Y': 'De letter i-grec' }, en: {} }
+/** Lines the voice says better when they are written differently, and letters before their word. */
+const READS = { nl: { 'De letter W': 'De letter wee', 'De letter Y': 'De letter i-grec' }, en: {} }, SPELLED = { nl: { S: 'es', U: 'uu', V: 'vee', W: 'wee' }, en: { A: 'eh', I: 'eye' } }
 const [what, folder] = process.argv.slice(2)
 if (what === 'lines') {
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }), { linesOf } = await vite.ssrLoadModule('/src/games/lines.ts')
-  for (const l of ['nl', 'en']) { const lines = linesOf(l).map(line => ({ line, text: READS[l][line] ?? line })); writeFileSync(`${folder}/${l}.json`, JSON.stringify(lines)); console.log(l, lines.length, 'lines') }
+  for (const l of ['nl', 'en']) { const lines = linesOf(l).map(line => ({ line, text: READS[l][line] ?? line.replace(/^[A-Z](?= )/, L => SPELLED[l][L] ?? L) })); writeFileSync(`${folder}/${l}.json`, JSON.stringify(lines)); console.log(l, lines.length, 'lines') }
   await vite.close()
 } else if (what === 'pack') {
   mkdirSync('src/games/voice', { recursive: true })

@@ -1,15 +1,17 @@
-/** Letters to write, with as much help as the level gives; what does not work out gets more of it. */
+/** Letters and numbers to write, with as much help as the level gives; what does not work out gets more of it. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Game, Playing } from './game'
-import { keep, long, spent, written } from './ink'
+import { keep, long, rather, spent, written } from './ink'
 import type { Area, Point } from './lay'
-import { itemsOf, MIDDLE, type Item } from './letters'
+import { glyph, isDigit, itemsOf, MIDDLE, type Item } from './letters'
 import { Hand, useLater } from './parts'
 import type { Road } from './roads'
-import { HELP, LESS, makeName, makeWriting, sheetsOf, THICK, type Help, type Writing } from './writing'
+import { HELP, LESS, makeName, makeNumbers, makeWriting, sheetsOf, THICK, type Help, type Writing } from './writing'
 
 /** So many points further a finger may be on the road; so long it waits before it helps, and before the next sheet. */
 const AHEAD = 14, WAITS = 3200, PAUSE = 700
+/** A digit may not be another one: with a number that would be a mistake. */
+const DIGITS = [...'0123456789'].map(d => glyph(d).strokes)
 const HUES = ['#f2543d', '#8a5cf6', '#2f6bff', '#1f9a59', '#e0721c'], INK = '#0e2350', EDGE = 14
 const less = (help: Help, n: number): Help => n ? less(LESS[help], n - 1) : help
 
@@ -20,8 +22,8 @@ export function Written({ items, on, colour = INK, thick = .15, low = 1, room = 
 }
 const line = (points: Point[], digits = 1) => `M${points.map(p => `${p.x.toFixed(digits)} ${p.y.toFixed(digits)}`).join('L')}`
 
-function Play({ round, box, w, hint, onGood, onMiss, onDone }: Playing<Writing>) {
-  const { signs, hand, shows, wide } = round
+function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<Writing>) {
+  const { signs, hand, shows, wide } = round, counts = signs.some(isDigit)
   /** So many letters are ready; what was written for each, in the height of a capital; and the letter that is being written. */
   const [done, setDone] = useState(0), [inks, setInks] = useState<Record<number, Road[]>>({}), [ink, setInk] = useState<Road[]>([]), [far, setFar] = useState({ stroke: 0, at: 0 }), [more, setMore] = useState(0), [no, setNo] = useState(false)
   const field = useRef<HTMLDivElement>(null), pen = useRef<number | null>(null), later = useLater(), waits = useRef<ReturnType<typeof setTimeout>>(undefined), rests = useRef(false), now = useRef({ ink, far, done }), lost = useRef(false)
@@ -40,14 +42,14 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone }: Playing<Writing>)
     let next = i.to; while (next < signs.length && signs[next]!.sign === ' ') next++
     if (next >= signs.length) { rests.current = true; set({ done: next }); onDone(); return }
     if (sheet.items.at(-1) !== i) { set({ done: next }); return }
-    rests.current = true; later.after(PAUSE, () => { rests.current = false; set({ done: next }) })
+    rests.current = true; later.after(PAUSE, () => { rests.current = false; set({ done: next }); if (counts) onTurn(sheets.indexOf(sheet) + 1) })
   }
   const again = () => { clearTimeout(waits.current); pen.current = null; setNo(true); later.after(420, () => setNo(false)); set({ ink: [], far: { stroke: 0, at: 0 } }); if (help !== 'road') setMore(more + 1); onMiss() }
   /** A stroke is finished: is it the letter? */
   const look = () => {
     const own = now.current.ink
     if (!own.length || rests.current) return
-    if (written(own, strokes, help !== 'inside')) { ready(own); return }
+    if (written(own, strokes, help !== 'inside') && !(DIGITS.includes(strokes) && rather(own, strokes, DIGITS))) { ready(own); return }
     clearTimeout(waits.current)
     if (help === 'inside') return
     if (spent(own, strokes)) again()
@@ -86,8 +88,8 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone }: Playing<Writing>)
 
   const sees = (help: Help) => { const n = HELP.indexOf(help); return { road: n < 3, faint: help === 'faint', dashes: n < 3, dots: help === 'dots', starts: n < 3 || help === 'dots' || help === 'starts' } }
   const step = help === 'road' ? far.stroke : Math.min(ink.length, strokes.length - 1), way = strokes[step], from = help === 'road' ? far.at : 0, hasLines = hand !== 'capitals', end = way && item && at(item, way[Math.min(way.length - 1, from + 26)]!), start = way && item && at(item, way[from]!)
-  // The word stands above it as soon as the letters themselves do not say it any more; by heart only until the first stroke.
-  const above = sheets.length > 1 || HELP.indexOf(help) > 2 && (help !== 'memory' || (!done && !ink.length) || hint || more > 0), size = Math.max(40, Math.min(112, unit * .34))
+  // The word stands above it as soon as the letters themselves do not say it any more; by heart only until the first stroke, of each number again.
+  const above = sheets.length > 1 && !(counts && help === 'memory') || HELP.indexOf(help) > 2 && (help !== 'memory' || (item === sheet.items[0] && !ink.length) || hint || more > 0), size = Math.max(40, Math.min(112, unit * .34))
   const lines = sheet.items.reduce((n, i) => Math.max(n, i.x + i.glyph.wide), 0), x0 = Math.max(4, left - unit * .16), x1 = Math.min(box.w - 4, left + (lines + .16) * unit), dash = Math.max(3, thick * .11)
   return (
     <div class="g-write" ref={field} data-help={help} onPointerDown={down} onPointerMove={e => { if (pen.current === e.pointerId && item) mark(e, false) }} onPointerUp={lift} onPointerCancel={lift}>
@@ -135,4 +137,7 @@ function Signs({ item, at, thick, joined, arrows, from }: { item: Item; at: (i: 
 const lettersOf = ({ signs }: Writing) => { const all = signs.map(s => s.sign).filter(s => s !== ' '); return all.length > 2 ? [] : all }
 const task = (kind: 'name' | 'letters') => (r: Writing, w: Parameters<Game<Writing>['task']>[1]) => kind === 'name' ? r.help === 'memory' ? w.writing.heart : w.tracing.name : lettersOf(r).length ? w.writing.letters : w.writing.word
 export const name: Game<Writing> = { id: 'name', make: makeName, task: task('name'), end: w => w.looks, back: ['#ffd0b0', '#ffc097'], Play }
-export const writing: Game<Writing> = { id: 'writing', make: makeWriting, task: task('letters'), letters: lettersOf, end: w => w.looks, back: ['#bfe0ff', '#a9d3ff'], Play }
+export const writing: Game<Writing> = { id: 'writing', make: makeWriting, task: task('letters'), says: (r, _, w) => lettersOf(r).map(l => w.letter(l.toUpperCase())), end: w => w.looks, back: ['#bfe0ff', '#a9d3ff'], Play }
+/** The one or two numbers of a level. */
+const numbersOf = ({ signs }: Writing) => signs.map(s => s.sign).join('').split(' ')
+export const numbers: Game<Writing> = { id: 'numbers', make: makeNumbers, task: (r, w) => { const [one, two] = numbersOf(r); return w.numbers[two ? 'two' : one!.length > 1 ? 'one' : 'digit'] }, says: (r, turn) => numbersOf(r).slice(turn, turn + 1), end: w => w.looks, back: ['#c4f1d6', '#aee8c5'], Play }

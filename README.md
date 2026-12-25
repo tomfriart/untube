@@ -45,7 +45,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. Thirteen games with sixty
+  your own for it, and a sun shows how much time is left. Fourteen games with sixty
   levels each, from puzzles to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
@@ -162,12 +162,13 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.4.0`), a tag for its minor version (`3.4`) that moves to the
+(for example `3.5.0`), a tag for its minor version (`3.5`) that moves to the
 newest patch release, and `latest` for the newest release.
 
 **Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in who did not before. The first start of 3.4 moves the
-library to a new form, which takes a few seconds. Before that it writes a backup,
+same, and nobody has to sign in who did not before. Coming from 3.3 or
+earlier, the first start moves the library to a new form, which takes a few
+seconds. Before that it writes a backup,
 `data/backups/db-…-before-v16.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
@@ -272,11 +273,11 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   more, give the whole day again or stop for today from your own phone.
 - **Asking**: a child can ask for something to see, such as trains or the sea, and for
   more time when the day is over. You get a message and answer with a tap.
-- **Games**: thirteen for ages three and up, with sixty levels each: puzzles, drawing,
-  shapes, sorting, pairs, counting, tracing, writing letters and one's own name, first
-  letters, patterns, music, and hide and seek. On the child's page you choose which ones
+- **Games**: fourteen for ages three and up, with sixty levels each: puzzles, drawing,
+  shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
+  and one's own name, first letters, patterns, music, and hide and seek. On the child's page you choose which ones
   there are, whether playing counts as watching time, and whether the levels grow by
-  themselves. A human voice names the letters, in English or Dutch; you and the child
+  themselves. A human voice names the letters and numbers, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
   (public domain).

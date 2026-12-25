@@ -5,6 +5,8 @@ type At = readonly [number, number]
 const STEP = .04
 /** So far beside it is still on it, for a letter as high as a capital, and so much of every stroke has to be there. Of what was written this much has to belong to it. */
 const REACH = .13, THERE = .8, BELONGS = .82
+/** So much of the distance to what was asked is left when it is another sign. */
+const CLEARLY = .7
 /** Shorter is a dot, which is one of its own and not a piece of another stroke. */
 const DOT = .15
 
@@ -41,6 +43,13 @@ export function written(ink: Road[], want: Road[], free: boolean): boolean {
   const moved = laid(lines, want)
   return !!moved && covers(moved, want) && (lines.length >= want.length || moved.reduce((n, l) => n + long(l), 0) > need * .92)
 }
+/** How far it lies beside this sign on average, laid over it: what was written from the sign, and the sign from what was written. */
+function beside(ink: Road[], want: Road[]): number {
+  const moved = laid(ink.map(steps), want)?.flat(), ways = want.map(steps).flat(), mean = (all: Road, on: Road) => all.reduce((n, p) => n + Math.min(...on.map(q => far(p, q))), 0) / all.length
+  return moved ? mean(moved, ways) + mean(ways, moved) : Infinity
+}
+/** It looks clearly more like one of the others. */
+export const rather = (ink: Road[], want: Road[], others: Road[][]) => { const n = beside(ink, want) * CLEARLY; return others.some(o => o !== want && beside(ink, o) < n) }
 /** It was tried, and this does not become the letter any more. */
 export const spent = (ink: Road[], want: Road[]) => ink.length > want.length + 2 || ink.reduce((n, l) => n + long(steps(l)), 0) > 2.4 * want.reduce((n, w) => n + long(w), 0) + .4
 

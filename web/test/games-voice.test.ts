@@ -1,11 +1,12 @@
-/** The files with the voice: every letter the games can name is in there, in both languages. */
+/** The files with the voice: every letter, number and first word the games can say is in there, in both languages. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { chance, LEVELS } from '../src/games/chance'
+import type { Game } from '../src/games/game'
 import { linesOf } from '../src/games/lines'
 import { first } from '../src/games/PlayFirst'
 import { tracing } from '../src/games/PlayTracing'
-import { writing } from '../src/games/PlayWriting'
+import { numbers, writing } from '../src/games/PlayWriting'
 import { WORDS } from '../src/games/words'
 
 const read = (l: 'en' | 'nl') => { const all = readFileSync(`src/games/voice/${l}.voice`), long = all.readUInt32LE(0); return { all, clips: all.subarray(4 + long), index: JSON.parse(all.subarray(4, 4 + long).toString()) as Record<string, [number, number]> } }
@@ -18,13 +19,14 @@ describe('the voice in the games', () => {
     let at = 0
     // A frame of an MP3 begins with eleven bits that are 1; the clips lie after each other.
     for (const [line, [from, long]] of Object.entries(index).sort((a, b) => a[1][0] - b[1][0])) { expect(from, line).toBe(at); expect(long, line).toBeGreaterThan(700); expect((clips[from]! << 8 | clips[from + 1]!) >> 5, line).toBe(0b11111111111); at += long }
-    expect(at).toBe(clips.length); expect(all.length).toBeLessThan(2.5e5)
+    expect(at).toBe(clips.length); expect(all.length).toBeLessThan(1.1e6)
   })
-  it('has every letter that a level can begin with', () => {
+  it('has everything a level can say: all letters, all numbers to 100, and every picture with its letter', () => {
     for (const language of ['nl', 'en'] as const) {
-      const there = new Set(linesOf(language)), named = new Set<string>(), about = { name: 'Zoë', language, pictures: [] }, hear = (letters: string[]) => { for (const l of letters) named.add(l.toUpperCase()) }
-      for (let level = 1; level <= LEVELS; level++) for (let seed = 0; seed < 25; seed++) { hear(tracing.letters!(tracing.make(level, chance(seed), about), 0)); hear(writing.letters!(writing.make(level, chance(seed), about), 0)); const round = first.make(level, chance(seed), about); round.asks.forEach((_, i) => hear(first.letters!(round, i))) }
-      expect(named.size).toBe(26); expect([...named].filter(l => !there.has(WORDS[language].letter(l)))).toEqual([])
+      const w = WORDS[language], there = new Set(linesOf(language)), heard = new Set<string>(), about = { name: 'Zoë', language, pictures: [] }, hear = <R>(game: Game<R>, round: R, turn = 0) => { for (const line of game.says!(round, turn, w)) heard.add(line) }
+      for (let level = 1; level <= LEVELS; level++) for (let seed = 0; seed < 25; seed++) { const c = () => chance(seed); hear(tracing, tracing.make(level, c(), about)); hear(writing, writing.make(level, c(), about)); for (const turn of level > 20 ? [0, 1] : [0]) hear(numbers, numbers.make(level, c(), about), turn); const round = first.make(level, c(), about); round.asks.forEach((a, i) => { hear(first, round, i); if (a.letter) heard.add(w.isFor(a.letter, a.thing)) }) }
+      expect([...heard].filter(l => !there.has(l))).toEqual([]); expect([...heard].filter(l => /^\d+$/.test(l)).length).toBe(100); expect(heard.size).toBe(there.size)
     }
   })
+  it('says the letter as a capital, and the word as it is written', () => { expect([WORDS.nl.isFor('n', 'nose'), WORDS.en.isFor('n', 'nose'), WORDS.nl.isFor('i', 'octopus')]).toEqual(['N van neus', 'N is for nose', 'I van inktvis']) })
 })

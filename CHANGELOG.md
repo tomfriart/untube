@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.0] - 2026-12-25
+### Added
+- Kids: a fourteenth game, Numbers. A child writes 1 to 100, each number once: first along a road with arrows, one in a level, and later two in a level with less and less help. The voice says each number before it is written. It stands next to Writing, and under Games on the child's page you can switch it off, as every game
+- Kids: in First letter the voice says the letter with its word after the right picture, "N is for nose" or "N van neus". The next question waits for it
+
+### Changed
+- Kids: a digit only counts when it does not look more like another one, so a 3 does not pass for an 8
+
 ## [3.4.0] - 2026-12-25
 ### Added
 - Kids: a human voice names the letter when a level with a letter begins, in the language of the child: a Flemish voice in Dutch, a British one in English. A tap on the task says it again, and the loudspeaker beside it turns the voice off and on. What it says is recorded beforehand and comes with the app, so nothing goes to another service. Under Games on the child's page, "Read aloud" turns it off as well

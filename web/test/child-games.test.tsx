@@ -18,9 +18,9 @@ const flip = (name: string) => userEvent.click(screen.getByRole('switch', { name
 
 describe('the games on the page of a child', () => {
   it('one row leads there, and says how it is', async () => {
-    await openFinn({ child: GAMES }); const row = await screen.findByRole('link', { name: /^Games/ }); expect(row).toHaveAttribute('href', '#child/4/games'); expect(row).toHaveTextContent('12 of 13, together with the videos')
+    await openFinn({ child: GAMES }); const row = await screen.findByRole('link', { name: /^Games/ }); expect(row).toHaveAttribute('href', '#child/4/games'); expect(row).toHaveTextContent('13 of 14, together with the videos')
   })
-  it.each([[{ games: false }, 'Off'], [{ games_time: 'own' }, '12 of 13, 20 minutes a day'], [{ games_time: 'free' }, '12 of 13, without a limit']])('%j', async (child, words) => { await openFinn({ child: { ...GAMES, ...child } }); expect(await screen.findByRole('link', { name: /^Games/ })).toHaveTextContent(words) })
+  it.each([[{ games: false }, 'Off'], [{ games_time: 'own' }, '13 of 14, 20 minutes a day'], [{ games_time: 'free' }, '13 of 14, without a limit']])('%j', async (child, words) => { await openFinn({ child: { ...GAMES, ...child } }); expect(await screen.findByRole('link', { name: /^Games/ })).toHaveTextContent(words) })
   it('today says how much of it was playing', async () => { await openFinn({ child: { ...GAMES, time: time(40, { watched: 1200 }) } }); await screen.findByText('left today, 20 of 60 used, 8 of them for games') })
   it('or beside it, when the games have minutes of their own', async () => { await openFinn({ child: { ...GAMES, games_time: 'own' } }); await screen.findByText('left today, 20 of 60 watched'); screen.getByText('Games: 8 of 20 minutes') })
   it('without a limit it says only how long', async () => { await openFinn({ child: { ...GAMES, games_time: 'free' } }); await screen.findByText('Games: 8 minutes') })
@@ -28,11 +28,11 @@ describe('the games on the page of a child', () => {
 })
 
 describe('the page about the games', () => {
-  it.each([['en', 'in English'], ['nl', 'in Dutch']])('a voice reads in %s, or not', async (language, words) => { const s = await open({ language }); expect(screen.getByRole('switch', { name: 'Read aloud' })).toBeChecked(); screen.getByText(`A voice names the letter when a level with a letter begins, ${words}. Finn can also turn it off in the game, with the loudspeaker.`); await flip('Read aloud'); expect(s.saves()).toEqual([{ games_aloud: false }]) })
-  it('has all thirteen, each with what it is good for and how far it is', async () => {
+  it.each([['en', 'In English', 'N is for nose'], ['nl', 'In Dutch', 'N van neus']])('a voice reads in %s, or not', async (language, words, line) => { const s = await open({ language }); expect(screen.getByRole('switch', { name: 'Read aloud' })).toBeChecked(); screen.getByText(`${words}, a voice names the letter or number when a level begins, and says “${line}” after the right picture. Finn can also turn it off in the game, with the loudspeaker.`); await flip('Read aloud'); expect(s.saves()).toEqual([{ games_aloud: false }]) })
+  it('has all fourteen, each with what it is good for and how far it is', async () => {
     await open(); expect(screen.getByRole('heading', { level: 1, name: 'Games' })).toBeInTheDocument(); const list = within(screen.getByRole('region', { name: 'Which games' }))
-    expect(list.getAllByRole('switch').map(s => s.getAttribute('aria-label'))).toEqual(['Puzzle', 'Drawing', 'Shapes', 'Sorting', 'Pairs', 'Counting', 'Tracing', 'Writing', 'My name', 'First letter', 'What’s next?', 'Music', 'Hide and seek'])
-    list.getByText('Level 1 of 60. Looking closely, fitting'); list.getByText('Level 13 of 60. Looking around'); expect(list.getByRole('switch', { name: 'Music' })).not.toBeChecked(); expect(list.queryByRole('spinbutton')).toBeNull()
+    expect(list.getAllByRole('switch').map(s => s.getAttribute('aria-label'))).toEqual(['Puzzle', 'Drawing', 'Shapes', 'Sorting', 'Pairs', 'Counting', 'Tracing', 'Writing', 'Numbers', 'My name', 'First letter', 'What’s next?', 'Music', 'Hide and seek'])
+    list.getByText('Level 1 of 60. Looking closely, fitting'); list.getByText('Level 14 of 60. Looking around'); list.getByText('Level 9 of 60. Writing 1 to 100'); expect(list.getByRole('switch', { name: 'Music' })).not.toBeChecked(); expect(list.queryByRole('spinbutton')).toBeNull()
   })
   it('switches one off, and all', async () => {
     const s = await open(); await flip('Puzzle'); await waitFor(() => expect(s.sent('PUT', '/api/children/4/games/puzzle').map(c => c.body)).toEqual([{ on: false }])); expect(screen.getByRole('switch', { name: 'Puzzle' })).not.toBeChecked(); expect(screen.getByRole('switch', { name: 'Drawing' })).toBeChecked()

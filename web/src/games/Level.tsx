@@ -24,7 +24,7 @@ export const Bar = ({ w, onHome, children, end }: { w: Words; onHome: () => void
   <header class="g-bar"><button type="button" class="g-round" aria-label={w.games} onClick={onHome}><Pic name="home" size={36} /></button>{children}{end ?? <span class="g-round none" />}</header>
 )
 
-/** What to do. Where the voice names a letter a tap says it again, and the loudspeaker turns the voice off and on. */
+/** What to do. Where the voice names a letter or number a tap says it again, and the loudspeaker turns the voice off and on. */
 function Task({ text, lines, w }: { text: string; lines: string[]; w: Words }) {
   if (!lines.length || !voiceOn.value) return <h1 class="g-task">{text}</h1>
   const on = speaks.value, again = () => say(...lines)
@@ -46,7 +46,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
 
   const go = (to: number) => { later.stop(); won_.current = false; setWon(false); setPicking(false); setGood(0); setWrong(0); setAsked(0); setLevel(to); setTurn(turn + 1) }
   const done = (but = '') => { if (won_.current) return; won_.current = true; setBut(but); finished(game.id, level); later.after(LOOK, () => setWon(true)) }
-  const next = level < LEVELS && level < far, lines = [...new Set((game.letters?.(round, asked) ?? []).map(l => w.letter(l.toUpperCase())))]
+  const next = level < LEVELS && level < far, lines = [...new Set(game.says?.(round, asked, w) ?? [])]
   useEffect(() => { if (lines.length) say(...lines); return hush }, [level, turn, asked])
   useEffect(() => { if (picking) hush() }, [picking])
   if (picking) return <Steps id={game.id} open={Math.max(1, far)} who={who} w={w} at={level} onPick={go} onBack={() => setPicking(false)} onSheet={onSheet} />

@@ -1,6 +1,7 @@
 /** A letter and its word: tap the picture that begins with it, the letter that is missing, or all letters of a word. */
 import { useRef, useState } from 'preact/hooks'
 import { make, type Ask, type First } from './first'
+import { say } from '../kids/sound'
 import type { Game, Playing } from './game'
 import { grid, inside, sides, type Area } from './lay'
 import { itemsOf, type Item } from './letters'
@@ -9,8 +10,8 @@ import { Written } from './PlayWriting'
 import { Thing } from './Thing'
 import type { ThingName } from './things'
 
-/** So long one sees what was right. */
-const LOOK = 1100, TOP = 20, RED = '#d63a24', PALE = '#c3cfe6'
+/** So long one sees what was right, and so long the next question waits at most for the voice. */
+const LOOK = 1100, MOST = 3500, TOP = 20, RED = '#d63a24', PALE = '#c3cfe6'
 const word = (text: string): Item[] => itemsOf([...text].map(sign => ({ sign, mark: '' })), 'print')
 
 function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<First>) {
@@ -19,8 +20,11 @@ function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onT
   const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo('')); onMiss() }
   const whole = () => {
     rests.current = true; setRight(true); onGood()
-    if (turn === asks.length - 1) { later.after(LOOK * .5, onDone); return }
-    later.after(LOOK, () => { rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]); onTurn(turn + 1) })
+    const last = turn === asks.length - 1, since = Date.now()
+    let gone = false
+    const on = () => { if (gone) return; gone = true; if (last) { onDone(); return } rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]); onTurn(turn + 1) }, look = () => later.after(Math.max(0, (last ? LOOK * .5 : LOOK) - (Date.now() - since)), on)
+    if (!letter) { look(); return }
+    later.after(MOST, on); void say(w.isFor(letter, thing)).then(look)
   }
   const tapPicture = (p: ThingName) => { if (rests.current) return; if (p === thing) { whole(); return } setSaid([...said, p]); wrong(p) }
   const tapLetter = (i: number) => {
@@ -53,4 +57,4 @@ function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onT
     </>
   )
 }
-export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], letters: ({ asks }, turn) => { const { letter } = asks[turn]!; return letter ? [letter] : [] }, end: w => w.reads, back: ['#ffe08a', '#ffd55e'], Play }
+export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], says: ({ asks }, turn, w) => { const { letter } = asks[turn]!; return letter ? [w.letter(letter.toUpperCase())] : [] }, end: w => w.reads, back: ['#ffe08a', '#ffd55e'], Play }

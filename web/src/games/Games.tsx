@@ -23,9 +23,9 @@ import { shapes } from './PlayShapes'
 import { tracing } from './PlayTracing'
 import { train } from './PlayTrain'
 import type { Words } from './words'
-import { name, writing } from './PlayWriting'
+import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, drawing, shapes, train, pairs, counting, tracing, writing, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+const ALL = { puzzle, drawing, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined

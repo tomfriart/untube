@@ -1,11 +1,11 @@
 /** The letters one writes, and whether what was written looks like them. */
 import { describe, expect, it } from 'vitest'
 import { chance } from '../src/games/chance'
-import { keep, long, spent, written } from '../src/games/ink'
+import { keep, long, rather, spent, written } from '../src/games/ink'
 import { glyph, itemsOf, known, MIDDLE, signsOf, type Hand } from '../src/games/letters'
 import type { Road } from '../src/games/roads'
 
-const SMALL = [...'abcdefghijklmnopqrstuvwxyz'], ALL: [string, Hand][] = [...SMALL.map((l): [string, Hand] => [l.toUpperCase(), 'print']), ...SMALL.map((l): [string, Hand] => [l, 'print']), ...SMALL.map((l): [string, Hand] => [l, 'joined'])]
+const SMALL = [...'abcdefghijklmnopqrstuvwxyz'], DIGITS = [...'0123456789'], ALL: [string, Hand][] = [...DIGITS.map((d): [string, Hand] => [d, 'print']), ...SMALL.map((l): [string, Hand] => [l.toUpperCase(), 'print']), ...SMALL.map((l): [string, Hand] => [l, 'print']), ...SMALL.map((l): [string, Hand] => [l, 'joined'])]
 /** As a child writes it: a little crooked, a little too large or too small, a little beside it. */
 const byHand = (strokes: Road[], seed: number, much = 1): Road[] => { const c = chance(seed), k = 1 + (c() - .5) * .14 * much, dx = (c() - .5) * .09 * much, dy = (c() - .5) * .09 * much, bend = c() * 6; return strokes.map(s => s.filter((_, i) => i % 3 === 0 || i === s.length - 1).map(([x, y], i) => [x * k + dx + Math.sin(i / 3 + bend) * .025 * much, y * k + dy + Math.cos(i / 4 + bend) * .025 * much])) }
 const away = (strokes: Road[], k: number, dx: number, dy: number): Road[] => strokes.map(s => s.map(([x, y]) => [x * k + dx, y * k + dy]))
@@ -32,6 +32,7 @@ describe('letters', () => {
     expect(of('capitals').map(i => i.signs)).toEqual(['F', 'I', 'N', 'N']); expect(of('print').map(i => i.signs)).toEqual(['F', 'i', 'n', 'n']); expect(of('joined').map(i => [i.signs, i.from])).toEqual([['F', 0], ['inn', 1]]); expect(of('joined', 'Anne-Sofie').map(i => i.signs)).toEqual(['A', 'nne', '-', 'S', 'ofie'])
     for (const hand of ['capitals', 'print', 'joined'] as const) { const all = of(hand); for (const [i, item] of all.entries()) if (i) expect(item.x).toBeGreaterThanOrEqual(all[i - 1]!.x + all[i - 1]!.glyph.wide) }
   })
+  it('two numbers do not look like one', () => { const x = itemsOf([...'51 52'].map(sign => ({ sign, mark: '' })), 'print').map(i => i.x), wide = (i: number) => glyph('51 52'.replace(' ', '')[i]!).wide; expect(x[2]! - x[1]! - wide(1)).toBeGreaterThan(3 * (x[1]! - x[0]! - wide(0))) })
   it('a joined-up word is one line that goes on', () => { const [word] = itemsOf(signsOf('milk', 'en').map(s => ({ ...s, sign: s.sign.toLowerCase() })), 'joined'); expect(word!.glyph.strokes.length).toBe(2); const way = word!.glyph.strokes[0]!; for (let i = 1; i < way.length; i++) expect(Math.hypot(way[i]![0] - way[i - 1]![0], way[i]![1] - way[i - 1]![1])).toBeLessThan(.16) })
 })
 
@@ -49,6 +50,10 @@ describe('what was written', () => {
     const right = (ink: string, want: string) => written(glyph(ink).strokes, glyph(want).strokes, true)
     for (const [a, b] of ['LO', 'OX', 'SA', 'TU', 'XE', 'MO', 'VH', 'CK'].map(x => [...x] as [string, string])) expect(right(a, b), `${a} for ${b}`).toBe(false)
     const mess: Road = Array.from({ length: 80 }, (_, i) => [i % 2, i / 80]); expect(written([mess], glyph('O').strokes, true)).toBe(false); expect(written([[[.3, .3]]], glyph('L').strokes, true)).toBe(false); expect(written([], glyph('L').strokes, true)).toBe(false)
+  })
+  it.each(DIGITS)('%s by the hand of a child is that digit, and never another one', d => {
+    const all = DIGITS.map(x => glyph(x).strokes), want = glyph(d).strokes
+    for (let seed = 1; seed < 6; seed++) { const ink = byHand(want, seed, 1.6); expect(written(ink, want, true) && !rather(ink, want, all), `${seed}`).toBe(true); for (const other of DIGITS) if (other !== d) { const to = glyph(other).strokes; expect(written(byHand(want, seed), to, true) && !rather(byHand(want, seed), to, all), `${d} for ${other}`).toBe(false) } }
   })
   it('it is time for more help after many strokes, or a very long one', () => { const { strokes } = glyph('L'); expect(spent([[[0, 0], [0, 1]]], strokes)).toBe(false); expect(spent([1, 2, 3, 4].map(x => [[x / 5, 0], [x / 5, .3]] as Road), strokes)).toBe(true); expect(spent([Array.from({ length: 30 }, (_, i) => [i % 2, 0] as [number, number])], strokes)).toBe(true) })
   it('ink that may not leave the letter stays on its road', () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { chance } from '../src/games/chance'
 import { CONFUSED, make as makeFirst, type Ask } from '../src/games/first'
 import { known } from '../src/games/letters'
-import { HELP, LESS, makeName, makeWriting, sheetsOf, type Writing } from '../src/games/writing'
+import { HELP, LESS, makeName, makeNumbers, makeWriting, sheetsOf, type Writing } from '../src/games/writing'
 import { WORDS } from '../src/games/words'
 
 const ABOUT = { name: 'Finn', language: 'en' as const, pictures: [] }, LEVELS = Array.from({ length: 60 }, (_, i) => i + 1)
@@ -26,6 +26,15 @@ describe('writing', () => {
     expect(rounds.slice(52).map(text)).toEqual(['sun', 'cat', 'moon', 'fish', 'tree', 'star', 'house', 'flower']); expect(text(makeWriting(54, chance(1), { ...ABOUT, language: 'nl' as never }))).toBe('kat')
   })
   it('in each part there is less help in the end', () => { for (const [a, b] of [[0, 26], [26, 39], [39, 52], [52, 60]] as const) { const h = helps(rounds.slice(a, b)); for (let i = 1; i < h.length; i++) expect(h[i]).toBeGreaterThanOrEqual(h[i - 1]!); expect(h.at(-1)).toBeGreaterThan(h[0]!) } })
+})
+
+describe('numbers', () => {
+  const rounds = LEVELS.map(l => makeNumbers(l))
+  it('from 1 to 100, each once and in the order of counting: one, and later two in a level', () => { expect(rounds.flatMap(r => text(r).split(' ').map(Number))).toEqual(Array.from({ length: 100 }, (_, i) => i + 1)); expect([1, 10, 20, 21, 60].map(l => text(rounds[l - 1]!))).toEqual(['1', '10', '20', '21 22', '99 100']); expect(rounds.every(r => r.hand === 'print')).toBe(true) })
+  it('begins with a road for all digits, ends by heart, and never gets easier in between', () => { const h = helps(rounds); expect(h.slice(0, 10)).toEqual(Array(10).fill(0)); expect(h[59]).toBe(HELP.length - 1); expect(new Set(h).size).toBe(HELP.length); for (let i = 1; i < 60; i++) { expect(h[i]).toBeGreaterThanOrEqual(h[i - 1]!); expect(rounds[i]!.wide).toBeLessThan(rounds[i - 1]!.wide) } })
+  it.each(Object.entries(SCREENS))('%s: large enough to write, inside, and every number on a sheet of its own', (_, [w, h]) => {
+    for (const r of rounds) { const sheets = sheetsOf(r, { x: 14, y: 60, w: w - 28, h: h - 74 }); expect(sheets.map(s => s.items.map(i => i.signs).join(''))).toEqual(text(r).split(' ')); for (const s of sheets) { expect(s.unit, text(r)).toBeGreaterThan(110); for (const i of s.items) for (const [x] of i.glyph.strokes.flat()) { expect(s.x + (i.x + x) * s.unit).toBeGreaterThanOrEqual(14); expect(s.x + (i.x + x) * s.unit).toBeLessThanOrEqual(w - 14) } } }
+  })
 })
 
 it('what does not work out gets more help, in the end a road on which nothing can go wrong', () => { for (const h of HELP) { let now = h, n = 0; while (now !== 'road') { const next = LESS[now]; expect(HELP.indexOf(next)).toBeLessThan(HELP.indexOf(now)); now = next; expect(++n).toBeLessThan(8) } } })
