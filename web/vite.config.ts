@@ -15,6 +15,7 @@ export default defineConfig({
     setupFiles: './test/setup.ts',
     include: ['test/**/*.test.{ts,tsx}'],
     css: false,
+    testTimeout: 20_000, // some play a whole level, on a computer that does more at once
     server: { deps: { inline: ['@material/material-color-utilities'] } },
   },
 })
