@@ -5,11 +5,6 @@ import { startSync } from './data/sync'
 import { startUpdates } from './data/update'
 import { startSettling } from './lib/settle'
 import { installShapes } from './lib/shapes'
-import './theme/palettes.generated.css'
-import './styles/motion.generated.css'
-import './styles/base.css'
-import './styles/ui.css'
-import './styles/shell.css'
 import { initTheme } from './theme/theme'
 
 const themed = initTheme(!!door.peek())

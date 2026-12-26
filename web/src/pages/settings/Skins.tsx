@@ -5,8 +5,9 @@ import { glassStrength, glassTint, mono, setMono, setSkin, setStrength, setTint,
 import { ButtonGroup } from '../../ui/ButtonGroup'
 import { radioKeys } from '../../ui/radio'
 import { toast } from '../../ui/Toast'
+import { msg } from '../../lib/words'
 
-const NAMES: [Skin, string][] = [['expressive', 'Expressive'], ['glass', 'Glass'], ['dot', 'Dot']]
+const NAMES: [Skin, string][] = [['expressive', msg`Expressive`], ['glass', msg`Glass`], ['dot', msg`Dot`]]
 
 /** Three small drawings of the app. They keep their own colours: each shows its theme, not the one in use. */
 export function Skins() {
@@ -14,11 +15,11 @@ export function Skins() {
   const choose = async (s: Skin) => {
     const how = await setSkin(s)
     if (how === 'shown') void saveSettings({ skin: s })
-    if (how === 'failed') toast('This theme could not be loaded. Check the connection to UnTube.', { kind: 'error' })
+    if (how === 'failed') toast(msg`This theme could not be loaded. Check the connection to UnTube.`, { kind: 'error' })
   }
   const radio = radioKeys(NAMES.map(n => n[0]), skin.value, s => { void choose(s) })
   return (
-    <div class="skins" role="radiogroup" aria-label="Theme">{NAMES.map(([s, name], i) => (
+    <div class="skins" role="radiogroup" aria-label={msg`Theme`}>{NAMES.map(([s, name], i) => (
       <button key={s} {...radio(s, i)}><span class={`skin-mini of-${s}`} aria-hidden="true"><i style={s === 'expressive' ? { clipPath: SHAPES.c9 } : {}} /><i /><i /><i /></span>{name}</button>
     ))}</div>
   )
@@ -32,7 +33,7 @@ const Slide = ({ label, value, ends, onSlide, onDone }: SlideProps) => (
     <div class="mut" aria-hidden="true"><span>{ends[0]}</span><span>{ends[1]}</span></div>
   </div>
 )
-export const Tint = () => <Slide label="Glass" value={glassTint.value} ends={['Clearer', 'More tinted']} onSlide={setTint} onDone={() => { void saveSettings({ glass_tint: glassTint.value }) }} />
-export const Strength = () => <Slide label="Strength of the colours" value={glassStrength.value} ends={['Fainter', 'Stronger']} onSlide={setStrength} onDone={() => { void saveSettings({ glass_strength: glassStrength.value }) }} />
+export const Tint = () => <Slide label={msg`Glass`} value={glassTint.value} ends={[msg`Clearer`, msg`More tinted`]} onSlide={setTint} onDone={() => { void saveSettings({ glass_tint: glassTint.value }) }} />
+export const Strength = () => <Slide label={msg`Strength of the colours`} value={glassStrength.value} ends={[msg`Fainter`, msg`Stronger`]} onSlide={setStrength} onDone={() => { void saveSettings({ glass_strength: glassStrength.value }) }} />
 
-export const Pictures = () => <ButtonGroup label="Pictures" value={mono.value ? 'mono' : 'colour'} options={[['colour', 'Colour'], ['mono', 'Black and white']]} onChange={v => { setMono(v === 'mono'); void saveSettings({ dot_mono: v === 'mono' }) }} />
+export const Pictures = () => <ButtonGroup label={msg`Pictures`} value={mono.value ? 'mono' : 'colour'} options={[['colour', msg`Colour`], ['mono', msg`Black and white`]]} onChange={v => { setMono(v === 'mono'); void saveSettings({ dot_mono: v === 'mono' }) }} />

@@ -9,6 +9,7 @@ import type { Guest, Inside } from './Door'
 import { thisDevice } from './device'
 import { Person, Title } from './Person'
 import { Note, useTries } from './tries'
+import { msg } from '../lib/words'
 
 /** How it went at the service, as the server tells it. */
 export type Arrived = { what: 'in'; person: number; look: Inside['look'] } | { what: 'first'; as: string; name: string; /** Whether an account is made by itself. */ new: boolean; /** Somebody here with the same name, who may be the same person. */ same?: string } | { what: 'no-access'; as: string } | { what: 'down' } | { what: 'failed'; why: 'lost' | 'refused' | 'wrong' }
@@ -34,19 +35,19 @@ export function Continue({ ways, stays = true, other, icon = true, children }: {
       if (status === 502) ways.onDown(); else if (status === 409) ways.onOff(); else tries.failed(e)
     }
   }
-  return <><Button kind="fill" {...(icon && { icon: MORE.key })} busy={busy} onClick={() => { void go() }}>{children ?? `Continue with ${ways.service}`}</Button>{tries.said && <Note tries={tries} />}</>
+  return <><Button kind="fill" {...(icon && { icon: MORE.key })} busy={busy} onClick={() => { void go() }}>{children ?? msg`Continue with ${ways.service}`}</Button>{tries.said && <Note tries={tries} />}</>
 }
 
 /** A heading, what there is to say, and what one can do. */
 const Told = ({ title, text, children }: { title: string; text: ComponentChildren; children: ComponentChildren }) => <><Title>{title}</Title><div class="sign"><p class="mut says">{text}</p>{children}</div></>
-const Instead = ({ ways, onOwn }: { ways: Ways; onOwn: () => void }) => <Button kind="text" onClick={onOwn}>{ways.only ? 'Name and password, for an admin' : 'Name and password instead'}</Button>
+const Instead = ({ ways, onOwn }: { ways: Ways; onOwn: () => void }) => <Button kind="text" onClick={onOwn}>{ways.only ? msg`Name and password, for an admin` : msg`Name and password instead`}</Button>
 
 export function Choose({ ways, onOwn }: { ways: Ways; onOwn: () => void }) {
   const [stays, setStays] = useState(true)
   return (
-    <><Title>Sign in to UnTube</Title><div class="sign">
+    <><Title>{msg`Sign in to UnTube`}</Title><div class="sign">
       <Continue ways={ways} stays={stays} />
-      <label class="tick"><input type="checkbox" checked={stays} onChange={e => setStays(e.currentTarget.checked)} />Stay signed in on this device</label>
+      <label class="tick"><input type="checkbox" checked={stays} onChange={e => setStays(e.currentTarget.checked)} />{msg`Stay signed in on this device`}</label>
       <Instead ways={ways} onOwn={onOwn} />
     </div></>
   )
@@ -56,22 +57,22 @@ export function Choose({ ways, onOwn }: { ways: Ways; onOwn: () => void }) {
 export const Again = ({ who, ways, onPassword }: { who: Guest; ways: Ways; onPassword: () => void }) => (
   <><Person who={who} /><div class="sign">
     <Continue ways={ways} />
-    {who.password && <Button kind="text" onClick={onPassword}>Password instead</Button>}
-    <p class="door-note mut">{ways.service} asks for your password again.{!who.pin && ' Choose a PIN under Settings, You, and this goes faster.'}</p>
+    {who.password && <Button kind="text" onClick={onPassword}>{msg`Password instead`}</Button>}
+    <p class="door-note mut">{msg`${ways.service} asks for your password again.`}{!who.pin && msg` Choose a PIN under Settings, You, and this goes faster.`}</p>
   </div></>
 )
 
 export const Down = ({ ways, onOwn }: { ways: Ways; onOwn: () => void }) => (
-  <Told title={`${ways.service} does not answer`} text={`Devices that are signed in stay so. ${ways.only ? 'One admin can still get in with a name and password.' : 'With a name and password you can still get in.'}`}><Continue ways={ways} icon={false}>Try again</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
+  <Told title={msg`${ways.service} does not answer`} text={msg`Devices that are signed in stay so. ${ways.only ? msg`One admin can still get in with a name and password.` : msg`With a name and password you can still get in.`}`}><Continue ways={ways} icon={false}>{msg`Try again`}</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
 )
 
 export const NoAccess = ({ as, ways, onOwn }: { as: string; ways: Ways; onOwn: () => void }) => (
-  <Told title="No access yet" text={`${ways.service} knows you as ${as}, but you are in none of the groups that may use this UnTube. An admin can change that.`}><Continue ways={ways} icon={false} other>Use another account</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
+  <Told title={msg`No access yet`} text={msg`${ways.service} knows you as ${as}, but you are in none of the groups that may use this UnTube. An admin can change that.`}><Continue ways={ways} icon={false} other>{msg`Use another account`}</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
 )
 
 export function Failed({ why, ways, onOwn }: { why: 'lost' | 'refused' | 'wrong'; ways: Ways; onOwn: () => void }) {
-  const text = why === 'lost' ? 'You came back in another browser, or it took too long. Begin again here.' : `${why === 'refused' ? `${ways.service} said no.` : `What ${ways.service} said did not hold.`} An admin finds the reason under Admin, System, Log.`
-  return <Told title="That did not work" text={text}><Continue ways={ways} icon={false}>Try again</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
+  const text = why === 'lost' ? msg`You came back in another browser, or it took too long. Begin again here.` : msg`${why === 'refused' ? msg`${ways.service} said no.` : msg`What ${ways.service} said did not hold.`} An admin finds the reason under Admin, System, Log.`
+  return <Told title={msg`That did not work`} text={text}><Continue ways={ways} icon={false}>{msg`Try again`}</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
 }
 
 /** Makes a new account. */
@@ -83,19 +84,19 @@ function New({ onIn, children }: { onIn: (got: Inside) => Promise<void>; childre
 
 /** `onSame`: somebody here has that name, so it is asked once more. */
 export function First({ who, ways, onConnect, onSame, onIn }: { who: { name: string; new: boolean }; ways: Ways; onConnect: () => void; onSame?: (() => void) | undefined; onIn: (got: Inside) => Promise<void> }) {
-  const first = `This is your first time here with ${ways.service}.`
+  const first = msg`This is your first time here with ${ways.service}.`
   return (
-    <Told title={`Welcome, ${who.name}`} text={who.new ? `${first} Do you already have a name and password for this UnTube?` : `${first} Connect it with the name and password you have for this UnTube. None yet? An admin can add you.`}>
-      <Button kind="fill" onClick={onConnect}>{who.new ? 'Yes, connect the two' : 'Connect the two'}</Button>
-      {who.new && (onSame ? <Button onClick={onSame}>No, I’m new here</Button> : <New onIn={onIn}>No, I’m new here</New>)}
+    <Told title={msg`Welcome, ${who.name}`} text={who.new ? msg`${first} Do you already have a name and password for this UnTube?` : msg`${first} Connect it with the name and password you have for this UnTube. None yet? An admin can add you.`}>
+      <Button kind="fill" onClick={onConnect}>{who.new ? msg`Yes, connect the two` : msg`Connect the two`}</Button>
+      {who.new && (onSame ? <Button onClick={onSame}>{msg`No, I’m new here`}</Button> : <New onIn={onIn}>{msg`No, I’m new here`}</New>)}
     </Told>
   )
 }
 
 /** An empty second account is easily made, and then the service always opens that one. */
 export const Same = ({ name, onConnect, onIn }: { name: string; onConnect: () => void; onIn: (got: Inside) => Promise<void> }) => (
-  <Told title="Is that you?" text={`There is already a ${name} here. If that is you, connect the two: a new account begins without your channels and videos.`}>
-    <Button kind="fill" onClick={onConnect}>Yes, connect the two</Button>
-    <New onIn={onIn}>No, make a new account</New>
+  <Told title={msg`Is that you?`} text={msg`There is already a ${name} here. If that is you, connect the two: a new account begins without your channels and videos.`}>
+    <Button kind="fill" onClick={onConnect}>{msg`Yes, connect the two`}</Button>
+    <New onIn={onIn}>{msg`No, make a new account`}</New>
   </Told>
 )

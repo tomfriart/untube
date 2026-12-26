@@ -311,7 +311,7 @@ class SignInTests(DoorCase):
         b = Browser(); b.sign_in('Noor', NOOR)
         me = b.get('/me')[1]
         card = lambda name, role: {'id': self.who[name], 'name': name, 'role': role, 'shape': '', 'tint': 0, 'photo': 0}  # noqa: E731
-        self.assertEqual(me, {**card('Noor', 'member'), 'pin': 0, 'asks': False, 'shared': False, 'always': None, 'may_look': False, 'children': [], 'password_at': me['password_at'], 'others': [card('Robin', 'admin'), card('Sam', 'member'), {**card('Finn', 'child'), 'tint': (self.who['Finn'] * 3 + 2) % 8}]})
+        self.assertEqual(me, {**card('Noor', 'member'), 'pin': 0, 'asks': False, 'shared': False, 'always': None, 'may_look': False, 'idle': 30, 'language': 'auto', 'again': 15, 'children': [], 'password_at': me['password_at'], 'others': [card('Robin', 'admin'), card('Sam', 'member'), {**card('Finn', 'child'), 'tint': (self.who['Finn'] * 3 + 2) % 8}]})
         self.assertTrue(me['password_at'])
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM people WHERE last_here != ''").fetchone()[0], 1)
 

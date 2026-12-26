@@ -23,9 +23,23 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 
 describe('Admin, Sign-in', () => {
   it('stands between downloads and the system', async () => {
-    await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Downloads', 'Sign-in', 'System'])
-    expect(headings()).toEqual(['Ways to sign in', 'Copy this into authentik', 'authentik', 'Who becomes what', 'New people']); screen.getByText('Kids profiles stay out of this')
+    await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Films', 'Downloads', 'Sign-in', 'System'])
+    expect(headings()).toEqual(['Ways to sign in', 'When nobody uses it', 'Copy this into authentik', 'authentik', 'Who becomes what', 'New people']); screen.getByText('Kids profiles stay out of this')
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('link').map(a => a.textContent)).toEqual(headings())
+  })
+  describe('when nobody uses it', () => {
+    const times = (now = { who: 30, password: 15 }): Record<string, Answer> => ({ 'GET /api/admin/idle': () => now, 'PUT /api/admin/idle': c => now = { ...now, ...c.body as object } }), said = (s: Awaited<ReturnType<typeof open>>) => s.sent('PUT', '/api/admin/idle').map(c => c.body)
+    it('after how long the device asks who is watching', async () => {
+      const s = await open(FILLED, times()), box = () => inRow('idle_who').getByRole('combobox'); expect(box()).toHaveTextContent('30 minutes'); await choose(box(), '4 hours'); await waitFor(() => expect(box()).toHaveTextContent('4 hours')); expect(said(s)).toEqual([{ who: 240 }])
+      await choose(box(), 'Never'); await waitFor(() => expect(said(s)).toHaveLength(2)); expect(said(s)[1]).toEqual({ who: 0 })
+    })
+    it('after how long an admin is asked for the password again', async () => {
+      const s = await open(FILLED, times()), box = () => inRow('idle_password').getByRole('combobox'); inRow('idle_password').getByText(/A PIN is not enough/); await choose(box(), '1 hour'); await waitFor(() => expect(box()).toHaveTextContent('1 hour')); expect(said(s)).toEqual([{ password: 60 }]); expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    it('never asking is asked about first', async () => {
+      const s = await open(FILLED, times()), box = () => inRow('idle_password').getByRole('combobox'); await choose(box(), 'Never'); await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })); expect(said(s)).toEqual([]); expect(box()).toHaveTextContent('15 minutes')
+      await choose(box(), 'Never'); await userEvent.click(within(await screen.findByRole('dialog', { name: 'Never ask for the password?' })).getByRole('button', { name: 'Never ask' })); await waitFor(() => expect(box()).toHaveTextContent('Never')); expect(said(s)).toEqual([{ password: 0 }]); inRow('idle_password').getByText(/A PIN is enough/)
+    })
   })
   it('is turned on once there is something to turn on', async () => {
     const s = await open(EMPTY), sw = () => inRow('outside_on').getByRole('switch', { name: 'authentik' }); expect(sw()).toBeDisabled(); inRow('outside_on').getByText('Fill in the address of authentik and the client ID below first.')

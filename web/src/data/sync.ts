@@ -5,6 +5,7 @@ import { put } from './book'
 import { channels, coming, downloads, laterCount, loadSettings, loaded, newCounts, online, playlists, rejectedCount, requestCount, sentCount, wishCounts, topics } from './library'
 import { door, known, me, type Me } from './me'
 import type { Changes, Channel, Playlist, Topic } from './types'
+import { msg } from '../lib/words'
 
 const CALM = 15_000, BUSY = 1_000, RETRY = 2_000, SLOWEST = 30_000, PATIENCE = 20_000
 const FAILURES_UNTIL_OFFLINE = 3
@@ -39,7 +40,7 @@ let have: string[] = []
 const visible = () => document.visibilityState !== 'hidden' && !door.peek() && me.peek()?.role !== 'child'
 export const limit = () => {
   const c = new AbortController()
-  setTimeout(() => c.abort(new Error('No answer in time')), PATIENCE)
+  setTimeout(() => c.abort(new Error(msg`No answer in time`)), PATIENCE)
   return c.signal
 }
 

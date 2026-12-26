@@ -27,6 +27,11 @@ describe('a shared device', () => {
     vi.useFakeTimers(); const w = await open(NOOR); w.known(shared as never); const stop = w.startMe(), seen = () => document.dispatchEvent(new Event('visibilitychange'))
     vi.advanceTimersByTime(29 * 60_000); seen(); expect(w.door.value).toBe(''); vi.advanceTimersByTime(2 * 60_000); seen(); expect([w.door.value, w.anew()]).toEqual(['who', false]); stop()
   })
+  it.each([[120, 119, 2], [5, 4, 2]])('or after %i minutes, as an admin chose', async (idle, not, then) => {
+    vi.useFakeTimers(); const w = await open(NOOR); w.known({ ...shared, idle } as never); const stop = w.startMe(), seen = () => document.dispatchEvent(new Event('visibilitychange'))
+    vi.advanceTimersByTime(not * 60_000); seen(); expect(w.door.value).toBe(''); vi.advanceTimersByTime(then * 60_000); seen(); expect(w.door.value).toBe('who'); stop()
+  })
+  it('or never', async () => { vi.useFakeTimers(); const w = await open(NOOR); w.known({ ...shared, idle: 0 } as never); const stop = w.startMe(); vi.advanceTimersByTime(11 * 3600_000); document.dispatchEvent(new Event('visibilitychange')); expect(w.door.value).toBe(''); stop() })
   it('the door stays when the page is loaded again there', async () => { const w = await open(NOOR); w.knock('who'); expect((await open()).door.value).toBe('who') })
 })
 

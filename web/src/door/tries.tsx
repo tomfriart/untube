@@ -1,12 +1,13 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useId, useState } from 'preact/hooks'
 import type { ApiError } from '../lib/api'
+import { msg } from '../lib/words'
 
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const ENGLISH = {
-  tooMany: (s: number) => `Too many wrong tries. You can try again in ${s < 90 ? some(s, 'second') : some(Math.ceil(s / 60), 'minute')}.`,
-  retry: 'You can try again now.',
-  wrong: (message: string, left?: number) => left ? `${message} ${left === 1 ? '1 more try' : `${left} more tries`}.` : message,
+  tooMany: (s: number) => msg`Too many wrong tries. You can try again in ${s < 90 ? some(s, msg`second`) : some(Math.ceil(s / 60), msg`minute`)}.`,
+  retry: msg`You can try again now.`,
+  wrong: (message: string, left?: number) => left ? `${message} ${left === 1 ? msg`1 more try` : msg`${left} more tries`}.` : message,
 }
 
 interface Said { text: string; bad: boolean; /** Until when nothing is accepted. */ until: number }

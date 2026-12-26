@@ -18,17 +18,18 @@ import { MORE } from '../../ui/more'
 import { OneWish } from '../child/Wishes'
 import { Row, Section } from '../settings/Row'
 import '../questions.css'
+import { msg } from '../../lib/words'
 
 const Picture = ({ q, size }: { q: Question; size: number }) => <Avatar id={q.subject} name={q.name} src={q.picture} size={size} />
-const NAMES: Record<Answer, string> = { no: 'No', all: 'All', new: 'Only new', yes: 'Yes' }
+const NAMES: Record<Answer, string> = { no: msg`No`, all: msg`All`, new: msg`Only new`, yes: msg`Yes` }
 /** The last one is what costs little, or what was asked. */
 const answersTo = (q: Question): Answer[] => q.kind === 'video' ? ['no', 'yes'] : q.older ? ['no', 'all'] : ['no', 'all', 'new']
-const wish = (q: Question) => `${q.who.name} wants ${q.kind === 'video' ? 'to add a video' : q.older ? 'the older videos of a channel' : 'to add a channel'}`
+const wish = (q: Question) => msg`${q.who.name} wants ${q.kind === 'video' ? msg`to add a video` : q.older ? msg`the older videos of a channel` : msg`to add a channel`}`
 
 function One({ q, after }: { q: Question; after: () => Promise<void> }) {
   const { act, busy } = useAct(after), all = answersTo(q), sending = all.find(busy), text = takes(q)
   const what = <><Picture q={q} size={44} /><div><strong>{q.name}</strong>{text && <span class="mut takes">{text}</span>}</div></>
-  const say = (answer: Answer) => { void act(answer, 'Not answered', async () => { await api(`/api/admin/requests/${q.id}`, { method: 'POST', json: { answer } }); refreshNow() }, `You said ${SAID[answer]}`) }
+  const say = (answer: Answer) => { void act(answer, msg`Not answered`, async () => { await api(`/api/admin/requests/${q.id}`, { method: 'POST', json: { answer } }); refreshNow() }, msg`You said ${SAID[answer]}`) }
   return (
     <section class="ask" aria-label={wish(q)}>
       <div class="with"><Face who={q.who} size={44} /><div><strong>{wish(q)}</strong><span class="mut">{since(q.made)}</span></div></div>
@@ -45,10 +46,10 @@ export function Requests() {
   useNews(got, 'asked'); useNews(theirs, 'asked')
   return (
     <div class="two"><div class="two-main">
-      <Loaded got={got} what="The questions">{({ waiting, answered }) => { const all = wishes.answered.length ? [...answered, ...wishes.answered].sort((a, b) => Date.parse(b.answered) - Date.parse(a.answered)) : answered; return <>
+      <Loaded got={got} what={msg`The questions`}>{({ waiting, answered }) => { const all = wishes.answered.length ? [...answered, ...wishes.answered].sort((a, b) => Date.parse(b.answered) - Date.parse(a.answered)) : answered; return <>
         {waiting.length + wishes.waiting.length ? <div class="questions">{wishes.waiting.map(w => <OneWish key={`${w.who.id} ${w.id}`} named w={w} after={theirs.reload} />)}{waiting.map(q => <One key={q.id} q={q} after={got.reload} />)}</div>
-          : <Empty icon={MORE.check_circle} title="Nothing to answer" text="Whoever has to ask first gets an answer here. You choose who that is under People."><Button href={href({ page: 'admin', tab: 'people' })}>People</Button></Empty>}
-        {all.length > 0 && <Section name="answered"><Some all={all}>{q => isWish(q) ? <Row key={`c${q.id}`} lead={<Portrait who={q.who} size={40} />} title={`${thing(q)}, for ${q.who.name}`} text={answerOf(q)} /> : <Row key={q.id} lead={<Picture q={q} size={40} />} title={`${q.older ? 'All videos of ' : ''}${q.name}, for ${q.who.name}`} text={outcome(q)} />}</Some></Section>}
+          : <Empty icon={MORE.check_circle} title={msg`Nothing to answer`} text={msg`Whoever has to ask first gets an answer here. You choose who that is under People.`}><Button href={href({ page: 'admin', tab: 'people' })}>{msg`People`}</Button></Empty>}
+        {all.length > 0 && <Section name="answered"><Some all={all}>{q => isWish(q) ? <Row key={`c${q.id}`} lead={<Portrait who={q.who} size={40} />} title={msg`${thing(q)}, for ${q.who.name}`} text={answerOf(q)} /> : <Row key={q.id} lead={<Picture q={q} size={40} />} title={q.older ? msg`All videos of ${q.name}, for ${q.who.name}` : msg`${q.name}, for ${q.who.name}`} text={outcome(q)} />}</Some></Section>}
       </> }}</Loaded>
     </div></div>
   )

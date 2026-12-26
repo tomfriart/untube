@@ -23,7 +23,7 @@ PNG = subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'colo
 
 class Shelves(Home):
     def setUp(self):
-        super().setUp()
+        super().setUp(); kids.change(self.conn, self.finn, wraps=False)  # presents have tests of their own
         for name, does in (('_wake', lambda: None), ('fetch_video_stub', lambda vid, url=None: {'id': vid, 'title': 'From YouTube', 'duration': 200})):
             patch = mock.patch.object(backend, name, side_effect=does); patch.start(); self.addCleanup(patch.stop)
         self.r = self.browser('Robin')

@@ -87,6 +87,19 @@ describe('theme and colour', () => {
   })
 })
 
+describe('the language', () => {
+  const other = async (name: string) => { await userEvent.click(screen.getByRole('combobox', { name: 'Language of UnTube' })); await userEvent.click(await screen.findByRole('option', { name })) }
+  it('is that of the device until one chooses, and then the page is loaded anew in it', async () => {
+    await open(); const { page } = await import('../src/data/update'), reload = vi.spyOn(page, 'reload').mockImplementation(() => {})
+    expect(screen.getByRole('combobox', { name: 'Language of UnTube' })).toHaveTextContent('As this device')
+    await other('Nederlands'); await waitFor(() => expect(reload).toHaveBeenCalledOnce()); expect(saved).toEqual([{ language: 'nl' }]); expect(localStorage.getItem('untube_language')).toBe('"nl"')
+  })
+  it('stays when the server does not keep it', async () => {
+    await open(); const { page } = await import('../src/data/update'), reload = vi.spyOn(page, 'reload').mockImplementation(() => {})
+    refuse = true; await other('Nederlands'); await screen.findByText('Not saved: Disk full'); expect(reload).not.toHaveBeenCalled()
+  })
+})
+
 describe('video cards and privacy', () => {
   it.each([
     ['Layout', 'List', { view_mode: 'list' }], ['Spacing', 'Compact', { card_density: 'compact' }], ['Spacing', 'Spacious', { card_density: 'spacious' }],

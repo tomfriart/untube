@@ -4,18 +4,29 @@ import { signal } from '@preact/signals'
 /** `you` is there once people sign in. */
 export const TABS = ['you', 'downloads', 'playback', 'channels', 'tags', 'rules', 'appearance', 'system'] as const
 export type Tab = typeof TABS[number]
-export const ADMIN_TABS = ['people', 'requests', 'storage', 'downloads', 'sign-in', 'system'] as const
+export const ADMIN_TABS = ['people', 'requests', 'storage', 'films', 'downloads', 'sign-in', 'system'] as const
 export type AdminTab = typeof ADMIN_TABS[number]
 
+/** Films, series, or a folder with a place of its own: one tab of Cinema each. */
+export type Place = { page: 'films' | 'series' } | { page: 'folder'; folder: string }
+/** `id`: a number is a film or series, and what begins with an f plays, with `start` from its beginning.
+    `all`: everything there is, and what one wants to see of it as in an address. */
+type Inside = { id?: string; start?: true; all?: string }
 export type Route =
-  | { page: 'dashboard' | 'rejected' | 'later' | 'library' }
+  | { page: 'dashboard' | 'rejected' | 'later' | 'library' | 'cinema' }
   | { page: 'feed'; channel?: string }
+  | Place & Inside
   | { page: 'watch'; id: string; /** The playlist it plays in. */ list?: string }
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
-  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number }
+  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
   | { page: 'admin'; tab: AdminTab; at?: string }
+
+const CINEMA: readonly Route['page'][] = ['cinema', 'films', 'series', 'folder']
+export const inCinema = (r: Route) => CINEMA.includes(r.page)
+export const isPlace = (r: Route): r is Place & Inside => inCinema(r) && r.page !== 'cinema'
+export const playsFilm = (r: Route) => isPlace(r) && !!r.id?.startsWith('f')
 
 export function parse(hash: string): Route {
   const [text = '', more = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), cut = text.indexOf('/')
@@ -23,8 +34,13 @@ export function parse(hash: string): Route {
   let id = ''
   try { id = cut < 0 ? '' : decodeURIComponent(text.slice(cut + 1)) } catch { return { page: 'feed' } }
   switch (name) {
-    case 'dashboard': case 'rejected': case 'library': return { page: name }
+    case 'dashboard': case 'rejected': case 'library': case 'cinema': return { page: name }
     case 'watch-later': return { page: 'later' }
+    case 'films': case 'series': return { page: name, ...inside(id, more) }
+    case 'folder': {
+      const [folder = '', of] = id.split('/') // a folder has none in its name
+      return folder ? { page: 'folder', folder, ...inside(of, more) } : { page: 'cinema' }
+    }
     case 'watch': {
       const list = new URLSearchParams(more).get('list')
       return id ? { page: 'watch', id, ...(list && { list }) } : { page: 'feed' }
@@ -34,6 +50,8 @@ export function parse(hash: string): Route {
       if (child) return { page: 'child', id: child, videos: true, ...(wish && { wish }) }
       const [, plays] = /^(\d+)\/games$/.exec(id) ?? []
       if (plays) return { page: 'child', id: plays, games: true }
+      const [, sees] = /^(\d+)\/films$/.exec(id) ?? []
+      if (sees) return { page: 'child', id: sees, films: true }
       const [, of, own] = /^(\d+)\/own\/(\d+)$/.exec(id) ?? []
       if (of) return { page: 'child', id: of, own: Number(own) }
     } // falls through
@@ -51,14 +69,21 @@ export function parse(hash: string): Route {
   }
 }
 
+function inside(id: string | undefined, more: string): Inside {
+  return !id ? {} : id === 'all' ? { all: more } : { id, ...(new URLSearchParams(more).has('start') && { start: true }) }
+}
+const rest = (r: Inside) => r.all !== undefined ? `/all${r.all && `?${r.all}`}` : r.id ? `/${encodeURIComponent(r.id)}${r.start ? '?start' : ''}` : ''
+
 export function href(r: Route): string {
   switch (r.page) {
     case 'later': return '#watch-later'
+    case 'films': case 'series': return `#${r.page}${rest(r)}`
+    case 'folder': return `#folder/${encodeURIComponent(r.folder)}${rest(r)}`
     case 'feed': return r.channel ? `#feed/${encodeURIComponent(r.channel)}` : '#feed'
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
     case 'playlist': return `#playlist/${encodeURIComponent(r.id)}`
-    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.own ? `/own/${r.own}` : ''}`
+    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }
@@ -121,6 +146,9 @@ export function go(r: Route, { replace = false } = {}) {
 
 /** For an arrow that leads to the page above this one: like Back when one came from there. Without a page: to where one came from. */
 export function up(to: Route = parse(cameFrom.get(here) ?? '')) { if (cameFrom.get(here) === href(to)) history.back(); else go(to) }
+
+/** Where one came from, when the browser knows. */
+export const from = (): Route | null => { const a = cameFrom.get(here); return a ? parse(a) : null }
 
 export function startRouter(): () => void {
   history.scrollRestoration = 'manual'

@@ -19,15 +19,16 @@ const clock = (at: string) => { const { h, m } = hour(at); return m ? `${h}:${m}
 const klok = (at: string) => { const { h, m } = hour(at); return `${m ? `${h}.${m}` : h}\u00a0uur` }
 
 const en = {
-  play: (title: string) => `Watch ${title}`, next: 'Next video', previous: 'Previous video', aloud: 'Read the title aloud',
+  play: (title: string) => `Watch ${title}`, episodes: (n: number) => some(n, 'episode', 'episodes'), series: (title: string, n: number) => `${title}, ${some(n, 'episode', 'episodes')}`, next: 'Next video', previous: 'Previous video', aloud: 'Read the title aloud',
   left: (minutes: number) => minutes < 100 ? some(minutes, 'minute', 'minutes') : some(Math.round(minutes / 60), 'hour', 'hours'),
   oneMore: 'One more video', lost: 'No connection', down: 'UnTube does not answer.', again: 'Try again',
   empty: 'No videos yet. Ask a grown-up to pick some.',
   star: 'Favourite', stars: 'My favourites', noStars: 'No favourites yet. Tap the star while you watch.', noShort: 'No short favourites. Pick another one!', from: (name: string) => `From ${name}`,
   onItsWay: 'On its way', coming: (n: number, from: string[]) => `${n === 1 ? 'A video' : `${n} videos`}${from.length ? ` from ${all(from, 'and')}` : ''} ${n === 1 ? 'is on its way' : 'are on their way'}`,
+  forYou: 'For you!', present: (n: number) => `A present with ${n === 1 ? 'a video' : `${n} videos`}`, unwrap: 'Open the present', open: 'Open', ready: (n: number, from: string[]) => `${n === 1 ? 'A video' : `${n} videos`}${from.length ? ` from ${all(from, 'and')}` : ''} ${n === 1 ? 'is' : 'are'} ready.`, presentWaits: 'Your present waits for you.', tomorrow: 'Tomorrow',
   askFor: 'Ask for something', wish: 'What would you like to see?', ask: (names: string[]) => names.length === 1 ? `Ask ${names[0]}` : 'Ask', knows: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} now!`, waits: (subject: string) => `${subject}: asked`,
   subjects: { trains: 'Trains', sea: 'The sea', space: 'Space', boats: 'Boats', bikes: 'Bikes', plants: 'Plants', music: 'Music', cooking: 'Cooking', surprise: 'Surprise!' },
-  more: 'Ask for more time', asked: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} that you asked.`, notMore: 'Not today any more. Sleep well!',
+  more: 'Ask for more time', asked: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} that you asked.`, stays: (title: string) => `“${title}” waits for you.`, askedEnd: (names: string[]) => `${first(all(names, 'and'))} ${names.length === 1 ? 'knows' : 'know'} that you’d like to see the end.`, notMore: 'Not today any more. Sleep well!',
   shape: 'Shape', colour: 'Colour', itsMe: 'That’s me!', shapes: { c9: 'Cookie', c6: 'Flower', c12: 'Bottle cap', clover: 'Clover', circle: 'Circle', sq: 'Square', sun: 'Sun', c4: 'Cushion' }, colours: ['Purple', 'Orange', 'Turquoise', 'Light green', 'Coral', 'Blue', 'Pink', 'Yellow'],
   hi: (name: string) => `Hi ${name}`, brief: (minutes: number) => minutes < 100 ? `${minutes} min` : some(Math.round(minutes / 60), 'hour', 'hours'), watchTab: 'Watch', starsTab: 'Favourites', askTab: 'Ask', games: 'Games', still: 'You can still play a game',
   find: 'Find in your videos', clear: 'Clear', all: 'All', fresh: 'New', unfinished: 'Not finished', channels: 'Channels', further: 'Show more', shortOnes: 'Only short videos now. The time is almost up.',
@@ -51,15 +52,16 @@ const en = {
 export type Words = typeof en
 
 const nl: Words = {
-  play: title => `${title} kijken`, next: 'Volgend filmpje', previous: 'Vorig filmpje', aloud: 'Lees de titel voor',
+  play: title => `${title} kijken`, episodes: n => some(n, 'aflevering', 'afleveringen'), series: (title, n) => `${title}, ${some(n, 'aflevering', 'afleveringen')}`, next: 'Volgend filmpje', previous: 'Vorig filmpje', aloud: 'Lees de titel voor',
   left: minutes => minutes < 100 ? some(minutes, 'minuut', 'minuten') : `${Math.round(minutes / 60)} uur`,
   oneMore: 'Nog één filmpje', lost: 'Geen verbinding', down: 'UnTube geeft geen antwoord.', again: 'Nog een keer',
   empty: 'Nog geen filmpjes. Vraag een groot mens om er een paar te kiezen.',
   star: 'Lievelingsfilmpje', stars: 'Mijn lievelingsfilmpjes', noStars: 'Nog geen lievelingsfilmpjes. Tik op de ster als je kijkt.', noShort: 'Geen korte lievelingsfilmpjes. Kies een ander!', from: name => `Van ${name}`,
   onItsWay: 'Onderweg', coming: (n, from) => `Er ${n === 1 ? 'is een filmpje' : `zijn ${n} filmpjes`}${from.length ? ` van ${all(from, 'en')}` : ''} onderweg`,
+  forYou: 'Voor jou!', present: n => `Een cadeautje met ${n === 1 ? 'een filmpje' : `${n} filmpjes`}`, unwrap: 'Maak het cadeautje open', open: 'Openen', ready: (n, from) => `Er ${n === 1 ? 'ligt een filmpje' : `liggen ${n} filmpjes`}${from.length ? ` van ${all(from, 'en')}` : ''} klaar.`, presentWaits: 'Je cadeautje wacht op je.', tomorrow: 'Morgen',
   askFor: 'Vraag iets', wish: 'Wat wil je graag zien?', ask: names => names.length === 1 ? `Vraag het aan ${names[0]}` : 'Vraag het', knows: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} het nu!`, waits: subject => `${subject}: gevraagd`,
   subjects: { trains: 'Treinen', sea: 'De zee', space: 'De ruimte', boats: 'Boten', bikes: 'Fietsen', plants: 'Planten', music: 'Muziek', cooking: 'Koken', surprise: 'Verrassing!' },
-  more: 'Vraag om meer tijd', asked: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} dat je het vroeg.`, notMore: 'Vandaag niet meer. Slaap lekker!',
+  more: 'Vraag om meer tijd', asked: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} dat je het vroeg.`, stays: title => `“${title}” wacht op je.`, askedEnd: names => `${first(all(names, 'en'))} ${names.length === 1 ? 'weet' : 'weten'} dat je het einde wilt zien.`, notMore: 'Vandaag niet meer. Slaap lekker!',
   shape: 'Vorm', colour: 'Kleur', itsMe: 'Dat ben ik!', shapes: { c9: 'Koekje', c6: 'Bloem', c12: 'Kroonkurk', clover: 'Klavertje', circle: 'Rondje', sq: 'Vierkant', sun: 'Zon', c4: 'Kussen' }, colours: ['Paars', 'Oranje', 'Turkoois', 'Lichtgroen', 'Koraal', 'Blauw', 'Roze', 'Geel'],
   hi: name => `Hoi ${name}`, brief: minutes => minutes < 100 ? `${minutes} min` : `${Math.round(minutes / 60)} uur`, watchTab: 'Kijken', starsTab: 'Favorieten', askTab: 'Vraag', games: 'Spelletjes', still: 'Je kunt nog een spelletje spelen',
   find: 'Zoek in je filmpjes', clear: 'Wissen', all: 'Alles', fresh: 'Nieuw', unfinished: 'Niet afgekeken', channels: 'Kanalen', further: 'Meer laten zien', shortOnes: 'Alleen nog korte filmpjes. De tijd is bijna om.',

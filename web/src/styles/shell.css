@@ -10,6 +10,7 @@
    a pseudo-element. Version 1 has its header there; here it is a strip in the
    colour of the page. Only iPhones and iPads get it (lib/screen.ts). */
 .roof { position: fixed; inset: 0 0 auto; z-index: 60; height: max(12px, env(safe-area-inset-top)); background: var(--c2) }
+:root { --fades: linear-gradient(#000 6px, rgb(0 0 0 / .86) calc(20% + 4.8px), rgb(0 0 0 / .62) calc(40% + 3.6px), rgb(0 0 0 / .34) calc(60% + 2.4px), rgb(0 0 0 / .12) calc(80% + 1.2px), transparent) }
 .skip { position: fixed; left: 12px; top: 12px; z-index: 80 }
 .skip:not(:focus) { transform: translateY(-80px) }
 
@@ -100,7 +101,9 @@
   .head-acts > .find { flex: 1; width: auto }
   .page { padding: calc(16px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom)) }
   .offline { position: sticky; top: 0; z-index: 61 }
+  /* Solid only at the very edge, where iOS looks for that (4 px down). Below it the page fades away under the clock, down to where its first line stands at rest. */
   .roof { background: var(--sf) }
+  .app > .roof { height: calc(env(safe-area-inset-top) + 16px); -webkit-mask-image: var(--fades); mask-image: var(--fades) }
   .head h1 { font-size: 2rem }
   .toasts { bottom: calc(84px + env(safe-area-inset-bottom)) }
 }

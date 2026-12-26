@@ -83,6 +83,7 @@
 .row .th { flex: none; width: 124px; border-radius: 14px }
 .row .info { flex: 1 }
 .row .ti { font-size: .875rem }
+.list > .row .by { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal }
 .row .len { right: 5px; bottom: 5px; padding: 1px 6px }
 .row .go::after { border-radius: 8px }
 .row[data-now] { background: var(--sc); color: var(--osc) }

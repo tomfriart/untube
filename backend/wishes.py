@@ -17,7 +17,7 @@ DAYS = 30  # so long a subject waits, and an answer stays
 MORE = 15  # minutes
 SUBJECTS = ('trains', 'sea', 'space', 'boats', 'bikes', 'plants', 'music', 'cooking', 'surprise')
 LETTERS, AT_ONCE = 80, 5  # of own words, and how many questions like that may wait
-ANSWERS = {'time': ('no', 'more'), 'subject': ('no', 'sent'), 'words': ('no', 'sent')}
+ANSWERS = {'time': ('no', 'more', 'end'), 'subject': ('no', 'sent'), 'words': ('no', 'sent')}
 LATE = 'late'  # nobody answered
 
 _KINDS = "('time', 'subject', 'words', 'new')"
@@ -32,18 +32,18 @@ def _day(now):
     return now.date().isoformat()
 
 
-def _add(conn, child, kind, subject):
+def _add(conn, child, kind, subject, **facts):
     if conn.execute("SELECT 1 FROM requests WHERE person = ? AND kind = ? AND subject = ? AND answer = ''", (child, kind, subject)).fetchone():
         return None
-    return conn.execute('INSERT INTO requests (person, kind, subject, made) VALUES (?,?,?,?)', (child, kind, subject, schema.now())).lastrowid
+    return conn.execute('INSERT INTO requests (person, kind, subject, facts, made) VALUES (?,?,?,?,?)', (child, kind, subject, json.dumps(facts), schema.now())).lastrowid
 
 
 def _time(conn, child, now):
     """'' while there is nothing to ask for, else 'may', 'asked' or 'no'."""
-    if not kids.of(conn, child)['may_ask'] or kids.time(conn, child, now)['why'] not in ('minutes', 'hours'):
+    if kids.time(conn, child, now)['why'] not in ('minutes', 'hours'):
         return ''
-    row = conn.execute("SELECT answer FROM requests WHERE person = ? AND kind = 'time' AND subject = ? ORDER BY id DESC LIMIT 1", (child, _day(now))).fetchone()
-    return 'may' if not row else {'': 'asked', 'no': 'no'}.get(row[0], 'may')
+    row, may = conn.execute("SELECT answer FROM requests WHERE person = ? AND kind = 'time' AND subject = ? ORDER BY id DESC LIMIT 1", (child, _day(now))).fetchone(), 'may' if kids.of(conn, child)['may_ask'] else ''
+    return may if not row else {'': 'asked', 'no': 'no'}.get(row[0], may)
 
 
 def ask_time(conn, child, now):
@@ -52,6 +52,13 @@ def ask_time(conn, child, now):
         if _time(conn, child, now) not in ('may', 'asked'):
             raise ValueError('There is no more time to ask for now.')
         return _add(conn, child, 'time', _day(now))
+
+
+def ask_end(conn, child, now):
+    """The time is over in the middle of a film, and a grown-up wants to be asked then. Its number, or None when there is nothing to ask, or it was asked."""
+    with schema.step(conn):
+        film = kids.stays(conn, child, now) if kids.of(conn, child)['films_over'] == 'ask' and _time(conn, child, now) in ('', 'may') else None
+        return _add(conn, child, 'time', _day(now), film=film['title'], left=film['left']) if film else None
 
 
 def ask_subject(conn, child, subject):
@@ -130,13 +137,16 @@ def answer(conn, request, person, what, now):
         row = conn.execute(f"SELECT * FROM requests WHERE id = ? AND kind IN {_KINDS} AND kind != 'new'", (request,)).fetchone()
         if not row or not kids.looks_after(conn, person, row['person']):
             raise LookupError(request)
-        if what not in ANSWERS[row['kind']]:
+        left = json.loads(row['facts']).get('left')
+        if what not in ANSWERS[row['kind']] or what == 'end' and not left:
             raise ValueError('There is no such answer.')
         if row['answer'] or row['kind'] == 'time' and row['subject'] != _day(now):
             return 'late'
         _close(conn, 'id = ?', (request,), what, person)
         if what == 'more':
             kids.more(conn, row['person'], MORE, now)
+        elif what == 'end':
+            kids.more(conn, row['person'], left + 2, now)  # standing still for a moment is no end
         return 'done'
 
 

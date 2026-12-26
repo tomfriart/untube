@@ -17,8 +17,14 @@ const DRAWN = {
   cooking: [7, <><path d="M36 14q-5-6 0-12M50 12q-5-6 0-11M64 14q-5-6 0-12" {...line} stroke={WHITE} stroke-width="5" /><path d="M19 44a31 21 0 0 1 62 0z" fill={WHITE} /><path d="M10 58h80" {...line} stroke={INK} stroke-width="9" /><path d="M19 50h62v24a16 16 0 0 1-16 16H35a16 16 0 0 1-16-16z" fill={INK} /></>],
 } satisfies Record<string, [number, ComponentChildren]>
 
+/** On the two that hold films and series. Nobody asks for these. */
+const CINEMA = {
+  films: <><path d="M17 45h66v35a9 9 0 0 1-9 9H26a9 9 0 0 1-9-9z" fill={WHITE} /><g transform="rotate(-13 17 40)"><rect x="17" y="23" width="68" height="17" rx="5" fill={WHITE} /><path d="m31 23-8 17h13l8-17zM56 23l-8 17h13l8-17z" fill={INK} /></g><path d="M43 56v22l20-11z" fill={INK} stroke={INK} stroke-width="5" stroke-linejoin="round" /></>,
+  tv: <><path d="M33 9l17 18L67 9M33 92l4-9M67 92l-4-9" {...line} stroke={INK} stroke-width="6" /><rect x="12" y="26" width="76" height="58" rx="15" fill={WHITE} /><rect x="21" y="35" width="44" height="40" rx="9" fill={INK} /><circle cx="76" cy="45" r="5" fill={INK} /><circle cx="76" cy="61" r="5" fill={INK} /></>,
+}
 export type Subject = keyof typeof DRAWN | 'surprise'
+export type Drawn = Subject | keyof typeof CINEMA
 export const SUBJECTS = [...Object.keys(DRAWN), 'surprise'] as Subject[]
 const VIOLET = nth(0)
 export const lookOf = (s: Subject): Pick<Look, 'colour' | 'ink'> => s === 'surprise' ? { colour: '#ffffff', ink: VIOLET.ink } : nth(DRAWN[s][0])
-export const Drawing = ({ of }: { of: Subject }) => of === 'surprise' ? <Figure look={VIOLET} glad /> : <svg class="drawing" viewBox="0 0 100 100" aria-hidden="true">{DRAWN[of][1]}</svg>
+export const Drawing = ({ of }: { of: Drawn }) => of === 'surprise' ? <Figure look={VIOLET} glad /> : <svg class="drawing" viewBox="0 0 100 100" aria-hidden="true">{of in CINEMA ? CINEMA[of as keyof typeof CINEMA] : DRAWN[of as keyof typeof DRAWN][1]}</svg>

@@ -1,0 +1,142 @@
+/* Cinema: the rows, everything there is, and the page of one film or series. */
+.ci { --gap: 16px }
+.ci-top { display: flex; align-items: flex-start; gap: 8px 12px }
+.ci-top .tabs { min-width: 0 }
+.ci-top .find { flex: 0 1 300px; margin-left: auto }
+.ci-acts { display: flex; align-items: center; gap: 8px; flex: none }
+.ci-shelf { margin-bottom: 28px }
+.ci-head { display: flex; align-items: center; gap: 14px; min-height: 44px; margin-bottom: 8px }
+.ci-head h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em }
+.ci-all { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: var(--ov); font-size: .875rem; font-weight: 600; white-space: nowrap }
+.ci-all:hover { text-decoration: underline }
+.ci-head .sideways { margin-left: auto }
+/* Up to the edge of the screen, with room for the line around what has the focus. */
+.ci-row { display: flex; gap: var(--gap); margin: -4px -28px -4px -4px; padding: 4px 28px 4px 4px; scroll-padding: 0 28px 0 4px }
+.ci-row > li { position: relative; flex: 0 0 150px; min-width: 0 }
+.ci-row.ci-flat > li { flex-basis: 268px }
+.ci-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 20px var(--gap) }
+.ci-grid.ci-flat { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) }
+.ci-grid > li { position: relative; min-width: 0 }
+/* Drawn a part at a time: the browser must not move the page for what comes and goes above it. */
+.ci-many { overflow-anchor: none }
+
+.ci-go { display: grid; gap: 2px; min-width: 0; border-radius: 14px }
+.ci-go > .th { display: block; margin-bottom: 7px }
+.ci-go strong { font-size: .90625rem; font-weight: 650 }
+.ci-go > .mut { font-size: .8125rem; min-height: 1.4em }
+.ci .ci-go > .th.ci-up, .title .title-head .th.ci-up { aspect-ratio: 2 / 3; border-radius: 14px }
+.ci-go > .th::after, .title-head .th::after, .episodes .th::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); pointer-events: none }
+.ci-go > .th img { object-position: 50% 30% }
+@media (hover: hover) { .ci-go:hover > .th img { transform: scale(1.04) } }
+/* Room for the button with the menu beside the two lines. */
+li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
+.ib.ci-more { position: absolute; right: -8px; bottom: -2px }
+.ci-name { display: grid; place-items: center; height: 100%; padding: 10px; text-align: center; font-size: .875rem; overflow-wrap: anywhere }
+.ci-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgb(20 20 28 / .62); color: #fff }
+.new.ci-new { width: auto; height: auto; padding: 4px 10px; border-radius: 12px; clip-path: none }
+.ci-seen { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgb(20 20 28 / .82); color: #fff }
+
+.ci-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px }
+.ci-kinds a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 96px; padding: 12px 14px; border-radius: 18px; overflow: hidden; background: #2a2738; color: #fff }
+.ci .ci-kinds .th { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; background: none }
+.ci-kinds .th::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(0deg, rgb(14 10 24 / .88), rgb(14 10 24 / .25)) }
+.ci-kinds .ci-name { display: none }
+.ci-kinds strong, .ci-kinds a > span:last-child { position: relative; z-index: 2; font-size: .9375rem }
+.ci-kinds a > span:last-child { font-size: .8125rem }
+
+/* Everything */
+.ci-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px }
+.ci-filter .chip { min-height: 44px; white-space: nowrap }
+.ci-filter .chip:not(.on) { color: var(--on) }
+.ci-filter .chip:has(svg) { gap: 4px; padding-right: 10px }
+.ci-filter .find { width: 240px }
+.ci-push { flex: 1 }
+.ci-with { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 18px; align-items: start }
+.ci-az { position: sticky; top: var(--az); display: grid; grid-auto-rows: minmax(0, 1fr); justify-items: center; height: min(790px, calc(100dvh - var(--az) - 44px)); padding: 6px 0; border-radius: 18px; background: var(--c2); touch-action: none; -webkit-user-select: none; user-select: none }
+.ci-az button { display: grid; place-items: center; width: 28px; height: 100%; max-height: 28px; margin: auto; border-radius: 14px; font-size: min(.8125rem, 2.6dvh); font-weight: 650; line-height: 1 }
+.ci-az button:disabled { opacity: .32; cursor: default }
+.ci-az button[aria-current] { background: var(--p); color: var(--op) }
+.ci-bubble { position: absolute; right: calc(100% + 16px); display: grid; place-items: center; width: 76px; height: 76px; margin-top: -60px; border-radius: 50% 50% 8px 50%; background: var(--p); color: var(--op); font-size: 2.25rem; font-weight: 750; box-shadow: 0 10px 30px rgb(0 0 0 / .4); pointer-events: none }
+/* A phone on its side: every second letter, though a finger still finds the others. */
+@media (max-height: 440px) { .ci-az button:nth-child(even):not([aria-current]) { font-size: 0 } }
+.ci-picks { display: flex; flex-wrap: wrap; gap: 8px }
+.ci-part h3 { margin: 0 4px 8px; color: var(--ov); font-size: .875rem; font-weight: 650 }
+.ci-close { position: absolute; right: 12px; top: 12px }
+.ci-sheet-acts { background: inherit }
+.ci-sheet-acts { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 8px 0 calc(16px + env(safe-area-inset-bottom)); margin-bottom: calc(-20px - env(safe-area-inset-bottom)) }
+.ci-sheet-acts .fill { flex: 1 }
+
+/* One film or series */
+.films { max-width: 1600px }
+.title { position: relative; display: flow-root; max-width: 1100px }
+/* As wide as the page, and gone where the text begins. */
+.title > .drop { pointer-events: none; height: clamp(230px, 38vw, 420px); aspect-ratio: auto; overflow: hidden; border-radius: 24px 24px 0 0; background: none; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent) }
+.drop img { display: block; object-position: 50% 25% }
+.drop-back { margin-bottom: 14px }
+.has-drop .drop-back { position: absolute; left: 12px; top: 12px; z-index: 2 }
+/* Over any picture, in every theme. */
+.films.has-drop > .ib.drop-back { background: rgb(20 20 28 / .6) !important; color: #fff }
+.title-head { position: relative; display: flex; align-items: flex-end; gap: 16px }
+/* The poster reaches into the picture; without one only the title does. */
+.has-drop .title-head { margin-top: -76px }
+.has-drop .title-head:has(.ci-up) { margin-top: clamp(-190px, -14vw, -104px) }
+.title-head > div { min-width: 0; flex: 1 }
+/* A long title begins over the picture, whatever that is. */
+.has-drop .title-head h1, .has-drop .title-head p { text-shadow: 0 0 3px var(--sf), 0 0 10px var(--sf), 0 0 22px var(--sf) }
+.title-head .head { min-height: 0; padding: 0; margin: 0 0 4px }
+.title-head h1 { font-size: clamp(1.6875rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere }
+.title-head .ci-up { display: block; width: clamp(112px, 16vw, 180px); flex: none; box-shadow: 0 12px 30px rgb(0 0 0 / .45) }
+.title-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0 }
+.title-text { max-width: 70ch; margin: 18px 2px 22px; line-height: 1.5; text-wrap: pretty }
+.season { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 18px }
+.season .grp button { min-width: 48px }
+.season > .text { margin-left: auto }
+.episodes { display: grid; gap: 2px; margin-top: 10px }
+.episodes li { display: flex; align-items: center; margin: 0 -8px }
+.episodes a { flex: 1; min-width: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: 16px; padding: 8px; border-radius: 20px }
+.episodes .th, .ci-next .th { display: block; border-radius: 12px }
+.episodes .ci-name { font-size: 1.25rem; color: var(--ov) }
+.ep { display: grid; gap: 2px 12px }
+.ep strong { font-weight: 650 }
+.ep-text { max-width: 80ch; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+@media (hover: hover) { .episodes a:hover, .ci-next a:hover { background: var(--c2) } }
+/* Room for a finger, in the middle of a sentence. */
+.ci-of { display: inline-block; padding: 15px 0; margin: -15px 0 }
+.ci-of:hover { text-decoration: underline }
+
+/* What plays */
+.ci-next { max-width: 620px; margin-top: 8px }
+.ci-next h2 { font-size: 1.125rem; font-weight: 700 }
+.ci-next a { display: grid; grid-template-columns: 168px minmax(0, 1fr); align-items: center; gap: 16px; padding: 8px; margin: 4px -8px; border-radius: 20px }
+.ci-next a > span:last-child { display: grid; gap: 2px }
+.ci-how summary { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer }
+.film-page .head { margin-bottom: 0 }
+.film-page .title-text { margin: 4px 0 12px }
+
+@media (max-width: 760px) {
+  .ci { --gap: 12px }
+  .ci > .tabs { margin-bottom: 16px }
+  .ci > .ci-acts { margin-bottom: 14px }
+  .ci > .ci-acts .btn { flex: 1 }
+  .ci > .find { margin-bottom: 14px }
+  .ci-shelf { margin-bottom: 20px }
+  .ci-head { margin-bottom: 4px }
+  .ci-head h2 { font-size: 1.125rem }
+  .ci-all { margin-left: auto }
+  .ci-row { margin: -4px -16px; padding: 4px 16px; scroll-padding: 0 16px }
+  .ci-row > li { flex-basis: 112px }
+  .ci-row.ci-flat > li { flex-basis: 232px }
+  .ci-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px }
+  .ci-grid.ci-flat { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .ci-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .ci-kinds a { height: 84px }
+  .ci-count { margin: -10px 0 12px; font-size: .875rem }
+  .ci-with { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; margin-right: -12px }
+  .ci-az { height: min(570px, calc(100dvh - var(--az) - 88px - env(safe-area-inset-bottom))); padding: 4px 0; border-radius: 11px }
+  .ci-az button { width: 20px; max-height: 20px; font-size: min(.71875rem, 2.4dvh) }
+  .title-acts .btn { flex: 1 0 auto }
+  .title > .drop { margin: calc(-16px - env(safe-area-inset-top)) -16px 0; border-radius: 0 }
+  .has-drop .drop-back { left: 0; top: 0 }
+  .episodes a, .ci-next a { grid-template-columns: 124px minmax(0, 1fr); gap: 12px }
+}
+.for-kids { max-width: 620px; margin-top: 24px }

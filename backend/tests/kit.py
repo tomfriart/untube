@@ -241,6 +241,12 @@ def fill(conn, table, *rows):
         conn.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
 
 
+def film(conn, n, video, **more):
+    """A film from a folder of the server, of which no file is there."""
+    fill(conn, 'films', {'id': n, 'key': f'films/{n}', 'folder': 'films', 'kind': 'film', 'name': f'Film {n}', 'added': ago(days=1), **more})
+    fill(conn, 'film_videos', {'id': video, 'film': n, 'path': f'films/{n}.mkv'.encode(), 'size': 1, 'changed': 1, 'added': ago(days=1)})
+
+
 def old_library(path):
     """A library of version 6 with at least one of everything, and rows that should not exist but do."""
     path.parent.mkdir(parents=True, exist_ok=True)

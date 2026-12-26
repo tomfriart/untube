@@ -16,6 +16,9 @@ _in = lambda states: '(' + ', '.join(f"'{s}'" for s in states) + ')'  # noqa: E7
 IN_THERE = _THERE = _in(THERE)
 _KEEPS = _in(KEEPS)
 # Of a line `l` of a child: a grown-up put the video in a channel of the child's own (shelves.py), so it stays whatever else goes.
+# What a child has on its screen: of a line `l` and its video `v`. HAS counts what is still in a present too.
+HAS = "l.state = 'active' AND v.file_path != ''"
+SEES = f'{HAS} AND NOT l.wrapped'
 SHELVED = 'EXISTS (SELECT 1 FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE i.video = l.video AND s.person = l.person)'
 KEPT = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_KEEPS})'
 _NEEDED = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_in((*KEEPS, "removed"))})'
@@ -204,31 +207,39 @@ def take(conn, person, cid, vids, looked=False):
         return [vid for vid, _ in found]
 
 
-def send(conn, person, to, vid, note):
+def send(conn, person, to, vid, note, asked=False):
     """`person` sends someone a video whose file is here: it stands on top of their feed with a note, until they open it. Returns whether it is new to them."""
     with schema.step(conn):
         has = line(conn, to, vid)
-        new = not has or has['state'] not in THERE
+        new, sees = not has or has['state'] not in THERE, bool(has) and has['state'] == 'active' and not has['wrapped']
         if new:
             cid = facts(conn, vid)['channel_id']
             give(conn, to, vid, cid if cid and following.channel(conn, to, cid) else following.singles(conn, to)['id'], looked=True)
         elif not facts(conn, vid)['adult']:
             show(conn, to, vid)
         unreject(conn, to, [vid])
-        sent(conn, person, to, vid, note)
+        sent(conn, person, to, vid, note, asked, wrap=not sees)  # nothing disappears from the screen of a child
         settle(conn, [vid])
         return new
 
 
-def sent(conn, person, to, vid, note=''):
-    """It is in their list, or on its way there, because `person` sent it."""
-    _change(conn, to, vid, sent_by=person, note=note, sent_at=schema.now())
+def sent(conn, person, to, vid, note='', asked=False, wrap=True):
+    """It is in their list, or on its way there, because `person` sent it; to a child that `asked` for it or not. A child finds it in a present, unless its grown-ups do not want that."""
+    wraps = conn.execute('SELECT wraps FROM kids WHERE person = ?', (to,)).fetchone()
+    _change(conn, to, vid, sent_by=person, note=note, sent_at=schema.now(), wrapped=(2 if asked else 1) if wrap and wraps and wraps[0] else 0)
+
+
+def unwrap(conn, person, vids=None):
+    """These come out of the present, or everything does. They stay sent until they are watched."""
+    with schema.step(conn):
+        for vid in [r[0] for r in conn.execute('SELECT video FROM library WHERE person = ? AND wrapped', (person,))] if vids is None else vids:
+            _change(conn, person, vid, wrapped=0)
 
 
 def opened(conn, person, vid):
     """Nobody sent it any more: it stands in the feed like any other."""
     with schema.step(conn):
-        conn.execute("UPDATE library SET sent_by = NULL, note = '', sent_at = '' WHERE person = ? AND video = ? AND sent_at != ''", (person, vid))
+        conn.execute("UPDATE library SET sent_by = NULL, note = '', sent_at = '', wrapped = 0 WHERE person = ? AND video = ? AND sent_at != ''", (person, vid))
 
 
 def take_back(conn, person, vid):

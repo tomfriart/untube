@@ -4,13 +4,18 @@ import { api } from '../lib/api'
 import { read, write } from '../lib/storage'
 import { adoptSettings } from '../theme/theme'
 import { book } from './book'
+import { alone, me } from './me'
 import type { Channel, Coming, Download, Playlist, Settings, Topic } from './types'
 
 export const channels = signal<Channel[]>([])
 export const playlists = signal<Playlist[]>([])
-const COPY = 'untube_view', COPIED = ['feed_filter', 'feed_sort', 'view_mode', 'card_density', 'thumbnail_size', 'watched_style', 'player_mode'] as const
+const COPY = 'untube_view', COPIED = ['feed_filter', 'feed_sort', 'view_mode', 'card_density', 'thumbnail_size', 'watched_style', 'player_mode', 'films', 'shelves'] as const
 /** Starts as this browser last saw them, so the first page needs no second try. */
 export const settings = signal<Partial<Settings>>(read<Partial<Settings>>(COPY, {}, (v): v is Partial<Settings> => typeof v === 'object' && v !== null && !Array.isArray(v)))
+/** Folders of Cinema with a place of their own in the menu; nothing when there is no Cinema for whoever has it open. While nobody signs in the settings say it. */
+export const shelves = computed(() => { const says = me.value ?? settings.value; return says.films ? says.shelves ?? [] : undefined })
+/** What the place of a folder is called. */
+export const shelfName = (folder: string) => shelves.value?.find(s => s.folder === folder)?.name ?? folder
 export const downloads = signal<Download[]>([])
 export const newCounts = signal<Record<string, number>>({})
 export const laterCount = signal(0)
@@ -42,7 +47,7 @@ const own = book('/api/settings', settings, () => {
   void adoptSettings(settings.peek())
 })
 /** Loads the settings; false when a save made the answer out of date. */
-export const loadSettings = own.load
+export const loadSettings = async (...how: Parameters<typeof own.load>) => { const taken = await own.load(...how); if (taken) alone(settings.peek().language); return taken }
 export const saveSettings = own.save
 
 /** Through the server's own switch, which also starts what was waiting. */

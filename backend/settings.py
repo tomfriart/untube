@@ -117,6 +117,8 @@ def checked(d, s):
         s['loop_video'] = bool(d['loop_video'])
     if 'player_rounded' in d:
         s['player_rounded'] = bool(d['player_rounded'])
+    if d.get('language') in ('auto', 'en', 'nl'):
+        s['language'] = d['language']
     if 'watched_style' in d and d['watched_style'] in ('dim', 'strikethrough', 'normal', 'hidden'):
         s['watched_style'] = d['watched_style']
     if d.get('theme') in ('auto', 'light', 'dark'):
@@ -173,6 +175,8 @@ def checked(d, s):
         s['latest_recover_hours'] = max(0, min(24 * 30, int(d['latest_recover_hours'])))
     if 'min_free_gb' in d:
         s['min_free_gb'] = max(0.0, min(10000.0, float(d['min_free_gb'])))
+    if 'pieces_folder' in d:
+        s['pieces_folder'] = d['pieces_folder']  # pieces.py looks at the folder itself
     if 'notify_failures' in d:
         s['notify_failures'] = bool(d['notify_failures'])
     if 'notify_disk' in d:

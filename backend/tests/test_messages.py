@@ -6,6 +6,7 @@ import socket
 import threading
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import following
@@ -183,6 +184,56 @@ class WhoHearsTests(MessagesCase):
         self.assertEqual(len(self.got), 2)
         messages._last_disk = None; people.save_server(self.conn, {'notify_disk': False}); messages.disk_low(self.conn, 1.2, 5)
         self.assertEqual(len(self.got), 2)
+
+
+class LanguageTests(MessagesCase):
+    """Everybody hears it in the language of their own UnTube."""
+    def test_each_in_their_own(self):
+        people.change(self.conn, self.who['Noor'], role='admin')
+        first, second, third = self.on('Robin', 'Noor', 'Sam')
+        self.own('Noor', language='nl'); self.own('Sam', language='nl')
+        for name in ('Robin', 'Sam'):
+            messages.new_video(self.conn, self.who[name], FILM, {'id': 'UCa', 'name': 'Trains'})
+        self.assertEqual({p: h['title'] for p, h, _ in self.got}, {'/' + first: 'New video from Trains', '/' + third: 'Nieuwe video van Trains'})
+        self.got.clear(); messages.about_server(self.conn, 'download_failed', 'Download failed', 'Harbour lights gave up after 5 attempts: a Short')
+        self.assertEqual({p: b for p, _, b in self.got}, {'/' + first: 'Download failed: Harbour lights gave up after 5 attempts: a Short', '/' + second: 'Download mislukt: Harbour lights is opgegeven na 5 pogingen: a Short'})
+        self.got.clear(); messages.disk_low(self.conn, 1.2, 5)
+        self.assertEqual({p: b for p, _, b in self.got}['/' + second], 'Weinig schijfruimte: Nog maar 1.2 GB vrij op de schijf met de downloads (minstens 5 GB nodig). Downloads zijn gepauzeerd tot er weer ruimte is.')
+        self.got.clear(); messages.question(self.conn, self.who['Sam'], 'channel', {'name': 'Two Wheels North'})
+        self.assertEqual({p: h['title'] for p, h, _ in self.got}, {'/' + first: 'Sam wants to add a channel', '/' + second: 'Sam wil een kanaal toevoegen'})
+
+    def test_as_the_device_is_what_it_said_last(self):
+        topic, = self.on('Sam')
+        def title():
+            self.got.clear(); messages.new_video(self.conn, self.who['Sam'], FILM, {'id': 'UCa', 'name': 'Trains'}); return self.got[0][1]['title']
+        self.assertEqual(title(), 'New video from Trains')
+        for header, says in (('nl-BE,nl;q=0.9,en;q=0.8', 'Nieuwe video van Trains'), ('en-GB,nl;q=0.5', 'New video from Trains'), ('fr-BE,nl;q=0.5', 'Nieuwe video van Trains'), ('fr', 'New video from Trains'), ('', 'New video from Trains')):
+            with self.subTest(header):
+                self.assertEqual(self.sam.get('/api/settings', headers={'Accept-Language': header}).status_code, 200)
+                self.assertEqual(title(), says)
+        self.own('Sam', language='nl'); self.sam.get('/api/settings', headers={'Accept-Language': 'en'})
+        self.assertEqual(title(), 'Nieuwe video van Trains')
+
+    def test_nothing_is_written_when_nothing_changed(self):
+        self.sam.get('/api/settings', headers={'Accept-Language': 'nl'}); before = self.conn.execute('SELECT total_changes()').fetchone()[0], self.conn.execute('PRAGMA data_version').fetchone()[0]
+        self.sam.get('/api/settings', headers={'Accept-Language': 'nl'})
+        self.assertEqual((self.conn.execute('SELECT total_changes()').fetchone()[0], self.conn.execute('PRAGMA data_version').fetchone()[0]), before)
+
+    def test_the_webhook_speaks_as_the_first_admin(self):
+        people.save_server(self.conn, {'webhook_url': self.at + '/hook'}); self.own('Robin', language='nl')
+        messages.about_server(self.conn, 'channel_paused', 'Channel paused', 'Trains was paused after 5 failed checks: no answer')
+        got = json.loads(self.got[-1][2]); self.assertEqual((got['event'], got['title'], got['message']), ('channel_paused', 'Kanaal gepauzeerd', 'Trains is gepauzeerd na 5 mislukte controles: no answer'))
+
+    def test_every_message_has_its_dutch(self):
+        """What the code says and the list of Dutch texts belong together, in both directions."""
+        import speaking
+        said = set()
+        for name in ('messages.py', 'app.py'):
+            code = (Path(speaking.__file__).parent / name).read_text()
+            said |= {k for k in speaking.NL if all(part in code for part in k.split('{}'))}
+        self.assertEqual(said, set(speaking.NL))
+        for k, v in speaking.NL.items():
+            self.assertEqual(k.count('{}'), v.count('{}'), k)
 
 
 class TryingTests(MessagesCase):

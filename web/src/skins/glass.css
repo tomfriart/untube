@@ -55,7 +55,7 @@
   .lines { stroke-width: 1.9 }
   h1, .head h1, .watch h1 { font-weight: 700; letter-spacing: -.025em }
   .head h1 { font-size: 2.125rem }
-  h2, .dash h2, .two h2, .watch h2, .cont-head h2, .empty h2, .dlg .dlg-in h2 { font-weight: 700; letter-spacing: -.02em }
+  h2, .dash h2, .two h2, .watch h2, .cont-head h2, .ci-head h2, .empty h2, .dlg .dlg-in h2 { font-weight: 700; letter-spacing: -.02em }
   .dash h2, .two h2, .watch h2, .cont-head h2, .lib h2 { font-size: 1.25rem }
 
   /* Buttons give a little instead of changing their corners. */
@@ -63,7 +63,7 @@
   .btn:active:not(:disabled), .ib:active, .chip:active, .tile:active, .pb:active, .add:active, .dl-chip:active { transform: scale(.95) }
   .btn, .btn:active:not(:disabled) { border-radius: 22px }
   .ib:active { border-radius: 22px }
-  .btn.fill, .ib.fill, .add-to button, .left { background: var(--fl); color: #fff }
+  .btn.fill, .ib.fill, .add-to button, .left, .ci-az button[aria-current], .ci-bubble { background: var(--fl); color: #fff }
   .btn.fill, .add-to button { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35) }
   .btn.soft, .ib.soft { background: var(--c2) }
   .btn.soft .lines { color: var(--p) }
@@ -241,7 +241,7 @@
     .pane { margin: 0; border-radius: 0 }
     .page { padding-left: var(--side) }
     .page:has(.watch) { padding-left: calc(var(--side) - 8px) }
-    .cont ul { margin-left: calc(-1 * var(--side)); padding-left: var(--side); scroll-padding-left: var(--side) }
+    .cont ul, .ci-row { margin-left: calc(-1 * var(--side)); padding-left: var(--side); scroll-padding-left: var(--side) }
   }
 }
 

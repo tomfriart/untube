@@ -1,0 +1,170 @@
+"""What the name of a file says: which film or episode it is. Only reads names, never files."""
+import datetime
+import re
+import unicodedata
+from typing import NamedTuple
+
+YEAR = re.compile(r'(?<![\d])((?:19|20)\d\d)(?![\dp])')
+# From here on a name says how the file was made, not what it is called.
+MADE = re.compile(r'(?<![a-z0-9])(?:2160p|1440p|1080[pi]|720p|576[pi]|480[pi]|4k|uhd|blu-?ray|bd-?rip|br-?rip|bd-?remux|remux|web-?dl|web-?rip|web(?=[ ._-]+(?:h|x)\.?26)|hdtv|sdtv|pdtv|dvd-?rip|dvd-?r?|dvdscr|hd-?rip|xvid|divx|[xh]\.?26[45]|hevc|'
+                  r'aac|ac-?3|dts(?:-hd)?|ddp?5|truehd|\{edition)(?![a-z])', re.I)
+EXTRA_FOLDERS = {'sample', 'samples', 'trailer', 'trailers', 'extra', 'extras', 'featurettes', 'behind the scenes', 'deleted scenes', 'interviews', 'bonus', 'shorts', 'scenes'}
+EXTRA_FILES = re.compile(r'(?:^|[ ._-])sample$|^sample[ ._-]|-(?:trailer|sample|featurette|behindthescenes|deleted|interview|scene|short|other)\d*$', re.I)
+IN_PARTS = re.compile(r'^(.*?)[ ._-]*(?:cd|dis[ck]|part|pt|deel)[ ._-]?(\d{1,2})$', re.I)
+CODE = re.compile(r'(?<![a-z0-9])s(\d{1,4})[ ._-]?e(\d{1,4})(?:-?e(\d{1,4})|-(\d{2,4})(?![\dp-]))?(?!\d)', re.I)
+CROSS = re.compile(r'(?<!\d)(\d{1,2})x(\d{2,3})(?!\d)')
+SEASON = re.compile(r'(?:^|[ ._-])(?:season|seizoen|staffel|saison|reeks|series|s)[ ._-]*(\d{1,4})$', re.I)
+SPECIALS = re.compile(r'^(?:specials?|season 0+)$', re.I)
+NUMBER = (re.compile(r'\[(\d{1,3})\]'), re.compile(r'(?:episode|aflevering|afl|folge|ep)[ ._-]*(\d{1,4})(?!\d)', re.I), re.compile(r'^(\d{1,3})(?=[ ._-]|$)'))
+
+
+class Episode(NamedTuple):
+    show: str
+    year: int | None
+    season: int
+    episode: int | None  # None: it has none, so its name decides its place
+    until: int | None  # the last, for a file with several
+    name: str
+    group: str = ''  # the folder it is in, when that is no season
+    front: str = ''  # what its own name says that the series is called
+
+
+def stem(name):
+    return name.rpartition('.')[0] or name
+
+
+def _tidy(text):
+    """As a person would write it."""
+    if ' ' not in text.strip():
+        text = text.replace('.', ' ')
+    text = re.sub(r'[\[{][^\]}]*[\]}]?', ' ', text.replace('_', ' '))
+    return re.sub(r'\s+', ' ', text).strip(' -–.,([')
+
+
+def _called(text):
+    """(name, year) out of the name of a file or folder."""
+    latest = datetime.date.today().year + 1
+    years = [m for m in YEAR.finditer(text) if m.start() > 0 and int(m[1]) <= latest]
+    made = MADE.search(text)
+    if made:
+        years = [m for m in years if m.start() < made.start()] or years[:1]
+    if years:
+        name = _tidy(text[:years[-1].start()])
+        if name:
+            return name, int(years[-1][1])
+    return _tidy(text[:made.start()] if made and made.start() else text) or text, None
+
+
+def film(parts):
+    """(name, year). The folder of a film is mostly named with more care than its file."""
+    name, year = _called(stem(parts[-1]))
+    if len(parts) == 1:
+        return name, year
+    folder, its = _called(parts[-2])
+    if its and re.search(r'\d{4}\s*-\s*\d{4}', parts[-2]):
+        its = None  # a collection
+    if year and year != its:
+        return name, year
+    return (folder, its) if its else (name if len(name) > len(folder) and plain(folder) in plain(name) else folder, year)
+
+
+def parts_of(stems):
+    """{stem: number} for a film that is cut in parts. One "Part 2" alone is just called that."""
+    found = {}
+    for stem in stems:
+        if m := IN_PARTS.match(stem):
+            found.setdefault(m[1].lower(), {})[stem] = int(m[2])
+    return {stem: k for same in found.values() if len(same) > 1 for stem, k in same.items()}
+
+
+def extra(parts):
+    return any(p.lower() in EXTRA_FOLDERS for p in parts[1:-1]) or (not CODE.search(parts[-1]) and bool(EXTRA_FILES.search(stem(parts[-1]))))
+
+
+def _after(text):
+    """The name of an episode: what follows its number, until how the file was made."""
+    made = MADE.search(text)
+    return _tidy(re.sub(r'\s+(?:proper|repack|real)$', '', text[:made.start()] if made else text, flags=re.I))
+
+
+def _season(folder):
+    """The season that a folder says it is, or None."""
+    return 0 if SPECIALS.match(folder) else int(m[1]) if (m := SEASON.search(folder)) else None
+
+
+def episode(parts):
+    """What a file in a folder with series is; None when nothing says to which series it belongs."""
+    said = stem(parts[-1])
+    code = CODE.search(said) or CROSS.search(said)
+    if len(parts) > 1:
+        show, year = _called(parts[0])
+    elif code and code.start():
+        show, year = _called(said[:code.start()])
+    else:
+        return None
+    if code:
+        k, until = int(code[2]), next((int(x) for x in code.groups()[2:] if x), 0)
+        return Episode(show, year, int(code[1]), k, max(k, until), _after(said[code.end():]), front=_called(said[:code.start()])[0] if _tidy(said[:code.start()]) else '')
+    season = _season(parts[-2]) if len(parts) > 2 else None
+    if season is not None:
+        for how in NUMBER:
+            if m := how.search(said):
+                return Episode(show, year, season, int(m[1]), int(m[1]), _after(said[m.end():]))
+    return loose(parts)
+
+
+def loose(parts):
+    """A file whose place among the others is that of its name."""
+    show, year = _called(parts[0])
+    return Episode(show, year, 0, None, None, _after(stem(parts[-1])) or stem(parts[-1]), _tidy(parts[1]) if len(parts) > 2 else '')
+
+
+def kind(paths):
+    """What a folder holds: films, series, or a folder for each series without numbers."""
+    if not paths:
+        return 'films'
+    numbered = sum(bool(CODE.search(p[-1]) or CROSS.search(p[-1]) or (len(p) > 2 and _season(p[-2]) is not None)) for p in paths)
+    if numbered * 2 > len(paths):
+        return 'series'
+    many = {}
+    for p in paths:
+        many[tuple(p[:-1])] = many.get(tuple(p[:-1]), 0) + 1
+    together = sum(k for folder, k in many.items() if folder and k > 1)
+    dated = sum(film(p)[1] is not None for p in paths)
+    return 'each' if together * 2 > len(paths) and dated * 2 < len(paths) else 'films'
+
+
+# ── Comparing ──
+
+def plain(name):
+    """The same for names that differ only in how they are written."""
+    name = unicodedata.normalize('NFKD', name.lower().replace('&', ' and '))
+    name = re.sub(r"[’'`]", '', ''.join(c for c in name if not unicodedata.combining(c)))
+    words = re.sub(r'[\W_]+', ' ', name).split()
+    if len(words) > 1 and words[-1] in ('the', 'a', 'an', 'de', 'het', 'een'):
+        words = words[-1:] + words[:-1]
+    return unicodedata.normalize('NFC', ' '.join(words[1:] if len(words) > 1 and words[0] in ('the', 'a', 'an') else words))
+
+
+QUALITY = re.compile(r'(?<![a-z0-9])(?:(2160p|4k|uhd)|(1080[pi])|(720p)|(576[pi]|480[pi]|dvd(?:-?rip|-?r)?|xvid|divx))(?![a-z0-9])', re.I)
+
+
+def quality(path):
+    """2160, 1080, 720 or 480, as a name says; 0 when it does not."""
+    m = QUALITY.search(path)
+    return next(q for q, said in zip((2160, 1080, 720, 480), m.groups()) if said) if m else 0
+
+
+def bare(text):
+    """As one types it: without accents and capitals."""
+    return ''.join(c for c in unicodedata.normalize('NFKD', text.casefold()) if not unicodedata.combining(c))
+
+
+def by_name(title):
+    """For sorting titles: The, A, An, De, Het and Een do not count."""
+    return order(re.sub(r'^(?:the|an?|de|het|een) (?=\S)', '', bare(title)))
+
+
+def order(name):
+    """For sorting as a person does: 9 before 10."""
+    return [(0, int(x), '') if x.isdecimal() else (1, 0, x) for x in re.split(r'(\d+)', name.casefold()) if x]

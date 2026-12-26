@@ -376,6 +376,13 @@ class ThemeSettingTests(FeedTestBase):
         self.assertIs(self.put(player_rounded=False)['player_rounded'], False)
         self.assertIs(self.put(glass_strength=60)['player_rounded'], False)
 
+    def test_the_language_is_that_of_the_device_until_somebody_chooses_one(self):
+        self.assertEqual(people.DEFAULTS['language'], 'auto')
+        self.assertEqual(self.put(language='nl')['language'], 'nl')
+        self.assertEqual(self.put(language='de')['language'], 'nl')
+        self.assertEqual(self.put(language=None)['language'], 'nl')
+        self.assertEqual(self.put(language='auto')['language'], 'auto')
+
     def test_the_other_themes_have_their_own_switch_which_is_off_at_first(self):
         def of(s): return s['expressive_colours'], s['dot_colours'], s['glass_colours']
         self.assertEqual(of(self.put(glass_strength=60)), (False, False, True))

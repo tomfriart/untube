@@ -6,7 +6,7 @@ import { Maker } from './Maker'
 import { OnItsWay } from './Parcel'
 import { Pic } from './Pic'
 import { Land, Sun } from './Sky'
-import { choose, hill, mayPlay, only, STARS, words } from './state'
+import { choose, hill, mayPlay, only, STARS, under, words } from './state'
 import { hush } from './voice'
 
 /** Choosing: the cards in the air, and on the hill who made them. */
@@ -26,7 +26,7 @@ export function Hill({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void;
       <Cards />
       <div class="makers">
         <OnItsWay />
-        {channels.map(c => { const on = only.value === c.id; return (
+        {channels.map(c => { const on = under(only.value) === c.id; return (
           <button type="button" key={c.id} aria-pressed={on} onClick={() => pick(c.id)}><Maker of={c} mood={tired && !on ? 'sleepy' : 'awake'} /><span>{c.name}</span></button>
         ) })}
       </div>

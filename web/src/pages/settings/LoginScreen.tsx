@@ -5,6 +5,7 @@ import { ButtonGroup } from '../../ui/ButtonGroup'
 import { Book, Choice, title } from './fields'
 import { Section, Setting } from './Row'
 import { Swatches } from './Swatches'
+import { msg } from '../../lib/words'
 
 type Look = Settings['door_skin']
 /** The coloured page of Expressive comes in these (door/coat.ts). */
@@ -19,9 +20,9 @@ export function LoginScreen() {
   }
   return (
     <Section name="login_screen">
-      <Setting is="door_skin"><ButtonGroup label={title('door_skin')} value={look} options={[['', 'As on the device'], ['expressive', 'Expressive'], ['glass', 'Glass'], ['dot', 'Dot']] as const} onChange={choose} /></Setting>
+      <Setting is="door_skin"><ButtonGroup label={title('door_skin')} value={look} options={[['', msg`As on the device`], ['expressive', msg`Expressive`], ['glass', msg`Glass`], ['dot', msg`Dot`]] as const} onChange={choose} /></Setting>
       {look && <>
-        <Choice is="door_theme" otherwise="auto" options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]} />
+        <Choice is="door_theme" otherwise="auto" options={[['auto', msg`Auto`], ['light', msg`Light`], ['dark', msg`Dark`]]} />
         <Setting is="door_accent" wide><Swatches label={title('door_accent')} value={s.door_accent ?? 'violet'} of={of} onPick={door_accent => { void save({ door_accent }) }} /></Setting>
       </>}
     </Section>

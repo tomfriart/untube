@@ -71,6 +71,14 @@ class WhoIAmTests(MineCase):
             self.assertEqual(alone.ask(method, path), (409, {'error': 'Nobody signs in here.'}), path)
 
 
+class LanguageTests(MineCase):
+    def test_everybody_has_their_own(self):
+        self.assertEqual(self.me()['language'], 'auto')
+        self.assertEqual(self.noor.put('/settings', {'language': 'nl'})[0], 200)
+        robin = Browser(); robin.sign_in('Robin', ROBIN)
+        self.assertEqual((self.me()['language'], self.me(robin)['language']), ('nl', 'auto'))
+
+
 class PhotoTests(MineCase):
     def send(self, data, browser=None, name='me.png'):
         return (browser or self.noor).ask('PUT', '/me/photo', data={'file': (io.BytesIO(data), name)}, content_type='multipart/form-data')

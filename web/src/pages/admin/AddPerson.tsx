@@ -10,6 +10,7 @@ import { ButtonGroup } from '../../ui/ButtonGroup'
 import { Dialog } from '../../ui/Dialog'
 import { LANGUAGES } from '../child/languages'
 import type { Made } from './Once'
+import { msg } from '../../lib/words'
 
 /** `kids`: only a Kids profile, also for who is no admin. `onFailed`: the server said no, or its answer got lost and somebody was added after all. */
 export function AddPerson({ kids = false, onClose, onMade, onFailed }: { kids?: boolean; onClose: () => void; onMade: (made: Made) => void; onFailed: () => void }) {
@@ -23,15 +24,15 @@ export function AddPerson({ kids = false, onClose, onMade, onFailed }: { kids?: 
     api<Made>(kids ? '/api/children' : '/api/admin/people', { method: 'POST', json }).then(onMade, e => { setBusy(false); tries.failed(e); onFailed() })
   }
   return (
-    <Dialog open title={kids ? 'Add a Kids profile' : 'Add a person'} onClose={onClose}>
+    <Dialog open title={kids ? msg`Add a Kids profile` : msg`Add a person`} onClose={onClose}>
       <form class="stack" noValidate onSubmit={submit} style={{ gap: '16px' }}>
-        <label class="stack"><span class="lbl">Name</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
-        {!kids && <div class="stack"><span class="lbl">Role</span><ButtonGroup label="Role" value={role} options={[['member', 'Member'], ['admin', 'Admin'], ['child', 'Kids']]} onChange={setRole} />{role === 'child' && <p class="mut">You look after a Kids profile yourself. It has no password.</p>}</div>}
-        {role === 'child' && <div class="stack"><span class="lbl">Language</span><ButtonGroup label="Language" value={language} options={LANGUAGES} onChange={setLanguage} /></div>}
-        {role === 'member' && <div class="stack"><span class="lbl">Channels the server does not have yet</span><ButtonGroup label="Channels the server does not have yet" value={asks} options={[['no', 'Add freely'], ['yes', 'Ask me first']]} onChange={setAsks} /></div>}
-        {!kids && <div class="stack"><span class="lbl">Most space</span><Amount label="Most space" value={space} max={100_000} step={5} unit={['GB', 'GB']} none="No limit" onChange={setSpace} /></div>}
+        <label class="stack"><span class="lbl">{msg`Name`}</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
+        {!kids && <div class="stack"><span class="lbl">{msg`Role`}</span><ButtonGroup label={msg`Role`} value={role} options={[['member', msg`Member`], ['admin', msg`Admin`], ['child', msg`Kids`]]} onChange={setRole} />{role === 'child' && <p class="mut">{msg`You look after a Kids profile yourself. It has no password.`}</p>}</div>}
+        {role === 'child' && <div class="stack"><span class="lbl">{msg`Language`}</span><ButtonGroup label={msg`Language`} value={language} options={LANGUAGES} onChange={setLanguage} /></div>}
+        {role === 'member' && <div class="stack"><span class="lbl">{msg`Channels the server does not have yet`}</span><ButtonGroup label={msg`Channels the server does not have yet`} value={asks} options={[['no', msg`Add freely`], ['yes', msg`Ask me first`]]} onChange={setAsks} /></div>}
+        {!kids && <div class="stack"><span class="lbl">{msg`Most space`}</span><Amount label={msg`Most space`} value={space} max={100_000} step={5} unit={['GB', 'GB']} none={msg`No limit`} onChange={setSpace} /></div>}
         {tries.said && <Note tries={tries} />}
-        <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{`Add ${name.trim()}`.trim()}</Button></div>
+        <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{name.trim() ? msg`Add ${name.trim()}` : msg`Add`}</Button></div>
       </form>
     </Dialog>
   )

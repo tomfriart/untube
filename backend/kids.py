@@ -5,9 +5,11 @@ a day of a child begins at midnight there.
 """
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
+import filmkids
+import filmseen
 import following
 import games
 import library
@@ -21,9 +23,11 @@ import watching
 LANGUAGES = ('en', 'nl')
 LOOKS = ('younger', 'older')
 GAMES_TIME = ('together', 'own', 'free')  # playing uses the minutes of watching, has minutes of its own, or no limit
+FILMS_OVER = ('tomorrow', 'finish', 'ask')  # a film that takes longer than the day has: it goes on tomorrow, may be watched to its end, or a grown-up is asked
 EVENING = 10 * 60  # seconds left from which on it is evening
 FINISH = timedelta(minutes=30)  # so much longer the last video may go on
 WORD = 20  # the most characters of what a child calls somebody
+PAUSE = timedelta(minutes=10)  # that a film may stand still when it may finish however long it takes
 REPORT = 60  # the most seconds one report of a player counts for
 
 
@@ -88,6 +92,8 @@ def grown(conn, child):
         conn.execute("UPDATE library SET state = 'active', since = ? WHERE person = ? AND state = 'waiting'", (schema.now(), child))
         conn.execute('UPDATE subscriptions SET look_first = 0 WHERE person = ?', (child,))
         shelves.grown(conn, child)
+        filmkids.grown(conn, child)
+        library.unwrap(conn, child)
         games.grown(conn, child)
         for sql in ('DELETE FROM requests WHERE person = ?', 'DELETE FROM guardians WHERE child = ?', 'DELETE FROM kids WHERE person = ?'):
             conn.execute(sql, (child,))
@@ -105,7 +111,7 @@ def _row(conn, child):
 
 def of(conn, child):
     row = _row(conn, child)
-    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud')}}
+    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes', 'films_over')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud', 'wraps')}}
 
 
 def _minutes(n):
@@ -138,6 +144,12 @@ def _games_time(v):
     return v
 
 
+def _films_over(v):
+    if v not in FILMS_OVER:
+        raise ValueError('A long film goes on tomorrow, may finish, or asks you.')
+    return v
+
+
 def _hour(v):
     fits = v if v == '' else settings.clock(v, None)
     if fits is None:
@@ -146,11 +158,11 @@ def _hour(v):
 
 
 _FIT = {'school': _minutes, 'weekend': _minutes, 'aloud': _flag, 'finish': _flag, 'may_ask': _flag, 'language': _language, 'look': _look, 'opens': _hour, 'closes': _hour,
-        'games': _flag, 'games_grow': _flag, 'games_aloud': _flag, 'games_time': _games_time, 'games_minutes': _minutes}
+        'games': _flag, 'games_grow': _flag, 'games_aloud': _flag, 'games_time': _games_time, 'films_over': _films_over, 'wraps': _flag, 'games_minutes': _minutes}
 
 
 def change(conn, child, **values):
-    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes, games_grow and games_aloud. Without hours both are ''."""
+    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes, games_grow, games_aloud, films_over and wraps. Without hours both are ''."""
     if not values.keys() <= _FIT.keys():
         raise ValueError('There is no such setting.')
     values = {k: _FIT[k](v) for k, v in values.items()}
@@ -160,6 +172,8 @@ def change(conn, child, **values):
             raise ValueError('The end has to be later than the start.')
         for k, v in values.items():
             conn.execute(f'UPDATE kids SET {k} = ? WHERE person = ?', (v, child))
+        if values.get('wraps') is False:
+            library.unwrap(conn, child)
 
 
 # ── What a grown-up looks at first ──
@@ -285,8 +299,8 @@ def stop(conn, child, now):
 # ── What may play ──
 
 def theirs(conn, child, vid):
-    """Whether this video is there for the child. Everything else does not exist for it."""
-    return conn.execute("SELECT 1 FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND l.video = ? AND l.state = 'active' AND v.file_path != ''", (child, vid)).fetchone() is not None
+    """Whether this video, film or episode is there for the child. Everything else does not exist for it."""
+    return filmkids.theirs(conn, child, vid) is not None or conn.execute(f'SELECT 1 FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND l.video = ? AND {library.SEES}', (child, vid)).fetchone() is not None
 
 
 def may_play(conn, child, vid, now):
@@ -295,21 +309,44 @@ def may_play(conn, child, vid, now):
     if time(conn, child, now)['left']:
         return True
     row = _row(conn, child)
-    return bool(row['finish'] and row['last_video'] == vid and now < datetime.fromisoformat(row['last_at']) + FINISH)
+    if row['last_video'] != vid:
+        return False
+    over = now - datetime.fromisoformat(row['last_at'])
+    if filmkids.theirs(conn, child, vid):
+        if row['films_over'] == 'finish':
+            return over < timedelta(seconds=row['last_rest']) + PAUSE
+        if row['last_rest'] > FINISH.total_seconds():  # it would stop in the middle after all
+            return False
+    return bool(row['finish'] and over < FINISH)
 
 
-def played(conn, child, vid, place, seconds, now):
-    """A player says how far it is and how long it played since it last did. Returns the time that is left. LookupError: that video is not there."""
+def played(conn, child, vid, place, seconds, now, duration=0):
+    """A player says how far it is and how long it played since it last did; of a film also how long all of it is. Returns the time that is left. LookupError: that video is not there."""
     with schema.step(conn):
         if not theirs(conn, child, vid):
             raise LookupError(vid)
-        if may_play(conn, child, vid, now):
+        may, row = may_play(conn, child, vid, now), _row(conn, child)
+        # What it says while it closes, as the day just ended, is still where it was.
+        if may or row['last_video'] == vid and now - datetime.fromisoformat(row['last_at']) < timedelta(seconds=REPORT):
             if time(conn, child, now)['left']:
-                conn.execute('UPDATE kids SET last_video = ?, last_at = ? WHERE person = ?', (vid, now.isoformat(timespec='seconds'), child))
-            watching.set_time(conn, child, vid, place)
-            library.opened(conn, child, vid)
-            watching.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date())
+                conn.execute('UPDATE kids SET last_video = ?, last_at = ?, last_rest = ? WHERE person = ?', (vid, now.isoformat(timespec='seconds'), max(0, duration - place), child))
+            if filmkids.theirs(conn, child, vid):
+                filmseen.save(conn, child, vid, place, duration, now.astimezone(timezone.utc))
+            else:
+                watching.set_time(conn, child, vid, place)
+                library.opened(conn, child, vid)
+            if may:
+                watching.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date())
         return time(conn, child, now)
+
+
+def stays(conn, child, now):
+    """The film that the end of the day stopped, and how many minutes it still takes: it goes on where it was. None when there is none."""
+    row = _row(conn, child)
+    if not row['last_at'].startswith(now.date().isoformat()) or time(conn, child, now)['left'] or may_play(conn, child, row['last_video'], now):
+        return None
+    card = next((c for _, _, c in filmkids.going(conn, child, now, row['language']) if c['id'] == row['last_video'] and c['time']), None)
+    return card and {'title': card['title'], 'left': max(1, round((card['duration'] - card['time']) / 60))}
 
 
 def played_a_game(conn, child, seconds, now):
@@ -326,20 +363,23 @@ WATCHED = .95  # of a video; the same as everywhere
 
 def channels(conn, child):
     """The channels that have something for the child: those that were made for it, then the others, each in the order in which they came."""
-    there, holds = {r[0] for r in conn.execute("SELECT l.video FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND l.state = 'active' AND v.file_path != ''", (child,))}, {}
+    there, holds = {r[0] for r in conn.execute(f'SELECT l.video FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND {library.SEES}', (child,))}, {}
     for vid, those in shelves.holding(conn, child).items():
         for s in those if vid in there else ():
             holds[s] = holds.get(s, 0) + 1
     own = [{'id': f"{shelves.OWN}{s['id']}", 'name': s['name'], 'picture': f"/api/kids/channels/{shelves.OWN}{s['id']}/picture?{s['photo']}" if s['photo'] else '', 'drawing': s['drawing'], 'tint': s['tint'], 'videos': holds[s['id']]}
            for s in shelves.all_of(conn, child) if s['id'] in holds]
-    n = dict(conn.execute("SELECT l.channel, COUNT(*) FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND l.state = 'active' AND v.file_path != '' GROUP BY l.channel", (child,)).fetchall())
-    return own + [{'id': c['id'], 'name': c['name'], 'picture': f"/api/kids/channels/{quote(c['id'])}/picture" if c['thumbnail'] else '', 'videos': n[c['id']]}
+    n = dict(conn.execute(f'SELECT l.channel, COUNT(*) FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND {library.SEES} GROUP BY l.channel', (child,)).fetchall())
+    return filmkids.channels(conn, child) + own + [{'id': c['id'], 'name': c['name'], 'picture': f"/api/kids/channels/{quote(c['id'])}/picture" if c['thumbnail'] else '', 'videos': n[c['id']]}
             for c in following.channels(conn, child) if n.get(c['id']) and c['id'] != 'uncategorized']
 
 
 def star(conn, child, vid, on):
     """A favourite is what a grown-up keeps for later, so cleaning leaves it alone. LookupError: that video is not there."""
     with schema.step(conn):
+        if filmkids.theirs(conn, child, vid):
+            filmkids.star(conn, child, vid, on)
+            return
         if not theirs(conn, child, vid):
             raise LookupError(vid)
         if on:
@@ -355,12 +395,15 @@ def cards(conn, child, now, channel=None, stars=False, *, q='', only='', start=0
     part = time(conn, child, now)['part']
     if part == 'night':
         return []
+    language, start = _row(conn, child)['language'], max(0, start)
+    if channel and channel.startswith('cinema-'):
+        return [c for _, _, c in _for_now(filmkids.under(conn, child, channel, language), part)][start:start + CARDS]
     found, turn, holds = [], {}, shelves.holding(conn, child)
     real, own = {c['id'] for c in following.channels(conn, child)} - {'uncategorized'}, channel[len(shelves.OWN):] if channel and channel.startswith(shelves.OWN) else ''
-    for r in conn.execute("""SELECT v.id, v.title, v.channel_name, l.channel, v.duration, v.file_path, COALESCE(p.time, 0) AS time, COALESCE(p.updated_at, '') AS seen, l.placed, l.sent_by, l.sent_at,
+    for r in conn.execute(f"""SELECT v.id, v.title, v.channel_name, l.channel, v.duration, v.file_path, COALESCE(p.time, 0) AS time, COALESCE(p.updated_at, '') AS seen, l.placed, l.sent_by, l.sent_at,
                    EXISTS (SELECT 1 FROM watch_later w WHERE w.person = l.person AND w.video_id = v.id) AS star
             FROM library l JOIN videos v ON v.id = l.video LEFT JOIN watch_progress p ON p.video_id = v.id AND p.person = l.person
-            WHERE l.person = ? AND l.state = 'active' AND v.file_path != '' AND (? IS NULL OR l.channel = ? OR l.video IN (SELECT i.video FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE s.person = l.person AND CAST(s.id AS TEXT) = ?))
+            WHERE l.person = ? AND {library.SEES} AND (? IS NULL OR l.channel = ? OR l.video IN (SELECT i.video FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE s.person = l.person AND CAST(s.id AS TEXT) = ?))
             ORDER BY l.placed DESC, v.id""", (child, channel, channel, own)).fetchall():
         if stars and not r['star']:
             continue
@@ -377,14 +420,20 @@ def cards(conn, child, now, channel=None, stars=False, *, q='', only='', start=0
         else:
             place = (2, r['seen'])
         what = '' if done else 'unfinished' if r['time'] else 'new'
-        found.append((place, to_go, {**{k: r[k] for k in ('id', 'title', 'duration', 'file_path')}, 'channel': under, 'time': 0 if done else r['time'], 'star': bool(r['star']), 'picture': f"/api/kids/videos/{quote(r['id'])}/picture",
+        found.append((place, to_go if r['duration'] else float('inf'), {**{k: r[k] for k in ('id', 'title', 'duration', 'file_path')}, 'channel': under, 'time': 0 if done else r['time'], 'star': bool(r['star']), 'picture': f"/api/kids/videos/{quote(r['id'])}/picture",
                                       **({'sent': {k: people.card(conn, r['sent_by'])[k] for k in ('name', 'shape', 'tint')}} if sent else {})},
                       only not in ('new', 'unfinished') or only == what, r['channel_name'] or ''))
-    if part == 'evening':
-        length = lambda f: f[1] if f[2]['duration'] else float('inf')  # noqa: E731
-        found = [f for f in found if length(f) <= SHORT] or sorted(found, key=length)[:3]
-    start = max(0, start)
-    return [f[2] for f in sorted(found, key=lambda f: f[0]) if f[3] and searching.finds(q, f[2]['title'], f[4])][start:start + CARDS]
+    if stars or q:
+        found += [((3, n), to_go, card, not stars or card['star'], '') for n, (_, to_go, card) in enumerate(filmkids.titles(conn, child, language))]
+    elif not channel:
+        found += [((0, _backwards(at)), to_go, card, only != 'new', '') for at, to_go, card in filmkids.going(conn, child, now, language)]
+    found = _for_now([f for f in found if f[3]], part)
+    return [f[2] for f in sorted(found, key=lambda f: f[0]) if searching.finds(q, f[2]['title'], f[4])][start:start + CARDS]
+
+
+def _for_now(found, part):
+    """In the evening only what is short: [(place, to go, …)]"""
+    return [f for f in found if f[1] <= SHORT] or sorted(found, key=lambda f: f[1])[:3] if part == 'evening' else found
 
 
 def _backwards(moment):
@@ -397,11 +446,11 @@ def _backwards(moment):
 
 def sign(conn, child, now):
     """A short text that is another one when the hill is."""
-    lists = conn.execute('SELECT COUNT(*), MAX(since), MAX(placed) FROM library WHERE person = ? AND state = ?', (child, 'active')).fetchone()
+    lists = conn.execute("SELECT COUNT(*), MAX(since), MAX(placed), SUM(wrapped != 0), MAX(CASE WHEN wrapped THEN sent_at END) FROM library WHERE person = ? AND state = 'active'", (child,)).fetchone()
     names = conn.execute("SELECT GROUP_CONCAT(c.id || c.name || COALESCE(c.thumbnail, ''), '|') FROM subscriptions s JOIN channels c ON c.id = s.channel WHERE s.person = ?", (child,)).fetchone()
     stars = conn.execute('SELECT COUNT(*), MAX(scheduled_at) FROM watch_later WHERE person = ?', (child,)).fetchone()
     own = conn.execute("SELECT GROUP_CONCAT(id || name || drawing || tint || '.' || photo, '|') FROM shelves WHERE person = ?", (child,)).fetchone()
-    about = [*lists, *names, *stars, *own, shelves.holding(conn, child), guardians(conn, child), called(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
+    about = [*lists, *names, *stars, *own, shelves.holding(conn, child), filmkids.mark(conn, child), guardians(conn, child), called(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
     return hashlib.blake2b(json.dumps(about).encode(), digest_size=8).hexdigest()
 
 

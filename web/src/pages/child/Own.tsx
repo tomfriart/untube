@@ -17,10 +17,11 @@ import { MORE } from '../../ui/more'
 import { radioKeys } from '../../ui/radio'
 import { Row, Section } from '../settings/Row'
 import type { Child } from './Child'
+import { language, msg } from '../../lib/words'
 
 type OnIt = Exclude<Subject, 'surprise'> | ''
 export interface OwnChannel { id: number; name: string; /** '' is a face. */ drawing: OnIt; tint: number; /** 0: none. */ photo: number; /** Also what is still on its way. */ videos: number }
-const DRAWINGS = ['', ...SUBJECTS.filter(s => s !== 'surprise')] as OnIt[], { subjects, colours } = WORDS.en
+const DRAWINGS = ['', ...SUBJECTS.filter(s => s !== 'surprise')] as OnIt[], { subjects, colours } = WORDS[language]
 const TINTS = colours.map((_, i) => i)
 
 /** As it stands on the hill. */
@@ -32,13 +33,13 @@ export const photoOfOwn = (child: number, o: OwnChannel) => o.photo ? `/api/chil
 export function OwnChannels({ child, reload }: { child: Child; reload: () => Promise<unknown> }) {
   const [making, setMaking] = useState(false), { id, name, own } = child
   return (
-    <Section title={`Channels you made for ${name}`} acts={own.length > 0 && <Button icon="add" onClick={() => setMaking(true)}>New channel</Button>}>
+    <Section title={msg`Channels you made for ${name}`} acts={own.length > 0 && <Button icon="add" onClick={() => setMaking(true)}>{msg`New channel`}</Button>}>
       {own.map(o => (
         <a key={o.id} class="opt to-singles" href={href({ page: 'child', id: String(id), own: o.id })}>
-          <OwnFigure of={o} src={photoOfOwn(id, o)} size={48} /><div class="opt-text"><strong>{o.name}</strong><p class="mut">{o.videos ? count(o.videos, 'video', 'videos') : 'No videos yet'}</p></div><Icon name={MORE.chevron_right} size={22} />
+          <OwnFigure of={o} src={photoOfOwn(id, o)} size={48} /><div class="opt-text"><strong>{o.name}</strong><p class="mut">{o.videos ? count(o.videos, msg`video`, msg`videos`) : msg`No videos yet`}</p></div><Icon name={MORE.chevron_right} size={22} />
         </a>
       ))}
-      {!own.length && <Row title="A channel with videos you choose yourself" text="You give it a name and a picture. It stands before the other channels."><Button icon="add" onClick={() => setMaking(true)}>New channel</Button></Row>}
+      {!own.length && <Row title={msg`A channel with videos you choose yourself`} text={msg`You give it a name and a picture. It stands before the other channels.`}><Button icon="add" onClick={() => setMaking(true)}>{msg`New channel`}</Button></Row>}
       {making && <OwnDialog child={child} onClose={() => setMaking(false)} onDone={async n => { await reload(); setMaking(false); go({ page: 'child', id: String(id), own: n }) }} />}
     </Section>
   )
@@ -77,15 +78,15 @@ export function OwnDialog({ child, was, onDone, onClose }: { child: Child; was?:
   }
   const drawings = radioKeys(DRAWINGS, drawing, setDrawing), tints = radioKeys(TINTS, tint, setTint)
   return (
-    <Dialog open title={was ? 'Name and picture' : 'New channel'} onClose={onClose}>
+    <Dialog open title={was ? msg`Name and picture` : msg`New channel`} onClose={onClose}>
       <form class="stack own-edit" noValidate onSubmit={e => { void save(e) }}>
         <OwnFigure of={{ drawing, tint }} src={src} size={112} />
-        <div class="opt-acts"><FileButton accept="image/*" busy={busy} onFile={choose}>{src ? 'Use another photo' : 'Use a photo'}</FileButton>{src && <Button icon="delete" onClick={() => setPhoto(was?.photo ? 'none' : null)}>Remove the photo</Button>}</div>
-        <label class="stack"><span class="lbl">Name</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
-        {!src && <div class="stack"><span class="lbl">Drawing</span><div class="own-picks" role="radiogroup" aria-label="Drawing">{DRAWINGS.map((d, i) => <button key={d} {...drawings(d, i)} aria-label={d ? subjects[d] : 'A face'}><OwnFigure of={{ drawing: d, tint }} src={undefined} size={48} /></button>)}</div></div>}
-        <div class="stack"><span class="lbl">Colour</span><div class="own-picks" role="radiogroup" aria-label="Colour">{TINTS.map(t => <button key={t} {...tints(t, t)} aria-label={colours[t]}><i style={{ background: ofTint(t).colour }} /></button>)}</div></div>
+        <div class="opt-acts"><FileButton accept="image/*" busy={busy} onFile={choose}>{src ? msg`Use another photo` : msg`Use a photo`}</FileButton>{src && <Button icon="delete" onClick={() => setPhoto(was?.photo ? 'none' : null)}>{msg`Remove the photo`}</Button>}</div>
+        <label class="stack"><span class="lbl">{msg`Name`}</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
+        {!src && <div class="stack"><span class="lbl">{msg`Drawing`}</span><div class="own-picks" role="radiogroup" aria-label={msg`Drawing`}>{DRAWINGS.map((d, i) => <button key={d} {...drawings(d, i)} aria-label={d ? subjects[d] : msg`A face`}><OwnFigure of={{ drawing: d, tint }} src={undefined} size={48} /></button>)}</div></div>}
+        <div class="stack"><span class="lbl">{msg`Colour`}</span><div class="own-picks" role="radiogroup" aria-label={msg`Colour`}>{TINTS.map(t => <button key={t} {...tints(t, t)} aria-label={colours[t]}><i style={{ background: ofTint(t).colour }} /></button>)}</div></div>
         {tries.said && <Note tries={tries} />}
-        <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{was ? 'Save' : 'Make it'}</Button></div>
+        <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{was ? msg`Save` : msg`Make it`}</Button></div>
       </form>
     </Dialog>
   )

@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../ui/Icon'
 import { MORE } from '../ui/more'
+import { msg } from '../lib/words'
 
 interface Typing {
   most: number
@@ -39,10 +40,10 @@ export function useDigits(typing: Typing) {
   return { digits, typed, add, back, clear: () => set('') }
 }
 
-export const Dots = ({ n, of, bad, label = `${n} of ${of} digits` }: { n: number; of: number; bad: boolean; label?: string }) => <div class={`pin-dots ${bad ? 'bad' : ''}`} role="img" aria-label={label}>{Array.from({ length: of }, (_, i) => <i key={i} class={i < n ? 'on' : ''} />)}</div>
+export const Dots = ({ n, of, bad, label = msg`${n} of ${of} digits` }: { n: number; of: number; bad: boolean; label?: string }) => <div class={`pin-dots ${bad ? 'bad' : ''}`} role="img" aria-label={label}>{Array.from({ length: of }, (_, i) => <i key={i} class={i < n ? 'on' : ''} />)}</div>
 
 /** The keys; `children` is the one at the bottom left. */
-export const Keys = ({ add, back, off = false, erase = 'Delete the last digit', children }: { add: (digit: string) => void; back: () => void; off?: boolean; erase?: string; children: ComponentChildren }) => (
+export const Keys = ({ add, back, off = false, erase = msg`Delete the last digit`, children }: { add: (digit: string) => void; back: () => void; off?: boolean; erase?: string; children: ComponentChildren }) => (
   <div class="keys">
     {[...'123456789'].map(k => <button type="button" key={k} disabled={off} onClick={() => add(k)}>{k}</button>)}
     {children}

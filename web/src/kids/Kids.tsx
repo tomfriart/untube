@@ -11,10 +11,11 @@ import { Leave } from './Leave'
 import { Me } from './Me'
 import { Later } from '../shell/Later'
 import { Night } from './Night'
+import { Opening } from './Opening'
 import { Older } from './Older'
 import { Land } from './Sky'
 import { loadVoice, speaks, wake } from './sound'
-import { ask, film, hill, lost, startKids, words } from './state'
+import { ask, film, hill, lost, opening, startKids, words } from './state'
 import { findVoices } from './voice'
 import { Watch } from './Watch'
 
@@ -68,6 +69,7 @@ export function Kids() {
         : at === 'ask' ? <Ask who={who} own={own} onBack={() => setAt('')} />
         : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} onGames={onGames} />
         : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} onGames={onGames} />}
+      {opening.value && !plays && !at && part !== 'night' && <Opening older={there?.look === 'older'} />}
     </main>
   )
 }

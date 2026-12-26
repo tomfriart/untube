@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks'
 import { count } from '../lib/format'
 import { IconButton } from './Button'
 import { useDraft } from './draft'
+import { msg } from '../lib/words'
 
 interface Props {
   label: string; value: number; min?: number; max: number; step?: number
@@ -36,11 +37,11 @@ export function Amount({ label, value, min = 0, max, step = 1, unit, none, onCha
   // aria-disabled keeps the focus on the button when the end is reached.
   return (
     <div class="step" role="group" aria-label={label}>
-      <IconButton icon="remove" label={`${label}: less`} aria-disabled={value <= min} onClick={() => move(-1)} />
+      <IconButton icon="remove" label={msg`${label}: less`} aria-disabled={value <= min} onClick={() => move(-1)} />
       <input ref={field} type="text" inputMode={step < 1 ? 'decimal' : 'numeric'} role="spinbutton" autocomplete="off" aria-label={label}
         aria-valuenow={value} aria-valuemin={min} aria-valuemax={top} aria-valuetext={text} value={draft ?? text} style={{ width: `${Math.max(14, text.length + 3)}ch` }}
         onFocus={e => { set(String(value)); const el = e.currentTarget; el.value = String(value); el.select() }} onInput={e => set(e.currentTarget.value)} onBlur={commit} onKeyDown={keys} />
-      <IconButton icon="add" label={`${label}: more`} aria-disabled={value >= max} onClick={() => move(1)} />
+      <IconButton icon="add" label={msg`${label}: more`} aria-disabled={value >= max} onClick={() => move(1)} />
     </div>
   )
 }

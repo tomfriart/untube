@@ -17,9 +17,14 @@ import access
 import admin
 import door
 import feed
+import filmcare
+import filmlist
+import films
+import filmstream
 import move7
 import asking
 import checking
+import clockwork
 import children
 import cleaning
 import conversions
@@ -30,6 +35,7 @@ import library
 import messages
 import mine
 import people
+import pieces
 import playlists
 import rules
 import schema
@@ -37,6 +43,7 @@ import searching
 import settings
 import sharing
 import signing
+import speaking
 import subtitles
 import wastebin
 import watching
@@ -153,7 +160,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '3.10.0'
+APP_VERSION = '4.0.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -337,7 +344,8 @@ app.register_blueprint(admin.addresses)
 app.register_blueprint(mine.addresses)
 app.register_blueprint(sharing.addresses)
 app.register_blueprint(children.addresses)
-access.server.__dict__.update(data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
+app.register_blueprint(films.addresses)
+access.server.__dict__.update(connect=_get_conn, data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
                               wake=lambda: _wake(), stop=lambda person, vids: _stop(person, vids), tidy=lambda vids: _tidy(vids),
                               disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid),
                               waiting=lambda: _everybodys(), follow_up=lambda done: _follow_up(done), empty=lambda vids: wastebin.empty(_get_conn(), _files(), vids, in_use=_in_use))
@@ -358,10 +366,7 @@ def init_db():
 
     downloads.recover(_get_conn())
     _tidy()
-    hls_dir = DATA_DIR / 'hls'
-    if hls_dir.exists():
-        shutil.rmtree(hls_dir, ignore_errors=True)
-        logger.info("Cleaned up stale HLS temp files on startup")
+    pieces.clear(_get_conn(), DATA_DIR)
     _cleanup_thumb_cache()
     _cleanup_seen_videos()
 
@@ -1645,7 +1650,7 @@ def check_for_new_videos(channel_id=None, retry_ids=None, retry_attempt=0, perso
     try:
         logger.info("Checking...")
         log_activity(None, 'info', 'check',
-                     f"Channel check started{f' for {channel_id}' if channel_id else ''}")
+                     f'Channel check started for {channel_id}' if channel_id else 'Channel check started')
         known, looks, failed = {}, _Looks(), []
         for ch in following.to_check(_get_conn(), channel_id or None, person if channel_id else None, of):
             if retry_ids and ch['id'] not in retry_ids:
@@ -1658,6 +1663,8 @@ def check_for_new_videos(channel_id=None, retry_ids=None, retry_attempt=0, perso
         if failed and not channel_id and retry_attempt < CHANNEL_CHECK_RETRY_ATTEMPTS:
             _schedule_channel_retry(failed, retry_attempt + 1)
         messages.new_ones(_get_conn())
+        if not (channel_id or of or retry_ids):
+            clockwork.done(_get_conn(), 'chk', datetime.now(timezone.utc))
         logger.info("Check done.")
         log_activity(None, 'info', 'check', 'Channel check finished')
     finally:
@@ -2393,7 +2400,7 @@ def r_import():
         # Same validation as the settings page (an unchecked update allowed
         # e.g. an absolute cookie_file path), applied right away.
         try:
-            save_settings(_apply_settings(data['settings'], get_settings()))
+            save_settings(_apply_settings(data['settings'], get_settings(), other=True))
         except (TypeError, ValueError) as e:
             return jsonify({'error': f'Invalid setting in backup: {e}'}), 400
     imported_wp = watching.import_times(_get_conn(), me(), data.get('watch_progress') or {})
@@ -2471,6 +2478,7 @@ def _has_valid_api_key():
 @app.route('/api/settings', methods=['GET'])
 @level('member')
 def r_settings():
+    speaking.heard(_get_conn(), me(), request.accept_languages.values())
     if access.signing_in():
         return jsonify(_own_settings())
     s = get_settings()
@@ -2482,7 +2490,12 @@ def r_settings():
             if s.get(k):
                 s[k] = ''
         s['secrets_hidden'] = True
-    return jsonify(s)
+    return jsonify({**s, **_shelves()})
+
+
+def _shelves():
+    """For the menu while nobody signs in; otherwise `/api/me` says it."""
+    return {'films': True, 'shelves': filmlist.places(_get_conn())} if films.there() else {}
 
 
 def _own_settings():
@@ -2506,12 +2519,14 @@ def r_upd_settings():
     except (TypeError, ValueError) as e:
         return jsonify({'error': f'Invalid setting value: {e}'}), 400
     save_settings(s, server=not access.signing_in())
-    return jsonify(_own_settings() if access.signing_in() else s)
+    return jsonify(_own_settings() if access.signing_in() else {**s, **_shelves()})
 
 
-def _apply_settings(d, s):
-    """The settings `s` with those of `d` (also used by import). What they change right away happens here."""
+def _apply_settings(d, s, other=False):
+    """The settings `s` with those of `d`. What they change right away happens here. `other`: they may come from another server."""
     new = settings.checked(d, s)
+    if 'pieces_folder' in d:
+        _move_pieces(new, s.get('pieces_folder', ''), other)
     if 'check_interval' in d:
         reschedule(new['check_interval'])
     # A higher limit (or none) should re-allow videos that were only skipped
@@ -2521,6 +2536,25 @@ def _apply_settings(d, s):
         if removed:
             logger.info(f"Raised duration limit; re-queued {removed} previously skipped videos")
     return new
+
+
+def _video_pieces():
+    return pieces.root(_get_conn(), DATA_DIR) / 'videos'
+
+
+def _move_pieces(new, before, other):
+    """Another folder for what is converted. Who watches at this moment goes on there."""
+    try:
+        new['pieces_folder'] = pieces.checked(new['pieces_folder'], [DOWNLOADS_DIR, '/media'])
+    except ValueError:
+        if not other:
+            raise
+        new['pieces_folder'] = before
+    if new['pieces_folder'] != before:
+        old = pieces.root(_get_conn(), DATA_DIR)
+        conversions.stop_all()
+        filmstream.stop_all()
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def _change_server(d):
@@ -2637,6 +2671,7 @@ def r_storage_status():
         'min_free_gb': float(s.get('min_free_gb') or 0),
         'days_until_full': disk['days_until_full'],
         'puid': PUID, 'pgid': PGID,
+        'pieces': pieces.state(_get_conn(), DATA_DIR),
     })
 
 
@@ -3804,7 +3839,7 @@ def r_hls_playlist(vid, q):
     src = DOWNLOADS_DIR / video['file_path']
     if not src.exists():
         abort(404)
-    conversions.clean(DATA_DIR / 'hls')
+    conversions.clean(_video_pieces())
     duration = video['duration'] or 0
     if duration <= 0:
         try:
@@ -3823,7 +3858,7 @@ def r_hls_segment(vid, q, segment):
     if not n or q not in conversions.SIZES:
         abort(400)
     try:
-        piece = conversions.piece(DATA_DIR / 'hls', vid, q, me(), DOWNLOADS_DIR / _playable(vid)['file_path'], int(n[1]))
+        piece = conversions.piece(_video_pieces(), vid, q, me(), DOWNLOADS_DIR / _playable(vid)['file_path'], int(n[1]))
         return Response(piece.read_bytes(), mimetype='video/mp2t', headers=NOT_KEPT)
     except conversions.No as e:
         abort(e.code)
@@ -4766,9 +4801,24 @@ def _run_analyze():
 
 
 def reschedule(mins):
-    try: scheduler.remove_job('chk')
-    except: pass
-    scheduler.add_job(check_for_new_videos, 'interval', minutes=mins, id='chk', replace_existing=True)
+    """Looks for new videos every so many minutes, counted from the last time, also when that was before a restart."""
+    conn, now = _get_conn(), datetime.now(timezone.utc)
+    try:
+        since = datetime.fromisoformat(conn.execute('SELECT max(last_checked) FROM channels').fetchone()[0])
+        since = since if since.tzinfo else None
+    except (TypeError, ValueError):
+        since = None
+    scheduler.add_job(check_for_new_videos, 'interval', minutes=mins, id='chk', replace_existing=True, misfire_grace_time=None,
+                      next_run_time=clockwork.first(conn, 'chk', timedelta(minutes=mins), now, since))
+
+
+def _every(job, does, **long):
+    """Does something once in so many hours, days or weeks, however often the server is started anew."""
+    def run():
+        does()
+        clockwork.done(_get_conn(), job, datetime.now(timezone.utc))
+    scheduler.add_job(run, 'interval', id=job, replace_existing=True, misfire_grace_time=None,
+                      next_run_time=clockwork.first(_get_conn(), job, timedelta(**long), datetime.now(timezone.utc)), **long)
 
 
 def _read_mp4_tags(mp4_path):
@@ -4992,6 +5042,7 @@ def _handle_shutdown(signum, frame):
     workers.stop(8)
     try:
         conversions.stop_all()
+        filmstream.stop_all()
     except Exception:
         pass
     os._exit(0)
@@ -5009,20 +5060,20 @@ if __name__ == '__main__':
     threading.Thread(target=_scan_downloads, daemon=True).start()
     scheduler.start()
     reschedule(s.get('check_interval', 180))
-    scheduler.add_job(refresh_all_metadata, 'interval', weeks=1, id='meta_refresh', replace_existing=True)
-    scheduler.add_job(_run_analyze, 'interval', weeks=1, id='analyze', replace_existing=True)
-    scheduler.add_job(_cleanup_seen_videos, 'interval', days=1, id='seen_cleanup', replace_existing=True)
-    scheduler.add_job(_cleanup_thumb_cache, 'interval', days=1, id='thumb_cleanup', replace_existing=True)
+    _every('meta_refresh', refresh_all_metadata, weeks=1)
+    _every('analyze', _run_analyze, weeks=1)
+    _every('seen_cleanup', _cleanup_seen_videos, days=1)
+    _every('thumb_cleanup', _cleanup_thumb_cache, days=1)
     # Thumbnails for videos downloaded before 1.5.8, and any left for later.
     scheduler.add_job(run_cover_backfill, 'interval', days=1, id='cover_backfill',
                       next_run_time=datetime.now() + timedelta(minutes=2), replace_existing=True)
-    scheduler.add_job(_auto_delete_old_videos, 'interval', days=1, id='auto_delete', replace_existing=True)
-    scheduler.add_job(_enforce_channel_retention, 'interval', days=1, id='channel_retention', replace_existing=True)
-    scheduler.add_job(_smart_retention, 'interval', days=1, id='smart_retention', replace_existing=True)
-    scheduler.add_job(_auto_delete_rejected, 'interval', days=1, id='rejected_retention', replace_existing=True)
+    _every('auto_delete', _auto_delete_old_videos, days=1)
+    _every('channel_retention', _enforce_channel_retention, days=1)
+    _every('smart_retention', _smart_retention, days=1)
+    _every('rejected_retention', _auto_delete_rejected, days=1)
     scheduler.add_job(_tidy, 'interval', hours=1, id='bin', replace_existing=True)
     scheduler.add_job(lambda: messages.new_ones(_get_conn()), 'interval', minutes=20, id='new_ones', replace_existing=True)
-    scheduler.add_job(conversions.clean, 'interval', hours=1, args=[DATA_DIR / 'hls'], id='hls_gc', replace_existing=True)
+    scheduler.add_job(lambda: conversions.clean(_video_pieces()), 'interval', hours=1, id='hls_gc', replace_existing=True)
     # Not at once: the network may not be there yet when the server just started.
     scheduler.add_job(_wake, 'date', run_date=datetime.now(timezone.utc) + timedelta(seconds=45), id='downloads', replace_existing=True)
     scheduler.add_job(process_subtitle_jobs, 'interval', minutes=10,
@@ -5031,8 +5082,10 @@ if __name__ == '__main__':
     from apscheduler.triggers.cron import CronTrigger
     scheduler.add_job(_scheduled_backup, CronTrigger(hour=3, minute=30),
                       id='daily_backup', replace_existing=True)
-    scheduler.add_job(_auto_cleanup_parts, 'interval', hours=6, id='part_cleanup',
-                      replace_existing=True)
+    scheduler.add_job(lambda: films.look_soon(_get_conn), CronTrigger(hour=4, minute=10), id='films', replace_existing=True, misfire_grace_time=3600)
+    if filmcare.new_ones(_get_conn(), films.MEDIA):
+        films.look_soon(_get_conn)
+    _every('part_cleanup', _auto_cleanup_parts, hours=6)
     from waitress import serve as waitress_serve
     logger.info("Serving on 0.0.0.0:5000 (waitress)")
     # Only nginx in this container is asked whether a page came over https.

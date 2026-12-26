@@ -1,4 +1,5 @@
 /** What the server sends. Only fields the interface reads are listed. */
+import type { Source } from '../player/playback'
 import type { Card } from './me'
 
 export interface Channel {
@@ -25,7 +26,9 @@ export interface VideoDetails extends Video { description: string; like_count: n
   /** Somebody sent it, and this is the first time it is opened. */
   sent?: boolean
   /** Opens this one video for a TV, once people sign in. */
-  pass?: string }
+  pass?: string
+  /** It comes from somewhere else than what UnTube downloaded, with choices of its own. */
+  source?: Source }
 export interface VideoPage { videos: Video[]; total: number; ghosts: number; unwatched: number; page: number; pages: number }
 export type Filter = 'All' | 'New' | 'Unseen' | 'Today' | 'This week' | 'Unwatched' | 'In progress'
 export type Sort = 'date' | 'views' | 'channel'
@@ -39,7 +42,7 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark'; accent: string; accent_custom: string
   skin: 'expressive' | 'glass' | 'dot'; glass_tint: number; glass_colours: boolean; glass_strength: number; expressive_colours: boolean; dot_colours: boolean; dot_accent: string; dot_mono: boolean
   door_skin: '' | 'expressive' | 'glass' | 'dot'; door_theme: 'auto' | 'light' | 'dark'; door_accent: string
-  quality: string; loop_video: boolean; player_rounded: boolean; incognito: boolean; new_badge_days: number; feed_add_button: boolean
+  quality: string; loop_video: boolean; player_rounded: boolean; language: 'auto' | 'en' | 'nl'; incognito: boolean; new_badge_days: number; feed_add_button: boolean
   view_mode: 'grid' | 'list'; card_density: 'compact' | 'comfortable' | 'spacious'; thumbnail_size: 'small' | 'medium' | 'large'
   feed_filter: Filter; feed_sort: Sort
   player_mode: string; autoplay: boolean; volume: number; playback_rate: number; playback_quality: string; playlist_countdown: number
@@ -47,6 +50,7 @@ export interface Settings {
   sponsorblock_enabled: boolean; sponsorblock_categories: string | string[]
   dearrow_enabled: boolean; dearrow_titles: boolean; dearrow_thumbnails: boolean; comments_enabled: boolean
   watched_style: 'dim' | 'strikethrough' | 'normal' | 'hidden'
+  /** Only while nobody signs in: what Me says otherwise. */ films?: boolean; shelves?: { folder: string; name: string }[]
   [other: string]: unknown
 }
 export type Topic = 'videos' | 'channels' | 'progress' | 'playlists' | 'later' | 'seen' | 'sent' | 'settings' | /** Only when people sign in. */ 'me' | 'asked'

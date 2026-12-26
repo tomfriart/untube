@@ -10,6 +10,14 @@ services:
     volumes:
       - ./data:/app/data
       - ./downloads:/app/downloads
+      # Films and series for Cinema, read-only; see "Cinema" in the README.
+      # - /path/to/films:/media/films:ro
+      # - /path/to/series:/media/series:ro
+      # A folder for what is converted while it plays, for a while only.
+      # - /path/to/a/fast/disk:/transcode
+    # The graphics chip of an Intel processor converts films much faster.
+    # devices:
+    #   - /dev/dri:/dev/dri
     environment:
       # Local time for quiet hours, the 03:30 backup and daily watch stats.
       - TZ=Etc/UTC

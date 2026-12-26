@@ -11,6 +11,7 @@ import { MORE } from '../../ui/more'
 import { Wave } from '../../ui/Progress'
 import { placeOf } from '../settings/catalog'
 import type { Room } from '../settings/Space'
+import { msg, NUMBERS } from '../../lib/words'
 
 /** The state of the server only comes for admins, and `space` once people sign in. */
 export interface Status {
@@ -19,7 +20,7 @@ export interface Status {
   storage?: { total_gb: number; free_gb: number; used_pct: number; min_free_gb: number }
   health: { last_check: string }; ytdlp?: { installed: string; loaded: string; restart_required: boolean }
 }
-export const gb = (n: number) => `${n.toLocaleString('en', { maximumFractionDigits: n < 10 ? 1 : 0 })} GB`
+export const gb = (n: number) => msg`${n.toLocaleString(NUMBERS, { maximumFractionDigits: n < 10 ? 1 : 0 })} GB`
 
 /** Where somebody finds a section or row of the settings. */
 export const way = (name: string): Route => { const { several, admin } = rights(); return placeOf(name, several, admin) ?? { page: 'dashboard' } }
@@ -42,19 +43,19 @@ export function Figures({ s }: { s: Status }) {
   const going = downloads.value, first = going[0], waiting = s.downloads.queue
   const { several, admin } = rights(), { storage: disk, ytdlp: tool, space, subtitles } = s, member = several && !admin
   const last = since(s.health.last_check)
-  const again = async () => { if (await confirm({ icon: 'refresh', title: several ? 'Check your channels now?' : 'Check all channels now?', text: `${last ? `The last check was ${last}. ` : ''}UnTube looks for new videos on YouTube and downloads them.`, action: 'Check now' })) void checkNow() }
+  const again = async () => { if (await confirm({ icon: 'refresh', title: several ? msg`Check your channels now?` : msg`Check all channels now?`, text: msg`${last ? msg`The last check was ${last}. ` : ''}UnTube looks for new videos on YouTube and downloads them.`, action: msg`Check now` })) void checkNow() }
   return (
     <div class={`tiles ${member ? 'five' : ''}`}>
-      <Tile big icon="download" shape="c9" tint={1} name="Downloads" {...(!member ? { to: way('queue') } : going.length || waiting ? { act: toList } : { to: { page: 'feed' } })}
-        value={going.length ? `${going.length} downloading` : waiting ? `${waiting} waiting` : 'Nothing now'} note={first ? first.title : waiting ? settings.value.downloads_paused ? member ? 'They are paused' : 'Until you resume' : 'They start by themselves' : 'New videos come by themselves'}>
-        {first && <Wave value={first.progress} running label={`Download of ${first.title}`} />}
+      <Tile big icon="download" shape="c9" tint={1} name={msg`Downloads`} {...(!member ? { to: way('queue') } : going.length || waiting ? { act: toList } : { to: { page: 'feed' } })}
+        value={going.length ? msg`${going.length} downloading` : waiting ? msg`${waiting} waiting` : msg`Nothing now`} note={first ? first.title : waiting ? settings.value.downloads_paused ? member ? msg`They are paused` : msg`Until you resume` : msg`They start by themselves` : msg`New videos come by themselves`}>
+        {first && <Wave value={first.progress} running label={msg`Download of ${first.title}`} />}
       </Tile>
-      {disk ? <Tile big icon={MORE.hard_drive} shape="clover" tint={5} name="Storage" to={way('storage')} value={`${gb(disk.free_gb)} free`} note={`of ${gb(disk.total_gb)}`}><Wave value={disk.used_pct} label="Space in use" /></Tile>
-        : space && <Tile big icon={MORE.hard_drive} shape="clover" tint={5} name="Your space" to={way('your_space')} value={ofSpace(space.used, space.most)} note={!space.most ? 'No limit' : space.full ? 'Full' : `${bytes(space.most * 1024 ** 3 - space.used)} left`}>{space.most > 0 && <Wave value={space.used / 1024 ** 3 / space.most * 100} label="Your space in use" />}</Tile>}
-      <Tile icon="subscriptions" shape="sun" tint={7} name="Channels" to={{ page: 'settings', tab: 'channels' }} value={String(s.channels.total)} note={s.channels.with_errors ? `${s.channels.with_errors} failing` : s.channels.paused ? `${s.channels.paused} paused` : 'All are checked'} />
-      <Tile icon="video_library" shape="c6" tint={4} name="Library" to={{ page: 'feed' }} value={count(s.videos.active, 'video', 'videos')} note={!subtitles ? 'Open the feed' : subtitles.jobs ? `Looking for subtitles of ${subtitles.jobs}` : s.videos.missing_subtitles ? `${s.videos.missing_subtitles.toLocaleString('en')} without subtitles` : 'All with subtitles'} />
-      {tool && <Tile icon={MORE.bolt} shape="c4" tint={0} name="yt-dlp" to={way('ytdlp')} value={tool.installed || 'Unknown'} note={tool.restart_required || tool.installed !== tool.loaded ? 'Needs a restart' : 'Up and running'} />}
-      <Tile icon={MORE.history} shape="circle" tint={3} name="Last check" {...(!member && { act: () => { void again() } })} busy={checking.value} value={checking.value ? 'Checking' : last || 'Never'} note={member ? 'By itself' : 'Check again'} />
+      {disk ? <Tile big icon={MORE.hard_drive} shape="clover" tint={5} name={msg`Storage`} to={way('storage')} value={msg`${gb(disk.free_gb)} free`} note={msg`of ${gb(disk.total_gb)}`}><Wave value={disk.used_pct} label={msg`Space in use`} /></Tile>
+        : space && <Tile big icon={MORE.hard_drive} shape="clover" tint={5} name={msg`Your space`} to={way('your_space')} value={ofSpace(space.used, space.most)} note={!space.most ? msg`No limit` : space.full ? msg`Full` : msg`${bytes(space.most * 1024 ** 3 - space.used)} left`}>{space.most > 0 && <Wave value={space.used / 1024 ** 3 / space.most * 100} label={msg`Your space in use`} />}</Tile>}
+      <Tile icon="subscriptions" shape="sun" tint={7} name={msg`Channels`} to={{ page: 'settings', tab: 'channels' }} value={String(s.channels.total)} note={s.channels.with_errors ? msg`${s.channels.with_errors} failing` : s.channels.paused ? msg`${s.channels.paused} paused` : msg`All are checked`} />
+      <Tile icon="video_library" shape="c6" tint={4} name={msg`Library`} to={{ page: 'feed' }} value={count(s.videos.active, msg`video`, msg`videos`)} note={!subtitles ? msg`Open the feed` : subtitles.jobs ? msg`Looking for subtitles of ${subtitles.jobs}` : s.videos.missing_subtitles ? msg`${s.videos.missing_subtitles.toLocaleString(NUMBERS)} without subtitles` : msg`All with subtitles`} />
+      {tool && <Tile icon={MORE.bolt} shape="c4" tint={0} name="yt-dlp" to={way('ytdlp')} value={tool.installed || msg`Unknown`} note={tool.restart_required || tool.installed !== tool.loaded ? msg`Needs a restart` : msg`Up and running`} />}
+      <Tile icon={MORE.history} shape="circle" tint={3} name={msg`Last check`} {...(!member && { act: () => { void again() } })} busy={checking.value} value={checking.value ? msg`Checking` : last || msg`Never`} note={member ? msg`By itself` : msg`Check again`} />
     </div>
   )
 }

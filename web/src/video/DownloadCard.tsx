@@ -8,9 +8,10 @@ import { IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { Ring } from '../ui/Progress'
 import { Length } from './Card'
+import { msg } from '../lib/words'
 
-const STAGE: Record<Download['status'], string> = { queued: 'Waiting', starting: 'Starting', checking: 'Checking', downloading: 'Downloading', processing: 'Finishing up', cancelling: 'Stopping' }
-const left = (s: number) => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left` : s >= 60 ? `${Math.round(s / 60)} min left` : `${Math.round(s)} s left`
+const STAGE: Record<Download['status'], string> = { queued: msg`Waiting`, starting: msg`Starting`, checking: msg`Checking`, downloading: msg`Downloading`, processing: msg`Finishing up`, cancelling: msg`Stopping` }
+const left = (s: number) => s >= 3600 ? msg`${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left` : s >= 60 ? msg`${Math.round(s / 60)} min left` : msg`${Math.round(s)} s left`
 
 /** A video that is being downloaded, in the place where its card will be. */
 export function DownloadCard({ d }: { d: Download }) {
@@ -22,13 +23,13 @@ export function DownloadCard({ d }: { d: Download }) {
     <li class="card loading">
       <div class="th">
         {d.thumbnail && <img src={pictureUrl(d.thumbnail)} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />}
-        <div class="going"><span class="pct"><Ring value={done} at={at} busy={starts ? 'asks' : ends && 'ends'} size={64} label={`Download of ${d.title}`} />{d.status === 'queued' ? <Icon name="schedule" size={22} /> : !starts && <b>{text}</b>}</span>
-          {d.speed > 0 && <span>{(d.speed / 1048576).toFixed(1)} MB/s</span>}</div>
+        <div class="going"><span class="pct"><Ring value={done} at={at} busy={starts ? 'asks' : ends && 'ends'} size={64} label={msg`Download of ${d.title}`} />{d.status === 'queued' ? <Icon name="schedule" size={22} /> : !starts && <b>{text}</b>}</span>
+          {d.speed > 0 && <span>{(d.speed / 1048576).toFixed(1)}{' '}{msg`MB/s`}</span>}</div>
         <Length s={d.duration} />
       </div>
       <Avatar id={d.channel_id} name={d.channel_name || d.title} size={36} />
       <div class="info"><span class="ti">{d.title}</span><span class="by t1">{d.channel_name}</span><span class="facts t1">{stage}{d.status === 'downloading' && d.eta > 0 && `, ${left(d.eta)}`}</span></div>
-      {d.status !== 'cancelling' && <IconButton icon="close" label={`Stop the download of ${d.title}`} onClick={() => { void cancelDownload(d.id) }} />}
+      {d.status !== 'cancelling' && <IconButton icon="close" label={msg`Stop the download of ${d.title}`} onClick={() => { void cancelDownload(d.id) }} />}
     </li>
   )
 }

@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/tomfriart/untube/issues</Support>
   <Project>https://github.com/tomfriart/untube</Project>
-  <Overview>Self-hosted YouTube downloader with a channel feed, subtitles, notifications and a local media library, for one person or for everybody at home, with a safe look for children.</Overview>
+  <Overview>Self-hosted YouTube downloader with a channel feed, subtitles, notifications, your own films and series, for one person or for everybody at home, with a safe look for children.</Overview>
   <Category>Downloaders: MediaApp:Video</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml</TemplateURL>
@@ -23,6 +23,10 @@
   <Config Name="WebUI Port" Target="80" Default="3987" Mode="tcp" Description="Port for the UnTube web UI" Type="Port" Display="always" Required="true" Mask="false">3987</Config>
   <Config Name="Data" Target="/app/data" Default="/mnt/user/appdata/untube" Mode="rw" Description="Database, cookies, thumbnails, storyboards, and backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/untube</Config>
   <Config Name="Downloads" Target="/app/downloads" Default="/mnt/user/YouTube/UnTube" Mode="rw" Description="Downloaded media" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/YouTube/UnTube</Config>
+  <Config Name="Films" Target="/media/films" Default="" Mode="ro" Description="Optional folder with films for Cinema. UnTube only reads it" Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Series" Target="/media/series" Default="" Mode="ro" Description="Optional folder with series for Cinema. UnTube only reads it" Type="Path" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Converting" Target="/transcode" Default="" Mode="rw" Description="Optional folder for what is converted while it plays; it is kept for minutes only" Type="Path" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Graphics chip" Target="/dev/dri" Default="" Mode="" Description="Optional: /dev/dri, to convert films with the graphics chip of an Intel processor" Type="Device" Display="advanced" Required="false" Mask="false"></Config>
   <Config Name="Timezone" Target="TZ" Default="Etc/UTC" Mode="" Description="Local timezone for quiet hours, the nightly backup and daily watch stats (e.g. America/New_York)" Type="Variable" Display="always" Required="false" Mask="false">Etc/UTC</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Owner UID for new files" Type="Variable" Display="always" Required="false" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Owner GID for new files" Type="Variable" Display="always" Required="false" Mask="false">100</Config>

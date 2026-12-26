@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 19
+VERSION = 24
 
 TABLES = '''
 CREATE TABLE people (
@@ -395,6 +395,76 @@ ALTER TABLE devices ADD COLUMN came_at TEXT NOT NULL DEFAULT '';  -- not used an
 ALTER TABLE signins ADD COLUMN session TEXT;  -- what the service calls the session they came in with; '' when it has no name, NULL: with a password of here
 ''', 19: '''
 ALTER TABLE accounts ADD COLUMN via TEXT;  -- the group that gave them their role; '' when it was none of them, NULL: not known yet
+''', 20: '''
+CREATE TABLE film_folders (  -- the folders in /media that the container was given
+    name TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('films', 'series', 'each')),  -- each: every folder in it is a series, in the order of the names
+    chosen INTEGER NOT NULL DEFAULT 0,  -- by an admin; otherwise it follows what is in it
+    away INTEGER NOT NULL DEFAULT 0  -- it was empty or could not be read, so nothing was changed
+);
+CREATE TABLE films (  -- a film or a series
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,  -- how it is known again, also when its files are replaced
+    folder TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('film', 'series')),
+    name TEXT NOT NULL,  -- as the files say
+    year INTEGER,
+    added TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',  -- as themoviedb.org writes it; '' is not known
+    tmdb INTEGER,  -- its number there
+    chosen INTEGER NOT NULL DEFAULT 0,  -- an admin said which one it is
+    asked TEXT NOT NULL DEFAULT '',  -- when themoviedb.org was asked last
+    says TEXT NOT NULL DEFAULT '{}',  -- what it answered
+    age INTEGER,  -- from which age; NULL is not known
+    poster TEXT NOT NULL DEFAULT '',  -- files in the folder with pictures
+    backdrop TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE film_videos (  -- a film or a part of it, or an episode
+    id TEXT PRIMARY KEY,
+    film INTEGER NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+    season INTEGER,  -- NULL: not in a season
+    part TEXT NOT NULL DEFAULT '',  -- the folder it is in, when that is no season
+    episode INTEGER NOT NULL DEFAULT 0,
+    until INTEGER NOT NULL DEFAULT 0,  -- the last one, for a file with several
+    name TEXT NOT NULL DEFAULT '',
+    path BLOB NOT NULL,  -- from /media; a name does not have to be UTF-8
+    size INTEGER NOT NULL,
+    changed INTEGER NOT NULL,
+    added TEXT NOT NULL,
+    gone TEXT NOT NULL DEFAULT '',  -- since when its file is not there
+    says TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX film_videos_of ON film_videos(film);
+''', 21: '''
+ALTER TABLE film_folders ADD COLUMN shown TEXT;  -- the name of a place of its own in the menu; '' stands among the films and series, NULL: nobody said, so a folder without seasons has one
+''', 22: '''
+CREATE TABLE film_progress (  -- how far somebody is in a film or an episode
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    video TEXT NOT NULL REFERENCES film_videos(id) ON DELETE CASCADE,
+    time REAL NOT NULL DEFAULT 0,  -- seconds; 0: not in the middle of it
+    duration REAL NOT NULL DEFAULT 0,  -- of all of it; 0 is not known
+    seen TEXT NOT NULL DEFAULT '',  -- when it was seen to the end last
+    at TEXT NOT NULL,
+    quiet INTEGER NOT NULL DEFAULT 0,  -- not among what waits to be continued
+    PRIMARY KEY (person, video)
+);
+CREATE INDEX film_progress_of ON film_progress(video);
+ALTER TABLE film_videos ADD COLUMN quality INTEGER NOT NULL DEFAULT 0;  -- 2160, 1080, 720 or 480; 0: not looked at yet, -1: can not be told
+''', 23: '''
+CREATE TABLE kid_films (  -- the films and series that a grown-up picked for a child
+    child INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    film INTEGER NOT NULL REFERENCES films(id) ON DELETE CASCADE,
+    star INTEGER NOT NULL DEFAULT 0,
+    at TEXT NOT NULL,
+    PRIMARY KEY (child, film)
+);
+CREATE INDEX kid_films_of ON kid_films(film);
+ALTER TABLE film_videos ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0;  -- how long it is, once a child has it; 0: not looked at yet, -1: can not be told
+ALTER TABLE kids ADD COLUMN films_over TEXT NOT NULL DEFAULT 'tomorrow';  -- a film that takes longer than the day has goes on tomorrow, may finish, or asks a grown-up
+ALTER TABLE kids ADD COLUMN last_rest REAL NOT NULL DEFAULT 0;  -- how many seconds the film that played last had to go
+''', 24: '''
+ALTER TABLE library ADD COLUMN wrapped INTEGER NOT NULL DEFAULT 0;  -- of a child: 1 sent, 2 asked for, and still in the present
+ALTER TABLE kids ADD COLUMN wraps INTEGER NOT NULL DEFAULT 1;  -- what is sent waits in a present until the child opens it
 '''}
 
 

@@ -89,7 +89,7 @@ describe('my space', () => {
 
 describe('my devices', () => {
   it('each with when it was used, this one first', async () => {
-    await open(); expect(lines('your_devices')).toEqual([['iPhone', 'This one'], ['Mac', 'Yesterday at 21:40'], ['iPad', 'Yesterday at 21:40, shared'], ['Always sign in with this profile', 'On this device. When it is off, UnTube opens with “Who’s watching?”, also after 30 minutes. “Switch person” turns it off.']])
+    await open(); expect(lines('your_devices')).toEqual([['iPhone', 'This one'], ['Mac', 'Yesterday at 21:40'], ['iPad', 'Yesterday at 21:40, shared'], ['Always sign in with this profile', 'On this device. When it is off, UnTube opens with “Who’s watching?”, also after 30 minutes without use. “Switch person” turns it off.']])
     expect(section('your_devices').getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual(['Sign out on Mac', 'Sign out on iPad'])
   })
   it('signs out on another one', async () => {

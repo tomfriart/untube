@@ -18,10 +18,11 @@ import { Rules } from './Rules'
 import { System } from './System'
 import { Tags } from './Tags'
 import { You } from './You'
+import { msg } from '../../lib/words'
 
 const PAGES: Record<Tab, ComponentType> = { you: You, downloads: Downloads, playback: Playback, channels: Channels, tags: Tags, rules: Rules, appearance: Appearance, system: System }
 
-const Loading = () => <><p class="wait mut" role="status">Loading</p>{!online.value && <Failed what="Your settings" retry={<Button kind="fill" onClick={refreshNow}>Try again</Button>} />}</>
+const Loading = () => <><p class="wait mut" role="status">{msg`Loading`}</p>{!online.value && <Failed what={msg`Your settings`} retry={<Button kind="fill" onClick={refreshNow}>{msg`Try again`}</Button>} />}</>
 
 export const Settings: Page = ({ route }) => {
   const { several, admin } = rights(), home = homeOf(route, several, admin)
@@ -30,7 +31,7 @@ export const Settings: Page = ({ route }) => {
   useLayoutEffect(() => { if (moved) go(home, { replace: true }) })
   const tabs = settingsTabs(several), tab = route.page === 'settings' && tabs.includes(route.tab) ? route.tab : tabs[0]!, Tab = PAGES[tab]
   return (
-    <Paged title="Settings" tabs={tabs} tab={tab} to={tab => ({ page: 'settings', tab })} route={route}>
+    <Paged title={msg`Settings`} tabs={tabs} tab={tab} to={tab => ({ page: 'settings', tab })} route={route}>
       {moved || unsure || (tab !== 'appearance' && tab !== 'you' && settings.value.quality === undefined) ? <Loading /> : <Tab />}
     </Paged>
   )

@@ -24,6 +24,7 @@ import { Again, gone } from '../video/Card'
 import { More, Queue } from './watch/Side'
 import { useVideo } from './watch/useVideo'
 import './watch/watch.css'
+import { msg } from '../lib/words'
 
 type Tab = 'next' | 'chapters' | 'about'
 
@@ -62,16 +63,16 @@ export const Watch: Page = ({ route }) => {
         {playable && <Player p={p} video={playable} leaving={playable.id !== id} next={next} onNext={onNext} onPrev={onPrev} />}
       </div>
       <div class="w-main">
-        <h1 tabIndex={-1} ref={title}>{now ? titleFor(now) : 'Video'}</h1>
+        <h1 tabIndex={-1} ref={title}>{now ? titleFor(now) : msg`Video`}</h1>
         {now && <div class="w-by">
           <a class="w-ch" href={href({ page: 'feed', channel: now.channel_id })}><Avatar id={now.channel_id} name={now.channel_name} size={44} {...(channelById.value.get(now.channel_id) && { src: channelById.value.get(now.channel_id)!.thumbnail })} />
-            <span><b class="t1">{now.channel_name || 'Uncategorized'}</b><span class="mut">{[views(now.view_count), day(now.upload_date), video && video.like_count > 0 && count(video.like_count, 'like', 'likes')].filter(Boolean).join(', ')}</span></span></a>
+            <span><b class="t1">{now.channel_name || msg`Uncategorized`}</b><span class="mut">{[views(now.view_count), day(now.upload_date), video && video.like_count > 0 && count(video.like_count, msg`like`, msg`likes`)].filter(Boolean).join(', ')}</span></span></a>
           {video && <Actions v={video} p={p} leave={leave} />}
         </div>}
-        {phone.value && <ButtonGroup label="Below the video" value={shown('next') ? 'next' : tab} options={[['next', 'Up next'], ...(chapters ? [['chapters', 'Chapters'] as [Tab, string]] : []), ['about', 'About']]} onChange={setTab} />}
+        {phone.value && <ButtonGroup label={msg`Below the video`} value={shown('next') ? 'next' : tab} options={[['next', msg`Up next`], ...(chapters ? [['chapters', msg`Chapters`] as [Tab, string]] : []), ['about', msg`About`]]} onChange={setTab} />}
         {video && shown('about') && <div class="boxes"><About key={id} v={video} p={p} /><SponsorBox p={p} /></div>}
       </div>
-      <aside class="w-side" aria-label="Up next">
+      <aside class="w-side" aria-label={msg`Up next`}>
         {inList && shown('next') && <Queue name={playlists.value.find(x => x.id === inList)?.name ?? 'Playlist'} list={queue} id={id} playlist={inList} />}
         {chapters && shown('chapters') && <Chapters p={p} />}
         {now && shown('next') && <More v={now} />}
@@ -81,20 +82,20 @@ export const Watch: Page = ({ route }) => {
 }
 
 function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => void }) {
-  const rejected = v.status === 'rejected', own = settings.value.player_mode !== 'default', out = rights().several ? 'Remove' : 'Delete'
+  const rejected = v.status === 'rejected', own = settings.value.player_mode !== 'default', out = rights().several ? msg`Remove` : msg`Delete`
   const later = () => { void setLater(v, !v.later) }, watched = () => { p.hold(!v.watched); void setWatched(v, !v.watched) }
   const away = () => { void reject(v, leave) }, back = () => { void restore(v) }, del = () => { p.hold(true); void remove(v, leave).then(done => { if (!done) p.hold(v.watched) }) }
-  const native = !own && <Menu label="Quality" items={qualities(p)} trigger={t => <Button {...t}>Quality: {qualityLabel(p)}</Button>} />
+  const native = !own && <Menu label={msg`Quality`} items={qualities(p)} trigger={t => <Button {...t}>{msg`Quality: ${qualityLabel(p)}`}</Button>} />
   // On a phone these are rarely needed while watching: one button holds them all.
   if (phone.value) return (
     <div class="w-acts">
       {native}
-      <Menu label="More for this video" trigger={t => <IconButton {...t} icon="more_vert" label="More for this video" />} items={[
-        { label: v.later ? 'Remove from Watch Later' : 'Watch later', icon: 'schedule', onSelect: later },
-        { label: 'Add to playlist', icon: 'playlist_add', onSelect: () => addTo(v) },
-        ...(others().length ? [{ label: 'Send', icon: 'send' as const, onSelect: () => { sending.value = v } }] : []),
-        { label: v.watched ? 'Mark as unwatched' : 'Mark as watched', icon: v.watched ? 'undo' : 'check', onSelect: watched },
-        rejected ? { label: 'Restore to feed', icon: 'undo', onSelect: back } : { label: 'Reject', icon: 'archive', onSelect: away },
+      <Menu label={msg`More for this video`} trigger={t => <IconButton {...t} icon="more_vert" label={msg`More for this video`} />} items={[
+        { label: v.later ? msg`Remove from Watch Later` : msg`Watch later`, icon: 'schedule', onSelect: later },
+        { label: msg`Add to playlist`, icon: 'playlist_add', onSelect: () => addTo(v) },
+        ...(others().length ? [{ label: msg`Send`, icon: 'send' as const, onSelect: () => { sending.value = v } }] : []),
+        { label: v.watched ? msg`Mark as unwatched` : msg`Mark as watched`, icon: v.watched ? 'undo' : 'check', onSelect: watched },
+        rejected ? { label: msg`Restore to feed`, icon: 'undo', onSelect: back } : { label: msg`Reject`, icon: 'archive', onSelect: away },
         { label: out, icon: 'delete', danger: true, onSelect: del },
       ]} />
     </div>
@@ -103,13 +104,13 @@ function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => v
   return (
     <div class="w-acts">
       {native}
-      {!own && p.canPip.value && <Button onClick={p.pictureInPicture}>Picture in picture</Button>}
-      <div class="grp acts" role="group" aria-label="This video">
-        {act(v.later ? 'schedule_fill' : 'schedule', 'Later', later, v.later)}
-        {act('playlist_add', 'Playlist', () => addTo(v))}
-        {others().length > 0 && act('send', 'Send', () => { sending.value = v })}
-        {act('check', 'Watched', watched, v.watched)}
-        {rejected ? act('undo', 'Restore', back) : act('archive', 'Reject', away)}
+      {!own && p.canPip.value && <Button onClick={p.pictureInPicture}>{msg`Picture in picture`}</Button>}
+      <div class="grp acts" role="group" aria-label={msg`This video`}>
+        {act(v.later ? 'schedule_fill' : 'schedule', msg`Later`, later, v.later)}
+        {act('playlist_add', msg`Playlist`, () => addTo(v))}
+        {others().length > 0 && act('send', msg`Send`, () => { sending.value = v })}
+        {act('check', msg`Watched`, watched, v.watched)}
+        {rejected ? act('undo', msg`Restore`, back) : act('archive', msg`Reject`, away)}
         {act('delete', out, del)}
       </div>
     </div>
@@ -117,11 +118,11 @@ function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => v
 }
 
 function Gone({ video, failed, again, title }: { video: VideoDetails | null; failed: boolean; again: () => void; title: { current: HTMLHeadingElement | null } }) {
-  const name = video ? titleFor(video) : failed ? 'Video' : 'Video not found'
+  const name = video ? titleFor(video) : failed ? msg`Video` : msg`Video not found`
   return <>
     <header class="head"><h1 tabIndex={-1} ref={title}>{name}</h1></header>
-    {failed ? <Failed what="This video" retry={<Button kind="fill" onClick={again}>Try again</Button>} />
-      : video ? <Empty icon="delete" title={video.there ? 'You removed this video' : `This video was ${gone().toLowerCase()}`} text={video.there ? 'Its file is still there, so you can have it back at once.' : 'Its file is no longer on disk. UnTube can download it again.'}><Again v={video} /></Empty>
-      : <Empty icon="error" title="This video is not in your library" text="It may have been removed, or the link is wrong."><Button kind="fill" href="#feed">Go to the feed</Button></Empty>}
+    {failed ? <Failed what={msg`This video`} retry={<Button kind="fill" onClick={again}>{msg`Try again`}</Button>} />
+      : video ? <Empty icon="delete" title={video.there ? msg`You removed this video` : msg`This video was ${gone().toLowerCase()}`} text={video.there ? msg`Its file is still there, so you can have it back at once.` : msg`Its file is no longer on disk. UnTube can download it again.`}><Again v={video} /></Empty>
+      : <Empty icon="error" title={msg`This video is not in your library`} text={msg`It may have been removed, or the link is wrong.`}><Button kind="fill" href="#feed">{msg`Go to the feed`}</Button></Empty>}
   </>
 }

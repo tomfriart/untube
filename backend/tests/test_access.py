@@ -26,21 +26,25 @@ ADMIN = {
     'GET /api/backups', 'POST /api/backups', 'POST /api/backups/restore', 'GET /api/backups/<name>', 'DELETE /api/backups/<name>',
     'POST /api/metadata-refresh', 'GET /api/ytdlp/version', 'GET /api/ytdlp/logs', 'GET /api/ytdlp/latest', 'POST /api/ytdlp/update', 'GET /api/ytdlp/update-status',
     'GET /api/admin/people', 'POST /api/admin/people', 'PUT /api/admin/people/<int:person>', 'DELETE /api/admin/people/<int:person>',
-    'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
+    'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/idle', 'PUT /api/admin/idle', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
+    'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
     'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
 CHILD = {
-    'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
-    'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>',
+    'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/present', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
+    'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
+    # A child only what it was given, and a member nothing: films.film() says so.
+    'GET /api/films/<i>', 'GET /api/films/<i>/file', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/index.m3u8', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/begin.mp4', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s', 'POST /api/films/stop/<tab>', 'GET /api/films/<i>/subtitles/<key>.vtt',
 }
-CHECK = {'POST /api/check-now', 'POST /api/channels/<cid>/check'}  # for admins, without the password again
+CHECK = {'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/titles', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>',
+         'GET /api/children/<int:child>/films', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
 AGAIN = {'PUT /api/me/password', 'POST /api/me/outside', 'DELETE /api/me/outside'}  # for members, after the password
 MEMBER = {
     'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin',
-    'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
-    'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched',
+    'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/present', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
+    'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched', 'GET /api/children/<int:child>/films/<i>/picture',
     'GET /api/children/<int:child>/videos', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
     'PUT /api/children/<int:child>/channels/<cid>', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
     'POST /api/children/<int:child>/own', 'PUT /api/children/<int:child>/own/<int:n>', 'DELETE /api/children/<int:child>/own/<int:n>', 'GET /api/children/<int:child>/own/<int:n>/picture', 'PUT /api/children/<int:child>/own/<int:n>/picture',
@@ -92,7 +96,7 @@ class AccessCase(unittest.TestCase):
 
     def call(self, client, address, **kw):
         method, path = address.split(' ')
-        for name, value in (('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:n>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
+        for name, value in (('<int:size>-<int:sound>', '720-0'), ('<int:n>.m4s', '1.m4s'), ('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:n>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
             path = path.replace(name, value)
         return client.open(path, method=method, **kw)
 

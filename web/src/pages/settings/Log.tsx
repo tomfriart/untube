@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { api } from '../../lib/api'
 import { Button } from '../../ui/Button'
 import { Section } from './Row'
+import { msg } from '../../lib/words'
 
 interface Line { i: number; ts: string; level: string; msg: string }
 const EVERY = 2500, MOST = 500, NEAR = 24
@@ -31,11 +32,11 @@ export function Log() {
   // Follows the end, unless one is reading further up.
   useLayoutEffect(() => { const b = box.current; if (b && atEnd.current) b.scrollTop = b.scrollHeight }, [lines])
   return (
-    <Section name="log" acts={!!lines?.length && <Button icon="close" onClick={() => setLines([])}>Clear</Button>}>
-      <ul class="log" role="log" aria-label="Log" tabIndex={0} ref={box} onScroll={e => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < NEAR }}>
+    <Section name="log" acts={!!lines?.length && <Button icon="close" onClick={() => setLines([])}>{msg`Clear`}</Button>}>
+      <ul class="log" role="log" aria-label={msg`Log`} tabIndex={0} ref={box} onScroll={e => { const b = e.currentTarget; atEnd.current = b.scrollHeight - b.scrollTop - b.clientHeight < NEAR }}>
         {lines?.map(l => <li key={`${l.i} ${l.ts}`} class={/ERROR|CRITICAL/.test(l.level) ? 'bad' : l.level === 'DEBUG' ? 'mut' : ''}><time>{l.ts}</time><span>{l.msg}</span></li>)}
       </ul>
-      {lines && !lines.length && <div class="opt"><p class="opt-text mut">Nothing has happened yet.</p></div>}
+      {lines && !lines.length && <div class="opt"><p class="opt-text mut">{msg`Nothing has happened yet.`}</p></div>}
     </Section>
   )
 }

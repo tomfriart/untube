@@ -10,9 +10,10 @@ import { Notify } from '../settings/Notify'
 import { Queue } from '../settings/Queue'
 import { Section, Setting } from '../settings/Row'
 import { Skipped } from '../settings/Skipped'
+import { msg } from '../../lib/words'
 
 /** Here no limit is a choice of its own, not the name of a quality. */
-const HIGHEST = [...QUALITIES.filter(([q]) => q !== 'best'), ['', 'No limit']] as const
+const HIGHEST = [...QUALITIES.filter(([q]) => q !== 'best'), ['', msg`No limit`]] as const
 const CONTENTS: SectionName[] = ['for_all', 'queue', 'files', 'checking', 'speed', 'subtitles', 'notifications', 'refused', 'cookies']
 
 export const Downloads = () => (
@@ -20,7 +21,7 @@ export const Downloads = () => (
     <div class="two-main">
       <Section name="for_all">
         <Pause />
-        <Setting is="check_all"><Button icon="refresh" busy={checking.value} onClick={() => { void checkNow('all') }}>{checking.value ? 'Checking' : 'Check all'}</Button></Setting>
+        <Setting is="check_all"><Button icon="refresh" busy={checking.value} onClick={() => { void checkNow('all') }}>{checking.value ? msg`Checking` : msg`Check all`}</Button></Setting>
       </Section>
       <Queue of="all" />
       <Section name="files"><Pick is="highest_quality" options={HIGHEST} /><FileType /><Shorts /><Longest /><Checked /></Section>

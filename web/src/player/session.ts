@@ -20,7 +20,7 @@ export function mediaSession(p: Playback, { next, prev }: { next?: (() => void) 
     effect(() => {
       const v = p.video.value
       if (!v || typeof MediaMetadata === 'undefined') return
-      session.metadata = new MediaMetadata({ title: titleFor(v), artist: v.channel_name || '', artwork: [{ src: new URL(`/api/videos/${encodeURIComponent(v.id)}/thumb`, location.href).href }] })
+      session.metadata = new MediaMetadata({ title: titleFor(v), artist: v.channel_name || '', ...(!v.source && { artwork: [{ src: new URL(`/api/videos/${encodeURIComponent(v.id)}/thumb`, location.href).href }] }) })
     }),
     effect(() => { session.playbackState = p.playing.value ? 'playing' : 'paused' }),
     // The system counts on by itself; it only has to hear about jumps and changes.

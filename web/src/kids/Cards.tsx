@@ -43,21 +43,21 @@ export function Cards() {
   /** The finger that swiped is no tap. */
   const tapped = (e: MouseEvent) => { if (swiped.current) { e.preventDefault(); e.stopPropagation(); swiped.current = false } }
 
-  if (!all.length) return <p class="nothing">{only.value !== STARS ? hill.value?.coming ? w.coming(hill.value.coming.videos, hill.value.coming.from.map(calls)) : w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
+  if (!all.length) return <p class="nothing">{only.value !== STARS ? hill.value?.present?.videos ? w.ready(hill.value.present.videos, hill.value.present.from.map(calls)) : hill.value?.coming ? w.coming(hill.value.coming.videos, hill.value.coming.from.map(calls)) : w.empty : hill.value?.time.part === 'evening' ? w.noShort : w.noStars}</p>
   return (
     <div class={`deck ${pull ? 'held' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onClickCapture={tapped}>
       {all.slice(Math.max(0, near - 2), near + 3).map(f => {
         const i = all.indexOf(f), d = i - at, lies = i - there, { colour, ink } = ofChannel(f.channel), here = d === 0
         return (
-          <article key={f.id} class="film" style={{ '--d': lies, '--off': Math.abs(lies), zIndex: 3 - Math.min(3, Math.round(Math.abs(lies))), '--c': colour, '--ink': ink }}>
-            <span class="still"><img src={f.picture} alt="" draggable={false} decoding="async" onError={e => { e.currentTarget.hidden = true }} /></span>
+          <article key={f.id} class={`film ${f.series ? 'many' : ''}`} style={{ '--d': lies, '--off': Math.abs(lies), zIndex: 3 - Math.min(3, Math.round(Math.abs(lies))), '--c': colour, '--ink': ink }}>
+            <span class="still"><img src={f.picture} alt="" draggable={false} decoding="async" onError={e => { e.currentTarget.hidden = true }} />{f.film && f.time > 0 && f.duration > 0 && <i class="so-far" style={{ '--at': Math.min(1, f.time / f.duration) }} />}</span>
             {f.sent && <span class="gift"><b aria-hidden="true">{initial(f.sent.name)}</b>{w.from(calls(f.sent.name))}</span>}
             <span class="name">
               {voice.value && (here ? <button type="button" class="loud" aria-label={w.aloud} onClick={() => say(f.title)}><Pic name="loud" size={26} /></button> : <span class="loud"><Pic name="loud" size={26} /></span>)}
               <strong>{f.title}</strong>
             </span>
-            {here ? <button type="button" class="begin" aria-label={w.play(f.title)} onClick={() => watch(f)}><span><Pic name="play" size={40} /></span></button>
-              : <button type="button" class="begin aside" aria-label={d > 0 ? w.next : w.previous} tabIndex={Math.abs(d) > 1 ? -1 : undefined} aria-hidden={Math.abs(d) > 1 || undefined} onClick={() => step(d)}><span><Pic name="play" size={40} /></span></button>}
+            {here ? <button type="button" class="begin" aria-label={f.series ? w.series(f.title, f.many!) : w.play(f.title)} onClick={() => watch(f)}><span><Pic name={f.series ? 'stack' : 'play'} size={40} /></span></button>
+              : <button type="button" class="begin nearby" aria-label={d > 0 ? w.next : w.previous} tabIndex={Math.abs(d) > 1 ? -1 : undefined} aria-hidden={Math.abs(d) > 1 || undefined} onClick={() => step(d)}><span><Pic name={f.series ? 'stack' : 'play'} size={40} /></span></button>}
           </article>
         )
       })}

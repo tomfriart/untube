@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from './Icon'
 import { IconButton } from './Button'
+import { msg } from '../lib/words'
 
 /** A search field that waits until typing pauses. */
 export function Search({ label, value, onChange, focus, wait = 250, onEnter }: { label: string; value: string; onChange: (q: string) => void; focus?: boolean; wait?: number; onEnter?: (q: string) => void }) {
@@ -14,7 +15,7 @@ export function Search({ label, value, onChange, focus, wait = 250, onEnter }: {
     <form class="find" role="search" onSubmit={e => { e.preventDefault(); change(text, true); onEnter?.(text) }}>
       <Icon name="search" /><input ref={field} type="text" enterKeyHint="search" aria-label={label} placeholder={label} value={text} autocomplete="off" spellcheck={false}
         onInput={e => change(e.currentTarget.value)} onKeyDown={e => { if (e.key === 'Escape' && text) { e.stopPropagation(); change('', true) } }} />
-      {text && <IconButton icon="close" label="Clear the search" onClick={() => { change('', true); field.current?.focus() }} />}
+      {text && <IconButton icon="close" label={msg`Clear the search`} onClick={() => { change('', true); field.current?.focus() }} />}
     </form>
   )
 }

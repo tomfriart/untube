@@ -1,0 +1,4 @@
+.credits { display: grid; gap: 8px; margin-top: 28px }
+.credits p { font-size: .8125rem; max-width: 70ch }
+/* Room for a finger, in the middle of a sentence. */
+.credits a { display: inline-block; padding: 15px 0; margin: -15px 0 }

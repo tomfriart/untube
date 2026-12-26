@@ -57,6 +57,22 @@ describe('what several people have', () => {
   it('nothing about it with two people', async () => { await open({ ...STORED, several: [] }); expect(document.querySelector('[data-at=several_have]')).toBeNull() })
 })
 
+describe('where converting happens', () => {
+  const status = (pieces: object) => ({ total_gb: 1000, used_gb: 400, free_gb: 600, used_pct: 40, media_gb: 350, min_free_gb: 5, days_until_full: 90, puid: 99, pgid: 100, pieces }), here = () => inRow('pieces_folder'), field = () => here().getByRole<HTMLInputElement>('textbox', { name: 'Folder for converting' })
+  it('says which folder it is now, and how much is free there', async () => { await open(); expect(field().value).toBe(''); expect(field()).toHaveAttribute('placeholder', '/app/data'); await waitFor(() => here().getByText(/600 GB free/)) })
+  it('another folder: saved, and looked at again', async () => {
+    let now = '/app/data'; const s = await open(STORED, { 'GET /api/storage/status': () => status({ folder: now, chosen: now, error: '', free: 900 * GB }) })
+    await userEvent.type(field(), '/transcode{Enter}'); now = '/transcode'; await waitFor(() => expect(s.sent('PUT', '/api/admin/settings').map(c => c.body)).toEqual([{ pieces_folder: '/transcode' }])); await waitFor(() => here().getByText(/900 GB free/))
+  })
+  it('one that can not be is not kept, and one reads why', async () => {
+    await open(STORED, { 'PUT /api/admin/settings': () => refuse(400, { error: 'There is no folder /nope in the container of UnTube.' }) }); await userEvent.type(field(), '/nope{Enter}'); await toast(/Not saved: There is no folder \/nope/); await waitFor(() => expect(field().value).toBe(''))
+  })
+  it('one that stopped working says so, and what is used meanwhile', async () => {
+    await open(STORED, { 'GET /api/storage/status': () => status({ folder: '/app/data', chosen: '/transcode', error: 'There is no folder /transcode in the container of UnTube.', free: 600 * GB }) })
+    const bad = await here().findByText(/There is no folder \/transcode/); expect(bad).toHaveClass('bad'); expect(bad).toHaveTextContent('Until then /app/data is used.')
+  })
+})
+
 describe('cleaning up', () => {
   it('its rows, saved for the server', async () => {
     const s = await open(); expect([...row('bin_rules').querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at'))).toEqual(['the_bin', 'bin_days', 'min_free_gb', 'space_new', 'take_turns']); inRow('the_bin').getByText('12 videos nobody has any more')

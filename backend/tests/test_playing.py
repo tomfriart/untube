@@ -34,7 +34,7 @@ class FileCase(unittest.TestCase):
 
     def pieces(self, vid, who):
         """This person's conversion is ready."""
-        folder = backend.DATA_DIR / 'hls' / conversions.key(vid, 360, self.who[who])
+        folder = backend._video_pieces() / conversions.key(vid, 360, self.who[who])
         folder.mkdir(parents=True, exist_ok=True); (folder / 'seg_00000.ts').write_bytes(b'piece')
 
     def addresses(self, vid):

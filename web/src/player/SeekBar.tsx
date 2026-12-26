@@ -3,6 +3,7 @@ import { useRef } from 'preact/hooks'
 import { memo } from '../lib/memo'
 import { chapterAt, clock, spoken, SPONSORS } from './logic'
 import type { Playback, Storyboard } from './playback'
+import { msg } from '../lib/words'
 
 /** How often dragging moves the picture along. Converted video only follows on
     release: there every jump starts a new conversion on the server. */
@@ -53,8 +54,8 @@ export function SeekBar({ p, scrub, onUse }: { p: Playback; /** Where the viewer
     onUse()
   }
   return (
-    <div class={`seek ${scrub.value === null ? '' : 'held'}`} ref={bar} role="slider" tabIndex={0} aria-label="Position" aria-valuemin={0} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(t)}
-      aria-valuetext={`${spoken(t)} of ${spoken(end)}${now ? `, ${now.label}` : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { hover.value = null }} onKeyDown={keys}>
+    <div class={`seek ${scrub.value === null ? '' : 'held'}`} ref={bar} role="slider" tabIndex={0} aria-label={msg`Position`} aria-valuemin={0} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(t)}
+      aria-valuetext={msg`${spoken(t)} of ${spoken(end)}${now ? `, ${now.label}` : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => { hover.value = null }} onKeyDown={keys}>
       {starts.map((s, i) => { const to = starts[i + 1] ?? end; return <Part key={s} left={share(s, 0, end) * 100} width={end ? (to - s) / end * 100 : 100} played={share(t, s, to) * 100} loaded={share(loaded, s, to) * 100} /> })}
       {p.sponsor.on.value && end > 0 && p.sponsor.segments.value.map(({ category, segment: [from, to] }) => (
         <i key={`${category}${from}`} class={`mark-ad ${p.sponsor.kinds.value.includes(category) ? '' : 'kept'}`} style={{ left: `${share(from, 0, end) * 100}%`, width: `${Math.max(0.5, share(to, 0, end) * 100 - share(from, 0, end) * 100)}%`, background: SPONSORS[category]?.[1] ?? '#fff' }} />

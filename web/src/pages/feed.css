@@ -11,10 +11,6 @@
 .icons button { padding: 0 14px }
 .icons button[aria-pressed=true] { border-radius: 20px; background: var(--p); color: var(--op) }
 
-/* While choosing, a tap ticks the box instead of opening the video. */
-.over { position: absolute; inset: 0; z-index: 2; display: flex; align-items: flex-start; padding: 16px; border-radius: 22px; cursor: pointer }
-.over:has(:checked) { box-shadow: inset 0 0 0 3px var(--p) }
-
 .under { margin-bottom: 14px }
 .under .find { width: 100% }
 .strip { margin: 0 -16px 14px; padding: 4px 16px 0 }

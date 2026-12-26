@@ -2,6 +2,9 @@
 .page:has(.watch) { padding: 20px }
 /* The picture is there from the start; what is around it comes in softly. */
 .w-main, .w-side { animation: page-in .2s ease-out }
+/* A film: only the player, and what is known of the file. */
+.film-page { display: flex; flex-direction: column; gap: 8px; max-width: 1600px; margin: 0 auto }
+.film-page .stage { margin-bottom: 12px }
 /* The thumbnail is shown until the player is there. */
 .stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100dvh - 170px); width: 100%; overflow: hidden; border-radius: 28px; background: #000 center / contain no-repeat; z-index: 1 }
 .w-main { min-width: 0; display: flex; flex-direction: column; gap: 16px }
@@ -52,13 +55,13 @@
   .stage { max-height: 70dvh }
 }
 @media (max-width: 760px) {
-  .page:has(.watch) { padding: 0 16px calc(92px + env(safe-area-inset-bottom)) }
+  .page:has(.watch, .film-page) { padding: 0 16px calc(92px + env(safe-area-inset-bottom)) }
   .watch { display: block }
   /* Flush with the top. As the header does in version 1, the picture itself is the solid
      sticky element iOS wants along that edge, so the strip of other pages is not needed.
      No padding in here: Safari adds it to the height of the player as well. */
   .stage { position: sticky; top: env(safe-area-inset-top); width: auto; margin: env(safe-area-inset-top) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * env(safe-area-inset-top)) #000; z-index: 35; max-height: none }
-  .roof:has(~ .app-row .page:not([data-coming]) .stage) { height: env(safe-area-inset-top); background: #000 }
+  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage) { height: env(safe-area-inset-top); -webkit-mask-image: none; mask-image: none; background: #000 }
   .w-main { gap: 14px; margin: 16px 0 20px }
   .watch h1 { font-size: 1.5rem }
   .w-by { flex-wrap: nowrap; gap: 8px }

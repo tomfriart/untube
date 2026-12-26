@@ -13,9 +13,13 @@ RUN npm run build
 FROM python:3.13-slim-trixie
 
 # Base images trail Debian's security fixes by days or weeks, so apply them here.
-RUN apt-get update && apt-get upgrade -y \
+# The driver lets ffmpeg convert films with the graphics chip of an Intel processor.
+# It is the one of non-free: the free one turns HDR into black.
+RUN sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
     ffmpeg curl unzip nginx supervisor openssl util-linux \
+    $([ "$(dpkg --print-architecture)" = amd64 ] && echo intel-media-va-driver-non-free) \
     && rm -rf /var/lib/apt/lists/*
 
 # Install a pinned Deno (required by yt-dlp for YouTube JS challenge solving).

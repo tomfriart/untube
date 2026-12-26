@@ -1,0 +1,56 @@
+/* The present on the hill, and opening it. Its parts each go their own way. */
+.present { overflow: visible; display: block; width: 100%; height: 100% }
+.present g, .p-bow { transform-box: view-box; transition: transform .45s cubic-bezier(.3, 1.35, .5, 1), opacity .35s }
+.p-light { opacity: 0; transform-origin: 60px 58px; transform: scale(.2) }
+.p-lid, .p-bow { transform-origin: 60px 48px }
+.p-box { transform-origin: 60px 124px }
+.present:not([data-step="0"]) .p-bow { transform: translate(34px, -58px) rotate(48deg); opacity: 0 }
+.present:not([data-step="0"]) .p-band { opacity: 0; transition: opacity .3s }
+.present[data-step="2"] .p-lid { transform: translate(4px, -15px) rotate(-13deg) }
+.present[data-step="2"] .p-light { opacity: .9; transform: none }
+.present[data-step="3"] .p-lid { transform: translate(-46px, -120px) rotate(-120deg); opacity: 0; transition: transform .7s cubic-bezier(.1, .8, .4, 1), opacity .3s .4s }
+.present[data-step="3"] .p-light { opacity: 1; transform: scale(1.15) }
+.present[data-step="3"] .p-box { transform: scale(1.08, .94) }
+
+/* Ready to be opened: it shines and hops. */
+.hops::before { content: ''; position: absolute; inset: -38%; border-radius: 50%; background: radial-gradient(#fff9d6 0 18%, #fff3b088 45%, transparent 70%) }
+.kids .makers .for-you > span:last-child { background: #ffcb2e; color: #453200 }
+.makers .for-you .so-many { z-index: 2 }
+.kids .makers .gone { visibility: hidden }
+.fig > .spark, .spark { position: absolute; inset: auto; height: auto; aspect-ratio: 1; pointer-events: none; scale: 0 }
+
+/* In the middle of the screen, over everything. */
+.opening { position: absolute; inset: 0; z-index: 6; overflow: hidden; cursor: pointer; touch-action: none }
+.dim { position: absolute; inset: 0; background: #0e2350; opacity: .62; transition: opacity .4s; animation: dim .4s }
+.rays { position: absolute; left: 50%; top: 52%; width: 150vmax; height: 150vmax; margin: -75vmax; opacity: .16; transition: opacity .4s }
+.kids .the-gift { position: absolute; left: 50%; top: 53%; display: block; width: min(40vh, 52vw); height: min(44vh, 57.2vw); margin: max(-22vh, -28.6vw) 0 0 max(-20vh, -26vw); padding: 0; background: none; outline-offset: 5vh; transition: opacity .3s, scale .35s, translate .5s cubic-bezier(.3, 1.35, .5, 1) }
+[data-mode=burst] .the-gift { translate: 0 24vh; scale: .8 }
+[data-mode=out] :is(.dim, .rays) { opacity: 0 }
+[data-mode=out] .the-gift { opacity: 0; scale: .3 }
+.finger { position: absolute; left: 62%; top: 66%; width: 24%; pointer-events: none }
+.here { position: absolute; left: 50%; top: 62%; width: 46%; aspect-ratio: 1; margin: -23%; border: 5px solid #fff; border-radius: 50%; opacity: 0 }
+.bit { position: absolute; width: max(9px, calc(17 * var(--u))); height: max(7px, calc(12 * var(--u))); pointer-events: none; z-index: 1 }
+.flying { opacity: 0; pointer-events: none; transition: none }
+
+/* Not watched yet: a bow on its corner. */
+.film:has(.gift)::after { content: ''; position: absolute; right: calc(-6 * var(--u)); top: calc(-24 * var(--u)); width: max(54px, calc(104 * var(--u))); aspect-ratio: 5 / 4; background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'%3e%3cpath d='M44 44 30 76l12-5 7 9 6-30zM56 44l14 32-12-5-7 9-6-30z' fill='%23e0a800'/%3e%3cpath d='M50 40C32 6 2 6 6 30c3 18 28 20 44 10 16 10 41 8 44-10C98 6 68 6 50 40z' fill='%23ffcb2e'/%3e%3cpath d='M46 38C34 22 20 18 18 28M54 38c12-16 26-20 28-10' fill='none' stroke='%23e0a800' stroke-width='5' stroke-linecap='round'/%3e%3crect x='40' y='29' width='20' height='22' rx='8' fill='%23ffdd6e'/%3e%3c/svg%3e") center / contain no-repeat; rotate: 14deg; pointer-events: none }
+
+/* In the older look: a line with a button. */
+.o-open { gap: 24px; padding-left: 24px }
+.o-open .hops::before { inset: -14% }
+.kids .o-open .big { flex: none; min-height: 48px; padding: 0 24px; background: #ffcb2e; color: #453200; font-size: 1.0625rem }
+
+@keyframes dim { from { opacity: 0 } }
+@media (prefers-reduced-motion: no-preference) {
+  .spark { animation: spark 2.2s infinite ease-in-out }
+  .hops .present { animation: hops 2.8s infinite; transform-origin: 50% 100% }
+  .rays { animation: turn 40s linear infinite }
+  .here { animation: here 1.5s infinite }
+  .finger { animation: finger 1.5s infinite }
+}
+@media (prefers-reduced-motion: reduce) { .spark { scale: 1 } .here { opacity: .8 } }
+@keyframes spark { 0%, 70%, 100% { scale: 0; rotate: -30deg } 35% { scale: 1; rotate: 20deg } }
+@keyframes hops { 0%, 60%, 100% { translate: 0 0; scale: 1 1 } 64% { scale: 1.08 .9 } 74% { translate: 0 -18%; scale: .95 1.07; rotate: -4deg } 84% { translate: 0 0; scale: 1.07 .92; rotate: 0deg } 92% { scale: .98 1.03 } }
+@keyframes turn { to { rotate: 360deg } }
+@keyframes here { 0% { scale: .5; opacity: .9 } 80%, 100% { scale: 1.5; opacity: 0 } }
+@keyframes finger { 0%, 100% { translate: 0 0 } 30% { translate: -8% -12% } }

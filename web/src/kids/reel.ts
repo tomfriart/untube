@@ -1,9 +1,13 @@
-/** The video a child watches: the file as it is, where it is, and how long it played. */
+/** The video a child watches: the file as it is, or a film the way it gets to this screen; where it is, and how long it played. */
 import { batch, signal } from '@preact/signals'
+import type Hls from 'hls.js'
+import type { Film as Details } from '../films/source'
 import { api, type ApiError } from '../lib/api'
 import { resumeAt } from '../player/logic'
+import type { Source } from '../player/playback'
 import { Sponsor } from '../player/sponsor'
-import { ask, heard, home, saying, type Film, type Now } from './state'
+import { openStream } from '../player/stream'
+import { ask, heard, hill, home, saying, type Film, type Now } from './state'
 
 /** Every so many seconds the server hears of it, and that is the most it takes at once. */
 const TELL = 10, MOST = 60, AFTER = 1500
@@ -19,6 +23,12 @@ export class Reel {
   /** Seconds that were not said yet, and seconds since the last try. */
   #played = 0
   #since = 0
+  /** Of a film: how it comes here, in which quality, and which voices. `#turn`: which opening counts. */
+  #source: Source | undefined
+  #quality = ''
+  #sound = 0
+  #hls: Hls | undefined
+  #turn = 0
 
   constructor(readonly film: Film, readonly el: HTMLVideoElement) {}
 
@@ -27,32 +37,56 @@ export class Reel {
     const on: Partial<Record<keyof HTMLMediaElementEventMap, () => void>> = {
       loadedmetadata: () => {
         // The file knows best how long it is: at its very end there would be nothing to see.
-        if (el.duration > 0) { this.length.value = el.duration; this.time.value = resumeAt(this.time.peek(), el.duration) }
-        if (this.time.peek()) el.currentTime = this.time.peek()
+        if (!this.#source && el.duration > 0) { this.length.value = el.duration; this.time.value = resumeAt(this.time.peek(), el.duration) }
+        if (this.time.peek() && !(this.#hls && this.time.peek() === this.#from)) el.currentTime = this.time.peek()
         this.#last = el.currentTime; this.#ready = true; this.play(); this.tell()
       },
       timeupdate: this.#tick, seeking: () => this.#sponsor.jumped(),
       play: () => { this.playing.value = true }, pause: () => { this.playing.value = false; if (this.#ready && !el.ended) this.tell() },
       ended: () => { this.tell(); setTimeout(home, AFTER) },
       // Perhaps because the time is over: then the answer leads away from here.
-      error: () => { if (el.getAttribute('src')) { this.broken.value = true; void ask() } },
+      error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.#source) this.#worse(); else this.#fails() } },
     }
     const names = Object.entries(on), hidden = () => { if (document.visibilityState === 'hidden') this.tell() }, closing = () => this.tell()
     names.forEach(([n, f]) => el.addEventListener(n, f))
     document.addEventListener('visibilitychange', hidden)
     addEventListener('pagehide', closing)
     batch(() => { this.time.value = from; this.length.value = film.duration })
-    void this.#sponsor.load(film.id)
-    this.#open()
+    if (!film.film) void this.#sponsor.load(film.id)
+    void this.#open()
     return () => {
       if (this.#played >= .5) this.tell()
       names.forEach(([n, f]) => el.removeEventListener(n, f))
       document.removeEventListener('visibilitychange', hidden)
       removeEventListener('pagehide', closing)
+      this.#turn++; this.#close(); this.#source?.stop()
       el.pause(); el.removeAttribute('src'); el.load() // lets go of the file
     }
   }
-  #open() { this.#ready = false; this.broken.value = false; this.el.src = `/media/${this.film.file_path.split('/').map(encodeURIComponent).join('/')}`; this.el.load() }
+  #from = 0
+  async #open() {
+    const { film, el } = this, turn = ++this.#turn, wanted = () => turn === this.#turn
+    this.#ready = false; this.broken.value = false; this.#close()
+    if (!film.film) { el.src = `/media/${film.file_path!.split('/').map(encodeURIComponent).join('/')}`; el.load(); return }
+    if (!this.#source) try {
+      const [{ filmSource }, got] = await Promise.all([import('../films/source'), api<Details>(`/api/films/${encodeURIComponent(film.id)}`)])
+      if (!wanted()) return
+      const source = this.#source = filmSource(got), speaks = got.sounds.findIndex(s => s.lang === hill.peek()?.language)
+      this.#quality = source.first(); this.#sound = Math.max(0, speaks)
+      batch(() => { this.length.value = got.duration || film.duration; this.time.value = resumeAt(got.time, this.length.peek()) })
+    } catch (e) {
+      if (wanted()) { if ((e as ApiError).status === 404) home(); else this.#fails() }
+      return
+    }
+    const from = this.#from = this.time.peek(), { url, stream } = this.#source.at(this.#quality, this.#sound, from)
+    if (!stream) { el.src = url; el.load(); return }
+    void openStream(el, url, { from, film: true, wanted, opened: hls => { this.#hls = hls }, ready: this.play, busy: this.#fails, fails: this.#worse })
+  }
+  #close() { this.#hls?.destroy(); this.#hls = undefined }
+  /** Perhaps because the time is over: then the answer leads away from here. */
+  #fails = () => { this.broken.value = true; void ask() }
+  /** The next way that a film can be played, at the same moment. */
+  #worse = () => { const next = this.#source!.worse(this.#quality); if (next === null) this.#fails(); else { this.#quality = next; void this.#open() } }
 
   #tick = () => {
     if (!this.#ready) return
@@ -71,7 +105,7 @@ export class Reel {
     if (!this.#ready) return
     const seconds = Math.min(MOST, Math.round(this.#played))
     this.#played -= seconds; this.#since = 0
-    saying(api<Now>('/api/kids/playing', { method: 'POST', json: { video: this.film.id, time: Math.round(this.time.peek() * 10) / 10, seconds }, keepalive: true }).then(heard, (e: ApiError) => {
+    saying(api<Now>('/api/kids/playing', { method: 'POST', json: { video: this.film.id, time: Math.round(this.time.peek() * 10) / 10, seconds, ...(this.film.film && { duration: Math.round(this.length.peek()) }) }, keepalive: true }).then(heard, (e: ApiError) => {
       this.#played += seconds
       if (e.status === 404) home() // it was taken away
     }))
@@ -84,5 +118,5 @@ export class Reel {
     this.time.value = to
     if (this.#ready) this.el.currentTime = to
   }
-  retry = () => this.#open()
+  retry = () => { if (this.#source && this.broken.peek()) this.#source = undefined; void this.#open() }
 }

@@ -4,13 +4,16 @@ import io
 import json
 import re
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from unittest import mock
 
 import access
 import asking
 import downloads
 import feed
+import filmkids
+import filmrows
+import filmseen
 import following
 import games
 import library
@@ -31,12 +34,15 @@ NOT_HERE = {
     '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/children/<int:child>/drawings/<int:n>/picture': 'a picture; see test_games', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
     '/api/thumb': 'a picture from YouTube', '/api/channels/<cid>/browse': 'asks YouTube', '/api/channels/<cid>/health': 'asks YouTube',
+    **{f'/api/films/<i>{rest}': 'a film, for admins only; see test_films' for rest in ('', '/file', '/subtitles/<key>.vtt', *('/<tab>/<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
+    **{path: 'a picture; see test_filmkids' for path in ('/api/kids/films/<int:n>/picture', '/api/kids/episodes/<i>/picture', '/api/children/<int:child>/films/<i>/picture')},
+    '/api/films/title/<int:n>': 'a film, for admins only; see test_films', '/api/films/pictures/<name>': 'a picture; see test_films', '/api/films/pictures/small/<name>': 'a picture; see test_filmpics', '/api/films/stills/<name>': 'a picture; see test_filmpics',
     '/api/ytdlp/latest': 'asks the internet', '/api/ytdlp/logs': 'technical, about the server',
     '/api/sponsorblock/<vid>': 'asks the internet', '/api/dearrow/<vid>': 'asks the internet', '/api/comments/<vid>': 'asks the internet',
     '/api/backups/<name>': 'the whole library as a file; for admins from stage 2 on',
 }
 # Functions that are about everybody or about nobody.
-FOR_ALL = {feed: set(), messages: {'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
+FOR_ALL = {feed: set(), messages: {'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
            downloads: {'rows', 'due', 'take', 'takers', 'put_off', 'give_up', 'skip', 'recover', 'revive', 'arrive', 'stop'},
            library: {'at', 'wanted_by', 'remove_for_all', 'store', 'facts', 'owners', 'settle', 'space', 'only', 'full', 'stored', 'several', 'on_storage'}}
 
@@ -53,6 +59,7 @@ class ThreePeopleTests(unittest.TestCase):
         for x in self.who:
             following.follow(self.conn, self.who[x], {'id': 'UCall', 'name': 'All', 'url': 'https://www.youtube.com/@all'})
             kit.video(self.conn, 'shared', self.who[x], title='For all', channel_id='UCall', duration=100)
+        kit.film(self.conn, 1, 'f1'); kit.film(self.conn, 2, 'f2')
         for x in self.who:
             self.give_everything(x)
         self.conn.commit()
@@ -94,6 +101,7 @@ class ThreePeopleTests(unittest.TestCase):
         kit.video(conn, x + '-kid', self.children[x], channel_id='uncategorized', title=f'{word} JUNIOR'); watching.set_time(conn, self.children[x], x + '-kid', 50)
         self.own[x] = shelves.make(conn, self.children[x], {'name': f'{word} trains', 'drawing': 'trains'}); shelves.put(conn, self.children[x], self.own[x], x + '-kid')
         games.change(conn, self.children[x], 'pairs', level=7); games.add_seconds(conn, self.children[x], number, date.today()); games.draw(conn, self.children[x])
+        filmseen.save(conn, who, 'f1', 100 + who, 5000, datetime.now(timezone.utc)); filmseen.mark(conn, self.children[x], ['f2'], True, datetime.now(timezone.utc)); filmkids.give(conn, self.children[x], 2, True)
 
     def theirs(self, x):
         return [x + end for end in ('-own', '-gone', '-wants', '-long', '-done', '-kid')]
@@ -172,10 +180,10 @@ class ThreePeopleTests(unittest.TestCase):
         y = others[0]
         body = {'video_id': 'shared', 'video_ids': ['shared', y + '-own'], 'channel_id': 'UCall', 'channel_ids': ['UCall', 'UC' + y], 'time': 5, 'bucket': 'today', 'name': 'Mine now', 'color': '#00bcd4',
                 'pattern': 'all', 'action': 'reject', 'enabled': True, 'priority': 1, 'speed': 2, 'seconds': 9, 'quality': '480', 'max_days_old': 1, 'days': 1, 'url': f'https://youtu.be/{y}-own',
-                'feed_filter': 'New', 'channels': [{'id': 'UC' + y, 'name': 'x', 'url': 'https://www.youtube.com/@x'}], 'auto_delete_days': 1, 'keep_last_n': 1, 'person': self.who[y], 'video': y + '-kid', 'answer': 'no', 'to': self.children[y]}
+                'feed_filter': 'New', 'channels': [{'id': 'UC' + y, 'name': 'x', 'url': 'https://www.youtube.com/@x'}], 'auto_delete_days': 1, 'keep_last_n': 1, 'person': self.who[y], 'video': y + '-kid', 'answer': 'no', 'to': self.children[y], 'videos': ['f1', 'f2'], 'on': True, 'duration': 5000}
         numbers = lambda table: [str(r[0]) for r in self.conn.execute(f'SELECT id FROM {table} WHERE person != ?', (self.who[x],))]  # noqa: E731
-        ids = {'game': ['pairs'], 'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
-               'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'n': [self.own[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
+        ids = {'game': ['pairs'], 'i': ['f1', 'f2'], 'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
+               'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'n': [self.own[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'tab': ['tabtab12'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
         asked = 0
         self.addCleanup(kit.forget, *ids['vid'], *self.theirs(x))
         with mock.patch.object(backend, 'fetch_video_stub', side_effect=lambda vid, *_: {'id': vid, 'title': vid, 'duration': 60}), mock.patch.object(backend, 'seed_subtitle_jobs', return_value=0):

@@ -10,6 +10,7 @@ import { MORE } from '../../ui/more'
 import { filled, PasswordField } from '../../ui/PasswordField'
 import { Told } from '../../ui/Told'
 import { Row, Section, Setting } from './Row'
+import { msg } from '../../lib/words'
 
 function SetUp({ onClose }: { onClose: () => void }) {
   const tries = useTries(), [busy, setBusy] = useState(false)
@@ -25,14 +26,14 @@ function SetUp({ onClose }: { onClose: () => void }) {
     }, e => { setBusy(false); tries.failed(e) })
   }
   return (
-    <Dialog open title="Who are you?" onClose={onClose}>
+    <Dialog open title={msg`Who are you?`} onClose={onClose}>
       <form class="stack" noValidate onSubmit={submit}>
-        <p class="mut">Everything that is here now becomes yours: channels, videos and history. You also become the admin.</p>
-        <label class="stack"><span class="lbl">Name</span><input class="field" name="name" autocomplete="username" maxLength={40} data-first aria-describedby={tries.bad ? tries.id : undefined} /></label>
+        <p class="mut">{msg`Everything that is here now becomes yours: channels, videos and history. You also become the admin.`}</p>
+        <label class="stack"><span class="lbl">{msg`Name`}</span><input class="field" name="name" autocomplete="username" maxLength={40} data-first aria-describedby={tries.bad ? tries.id : undefined} /></label>
         <PasswordField kind="new-password" bad={tries.bad ? tries.id : undefined} />
-        <Note tries={tries}>At least 8 characters.</Note>
-        <Told icon={MORE.lock} title="From now on people sign in">This device stays signed in. All others ask for a name and password.</Told>
-        <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" type="submit" busy={busy}>Turn on</Button></div>
+        <Note tries={tries}>{msg`At least 8 characters.`}</Note>
+        <Told icon={MORE.lock} title={msg`From now on people sign in`}>{msg`This device stays signed in. All others ask for a name and password.`}</Told>
+        <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy}>{msg`Turn on`}</Button></div>
       </form>
     </Dialog>
   )
@@ -43,8 +44,8 @@ export function Several() {
   const [open, setOpen] = useState(false)
   return <>
     <Section name="several">
-      <Row title="Everybody their own UnTube" text="Own feed, channels, playlists and place in each video. A video that several people have is stored once." />
-      <Setting is="set_up"><Button kind="fill" onClick={() => setOpen(true)}>Set up</Button></Setting>
+      <Row title={msg`Everybody their own UnTube`} text={msg`Own feed, channels, playlists and place in each video. A video that several people have is stored once.`} />
+      <Setting is="set_up"><Button kind="fill" onClick={() => setOpen(true)}>{msg`Set up`}</Button></Setting>
     </Section>
     {open && <SetUp onClose={() => setOpen(false)} />}
   </>

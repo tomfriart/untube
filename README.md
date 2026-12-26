@@ -1,7 +1,7 @@
 # UnTube — Self-Hosted YouTube Channel Downloader & Viewer
 
 Follow YouTube channels, let UnTube download their new videos, and watch them
-in a clean, ad-free interface, all on your own hardware. For you alone, or for
+in a clean, ad-free interface, next to your own films and series, all on your own hardware. For you alone, or for
 everybody at home with a feed of their own, children included.
 
 <p>
@@ -39,19 +39,23 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   channel, a maximum age and video length, quality, speed limit and
   notifications. Older videos you pick from its list, with a search through the titles
   of the whole channel.
+- **Cinema**: films and series from folders of your own server, with posters and
+  descriptions, what you were watching first, and the next episode after this one. What a
+  browser can not play is converted while you watch. See [Cinema](#cinema).
 - **Several people**: everybody signs in with a feed, channels, playlists and
   settings of their own, while each video is stored only once. Admins look after
   people and the server. They can sign in with [authentik](https://goauthentik.io) or
   another service with OpenID Connect. Optional: until you turn it on, nobody signs in. See
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
-  English or Dutch. You choose the channels and the minutes a day, make channels of
+  English or Dutch. You choose the channels, films and series, and the minutes a day, make channels of
   your own for it, and a sun shows how much time is left. Seventeen games with
   sixty levels each, from puzzles and racing to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
   with figures and progress in dots). Each in light and dark and in any colour you
   like, and the page can take the colours of the video in view.
+- **English and Dutch**: everybody chooses a language, or keeps that of the device.
 - **Fast**: the first visit loads less than 100 KB of code, and large libraries open
   at once because the server does the filtering, sorting and searching.
 - **Feed and dashboard**: Continue Watching, filters (New, Today, This week,
@@ -93,6 +97,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) | ![What a child sees on a tablet: videos on a hill, and a sun for the time that is left](screenshots/kids.webp) |
 | **Looking after a child** | **People, for admins** |
 | ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
+| **Cinema** | **A present to open** |
+| ![All films with their posters, filters, and the alphabet at the side](screenshots/cinema.webp) | ![A present on the screen of a child, and the new videos that came out of it](screenshots/present.webp) |
 | **Games** | **Writing one's own name** |
 | ![Large cards to choose a game from](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
 | **Racing** | **Cooking** |
@@ -165,14 +171,14 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `3.10.0`), a tag for its minor version (`3.10`) that moves to the
+(for example `4.0.0`), a tag for its minor version (`4.0`) that moves to the
 newest patch release, and `latest` for the newest release.
 
 **Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
-same, and nobody has to sign in who did not before. Coming from 3.5 or
-earlier, the first start moves the library to a new form, which takes a few
+same, and nobody has to sign in who did not before. The first
+start moves the library to a new form, which takes a few
 seconds. Before that it writes a backup,
-`data/backups/db-…-before-v19.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v24.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -180,9 +186,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v19.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v24.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.5.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.10.0`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -299,6 +305,11 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   first". Whatever is for 18 and over always waits for a yes. You can send single
   videos too, from your library or from YouTube. The child itself never searches
   YouTube and gets no advice for more.
+- **Films and series**: choose them on the child's page or on the page of a film. They stand
+  under Films and TV on its screen and count for its time. When the time is up in the middle
+  of a film, it goes on tomorrow, or to the end when you say so.
+- **Presents**: what a child asked for and what you send waits in a present that it opens
+  with three taps. A switch on the child's page turns that off.
 - **Channels you make**: give one a name, a drawing or a photo and a colour, and put
   videos in it from your library or from YouTube. They come before the real channels,
   so what you chose is not lost among many other videos.
@@ -325,6 +336,37 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   the child by itself.
 - **Growing up**: a Kids profile becomes a member under Admin → People, with everything
   it has and a password.
+
+## Cinema
+
+Films and series that already stand on your server, next to your channels. UnTube only
+reads those folders: it never changes, moves or deletes a file in them.
+
+1. Give the container a folder as `/media/films` or `/media/series`, read-only, and start
+   it again. Another name works the same way, such as `/media/children` for videos of your
+   own: each folder in it becomes a series. `docker-compose.yml` has the lines ready.
+2. UnTube looks through the folders by itself, and every night after that. Admin → Films
+   (Settings → Downloads while nobody signs in) shows what it found, looks again when you
+   ask, and gives a folder a place of its own in the menu.
+3. For titles, posters, descriptions and ages, fill in a key of
+   [themoviedb.org](https://www.themoviedb.org/) there. It is free. That service hears the
+   name and the year of a film, and nothing else. Without a key a film keeps the name of its
+   file, and gets the picture beside it or one out of the film.
+
+- **Names**: `The night train (2019).mkv`, and `Tidewatch/Season 01/Tidewatch - S01E02.mkv`,
+  as most programs name them.
+- **Playing**: a file the browser can play comes as it is. Otherwise its picture, its sound or
+  both are converted while you watch, and HDR is made fit for an ordinary screen. Give the
+  container `/dev/dri` to let the graphics chip of an Intel processor do that. Without it the
+  processor does, which is a lot of work for a film in 4K. At most three are converted at once.
+- **Folder for converting**: the pieces are kept for minutes, in `data` or in the folder you
+  give the container as `/transcode`. Admin → Storage can choose another one.
+- **Subtitles**: those beside the film and the written ones in the file. UnTube moves
+  loose ones that run early or late until they fit. Subtitles that are pictures, as on a
+  disc, do not show.
+- **For whom**: admins, for now, and the children for whom you choose a film or series.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Environment Variables
 

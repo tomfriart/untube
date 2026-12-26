@@ -1,5 +1,6 @@
 import { useId, useState } from 'preact/hooks'
 import { IconButton } from './Button'
+import { msg } from '../lib/words'
 
 interface Props {
   label?: string
@@ -10,7 +11,7 @@ interface Props {
   first?: boolean
 }
 /** A password that can be shown. The form reads it: a password store does not always say that it filled one in. */
-export function PasswordField({ label = 'Password', kind = 'current-password', bad, first }: Props) {
+export function PasswordField({ label = msg`Password`, kind = 'current-password', bad, first }: Props) {
   const [shown, setShown] = useState(false), own = useId(), id = kind === 'current-password' ? kind : own
   return (
     <>
@@ -18,7 +19,7 @@ export function PasswordField({ label = 'Password', kind = 'current-password', b
       <div class="peek">
         <input id={id} name="password" class="field" {...{ type: shown ? 'text' : 'password' } as { type: 'password' }} autocomplete={kind} autocapitalize="off" spellcheck={false} enterkeyhint="go"
           aria-invalid={!!bad} aria-describedby={bad} data-first={first || undefined} />
-        <IconButton icon={shown ? 'visibility_off' : 'visibility'} label={shown ? 'Hide the password' : 'Show the password'} onClick={() => setShown(!shown)} />
+        <IconButton icon={shown ? 'visibility_off' : 'visibility'} label={shown ? msg`Hide the password` : msg`Show the password`} onClick={() => setShown(!shown)} />
       </div>
     </>
   )

@@ -21,13 +21,13 @@ def level(name, key=None, again=None, passes=None):
     """Who may open an address.
 
     `key`: whether it needs the API key while nobody signs in; what changes something does.
-    `again`: whether a PIN is not enough and the password is asked again; for admins it is.
+    `again`: whether a PIN is not enough and the password is asked again; for admins it is, unless an admin chose that it never is.
     `passes`: says which videos the address is about, and then a pass for one of them opens it as well.
     """
     assert name in LEVELS
 
     def mark(view):
-        view.level, view.needs_key, view.again, view.passes = name, key, name == 'admin' if again is None else again, passes
+        view.level, view.needs_key, view.again, view.passes = name, key, name == 'admin' and 'admin' if again is None else again, passes
         return view
     return mark
 
@@ -48,7 +48,7 @@ def turn(conn, signing_in):
         if signing_in:
             conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('signing_in', '1')")
         else:
-            conn.execute("DELETE FROM settings WHERE key = 'signing_in'")
+            conn.execute("DELETE FROM settings WHERE key IN ('signing_in', 'idle')")
 
 
 # ── The request that is being answered ──
@@ -210,7 +210,7 @@ def guard(app, conn, key, origins):
             return no(401, 'Sign in first.', door='who' if g.device else 'sign-in')
         if LEVELS[g.role] < LEVELS[needs]:
             return no(403, 'This is not for a Kids profile.', kids=True) if g.role == 'child' else no(403, 'This is for admins.')
-        if view.again and not sure():
+        if view.again and not sure() and not (view.again == 'admin' and not signing.idle_minutes(db)['password']):
             return ask_again()
         return None
 

@@ -31,6 +31,7 @@ DEFAULTS = {
     'subtitle_langs': 'en',
     'subtitle_backfill': True,
     'min_free_gb': 5,
+    'pieces_folder': '',
     'notify_failures': True,
     'notify_disk': True,
     'notify_channel_errors': False,
@@ -49,6 +50,7 @@ DEFAULTS = {
     'subtitle_bg': 'semi',
     'loop_video': False,
     'player_rounded': True,
+    'language': 'auto',
     'watched_style': 'dim',
     'theme': 'auto',
     'accent': 'blue',
@@ -100,7 +102,7 @@ SERVER = frozenset('''
     quiet_hours_enabled quiet_hours_start quiet_hours_end verify_downloads latest_recover_hours subtitle_langs subtitle_backfill min_free_gb
     notify_failures notify_disk notify_channel_errors auto_pause_failed_channels auto_pause_after stale_part_days auto_cleanup_parts
     backup_enabled backup_keep webhook_url app_url cookie_file highest_quality bin_days take_turns ntfy_server space_new skip_shorts max_video_duration
-    door_skin door_theme door_accent
+    door_skin door_theme door_accent pieces_folder
 '''.split())
 SPONSOR_CATEGORIES = 'sponsor,selfpromo,interaction'
 

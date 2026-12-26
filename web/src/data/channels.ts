@@ -5,6 +5,7 @@ import { toldAsked } from './actions'
 import { channels } from './library'
 import { refreshNow } from './sync'
 import type { Channel } from './types'
+import { msg } from '../lib/words'
 
 const queue = new Map<string, Promise<unknown>>()
 const change = (id: string, patch: Partial<Channel>) => { channels.value = channels.value.map(c => c.id === id ? { ...c, ...patch } : c) }
@@ -24,7 +25,7 @@ export function saveChannel(c: Channel, patch: Partial<Channel>): Promise<boolea
       return true
     } catch (e) {
       change(c.id, old)
-      toast(`Not saved: ${(e as Error).message}`, { kind: 'error' })
+      toast(msg`Not saved: ${(e as Error).message}`, { kind: 'error' })
       return false
     }
   })
@@ -36,6 +37,6 @@ export const inFeed = (c: Channel | undefined) => c?.in_feed !== false
 /** Somebody has a channel for a child, and not its videos between their own; or wants them back there. */
 export async function turnInFeed(c: Channel): Promise<void> {
   const to = !inFeed(c), name = c.name || c.id
-  if (await saveChannel(c, { in_feed: to })) toast(to ? `${name} is in your feed again` : `${name} stays out of your feed. Its own page keeps its videos.`)
+  if (await saveChannel(c, { in_feed: to })) toast(to ? msg`${name} is in your feed again` : msg`${name} stays out of your feed. Its own page keeps its videos.`)
 }
-export const feedAct = (c: Channel) => ({ label: inFeed(c) ? 'Hide from my feed' : 'Show in my feed', icon: inFeed(c) ? 'visibility_off' as const : 'visibility' as const })
+export const feedAct = (c: Channel) => ({ label: inFeed(c) ? msg`Hide from my feed` : msg`Show in my feed`, icon: inFeed(c) ? 'visibility_off' as const : 'visibility' as const })

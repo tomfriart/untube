@@ -17,7 +17,7 @@ const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 
 const as = (who: object) => localStorage.setItem('untube_me', JSON.stringify(who))
 const ON = { door_skin: 'expressive', quiet_hours_enabled: true, auto_pause_failed_channels: true, smart_retention_days: 5, sponsorblock_enabled: true, dearrow_enabled: true }
 /** What the server keeps for everybody; the rest of the settings is one's own. */
-const SERVER = 'door_skin door_theme door_accent codec_preference check_interval max_concurrent check_fetch_count downloads_paused download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end verify_downloads latest_recover_hours subtitle_langs subtitle_backfill min_free_gb notify_failures notify_disk notify_channel_errors auto_pause_failed_channels auto_pause_after stale_part_days auto_cleanup_parts backup_enabled backup_keep webhook_url ntfy_server app_url highest_quality bin_days take_turns space_new skip_shorts max_video_duration'.split(' ')
+const SERVER = 'pieces_folder door_skin door_theme door_accent codec_preference check_interval max_concurrent check_fetch_count downloads_paused download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end verify_downloads latest_recover_hours subtitle_langs subtitle_backfill min_free_gb notify_failures notify_disk notify_channel_errors auto_pause_failed_channels auto_pause_after stale_part_days auto_cleanup_parts backup_enabled backup_keep webhook_url ntfy_server app_url highest_quality bin_days take_turns space_new skip_shorts max_video_duration'.split(' ')
 const ALL = { ...DEFAULTS, ...ON, highest_quality: '1080', bin_days: 7, take_turns: true, space_new: 50 } as Record<string, unknown>
 const part = (of: (name: string) => boolean) => Object.fromEntries(Object.entries(ALL).filter(([k]) => of(k)))
 /** UnTube as somebody has it open. The server's settings have a book of their own. */
@@ -43,11 +43,12 @@ const HOMES: [string, string, string, string][] = [
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
   ['-', '-', 'admin/system', 'login_screen door_skin door_theme door_accent'],
-  ['-', '-', 'admin/sign-in', 'ways_in copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
-  ['settings/appearance', 'settings/appearance', 'settings/appearance', 'look cards on_phone privacy skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button incognito'],
+  ['settings/downloads', '-', 'admin/films', 'film_folders film_details films_key'],
+  ['-', '-', 'admin/sign-in', 'ways_in without_use idle_who idle_password copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
+  ['settings/appearance', 'settings/appearance', 'settings/appearance', 'speech look cards on_phone privacy language skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button incognito'],
   ['settings/downloads', '-', 'admin/downloads', 'downloads_paused codec_preference verify_downloads checking check_interval check_fetch_count latest_recover_hours auto_pause_failed_channels auto_pause_after speed max_concurrent download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end subtitles subtitle_langs subtitle_backfill missing_subtitles notifications webhook_url app_url notify_failures notify_disk notify_channel_errors notify_test cookies cookies_file'],
   ['-', '-', 'admin/downloads', 'for_all check_all highest_quality refused'],
-  ['settings/downloads', '-', 'admin/storage', 'min_free_gb stale_part_days auto_cleanup_parts unfinished_files unknown_files file_permissions channel_limits library_check'],
+  ['settings/downloads', '-', 'admin/storage', 'min_free_gb pieces_folder stale_part_days auto_cleanup_parts unfinished_files unknown_files file_permissions channel_limits library_check'],
   ['settings/system', '-', 'admin/system', 'about version metadata_refresh api_key ytdlp backups backup_enabled backup_keep backup_now backup_restore import log'],
   ['settings/system', '-', '-', 'several set_up'],
   ['-', '-', 'admin/storage', 'several_have bin_rules disk_files the_bin bin_days space_new take_turns'],
@@ -99,11 +100,18 @@ describe('alone', () => {
   it.each(Object.entries(TABS_230))('%s says what it said in 2.3.0', async (tab, was) => {
     await openSettings(tab, ON); await new Promise(r => setTimeout(r, 150)); let now = drawn(screen.getByRole('main'))
     if (tab === 'system') now = [...now.slice(0, now.indexOf('Several people')), ...now.slice(now.indexOf('This UnTube'))]
+    // The language came with 4.0.0, above everything else: its section, and the line in the contents.
+    if (tab === 'appearance') { const at = now.indexOf('Language'), next = now.indexOf('Theme and colour'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at); now = now.filter(l => l !== 'Language') }
     // What came since then: the colours of the videos in Expressive, and square corners.
     const since = ({ appearance: 'Colours of your videos', playback: 'Round corners' } as Record<string, string>)[tab]
     if (since) { const at = now.indexOf(since); expect(at).toBeGreaterThan(0); now = now.filter((_, i) => i < at || i > at + 2) }
+    if (tab === 'downloads') { const at = now.indexOf('Folder for converting'), next = now.indexOf('Unfinished files are old after'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at) }
+    // Films came with 4.0.0: its two sections, and the two lines in the contents.
+    if (tab === 'downloads') { const at = now.indexOf('Folders with films and series'); now.splice(at, now.indexOf('Notifications') - at); const line = now.indexOf('Folders with films and series'); expect(now.splice(line, 2)).toEqual(['Folders with films and series', 'Posters and descriptions']) }
     // A card says when a video came, no longer how often it was watched.
-    expect(now).toEqual(was.flatMap(line => line === '1.2K views, 4 days ago' ? [',', '4 days ago'] : [line]))
+    // A sentence is one text since there is another language, no longer pieces: what counts is what one reads.
+    const read = (lines: readonly string[]) => lines.join(' ').replace(/ ([.,])/g, '$1')
+    expect(read(now)).toBe(read(was.flatMap(line => line === '1.2K views, 4 days ago' ? [',', '4 days ago'] : [line])))
   })
 })
 
@@ -115,9 +123,9 @@ describe('once people sign in', () => {
     expect(within(screen.getByRole('navigation', { name: 'Settings' })).getAllByRole('link').map(a => a.textContent)).toEqual(['You', 'Playback', 'Channels', 'Tags', 'Rules', 'Appearance'])
     const SERVERS = /^\/api\/(admin|backups|export|import$|version|ytdlp|storage\/|settings\/cookies|subtitles\/missing|library)/; expect(s.calls.map(c => c.path).filter(p => SERVERS.test(p))).toEqual([])
   })
-  it.each(['storage', 'downloads', 'sign-in', 'system'])('an admin finds the rest under Admin, %s', async tab => {
+  it.each(['storage', 'films', 'downloads', 'sign-in', 'system'])('an admin finds the rest under Admin, %s', async tab => {
     const { names } = await seen(ROBIN, `admin/${tab}`); await waitFor(() => expect(names()).toEqual(at(`admin/${tab}`, 2).sort())); const nav = within(screen.getByRole('navigation', { name: 'Admin' }))
-    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Downloads', 'Sign-in', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab, 'i')); expect(ADMIN_TABS).toContain(tab)
+    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Films', 'Downloads', 'Sign-in', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab, 'i')); expect(ADMIN_TABS).toContain(tab)
   })
   it('Settings, Channels goes from getting videos to subscriptions from elsewhere', async () => { await open(NOOR, '#settings/channels'); const h2 = () => within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent); await waitFor(() => expect(h2().slice(0, 5)).toEqual(['Get videos', 'Cleaning up', 'Channels', 'Skipped videos', 'Subscriptions from elsewhere'])) })
 })

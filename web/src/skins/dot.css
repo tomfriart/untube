@@ -40,7 +40,7 @@
   .head h1 { font-size: 3.25rem }
   .logo { font-size: 1.6875rem }
   .watch h1 { font-weight: 600; letter-spacing: -.03em }
-  h2, .dash h2, .two h2, .watch h2, .cont-head h2, .empty h2, .dlg .dlg-in h2 { font-weight: 600; letter-spacing: -.02em }
+  h2, .dash h2, .two h2, .watch h2, .cont-head h2, .ci-head h2, .empty h2, .dlg .dlg-in h2 { font-weight: 600; letter-spacing: -.02em }
   .head .mut, .len, .new, .ct, .dash-head .mut, .activity time, .log, .pct b, .menu .val, .tip b, .step input, .chapters button span, .segs button, .going > span:last-child { font-family: var(--mono); font-weight: 500; letter-spacing: -.02em }
 
   /* What can be pressed is round, and gives a little. */
@@ -54,7 +54,7 @@
   .btn.tonal { background: var(--c4); color: var(--on) }
   .opt .btn.soft, .dlg .btn.soft, .found-row .ib.soft { background: var(--c4); box-shadow: none }
   .over-all .btn.soft { background: rgb(255 255 255 / .2); box-shadow: none }
-  .btn.text, .desc a, .desc button, .files summary { color: var(--on); text-decoration: underline 1px; text-underline-offset: 4px }
+  .btn.text, .desc a, .desc button, .files summary, .ci-how summary { color: var(--on); text-decoration: underline 1px; text-underline-offset: 4px }
 
   .grp, .tabs { gap: 6px }
   .grp button, .grp button:is(:first-child, :last-child), .grp button:active, .tabs a, .tabs a:is(:first-child, :last-child) { border-radius: 22px; background: none; box-shadow: inset 0 0 0 1px var(--ob); color: var(--on); font-weight: 500 }
@@ -105,7 +105,7 @@
   .step > * { background: none }
   .step .ib, .sel { border-radius: 22px }
   .chip { border-radius: 20px; font-weight: 500 }
-  .chip:not([aria-pressed=true]) { color: var(--on) }
+  .chip:not([aria-pressed=true], [aria-checked=true], .on) { color: var(--on) }
   .field { border-radius: 14px; background: none; box-shadow: inset 0 0 0 1px var(--ol) }
   .find { min-height: 44px; background: none; box-shadow: inset 0 0 0 1px var(--ob) }
 
@@ -125,6 +125,7 @@
   .av img { filter: grayscale(1) contrast(1.15) }
   .th { border-radius: 8px }
   .row .th, .cards.rows .th { border-radius: 6px }
+  .ci .ci-go > .th.ci-up, .title .title-head .th.ci-up, .episodes .th, .ci-next .th { border-radius: 8px }
   .card:has(.go:hover) .th, .card:has(.go:active) .th { border-radius: 8px }
   .go::after, .cards:not(.rows) .card { border-radius: 8px }
   .ti { font-weight: 500; letter-spacing: -.015em }

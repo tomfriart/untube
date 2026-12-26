@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import kids
 import people
 import schema
+from speaking import of, say
 from helpers import header_value
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def new_video(conn, person, video, channel):
     """A new video of a channel somebody follows. The webhook hears what the first admin hears."""
     to, picture, link = address(conn, person), (video.get('thumbnail') or '').strip(), app_link(conn, f"#watch/{video['id']}")
     if to:
-        _soon(_phone, to, f"New video from {channel['name']}", video['title'], picture, link)
+        _soon(_phone, to, say(of(conn, person), f"New video from {channel['name']}"), video['title'], picture, link)
     hook = _webhook(conn) if person == people.first_admin(conn) else ''
     if hook:
         _soon(_hook, hook, {'channel': channel['name'], 'channel_id': channel['id'], 'title': video['title'], 'video_id': video['id'], 'thumbnail': picture, 'url': link})
@@ -122,38 +123,45 @@ def _webhook(conn):
     return (people.server_settings(conn).get('webhook_url') or '').strip()
 
 
-def to_admins(conn, title, text, video=None, link=''):
-    """To every admin who gets messages, and once when two share an address."""
-    admins = [r[0] for r in conn.execute("SELECT id FROM people WHERE role = 'admin' ORDER BY id")]
-    for to in dict.fromkeys(address(conn, person) for person in admins):
-        if to:
-            _soon(_phone, to, title, text, (video or {}).get('thumbnail') or '', link)
+def _to_each(conn, persons, words, picture='', link=''):
+    """To everybody of these who gets messages, in their own language, and once when two share an address. `words` makes the title and the text."""
+    done = set()
+    for person in persons:
+        to = address(conn, person)
+        if to and to not in done:
+            done.add(to)
+            language = of(conn, person)
+            _soon(_phone, to, *words(lambda text: say(language, text)), picture, link)
+
+
+def to_admins(conn, words, video=None, link=''):
+    _to_each(conn, [r[0] for r in conn.execute("SELECT id FROM people WHERE role = 'admin' ORDER BY id").fetchall()], words, (video or {}).get('thumbnail') or '', link)
 
 
 def about_server(conn, event, title, message='', video=None):
     """Something went wrong on the server: for the admins and the webhook."""
-    to_admins(conn, f'UnTube — {title}', f'{title}: {message}' if message else title, video)
+    to_admins(conn, lambda own: (f'UnTube — {own(title)}', f'{own(title)}: {own(message)}' if message else own(title)), video)
     hook, video = _webhook(conn), video or {}
     if hook:
-        _soon(_hook, hook, {'event': event, 'title': title, 'message': message, 'channel': video.get('channel_name', ''), 'channel_id': video.get('channel_id', ''),
+        language = of(conn, people.first_admin(conn))
+        _soon(_hook, hook, {'event': event, 'title': say(language, title), 'message': say(language, message), 'channel': video.get('channel_name', ''), 'channel_id': video.get('channel_id', ''),
                             'video_id': video.get('id', ''), 'thumbnail': video.get('thumbnail', '')})
 
 
 def question(conn, person, kind, facts):
     """Somebody asks for a channel or a video. Tapping it opens where it is answered."""
-    wish = 'to add a video' if kind == 'video' else 'the older videos of a channel' if facts.get('older') else 'to add a channel'
-    to_admins(conn, f"{people.card(conn, person)['name']} wants {wish}", facts.get('name') or '', link=app_link(conn, '#admin/requests'))
+    wish = ' wants to add a video' if kind == 'video' else ' wants the older videos of a channel' if facts.get('older') else ' wants to add a channel'
+    asks = f"{people.card(conn, person)['name']}{wish}"
+    to_admins(conn, lambda own: (own(asks), facts.get('name') or ''), link=app_link(conn, '#admin/requests'))
 
 
 def wish(conn, child, kind):
     """A child asks something: everybody who looks after it hears that, without a name, because the server for messages may be a public one."""
-    _to_guardians(conn, child, 'One of your children asks for more time' if kind == 'time' else 'One of your children would like to see something')
+    _to_guardians(conn, child, {'time': 'One of your children asks for more time', 'film': 'One of your children would like to see the end of a film'}.get(kind, 'One of your children would like to see something'))
 
 
 def _to_guardians(conn, child, text):
-    for to in dict.fromkeys(address(conn, person) for person in kids.guardians(conn, child)):
-        if to:
-            _soon(_phone, to, 'UnTube', text, '', app_link(conn, f'#child/{child}'))
+    _to_each(conn, kids.guardians(conn, child), lambda own: ('UnTube', own(text)), '', app_link(conn, f'#child/{child}'))
 
 
 def new_ones(conn):
@@ -195,9 +203,10 @@ def _tried(send, *what):
 def try_it(conn, person):
     """Sends a test to someone's phone: 'ok', what went wrong, or '' without an address. Tapping it opens UnTube, which checks that address too."""
     to = address(conn, person)
-    return _tried(_phone, to, 'UnTube test', 'UnTube test notification', '', app_link(conn)) if to else ''
+    language = of(conn, person)
+    return _tried(_phone, to, say(language, 'UnTube test'), say(language, 'UnTube test notification'), '', app_link(conn)) if to else ''
 
 
 def try_webhook(conn):
     hook = _webhook(conn)
-    return _tried(_hook, hook, {'channel': 'UnTube', 'title': 'Test notification', 'type': 'test', 'url': app_link(conn)}) if hook else ''
+    return _tried(_hook, hook, {'channel': 'UnTube', 'title': say(of(conn, people.first_admin(conn)), 'Test notification'), 'type': 'test', 'url': app_link(conn)}) if hook else ''

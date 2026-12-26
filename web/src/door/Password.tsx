@@ -4,6 +4,7 @@ import { filled, PasswordField } from '../ui/PasswordField'
 import type { Enter, Guest } from './Door'
 import { Person } from './Person'
 import { Note, useTries } from './tries'
+import { msg } from '../lib/words'
 
 export function Password({ who, enter, onBack }: { who: Guest; enter: Enter; onBack: () => void }) {
   const tries = useTries(), [busy, setBusy] = useState(false), form = useRef<HTMLFormElement>(null)
@@ -30,8 +31,8 @@ export function Password({ who, enter, onBack }: { who: Guest; enter: Enter; onB
         {/* For the password store of the browser: whose password it is. */}
         <input class="field" type="text" name="username" autocomplete="username" value={who.name} readOnly hidden />
         <PasswordField bad={tries.bad ? tries.id : undefined} />
-        <Button kind="fill" type="submit" busy={busy} disabled={!!tries.left}>Open</Button>
-        <Note tries={tries}>{!who.pin && 'Choose a PIN under Settings, You, and this goes faster.'}</Note>
+        <Button kind="fill" type="submit" busy={busy} disabled={!!tries.left}>{msg`Open`}</Button>
+        <Note tries={tries}>{!who.pin && msg`Choose a PIN under Settings, You, and this goes faster.`}</Note>
       </form>
     </>
   )

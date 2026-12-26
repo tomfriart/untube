@@ -13,6 +13,7 @@ import { TextField } from '../../ui/TextField'
 import { ITEMS, said, type ItemName } from './catalog'
 import { TimeField } from './Clock'
 import { Setting } from './Row'
+import { msg } from '../../lib/words'
 
 type Some = Partial<Settings>
 export interface Kept { values: ReadonlySignal<Some>; save: (patch: Some) => Promise<boolean> }
@@ -59,7 +60,7 @@ export function Time({ is }: { is: ItemName }) {
 }
 
 /** Qualities as they are downloaded. */
-export const QUALITIES = [['360', '360p'], ['480', '480p'], ['720', '720p'], ['1080', '1080p'], ['1440', '1440p'], ['2160', '4K'], ['best', 'Best']] as const
+export const QUALITIES = [['360', '360p'], ['480', '480p'], ['720', '720p'], ['1080', '1080p'], ['1440', '1440p'], ['2160', '4K'], ['best', msg`Best`]] as const
 /** Those somebody can choose from: up to the highest there is for them. */
 export function qualities(): readonly (readonly [string, string])[] {
   const last = QUALITIES.findIndex(([q]) => q === settings.value.highest_quality)
@@ -73,4 +74,4 @@ export function playable(all: readonly (readonly [string, string])[]) {
   const height = (q: unknown) => Number(within(q)) || Infinity, best = Math.max(height(settings.value.quality || '720'), ...channels.value.filter(c => c.quality).map(c => height(c.quality)))
   return all.filter(([q]) => q === 'original' || Number(q) <= best)
 }
-export const DAYS: [string, string] = ['day', 'days'], MINUTES: [string, string] = ['minute', 'minutes'], KBPS: [string, string] = ['KB/s', 'KB/s'], GB: [string, string] = ['GB', 'GB']
+export const DAYS: [string, string] = [msg`day`, msg`days`], MINUTES: [string, string] = [msg`minute`, msg`minutes`], KBPS: [string, string] = ['KB/s', 'KB/s'], GB: [string, string] = ['GB', 'GB']

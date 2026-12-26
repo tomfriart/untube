@@ -1,8 +1,10 @@
 /** The player's arithmetic: no elements and no requests, so easy to test. */
 import type { Settings } from '../data/types'
+import { count } from '../lib/format'
+import { msg, NUMBERS } from '../lib/words'
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
-export const speedLabel = (r: number) => r === 1 ? 'Normal' : `${r}×`
+export const speedLabel = (r: number) => r === 1 ? msg`Normal` : `${r}×`
 /** The next step up (1) or down (-1), also from a speed between two steps. */
 export const nextSpeed = (now: number, way: 1 | -1) => (way > 0 ? SPEEDS.find(s => s > now + 1e-9) : SPEEDS.findLast(s => s < now - 1e-9)) ?? (way > 0 ? SPEEDS.at(-1)! : SPEEDS[0]!)
 
@@ -14,13 +16,13 @@ export function clock(t: number): string {
 }
 /** For screen readers: "1 minute 5 seconds". */
 export function spoken(t: number): string {
-  const all = Math.max(0, Math.floor(t || 0)), parts = ([[Math.floor(all / 3600), 'hour'], [Math.floor(all % 3600 / 60), 'minute'], [all % 60, 'second']] as const).filter(([n]) => n)
-  return parts.map(([n, unit]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' ') || '0 seconds'
+  const all = Math.max(0, Math.floor(t || 0)), h = Math.floor(all / 3600), m = Math.floor(all % 3600 / 60), s = all % 60
+  return [h && count(h, msg`hour`, msg`hours`), m && count(m, msg`minute`, msg`minutes`), s && count(s, msg`second`, msg`seconds`)].filter(Boolean).join(' ') || count(0, '', msg`seconds`)
 }
 /** Short: "3 min 9 s". */
 export function span(t: number): string {
   const all = Math.round(t), h = Math.floor(all / 3600), m = Math.floor(all % 3600 / 60), s = all % 60
-  return [h && `${h} h`, m && `${m} min`, !h && s && `${s} s`].filter(Boolean).join(' ') || '0 s'
+  return [h && msg`${h} h`, m && msg`${m} min`, !h && s && `${s} s`].filter(Boolean).join(' ') || '0 s'
 }
 
 /** Where to continue: not for the first moments, and not for the end. */
@@ -62,7 +64,7 @@ export function piecesOf(text: string, duration = 0): Piece[] {
   return out
 }
 
-export const QUALITIES: [string, string][] = [['original', 'Original'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']]
+export const QUALITIES: [string, string][] = [['original', msg`Original`], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']]
 /** Only what is smaller than the file: more would add nothing. 0 means not known. */
 export const qualitiesFor = (height: number) => QUALITIES.filter(([q]) => q === 'original' || !height || Number(q) < height)
 export const qualityFor = (wanted: string | undefined, height: number) => qualitiesFor(height).find(([q]) => q === wanted)?.[0] ?? 'original'
@@ -76,8 +78,8 @@ export function bufferedEnd(ranges: Ranges | undefined, t: number): number {
 
 /** Per kind of segment: its name and its colour in the seek bar, as SponsorBlock users know them. */
 export const SPONSORS: Record<string, [string, string]> = {
-  sponsor: ['Sponsor', '#3fb950'], selfpromo: ['Self-promotion', '#ffd93d'], interaction: ['Interaction reminder', '#58b0ff'],
-  intro: ['Intro', '#6e7dff'], outro: ['Outro', '#a371f7'], music_offtopic: ['Non-music section', '#ff9a3c'],
+  sponsor: [msg`Sponsor`, '#3fb950'], selfpromo: [msg`Self-promotion`, '#ffd93d'], interaction: [msg`Interaction reminder`, '#58b0ff'],
+  intro: [msg`Intro`, '#6e7dff'], outro: [msg`Outro`, '#a371f7'], music_offtopic: [msg`Non-music section`, '#ff9a3c'],
 }
 export interface Segment { category: string; segment: [number, number]; actionType?: string }
 export function skippedKinds(s: Partial<Settings>): string[] {
@@ -90,14 +92,14 @@ export function segmentToSkip(segments: Segment[], before: number, t: number, al
   return segments.find(({ segment: [start, end] }) => end > start && !allowed.has(start) && t >= start && t < end - 0.5 && (before < start || (before <= 0.5 && start <= 0.5)))
 }
 
-export interface Track { lang: string; url: string; default?: boolean }
+export interface Track { lang: string; url: string; default?: boolean; /** The server may need a while for these. */ later?: boolean }
 export const pickTrack = (tracks: Track[], lang: string | undefined) => tracks.find(t => t.lang === lang) ?? tracks.find(t => t.default) ?? tracks[0]
 export function languageName(code: string): string {
-  if (!code || code === 'und') return 'Unknown language'
+  if (!code || code === 'und') return msg`Unknown language`
   const plain = code.replace(/-orig$/, '')
   let name = plain
-  try { name = new Intl.DisplayNames(['en'], { type: 'language' }).of(plain.replace(/_/g, '-')) ?? plain } catch { /* not a real code */ }
-  return plain === code ? name : `${name} (original)`
+  try { name = new Intl.DisplayNames([NUMBERS], { type: 'language' }).of(plain.replace(/_/g, '-')) ?? plain } catch { /* not a real code */ }
+  return plain === code ? name : msg`${name} (original)`
 }
 const plain = (text: string) => text.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 /** The lines to show. Automatic subtitles roll: every cue repeats the last line

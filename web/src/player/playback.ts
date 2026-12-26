@@ -8,8 +8,25 @@ import type { VideoDetails } from '../data/types'
 import { api, background } from '../lib/api'
 import { toast } from '../ui/Toast'
 import { canSetVolume } from './device'
-import { bufferedEnd, chapterAt, chaptersOf, cueLines, pickTrack, qualityFor, resumeAt, type Track } from './logic'
+import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, pickTrack, qualityFor, resumeAt, type Track } from './logic'
 import { Sponsor } from './sponsor'
+import { openStream } from './stream'
+import { msg } from '../lib/words'
+
+/** Where a film comes from, that is not a video UnTube downloaded. */
+export interface Source {
+  /** What there is to choose, the best first, and what it starts with. */
+  qualities: () => [string, string][]; first: () => string
+  sounds: string[]; tracks: Track[]; chapters: Chapter[]
+  /** `stream`: it comes in pieces. */
+  at: (quality: string, sound: number, from: number) => { url: string; stream: boolean }
+  /** What to try when this quality does not play; the same one may come another way. */
+  worse: (quality: string) => string | null
+  /** Remembers how far one is, in seconds. */
+  keep: (time: number, duration: number) => void
+  /** Nobody watches any more. */
+  stop: () => void
+}
 
 const SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
 export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number }
@@ -42,7 +59,12 @@ export class Playback {
   readonly jumps = signal(0)
   readonly sponsor = new Sponsor()
 
-  readonly chapters = computed(() => chaptersOf(this.video.value?.description, this.duration.value))
+  /** Which of its sounds, of a film that has several. */
+  readonly sound = signal(0)
+  /** Why it does not play, when the server said so. */
+  readonly trouble = signal('')
+
+  readonly chapters = computed(() => this.video.value?.source?.chapters ?? chaptersOf(this.video.value?.description, this.duration.value))
   /** The chapter being played, or -1. */
   readonly chapter = computed(() => chapterAt(this.chapters.value, this.time.value))
   readonly track = computed(() => settings.value.show_subtitles ? pickTrack(this.tracks.value, settings.value.subtitle_lang) : undefined)
@@ -55,7 +77,11 @@ export class Playback {
   /** Goes up with every source, so answers for an older one are ignored. */
   #turn = 0
   #hls: Hls | undefined
-  #stream: { id: string; quality: string } | undefined
+  /** Ends what the server does for this. */
+  #stream: (() => void) | undefined
+  /** Subtitles that were asked for, and what the browser keeps of them. */
+  #texts = new Set<string>()
+  #kept: string[] = []
   #ready = false
   /** Where this source starts, and where the viewer wants to be by now. */
   #from = 0
@@ -79,7 +105,7 @@ export class Playback {
       progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => this.sponsor.jumped(),
       durationchange: () => { if (el.duration > 0 && Number.isFinite(el.duration)) this.duration.value = el.duration },
       ratechange: () => { if (el.playbackRate > 0) this.rate.value = el.playbackRate },
-      error: () => { if (!this.#hls && el.getAttribute('src')) batch(() => { this.broken.value = true; this.waiting.value = false }) },
+      error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.video.peek()?.source) this.#worse(); else this.#break() } },
     }
     const names = Object.entries(on)
     names.forEach(([n, f]) => el.addEventListener(n, f))
@@ -92,7 +118,8 @@ export class Playback {
     const stops = [
       effect(() => { const v = settings.value.volume; if (canSetVolume && typeof v === 'number' && v >= 0 && v <= 1 && !this.#volumeTimer) el.volume = v }),
       effect(() => { this.id.value; const r = this.#chosen.value ?? this.#ownSpeed.value ?? (Number(settings.value.playback_rate) || 1); el.defaultPlaybackRate = r; el.playbackRate = r; this.rate.value = r }),
-      effect(() => { const id = this.id.value; if (id && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
+      effect(() => { const t = this.track.value; if (t?.later) void this.#fetchText(t) }),
+      effect(() => { const id = this.id.value; if (id && !this.video.peek()!.source && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
     ]
     return () => {
       this.#leave()
@@ -121,7 +148,7 @@ export class Playback {
     const from = resumeAt(v.time, v.duration)
     batch(() => {
       this.video.value = v; this.time.value = from; this.duration.value = v.duration; this.buffered.value = 0; this.ended.value = false; this.#chosen.value = undefined
-      this.height.value = v.height; this.quality.value = qualityFor(settings.peek().playback_quality, v.height)
+      this.height.value = v.height; this.quality.value = v.source ? v.source.first() : qualityFor(settings.peek().playback_quality, v.height); this.sound.value = 0
       this.storyboard.value = null; this.tracks.value = []; this.lines.value = []
     })
     if (this.el && this.quality.peek() !== 'original') { this.el.removeAttribute('src'); this.el.load() } // takes the last video off the screen
@@ -132,48 +159,53 @@ export class Playback {
   #start(from: number, play: boolean) {
     const el = this.el, v = this.video.peek()
     if (!el || !v) return
-    this.#stopStream()
-    const turn = ++this.#turn, quality = this.quality.peek()
+    const turn = ++this.#turn, quality = this.quality.peek(), film = v.source?.at(quality, this.sound.peek(), from)
+    this.#stopStream(film?.stream)
     this.#ready = false; this.#from = this.#goal = from; this.#play = play; this.#last = from
-    batch(() => { this.broken.value = false; this.waiting.value = true })
+    batch(() => { this.broken.value = false; this.trouble.value = ''; this.waiting.value = true })
     el.autoplay = play
+    if (film) {
+      if (!film.stream) { el.src = film.url; el.load(); return }
+      el.pause()
+      this.#stream = v.source!.stop
+      void this.#openStream(el, film.url, turn, true)
+      return
+    }
     if (quality === 'original') { el.src = fileUrl(v); el.load(); return }
     el.pause()
-    this.#stream = { id: v.id, quality }
+    this.#stream = () => { void api(`/api/hls/${at(v.id)}/${quality}/stop`, { method: 'POST', quiet: true, keepalive: true }).catch(() => {}) }
     void this.#openStream(el, withPass(`/api/hls/${at(v.id)}/${quality}/index.m3u8`, v), turn)
   }
 
-  async #openStream(el: HTMLVideoElement, url: string, turn: number) {
-    const Hls = (await import('hls.js/light').catch(() => null))?.default
-    if (turn !== this.#turn) return
-    if (Hls?.isSupported()) {
-      let failures = 0
-      const hls = this.#hls = new Hls({ maxBufferLength: 30, maxMaxBufferLength: 60, maxBufferHole: 2, maxFragLookUpTolerance: 0.5, startPosition: this.#goal || -1 })
-      hls.on(Hls.Events.MANIFEST_PARSED, () => { if (this.#play) this.play() })
-      hls.on(Hls.Events.ERROR, (_, e) => {
-        if (!e.fatal || turn !== this.#turn) return
-        if (++failures > 3 || e.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR) this.#giveUp()
-        else if (e.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
-        else hls.startLoad()
-      })
-      hls.loadSource(url)
-      hls.attachMedia(el)
-    } else if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = url; el.load() } // Safari on older iPhones
-    else this.#giveUp()
+  #openStream(el: HTMLVideoElement, url: string, turn: number, film = false) {
+    return openStream(el, url, {
+      from: this.#goal, film, wanted: () => turn === this.#turn, opened: hls => { this.#hls = hls }, ready: () => { if (this.#play) this.play() }, fails: () => this.#giveUp(),
+      ...(film && { busy: () => this.#break(msg`The server is converting as many films as it can at this moment.`) }),
+    })
   }
   #giveUp() {
-    toast('This quality could not be played. Playing the original file.', { kind: 'error' })
+    if (this.video.peek()?.source) { this.#worse(); return }
+    toast(msg`This quality could not be played. Playing the original file.`, { kind: 'error' })
     const from = this.#ready ? this.time.peek() : this.#goal
     this.quality.value = 'original'
     this.#start(from, this.#play)
   }
-  /** Ends the conversion on the server, which otherwise goes on for a while. */
-  #stopStream() {
+  #break(why = '') { batch(() => { this.trouble.value = why; this.broken.value = true; this.waiting.value = false }) }
+  /** The next way that a film can be played, at the same moment. */
+  #worse() {
+    const next = this.video.peek()!.source!.worse(this.quality.peek())
+    if (next === null) { this.#break(); return }
+    const from = this.#ready ? this.time.peek() : this.#goal
+    this.quality.value = next
+    this.#start(from, this.#play)
+  }
+  /** Ends the conversion on the server, which otherwise goes on for a while. `more`: the next one of this film takes its place. */
+  #stopStream(more = false) {
     this.#hls?.destroy()
     this.#hls = undefined
-    const s = this.#stream
+    const stop = this.#stream
     this.#stream = undefined
-    if (s) void api(`/api/hls/${at(s.id)}/${s.quality}/stop`, { method: 'POST', quiet: true, keepalive: true }).catch(() => {})
+    if (!more) stop?.()
   }
 
   #loaded = () => {
@@ -218,6 +250,7 @@ export class Playback {
     const time = Math.round(t * 10) / 10
     this.#saved = time
     this.#savedAt = Date.now()
+    if (v.source) { v.source.keep(time, this.duration.peek()); return }
     showTime(v.id, time, v.duration)
     void background(`/api/progress/${at(v.id)}`, { method: 'PUT', json: { time }, keepalive: true })
   }
@@ -227,7 +260,7 @@ export class Playback {
     const seconds = Math.round(this.#watched)
     if (seconds <= 0) return
     this.#watched = 0
-    if (!settings.peek().incognito) void background('/api/watch-stats', { method: 'POST', json: { seconds }, keepalive: true })
+    if (!settings.peek().incognito && !this.video.peek()?.source) void background('/api/watch-stats', { method: 'POST', json: { seconds }, keepalive: true })
   }
   #leave() {
     this.save()
@@ -235,9 +268,32 @@ export class Playback {
     this.#stopStream()
     this.#ready = false
     clearTimeout(this.#board)
+    this.#kept.splice(0).forEach(url => URL.revokeObjectURL(url))
+    this.#texts.clear()
+  }
+
+  /** Subtitles that the server takes out of a film, which can last as long as reading all of it. */
+  async #fetchText({ url }: Track) {
+    if (this.#texts.has(url)) return
+    this.#texts.add(url)
+    const wanted = () => this.#texts.has(url) && this.track.peek()?.url === url
+    for (let tries = 0; tries < 120 && wanted(); tries++) {
+      const got = await fetch(url).catch(() => null)
+      if (!wanted()) break
+      if (got?.ok) {
+        const text = URL.createObjectURL(await got.blob())
+        this.#kept.push(text)
+        this.tracks.value = this.tracks.peek().map(t => t.url === url ? { ...t, url: text, later: false } : t)
+        return
+      }
+      if (got && got.status !== 503) { toast(msg`These subtitles could not be read.`, { kind: 'error' }); return }
+      await new Promise(r => setTimeout(r, 5000))
+    }
+    this.#texts.delete(url) // somebody may choose them again
   }
 
   #extras(v: VideoDetails) {
+    if (v.source) { this.tracks.value = v.source.tracks; return }
     const current = () => this.video.peek()?.id === v.id && !!this.el, path = `/api/videos/${at(v.id)}`
     api<Track[]>(`${path}/subtitles`).then(got => { if (current() && Array.isArray(got)) this.tracks.value = got }, () => {})
     if (!v.height) api<{ height: number }>(`${path}/resolution`).then(got => { if (current()) this.height.value = got.height || 0 }, () => {})
@@ -285,8 +341,14 @@ export class Playback {
     if (quality === this.quality.peek() && !this.broken.peek()) return
     const from = this.time.peek(), play = this.playing.peek() || this.waiting.peek() || this.broken.peek()
     this.quality.value = quality
-    void saveSettings({ playback_quality: quality }, true)
+    if (!this.video.peek()?.source) void saveSettings({ playback_quality: quality }, true)
     this.#start(from, play)
+  }
+  /** Goes on at the same moment with another sound. */
+  setSound = (n: number) => {
+    if (n === this.sound.peek()) return
+    this.sound.value = n
+    this.#start(this.time.peek(), this.playing.peek() || this.waiting.peek())
   }
   retry = () => this.#start(this.time.peek(), true)
   setSubtitles = (lang: string | false) => { void saveSettings(lang === false ? { show_subtitles: false } : { show_subtitles: true, subtitle_lang: lang }, true) }
@@ -311,7 +373,7 @@ export class Playback {
     const el = this.el as (HTMLVideoElement & { webkitSetPresentationMode?: (m: string) => void; webkitPresentationMode?: string }) | null
     if (!el) return
     if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {})
-    else if (el.requestPictureInPicture) el.requestPictureInPicture().catch(() => toast('Picture in picture did not start.', { kind: 'error' }))
+    else if (el.requestPictureInPicture) el.requestPictureInPicture().catch(() => toast(msg`Picture in picture did not start.`, { kind: 'error' }))
     else el.webkitSetPresentationMode?.(el.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture')
   }
 }

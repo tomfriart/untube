@@ -6,7 +6,7 @@ import { api, type ApiError } from '../lib/api'
 import type { GameId } from '../games/list'
 import { go, route } from '../shell/router'
 import { nth, ofTint } from './looks'
-import type { Subject } from './subjects'
+import type { Drawn } from './subjects'
 import { callsFor } from './family'
 import { WORDS } from './words'
 
@@ -16,16 +16,18 @@ const REST = 30 * 60_000
 
 export interface Back { days: number; /** 0 is Monday. */ weekday: number; /** '' when there are no hours. */ at: string }
 export interface Time { left: number; most: number; watched: number; part: 'day' | 'evening' | 'night'; why: '' | 'minutes' | 'hours' | 'stopped' | 'early'; back: Back | null }
-export interface Film { id: string; title: string; channel: string; duration: number; time: number; star: boolean; file_path: string; picture: string; /** Who gave it, until it is watched. */ sent?: { name: string } }
-export interface KidsChannel { id: string; name: string; picture: string; videos: number; /** Only of one that a grown-up made. */ drawing?: Subject | ''; tint?: number }
+export interface Film { id: string; title: string; channel: string; duration: number; time: number; star: boolean; /** Not of a film. */ file_path?: string; picture: string; /** From Cinema. */ film?: true; /** Not one to play: it opens, and has so many episodes. */ series?: true; many?: number; /** The series that this episode is of. */ of?: string; /** Who gave it, until it is watched. */ sent?: { name: string } }
+export interface KidsChannel { id: string; name: string; picture: string; videos: number; /** Only of one that a grown-up made. */ drawing?: Drawn | ''; tint?: number }
 /** What somebody sent and is still on its way: how many, how far, and from whom. */
 interface Coming { videos: number; progress: number; from: string[] }
+/** What waits until the child opens it: how many can be opened now, how many sleep until tomorrow, and from whom. */
+interface Present { videos: number; later: number; from: string[] }
 /** Whether it may ask for more time now, and what it waits for. */
 interface Asks { time: '' | 'may' | 'asked' | 'no'; subjects: string[]; /** In its own words, only in the older look. */ words?: string[] }
 /** The games: how many seconds there are for them, null without an end; whether a level may be finished once those are over; of each game the child has the level that is open, 41 when all are done; whether finishing one opens the next, and whether the voice reads. */
 export interface GamesNow { left: number | null; finish: boolean; open: Partial<Record<GameId, number>>; grow: boolean; aloud?: boolean }
-interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; /** What the child calls some of them, by their name. */ called?: Record<string, string>; coming?: Coming | null; games?: GamesNow | null }
-export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null; games?: GamesNow | null }
+interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; /** The film that the end of the day stopped, and the minutes it still takes. */ stays?: { title: string; left: number } | null; /** What the child calls some of them, by their name. */ called?: Record<string, string>; coming?: Coming | null; present?: Present | null; games?: GamesNow | null }
+export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null; present?: Present | null; games?: GamesNow | null }
 
 export const hill = signal<Hill | null>(null)
 /** UnTube does not answer. */
@@ -34,6 +36,11 @@ export const lost = signal(false)
 export const mayPlay = (g: GamesNow | null | undefined) => !!g && g.left !== 0 && Object.keys(g.open).length > 0
 /** In place of a channel: only the favourites. */
 export const STARS = '*'
+/** All series; one of them is this with its number. */
+const TV = 'cinema-tv'
+export const isSeries = (key: string) => key.startsWith(`${TV}-`)
+/** The channel that what is shown belongs to. */
+export const under = (key: string) => isSeries(key) ? TV : key
 /** What is shown: everything, a channel, STARS, or what the older look asks, which begins with a question mark. And the cards. */
 export const only = signal(''), cards = signal<Film[]>([])
 /** The card in the middle, and its place for when it is taken away. */
@@ -61,6 +68,8 @@ const PAGE = 40
 /** There are more than these; it did not work; and how often it started anew after a rest. */
 export const more = signal(false), failed = signal(false), fresh = signal(0)
 let turn = 0, pages = 1
+/** What came out of the present and is not in the carousel yet, and where on the screen the present was. */
+export const opening = signal<{ films: Film[]; from: DOMRect } | null>(null)
 const asks = (key: string) => key === STARS ? 'stars=1' : key[0] === '?' ? key.slice(1) : key && `channel=${encodeURIComponent(key)}`
 const page = (key: string, start: number) => api<Film[]>(`/api/kids/videos?${[asks(key), start && `start=${start}`].filter(Boolean).join('&')}`, { signal: limit() })
 /** So many pages of it, or as many as there are. */
@@ -69,26 +78,29 @@ async function read(key: string, so: number, first?: Film[]) {
   while (got.length < so && (got.at(-1)?.length ?? PAGE) >= PAGE) got.push(await page(key, got.length * PAGE))
   return { films: [...new Map(got.flat().map(f => [f.id, f])).values()], more: got.at(-1)!.length >= PAGE }
 }
-export async function load() {
+/** `seen`: something was just watched. */
+export async function load(seen = false) {
+  if (opening.peek()) return // what is still in the air does not show early
   const mine = ++turn, rested = Date.now() - touched > REST, was = only.peek(), got = await api<Hill>('/api/kids', { signal: limit() })
-  const same = !rested && got.look === (hill.peek() ?? got).look, here = same && (was === STARS || was[0] === '?' || got.channels.some(c => c.id === was)) ? was : '', so = same && here === was ? pages : 1
+  const same = !rested && got.look === (hill.peek() ?? got).look, here = same && (was === STARS || was[0] === '?' || got.channels.some(c => c.id === under(was))) ? was : '', so = same && here === was ? pages : 1
   const some = await read(here, so, here ? undefined : got.videos)
+  if (isSeries(here) && !some.films.length) { if (mine === turn) { only.value = TV; await load() } return } // it was taken away
   if (mine === turn) batch(() => {
     const anew = !same || here !== was
-    hill.value = got; only.value = here; cards.value = anew ? some.films : inPlace(some.films); more.value = some.more; pages = so; lost.value = failed.value = false
-    if (anew) { move(0); fresh.value++ }
+    hill.value = got; only.value = here; cards.value = anew || isSeries(here) ? some.films : inPlace(some.films); more.value = some.more; pages = so; lost.value = failed.value = false
+    if (anew) { move(0); fresh.value++ } else if (seen && isSeries(here)) move(0) // where it is in the series: the next episode
   })
 }
 /** Only this channel, or everything again. */
 export const choose = (channel: string) => show(channel === only.peek() ? '' : channel)
 export async function show(next: string) {
   if (next === only.peek() && !failed.peek()) { touch(); return }
-  const mine = ++turn
+  const mine = ++turn, from = only.peek(), back = () => move(isSeries(from) && next === TV ? Math.max(0, cards.peek().findIndex(f => f.id === from)) : 0)
   only.value = next
   move(0)
   try {
     const some = await read(next, 1, next ? undefined : hill.peek()!.videos)
-    if (mine === turn) batch(() => { cards.value = some.films; more.value = some.more; pages = 1; failed.value = false; move(0) })
+    if (mine === turn) batch(() => { cards.value = some.films; more.value = some.more; pages = 1; failed.value = false; back() })
   } catch {
     if (mine === turn) batch(() => {
       const older = hill.peek()!.look === 'older' // there it says so, and what was typed stays
@@ -109,16 +121,38 @@ export async function showMore() {
   } catch { lost.value = true } finally { adding = false }
 }
 
+let unwrapping = false
+/** The child opens its present, which is there on the screen. The server does it at once, so nothing is lost halfway. */
+export async function openPresent(from: DOMRect) {
+  if (unwrapping || opening.peek()) return
+  unwrapping = true
+  try {
+    const { films } = await api<{ films: Film[] }>('/api/kids/present', { method: 'POST', signal: limit() })
+    if (!films.length) { await load(); return }
+    if (only.peek()) await show('')
+    turn++ // an answer that is on its way knows of nothing
+    const out = new Set(films.map(f => f.id))
+    batch(() => { opening.value = { films, from }; cards.value = cards.peek().filter(f => !out.has(f.id)); if (hill.peek()) hill.value = { ...hill.peek()!, present: null }; lost.value = false; move(0) })
+  } catch { lost.value = true } finally { unwrapping = false }
+}
+/** They are in the carousel now, in front of the others. */
+export function landed() {
+  const out = opening.peek()
+  if (!out) return
+  batch(() => { cards.value = [...out.films, ...cards.peek()]; opening.value = null; move(0) })
+  void load().catch(() => {})
+}
+
 /** Every answer about the time comes here. */
 export function heard(now: Now) {
   const last = hill.peek()
   if (!last) return
-  batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null, games: now.games ?? null }; lost.value = false })
+  batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null, present: now.present ?? null, games: now.games ?? null }; lost.value = false })
   if (film.peek() && !now.goes_on) home()
   else if (now.sign !== last.sign || failed.peek()) void load().catch(() => {})
 }
 
-export const watch = (f: Film) => { move(cards.peek().indexOf(f)); film.value = f; go({ page: 'watch', id: f.id }) }
+export const watch = (f: Film) => { if (f.series) { void show(f.id); return } move(cards.peek().indexOf(f)); film.value = f; go({ page: 'watch', id: f.id }) }
 export const home = () => go({ page: 'feed' }, { replace: true })
 
 const starred = (id: string, on: boolean) => batch(() => {
@@ -171,7 +205,7 @@ const follow = () => {
     if (now?.id === r.id) return
     film.value = [...cards.peek(), ...there.videos].find(f => f.id === r.id) ?? null
     if (!film.peek()) home(); else middle.value = { id: r.id, place: Math.max(0, cards.peek().findIndex(f => f.id === r.id)) }
-  } else if (now) { film.value = null; touched = Date.now(); setTimeout(() => { void said.then(load).catch(() => {}) }) }
+  } else if (now) { film.value = null; touched = Date.now(); setTimeout(() => { void said.then(() => load(true)).catch(() => {}) }) }
 }
 
 export function startKids(): () => void {

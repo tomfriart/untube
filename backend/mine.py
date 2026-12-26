@@ -9,6 +9,8 @@ from flask import Blueprint, Response, abort, g, jsonify, request, send_file
 import access
 import asking
 import faces
+import filmlist
+import films
 import kids
 import library
 import messages
@@ -50,9 +52,10 @@ def _there():
 
 
 def _about_me():
-    row = g.db.execute('SELECT asks, password_at, pin_digits FROM people WHERE id = ?', (g.person,)).fetchone()
+    row, most = g.db.execute('SELECT asks, password_at, pin_digits FROM people WHERE id = ?', (g.person,)).fetchone(), signing.idle_minutes(g.db)
     return {**people.card(g.db, g.person), **_there(), 'pin': row['pin_digits'], 'asks': bool(row['asks']), 'password_at': row['password_at'], 'shared': bool(g.device and g.device['shared']), 'always': g.device and g.device['always'],
-            'may_look': people.may_look_after(g.db, g.person),
+            'may_look': people.may_look_after(g.db, g.person), 'idle': most['who'], 'language': (kids.of(g.db, g.person) if g.role == 'child' else people.settings(g.db, g.person))['language'], **({} if g.role == 'child' else {'again': most['password']}),
+            **({'films': True, 'shelves': filmlist.places(g.db)} if g.role == 'admin' and films.there() else {}),
             'others': [] if g.role == 'child' else [people.card(g.db, p) for p in people.everyone(g.db) if p != g.person],
             'children': [people.card(g.db, p) for p in kids.children_of(g.db, g.person)]}
 

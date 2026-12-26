@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.0.0] - 2026-12-26
+### Added
+- Cinema: films and series from folders of your own server. Give the container a folder as `/media/films` or `/media/series`, read-only, and UnTube looks through it at night or when you ask. It never changes a file there. What you were watching, what is new, and the next episode come first; everything can be filtered, sorted and searched
+- A film plays as it is when the browser can show it, and is converted while it plays when it can not, with the graphics chip of an Intel processor when the container was given `/dev/dri`. Quality, sound and subtitles can be chosen, HDR is made fit for an ordinary screen, and loose subtitles that run early or late are made to fit the film
+- Titles, posters, descriptions and ages from themoviedb.org, with a free key of your own under Admin, Films. Without one a film keeps the name of its file and gets a picture out of the film
+- A folder can have a name of its own in the menu of Cinema, for example for videos of the children
+- Films and series for a child: choose them on its page or on the page of a film. They stand under Films and TV on its screen, count for its time, and can go on tomorrow when the time is up
+- Videos in a present: what a child asked for, or what was sent to it, waits in a present that opens with three taps. A switch on the page of the child
+- The whole app in Dutch. Settings, Appearance, Language: as this device, English or Dutch, for each person. Messages come in the language of who gets them
+- Admin, Sign-in: after how long without use a shared device asks who is watching, and after how long admins are asked for their password again, or never
+- Admin, Storage: the folder for what is converted while it plays. A folder given to the container as `/transcode` is used by itself
+
+## [3.10.1] - 2026-12-25
+### Fixed
+- Looking for new videos counted its hours from the start of the server, so after a restart it began to wait anew, and a server that was restarted often never looked. It remembers now when it looked last. What is late comes two minutes after the start
+- The same for what happens once a day or once a week: cleaning up after the rules for old videos, renewing descriptions, and tidying the database
+
 ## [3.10.0] - 2026-12-25
 ### Added
 - Three new games for a Kids profile, with sixty levels each. Cooking: soup and pizza from a recipe, later with numbers, from memory, and with a different order for each half. Racing: catch the stars, go round the puddles, and drive through the gate with the right colour, shape, number or sum. Building: make what you see out of blocks

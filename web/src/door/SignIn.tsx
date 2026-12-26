@@ -6,6 +6,7 @@ import type { Inside } from './Door'
 import { thisDevice } from './device'
 import { Title } from './Person'
 import { Note, useTries } from './tries'
+import { msg } from '../lib/words'
 
 /** `connect`: whoever came back from the service types these once, and then both open the same UnTube. */
 export function SignIn({ admin = '', connect, only, onIn }: { /** Nobody but one admin gets in with these. */ only?: boolean | undefined; /** Who can help, on a device that somebody signed in on. */ admin?: string; connect?: { /** What they are called there. */ name: string }; onIn: (got: Inside) => Promise<void> }) {
@@ -19,15 +20,15 @@ export function SignIn({ admin = '', connect, only, onIn }: { /** Nobody but one
   }
   return (
     <>
-      <Title>{connect ? 'Which one is yours?' : 'Sign in to UnTube'}</Title>
+      <Title>{connect ? msg`Which one is yours?` : msg`Sign in to UnTube`}</Title>
       <form class="sign" noValidate onSubmit={submit}>
-        {connect && <p class="mut says">You do this once. Your channels, videos and playlists stay as they are.</p>}
-        <label class="lbl" for="username">Name</label>
+        {connect && <p class="mut says">{msg`You do this once. Your channels, videos and playlists stay as they are.`}</p>}
+        <label class="lbl" for="username">{msg`Name`}</label>
         <input id="username" name="username" class="field" type="text" defaultValue={connect?.name} autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="next" />
         <PasswordField bad={tries.bad ? tries.id : undefined} />
-        {!connect && <label class="tick"><input type="checkbox" checked={stays} onChange={e => setStays(e.currentTarget.checked)} />Stay signed in on this device</label>}
-        <Button kind="fill" type="submit" busy={busy} disabled={!!tries.left}>{connect ? 'Connect' : 'Sign in'}</Button>
-        <Note tries={tries}>{!connect && !only && `Forgot your password? ${admin || 'An admin'} can give you a new one.`}</Note>
+        {!connect && <label class="tick"><input type="checkbox" checked={stays} onChange={e => setStays(e.currentTarget.checked)} />{msg`Stay signed in on this device`}</label>}
+        <Button kind="fill" type="submit" busy={busy} disabled={!!tries.left}>{connect ? msg`Connect` : msg`Sign in`}</Button>
+        <Note tries={tries}>{!connect && !only && msg`Forgot your password? ${admin || msg`An admin`} can give you a new one.`}</Note>
       </form>
     </>
   )

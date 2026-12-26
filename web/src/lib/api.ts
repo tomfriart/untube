@@ -1,6 +1,7 @@
 /** Requests to UnTube's server, including asking for the API key when needed. */
 import { signal } from '@preact/signals'
 import { change, door, idle, knock, me } from '../data/me'
+import { msg, said } from './words'
 
 export class ApiError extends Error {
   /** The HTTP status, or 0 when there was no usable answer. */
@@ -81,7 +82,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', json, for
       r = await fetch(path, { method, headers, ...(json !== undefined ? { body: JSON.stringify(json) } : form && { body: form }), ...(stop && { signal: stop }), ...(keepalive && { keepalive }) })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
-      throw new ApiError(0, 'No connection to UnTube.')
+      throw new ApiError(0, msg`No connection to UnTube.`)
     }
     const body = await r.json().catch(() => undefined) as (ApiError['more'] & { error?: unknown }) | undefined
     if (r.status === 401 && body?.door && !restarting.peek() && !(outside && path.startsWith('/api/door'))) {
@@ -95,14 +96,14 @@ export async function api<T = unknown>(path: string, { method = 'GET', json, for
     }
     if (r.status === 401 && !body?.door) {
       if (used !== key) continue // the key was entered while this was under way
-      if (quiet) throw new ApiError(401, 'This needs the API key.')
+      if (quiet) throw new ApiError(401, msg`This needs the API key.`)
       needsKey.value = asked ? 'wrong' : needsKey.value ?? 'missing'
       asked = true
       if (await new Promise<boolean>(go => waiting.push(go))) continue
-      throw new ApiError(401, 'This needs the API key.')
+      throw new ApiError(401, msg`This needs the API key.`)
     }
-    if (!r.ok) throw new ApiError(r.status, String(body?.error || `The server gave an error (${r.status}).`), body)
-    if (body === undefined) throw new ApiError(0, 'UnTube gave an answer that could not be read.')
+    if (!r.ok) throw new ApiError(r.status, body?.error ? said(String(body.error)) : msg`The server gave an error (${r.status}).`, body)
+    if (body === undefined) throw new ApiError(0, msg`UnTube gave an answer that could not be read.`)
     return body as T
   }
 }

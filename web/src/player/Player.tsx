@@ -7,7 +7,7 @@ import type { Video, VideoDetails } from '../data/types'
 import { Button } from '../ui/Button'
 import { Icon, type IconSource } from '../ui/Icon'
 import { Menu, type MenuItem } from '../ui/Menu'
-import { languages, qualities, qualityLabel, speeds } from './choices'
+import { languages, qualities, qualityLabel, soundLabel, sounds, speeds } from './choices'
 import { canSetVolume } from './device'
 import { Fullscreen } from './fullscreen'
 import { ICONS } from './icons'
@@ -16,6 +16,7 @@ import type { Playback } from './playback'
 import { SeekBar } from './SeekBar'
 import { mediaSession } from './session'
 import './player.css'
+import { msg } from '../lib/words'
 
 const HIDE_AFTER = 3000, NOTICE_FOR = 6000, DOUBLE_TAP = 300
 interface Neighbours { next?: Video | undefined; onNext?: (() => void) | undefined; onPrev?: (() => void) | undefined }
@@ -33,8 +34,8 @@ export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
   useEffect(() => p.followSubtitles(own), [own, tracks, track])
   const s = settings.value
   const video_ = (
-    <video ref={el} playsInline controls={!own} loop={s.loop_video === true} poster={thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
-      {tracks.map(t => <track key={`${video.id} ${t.lang}`} kind="subtitles" src={t.url} srcLang={t.lang} label={languageName(t.lang)} />)}
+    <video ref={el} playsInline controls={!own} loop={s.loop_video === true} poster={video.source ? undefined : thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
+      {tracks.filter(t => !t.later).map(t => <track key={`${video.id} ${t.lang}`} kind="subtitles" src={t.url} srcLang={t.lang} label={languageName(t.lang)} />)}
     </video>
   )
   return (
@@ -94,7 +95,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
     <div ref={root} class={`player ${own ? '' : 'native'} ${idle && playing ? 'idle' : ''} ${full.pseudo.value ? 'pseudo' : ''} sub-${s.subtitle_size ?? 'medium'} sub-bg-${s.subtitle_bg ?? 'semi'}`} style={{ '--above': `${full.above.value}px` }} {...mine}>
       {picture}
       {own && p.lines.value.length > 0 && <div class="subs">{p.lines.value.map(l => <span key={l}>{l}</span>)}</div>}
-      {p.waiting.value && <div class="busy-at" role="status"><span class="sr">Loading the video</span><i /></div>}
+      {p.waiting.value && <div class="busy-at" role="status"><span class="sr">{msg`Loading the video`}</span><i /></div>}
       {tapped !== 0 && <div class={`tapped ${tapped < 0 ? 'back' : 'on'}`} aria-hidden="true"><Icon name={tapped < 0 ? ICONS.replay_10 : ICONS.forward_10} size={36} />{Math.abs(tapped)} s</div>}
       {own && <div class="edge" />}
       {own && <Middle p={p} />}
@@ -118,9 +119,9 @@ function Middle({ p }: { p: Playback }) {
   const playing = p.playing.value
   return (
     <div class="pc middle">
-      <Control icon={ICONS.replay_10} label="Back 10 seconds" onClick={() => p.skip(-10)} />
-      <Control class={`main-pb ${playing ? 'on' : ''}`} icon={playing ? ICONS.pause : 'play_arrow'} label={playing ? 'Pause' : 'Play'} onClick={p.toggle} />
-      <Control icon={ICONS.forward_10} label="Forward 10 seconds" onClick={() => p.skip(10)} />
+      <Control icon={ICONS.replay_10} label={msg`Back 10 seconds`} onClick={() => p.skip(-10)} />
+      <Control class={`main-pb ${playing ? 'on' : ''}`} icon={playing ? ICONS.pause : 'play_arrow'} label={playing ? msg`Pause` : msg`Play`} onClick={p.toggle} />
+      <Control icon={ICONS.forward_10} label={msg`Forward 10 seconds`} onClick={() => p.skip(10)} />
     </div>
   )
 }
@@ -131,61 +132,65 @@ function Controls({ p, full, scrub, wake, onNext, onPrev }: Neighbours & { p: Pl
     <div class="pc controls">
       <SeekBar p={p} scrub={scrub} onUse={wake} />
       <div class="line">
-        <Control class="main-pb" icon={playing ? ICONS.pause : 'play_arrow'} label={playing ? 'Pause' : 'Play'} keys="k" onClick={p.toggle} />
-        {onPrev && <Control icon={ICONS.skip_previous} label="Previous video" onClick={onPrev} />}
-        <Control class="wide jump" icon={ICONS.replay_10} label="Back 10 seconds" keys="j" onClick={() => p.skip(-10)} />
-        <Control class="wide jump" icon={ICONS.forward_10} label="Forward 10 seconds" keys="l" onClick={() => p.skip(10)} />
-        {onNext && <Control icon={ICONS.skip_next} label="Next video" keys="Shift+→" onClick={onNext} />}
+        <Control class="main-pb" icon={playing ? ICONS.pause : 'play_arrow'} label={playing ? msg`Pause` : msg`Play`} keys="k" onClick={p.toggle} />
+        {onPrev && <Control icon={ICONS.skip_previous} label={msg`Previous video`} onClick={onPrev} />}
+        <Control class="wide jump" icon={ICONS.replay_10} label={msg`Back 10 seconds`} keys="j" onClick={() => p.skip(-10)} />
+        <Control class="wide jump" icon={ICONS.forward_10} label={msg`Forward 10 seconds`} keys="l" onClick={() => p.skip(10)} />
+        {onNext && <Control icon={ICONS.skip_next} label={msg`Next video`} keys="Shift+→" onClick={onNext} />}
         {canSetVolume && <span class="vol">
-          <Control icon={silent ? ICONS.volume_off : ICONS.volume_up} label={silent ? 'Unmute' : 'Mute'} keys="m" onClick={p.toggleMute} />
-          <input type="range" min="0" max="1" step="0.05" aria-label="Volume" value={silent ? 0 : p.volume.value} style={{ '--at': `${(silent ? 0 : p.volume.value) * 100}%` }} onInput={e => p.setVolume(Number(e.currentTarget.value))} />
+          <Control icon={silent ? ICONS.volume_off : ICONS.volume_up} label={silent ? msg`Unmute` : msg`Mute`} keys="m" onClick={p.toggleMute} />
+          <input type="range" min="0" max="1" step="0.05" aria-label={msg`Volume`} value={silent ? 0 : p.volume.value} style={{ '--at': `${(silent ? 0 : p.volume.value) * 100}%` }} onInput={e => p.setVolume(Number(e.currentTarget.value))} />
         </span>}
         <Clock p={p} scrub={scrub} />
         <span class="gap" />
         {subs && (p.tracks.value.length > 1
-          ? <Menu label="Subtitles" items={languages(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.closed_caption} label="Subtitles" keys="c" aria-pressed={!!p.track.value} />} />
-          : <Control class="wide" icon={ICONS.closed_caption} label="Subtitles" keys="c" aria-pressed={!!p.track.value} onClick={() => toggleSubtitles(p)} />)}
-        <Menu label="Speed" items={speeds(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={`Speed: ${speedLabel(p.rate.value)}`} title="Speed (< and >)">{p.rate.value}×</button>} />
-        <Menu label="Quality" items={qualities(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={`Quality: ${qualityLabel(p)}`} title="Quality">{qualityLabel(p)}</button>} />
+          ? <Menu label={msg`Subtitles`} items={languages(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} />} />
+          : <Control class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} onClick={() => toggleSubtitles(p)} />)}
+        {sounds(p).length > 0 && <Menu label={msg`Sound`} items={sounds(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.graphic_eq} label={msg`Sound: ${soundLabel(p)}`} />} />}
+        <Menu label={msg`Speed`} items={speeds(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={msg`Speed: ${speedLabel(p.rate.value)}`} title={msg`Speed (< and >)`}>{p.rate.value}×</button>} />
+        <Menu label={msg`Quality`} items={qualities(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={msg`Quality: ${qualityLabel(p)}`} title={msg`Quality`}>{qualityLabel(p).split(',')[0]}</button>} />
         <Chapters p={p} />
-        {p.canPip.value && <Control class="wide" icon={ICONS.picture_in_picture_alt} label="Picture in picture" onClick={p.pictureInPicture} />}
+        {p.canPip.value && <Control class="wide" icon={ICONS.picture_in_picture_alt} label={msg`Picture in picture`} onClick={p.pictureInPicture} />}
         <All p={p} />
-        <Control icon={full.on.value ? ICONS.fullscreen_exit : ICONS.fullscreen} label={full.on.value ? 'Leave fullscreen' : 'Fullscreen'} keys="f" onClick={full.toggle} />
+        <Control icon={full.on.value ? ICONS.fullscreen_exit : ICONS.fullscreen} label={full.on.value ? msg`Leave fullscreen` : msg`Fullscreen`} keys="f" onClick={full.toggle} />
       </div>
     </div>
   )
 }
 
 const chapterItems = (p: Playback): MenuItem[] => p.chapters.value.map((c, i) => ({ label: `${clock(c.time)}  ${c.label}`, checked: i === p.chapter.value, onSelect: () => p.playFrom(c.time) }))
-const Chapters = ({ p }: { p: Playback }) => p.chapters.value.length ? <Menu label="Chapters" items={chapterItems(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.toc} label="Chapters" />} /> : null
+const Chapters = ({ p }: { p: Playback }) => p.chapters.value.length ? <Menu label={msg`Chapters`} items={chapterItems(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.toc} label={msg`Chapters`} />} /> : null
 
 /** Where the player is small, everything else is in one menu. */
 function All({ p }: { p: Playback }) {
-  const [view, setView] = useState<'' | 'Subtitles' | 'Speed' | 'Quality' | 'Chapters'>('')
-  const lists = { Subtitles: languages, Speed: speeds, Quality: qualities, Chapters: chapterItems }
-  const open = (name: keyof typeof lists, icon: IconSource, value = ''): MenuItem => ({ label: name, icon, value, stays: true, onSelect: () => setView(name) })
+  const [view, setView] = useState<'' | 'Sound' | 'Subtitles' | 'Speed' | 'Quality' | 'Chapters'>('')
+  const lists = { Sound: sounds, Subtitles: languages, Speed: speeds, Quality: qualities, Chapters: chapterItems }
+  const names: Record<keyof typeof lists, string> = { Sound: msg`Sound`, Subtitles: msg`Subtitles`, Speed: msg`Speed`, Quality: msg`Quality`, Chapters: msg`Chapters` }
+  const open = (name: keyof typeof lists, icon: IconSource, value = ''): MenuItem => ({ label: names[name], icon, value, stays: true, onSelect: () => setView(name) })
   const track = p.track.value
-  const items: MenuItem[] = view ? [{ label: `Back from ${view.toLowerCase()}`, icon: 'arrow_back', stays: true, onSelect: () => setView('') }, ...lists[view](p)] : [
-    ...(p.tracks.value.length ? [open('Subtitles', ICONS.closed_caption, track ? languageName(track.lang) : 'Off')] : []),
+  const items: MenuItem[] = view ? [{ label: msg`Back from ${names[view].toLowerCase()}`, icon: 'arrow_back', stays: true, onSelect: () => setView('') }, ...lists[view](p)] : [
+    ...(sounds(p).length ? [open('Sound', ICONS.graphic_eq, soundLabel(p))] : []),
+    ...(p.tracks.value.length ? [open('Subtitles', ICONS.closed_caption, track ? languageName(track.lang) : msg`Off`)] : []),
     open('Speed', ICONS.speed, speedLabel(p.rate.value)), open('Quality', ICONS.high_quality, qualityLabel(p)),
     ...(p.chapters.value.length ? [open('Chapters', ICONS.toc)] : []),
-    ...(p.canPip.value ? [{ label: 'Picture in picture', icon: ICONS.picture_in_picture_alt, onSelect: p.pictureInPicture }] : []),
+    ...(p.canPip.value ? [{ label: msg`Picture in picture`, icon: ICONS.picture_in_picture_alt, onSelect: p.pictureInPicture }] : []),
   ]
-  return <Menu label={view || 'Video options'} items={items} onClose={() => setView('')} trigger={t => <Control {...t} class="small" icon="settings" label="Video options" />} />
+  return <Menu label={view || msg`Video options`} items={items} onClose={() => setView('')} trigger={t => <Control {...t} class="small" icon="settings" label={msg`Video options`} />} />
 }
 
 function Skipped({ p }: { p: Playback }) {
   const s = p.sponsor.last.value
   useEffect(() => { if (!s) return; const t = setTimeout(() => { p.sponsor.last.value = null }, NOTICE_FOR); return () => clearTimeout(t) }, [s])
-  return s && <div class="pc skipped" role="status"><span>Skipped: {(SPONSORS[s.category]?.[0] ?? s.category).toLowerCase()}</span><button type="button" onClick={p.undoSkip}>Undo</button></div>
+  return s && <div class="pc skipped" role="status"><span>{msg`Skipped: ${(SPONSORS[s.category]?.[0] ?? s.category).toLowerCase()}`}</span><button type="button" onClick={p.undoSkip}>{msg`Undo`}</button></div>
 }
 
 /** The browser cannot play the file: the server can convert it. */
 function Broken({ p }: { p: Playback }) {
+  if (p.video.value?.source) return <div class="pc over-all" role="alert"><p>{p.trouble.value || msg`This film could not be played.`}</p><div class="dlg-acts"><Button kind="fill" onClick={p.retry}>{msg`Try again`}</Button></div></div>
   const smaller = qualitiesFor(p.height.value)[1] ?? QUALITIES[2]!
   return (
-    <div class="pc over-all" role="alert"><p>This video could not be played. The browser may not support this file, or it is missing.</p>
-      <div class="dlg-acts"><Button onClick={p.retry}>Try again</Button><Button kind="fill" onClick={() => p.setQuality(smaller[0])}>Convert to {smaller[1]}</Button></div></div>
+    <div class="pc over-all" role="alert"><p>{msg`This video could not be played. The browser may not support this file, or it is missing.`}</p>
+      <div class="dlg-acts"><Button onClick={p.retry}>{msg`Try again`}</Button><Button kind="fill" onClick={() => p.setQuality(smaller[0])}>{msg`Convert to ${smaller[1]}`}</Button></div></div>
   )
 }
 
@@ -194,9 +199,9 @@ function Countdown({ next, go, onCancel }: { next: Video | undefined; go: () => 
   useEffect(() => { if (left <= 0) { go(); return } const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t) }, [left])
   if (left <= 0) return null
   return (
-    <div class="pc over-all" ref={first} role="alertdialog" aria-label="Next video" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
-      <b class="left" aria-hidden="true">{left}</b><p>Next: {next ? titleFor(next) : 'the next video'}</p>
-      <div class="dlg-acts"><Button onClick={onCancel}>Cancel</Button><Button kind="fill" onClick={go}>Play now</Button></div>
+    <div class="pc over-all" ref={first} role="alertdialog" aria-label={msg`Next video`} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
+      <b class="left" aria-hidden="true">{left}</b><p>{next ? msg`Next: ${titleFor(next)}` : msg`Next: the next video`}</p>
+      <div class="dlg-acts"><Button onClick={onCancel}>{msg`Cancel`}</Button><Button kind="fill" onClick={go}>{msg`Play now`}</Button></div>
     </div>
   )
 }

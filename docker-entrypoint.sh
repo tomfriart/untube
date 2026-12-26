@@ -67,13 +67,16 @@ elif [ "${UNTube_YTDLP_AUTOUPDATE:-1}" = "1" ]; then
     fi
 fi
 
-mkdir -p /app/data/backups /app/data/storyboards /app/data/hls /app/data/thumbcache
+# A folder of the server for what is converted while it plays: only the part of UnTube in it.
+if [ -d /transcode ]; then mkdir -p /transcode/untube-pieces || true; fi
+mkdir -p /app/data/backups /app/data/storyboards /app/data/thumbcache
 if [ "$PUID" != "0" ] || [ "$PGID" != "0" ]; then
     echo "[entrypoint] Preparing ownership for ${PUID}:${PGID}"
     chown "$PUID:$PGID" /app/data /app/downloads 2>/dev/null || true
     chown "$PUID:$PGID" /app/data/db.sqlite* 2>/dev/null || true
+    chown "$PUID:$PGID" /transcode/untube-pieces 2>/dev/null || true
     chown -R "$PUID:$PGID" /app/data/backups /app/data/storyboards \
-        /app/data/hls /app/data/thumbcache /app/data/home 2>/dev/null || true
+        /app/data/thumbcache /app/data/home 2>/dev/null || true
     # Repair the few files left behind by older root-run releases without
     # unnecessary chown calls on the rest of the library.
     find /app/downloads -xdev \( ! -user "$PUID" -o ! -group "$PGID" \) \

@@ -12,9 +12,10 @@ import { startRouter } from './shell/router'
 import { NotOpened, Shell } from './shell/Shell'
 import { Confirms } from './ui/Confirm'
 import { toast, Toasts } from './ui/Toast'
+import { msg } from './lib/words'
 
 const NotAsked = () => { useEffect(() => proved(false), []); return null }
-const NotThere = () => { useEffect(() => { choosing.value = sending.value = null; toast('Could not open this. Check the connection to UnTube.', { kind: 'error' }) }, []); return null }
+const NotThere = () => { useEffect(() => { choosing.value = sending.value = null; toast(msg`Could not open this. Check the connection to UnTube.`, { kind: 'error' }) }, []); return null }
 
 export function App() {
   useEffect(startRouter, [])

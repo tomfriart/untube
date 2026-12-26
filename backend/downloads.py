@@ -200,7 +200,7 @@ def arrive(conn, new):
             was = library.line(conn, person, vid)
             library.give(conn, person, vid, was['channel'], **when, looked=bool(was['sent_at']))
             if was['sent_at']:
-                library.sent(conn, was['sent_by'], person, vid, was['note'])
+                library.sent(conn, was['sent_by'], person, vid, was['note'], asked=was['wrapped'] == 2)
         for person, cid in channel_of.items():  # after everybody who asked for it
             who += pass_on(conn, person, vid, cid, by_hand, **when)
         conn.execute('DELETE FROM downloads WHERE video_id = ?', (vid,))

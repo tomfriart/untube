@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
+import { msg } from '../../lib/words'
 
 type Hsv = [hue: number, strength: number, brightness: number]
 export function toHsv(hex: string): Hsv {
@@ -31,12 +32,12 @@ export function ColourDialog({ title, value, onShow, onClose, onPick }: Props) {
   return (
     <Dialog open title={title} onClose={onClose}>
       <div class="colour-now"><i style={{ background: typed ?? hex }} />
-        <label class="stack"><span class="lbl">Code</span><input class="field" autocomplete="off" spellcheck={false} maxLength={7} value={draft ?? hex} aria-invalid={!typed}
+        <label class="stack"><span class="lbl">{msg`Code`}</span><input class="field" autocomplete="off" spellcheck={false} maxLength={7} value={draft ?? hex} aria-invalid={!typed}
           onInput={e => { const t = e.currentTarget.value, c = readCode(t); setDraft(t); if (c) set(toHsv(c)) }} onBlur={() => setDraft(null)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save() } }} /></label></div>
-      {slide(0, 'Colour', 359, RAINBOW)}
-      {slide(1, 'Strength', 100, `linear-gradient(90deg, ${toHex([hsv[0], 0, hsv[2]])}, ${toHex([hsv[0], 100, hsv[2]])})`)}
-      {slide(2, 'Brightness', 100, `linear-gradient(90deg, #000, ${toHex([hsv[0], hsv[1], 100])})`)}
-      <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" disabled={!typed} onClick={save}>Save</Button></div>
+      {slide(0, msg`Colour`, 359, RAINBOW)}
+      {slide(1, msg`Strength`, 100, `linear-gradient(90deg, ${toHex([hsv[0], 0, hsv[2]])}, ${toHex([hsv[0], 100, hsv[2]])})`)}
+      {slide(2, msg`Brightness`, 100, `linear-gradient(90deg, #000, ${toHex([hsv[0], hsv[1], 100])})`)}
+      <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" disabled={!typed} onClick={save}>{msg`Save`}</Button></div>
     </Dialog>
   )
 }

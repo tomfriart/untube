@@ -15,9 +15,10 @@ import { Face, photoOf, tintOf } from '../../ui/Face'
 import { FileButton } from '../../ui/FileButton'
 import { radioKeys } from '../../ui/radio'
 import { found } from './Row'
+import { msg } from '../../lib/words'
 
-const SHAPES: [ShapeName, string][] = [['circle', 'Circle'], ['c4', 'Four waves'], ['c6', 'Six waves'], ['c9', 'Nine waves'], ['c12', 'Twelve waves'], ['sun', 'Sun'], ['clover', 'Clover'], ['sq', 'Square']]
-const TINTS = ['Orange', 'Blue', 'Coral', 'Violet', 'Green', 'Yellow', 'Teal', 'Pink']
+const SHAPES: [ShapeName, string][] = [['circle', msg`Circle`], ['c4', msg`Four waves`], ['c6', msg`Six waves`], ['c9', msg`Nine waves`], ['c12', msg`Twelve waves`], ['sun', msg`Sun`], ['clover', msg`Clover`], ['sq', msg`Square`]]
+const TINTS = [msg`Orange`, msg`Blue`, msg`Coral`, msg`Violet`, msg`Green`, msg`Yellow`, msg`Teal`, msg`Pink`]
 
 /** Only what can be seen in the theme in use: in Glass everybody is round, in Dot also without a colour. */
 function Edit({ onClose }: { onClose: () => void }) {
@@ -44,15 +45,15 @@ function Edit({ onClose }: { onClose: () => void }) {
   }
   const shapes = radioKeys(SHAPES.map(s => s[0]), shape, setShape), tints = radioKeys(TINTS.map((_, i) => i), tint, setTint)
   return (
-    <Dialog open title="Name and picture" onClose={onClose}>
+    <Dialog open title={msg`Name and picture`} onClose={onClose}>
       <form class="stack me-edit" noValidate onSubmit={e => { void save(e) }}>
         <Cut key={src} shape={shape} tint={tint} name={name} src={src} size={80} />
-        <div class="opt-acts"><FileButton accept="image/*" busy={busy} onFile={choose}>{src ? 'Use another photo' : 'Use a photo'}</FileButton>{src && <Button icon="delete" onClick={() => setPhoto(who.photo ? 'none' : null)}>Remove the photo</Button>}</div>
-        <label class="stack"><span class="lbl">Name</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
-        {skin.value === 'expressive' && <div class="stack"><span class="lbl">Shape</span><div class="looks" role="radiogroup" aria-label="Shape">{SHAPES.map(([s, label], i) => <button key={s} {...shapes(s, i)} aria-label={label}><i style={{ clipPath: `var(--x-${s})` }} /></button>)}</div></div>}
-        {!src && skin.value !== 'dot' && <div class="stack"><span class="lbl">Colour</span><div class="looks" role="radiogroup" aria-label="Colour">{TINTS.map((label, i) => <button key={label} {...tints(i, i)} aria-label={label}><i data-tint={i} style={{ clipPath: `var(--x-${shape})` }} /></button>)}</div></div>}
+        <div class="opt-acts"><FileButton accept="image/*" busy={busy} onFile={choose}>{src ? msg`Use another photo` : msg`Use a photo`}</FileButton>{src && <Button icon="delete" onClick={() => setPhoto(who.photo ? 'none' : null)}>{msg`Remove the photo`}</Button>}</div>
+        <label class="stack"><span class="lbl">{msg`Name`}</span><input class="field" data-first maxLength={40} autocomplete="off" value={name} aria-describedby={tries.bad ? tries.id : undefined} onInput={e => { setName(e.currentTarget.value); tries.clear() }} /></label>
+        {skin.value === 'expressive' && <div class="stack"><span class="lbl">{msg`Shape`}</span><div class="looks" role="radiogroup" aria-label={msg`Shape`}>{SHAPES.map(([s, label], i) => <button key={s} {...shapes(s, i)} aria-label={label}><i style={{ clipPath: `var(--x-${s})` }} /></button>)}</div></div>}
+        {!src && skin.value !== 'dot' && <div class="stack"><span class="lbl">{msg`Colour`}</span><div class="looks" role="radiogroup" aria-label={msg`Colour`}>{TINTS.map((label, i) => <button key={label} {...tints(i, i)} aria-label={label}><i data-tint={i} style={{ clipPath: `var(--x-${shape})` }} /></button>)}</div></div>}
         {tries.said && <Note tries={tries} />}
-        <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>Save</Button></div>
+        <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{msg`Save`}</Button></div>
       </form>
     </Dialog>
   )
@@ -65,7 +66,7 @@ export function Picture() {
     <div class={`me-head ${found.value === 'picture' ? 'arrived' : ''}`} data-at="picture" tabIndex={-1}>
       <Face who={who} size={76} />
       <span class="grow"><strong>{who.name}</strong><span class="mut">{ROLE[who.role]}</span></span>
-      <Button icon="edit" onClick={() => setOpen(true)}>Edit</Button>
+      <Button icon="edit" onClick={() => setOpen(true)}>{msg`Edit`}</Button>
       {open && <Edit onClose={() => setOpen(false)} />}
     </div>
   )

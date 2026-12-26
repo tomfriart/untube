@@ -1,3 +1,5 @@
+import { msg } from './words'
+
 /** Cuts a photo to a square on this device: the server gets a small one, without the place where it was taken. */
 const SIZE = 512
 
@@ -21,5 +23,5 @@ export async function square(file: Blob): Promise<Blob> {
     const made = await new Promise<Blob | null>(done => { canvas.toBlob(done, 'image/jpeg', .9) })
     if (!made) throw new Error('empty')
     return made
-  } catch { throw new Error('This device cannot read this picture. Choose another one.') } finally { URL.revokeObjectURL(url) }
+  } catch { throw new Error(msg`This device cannot read this picture. Choose another one.`) } finally { URL.revokeObjectURL(url) }
 }

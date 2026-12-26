@@ -19,6 +19,7 @@ import { Pin } from './Pin'
 import { lies, Scatter } from './Scatter'
 import { SignIn } from './SignIn'
 import { Who } from './Who'
+import { msg } from '../lib/words'
 
 /** Someone who signed in on this device before. */
 export type Guest = Card & { pin: number; /** Whether they sign in with the service too. */ outside?: boolean; /** Whether they have a password that opens this; not said when there is no service. */ password?: boolean }
@@ -96,7 +97,7 @@ export function Door() {
   /** A child has nothing to type. */
   const pick = (p: Guest) => {
     if (p.role !== 'child') setAt({ name: p.pin ? 'pin' : typed(p), who: p })
-    else openFor(p, { always }, () => shut(p)).catch(e => { if (![401, 404, 409].includes((e as ApiError).status)) toast(`Not opened: ${(e as Error).message}`, { kind: 'error' }); void ask() })
+    else openFor(p, { always }, () => shut(p)).catch(e => { if (![401, 404, 409].includes((e as ApiError).status)) toast(msg`Not opened: ${(e as Error).message}`, { kind: 'error' }); void ask() })
   }
   const start = () => setAt({ name: people.length ? 'who' : 'sign-in' }), choose = () => setAt({ name: 'sign-in' }), own = () => setAt({ name: 'own' })
   const connect = () => setAt({ name: 'connect' }), first = arrived?.what === 'first' ? arrived : undefined
@@ -105,7 +106,7 @@ export function Door() {
   const usual = who?.pin && (at.name === 'again' || (at.name === 'password' && typed(who) === 'password'))
   const back = usual ? () => setAt({ name: 'pin', who: who! }) : at.name === 'password' && typed(who!) === 'again' ? () => setAt({ name: 'again', who: who! })
     : at.name === 'connect' || at.name === 'same' ? () => setAt({ name: 'arrived', how: arrived as Exclude<Arrived, { what: 'in' | 'down' }> }) : at.name === 'arrived' || (at.name === 'down' && arrived) ? giveUp : at.name === 'own' || at.name === 'down' ? choose : at.name !== 'who' && people.length ? start : undefined
-  const said = usual ? 'Back to the PIN' : back === start ? 'Back to who’s watching' : 'Back'
+  const said = usual ? msg`Back to the PIN` : back === start ? msg`Back to who’s watching` : msg`Back`
   const ways: Ways = { service: outside?.name ?? '', only: !!outside?.only, onLeave: () => { away.current = true; knock(door.peek() || 'sign-in', false) }, onDown: () => setAt({ name: 'down' }), onOff: () => { void ask() } }
 
   const coat = painted.value >= 0 && skin.value === 'expressive' ? coatOf(accent.value, customColour.value, document.documentElement.dataset.theme !== 'light') : undefined
@@ -117,7 +118,7 @@ export function Door() {
       <main ref={box} class={`door ${coat ? 'coat' : ''}`} style={dressed}>
         {state && coat && <Scatter key={calm.value ? 'calm' : ''} calm={calm.value} coat={coat} page={state === 'down' ? 'down' : `${at.name} ${who?.id ?? people.length}`} />}
         {back && <IconButton class="door-back" icon="arrow_back" label={said} onClick={back} />}
-        {state === 'down' ? <div class="door-in" key="down"><Title>UnTube does not answer</Title><p class="mut">Check the connection. This page tries again by itself.</p><Button kind="fill" onClick={() => { void ask() }}>Try again</Button></div>
+        {state === 'down' ? <div class="door-in" key="down"><Title>{msg`UnTube does not answer`}</Title><p class="mut">{msg`Check the connection. This page tries again by itself.`}</p><Button kind="fill" onClick={() => { void ask() }}>{msg`Try again`}</Button></div>
           : state && <div class="door-in" key={at.name}>
             {at.name === 'who' ? <Who people={people} onPick={pick} onOther={() => setAt({ name: 'sign-in' })} />
               : at.name === 'sign-in' && outside ? <Choose ways={ways} onOwn={own} />
@@ -127,7 +128,7 @@ export function Door() {
               : at.name === 'same' ? <Same name={first?.same ?? ''} onConnect={connect} onIn={welcome} />
               : at.name === 'arrived' ? at.how.what === 'first' ? <First who={at.how} ways={ways} onConnect={connect} onSame={at.how.same ? () => setAt({ name: 'same' }) : undefined} onIn={welcome} />
                 : at.how.what === 'no-access' ? <NoAccess as={at.how.as} ways={ways} onOwn={own} /> : <Failed why={at.how.why} ways={ways} onOwn={own} />
-              : at.name === 'pin' ? <Pin who={who!} enter={enter(who!)} onBack={start} {...(typed(who!) === 'again' && { instead: 'Another way' })} onPassword={() => setAt({ name: typed(who!), who: who! })} />
+              : at.name === 'pin' ? <Pin who={who!} enter={enter(who!)} onBack={start} {...(typed(who!) === 'again' && { instead: msg`Another way` })} onPassword={() => setAt({ name: typed(who!), who: who! })} />
               : at.name === 'again' ? <Again who={who!} ways={ways} onPassword={() => setAt({ name: 'password', who: who! })} />
               : <Password who={who!} enter={enter(who!)} onBack={back!} />}
           </div>}

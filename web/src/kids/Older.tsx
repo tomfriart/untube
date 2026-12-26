@@ -7,7 +7,7 @@ import { Maker } from './Maker'
 import './older.css'
 import { Line } from './Parcel'
 import { Pic } from './Pic'
-import { calls, cards, failed, family, fresh, hill, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, watch, words, type Film } from './state'
+import { calls, cards, failed, family, fresh, hill, isSeries, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, under, watch, words, type Film } from './state'
 
 /** So long after the last letter it looks. */
 const STOPPED = 300
@@ -18,11 +18,12 @@ let place = { of: '', top: 0 }
 const Card = ({ f }: { f: Film }) => {
   const { colour, ink } = ofChannel(f.channel), w = words.value
   return (
-    <button type="button" class="o-card" aria-label={w.play(f.title)} style={{ '--c': colour, '--ink': ink }} onClick={() => watch(f)}>
+    <button type="button" class="o-card" aria-label={f.series ? w.series(f.title, f.many!) : w.play(f.title)} style={{ '--c': colour, '--ink': ink }} onClick={() => watch(f)}>
       <span class="o-still">
         <img src={f.picture} alt="" loading="lazy" decoding="async" draggable={false} onError={e => { e.currentTarget.hidden = true }} />
         {f.sent && <span class="o-from">{w.from(calls(f.sent.name))}</span>}
         {f.star && <span class="o-star"><Pic name="star" size={16} /></span>}
+        {f.series && <span class="o-long">{w.episodes(f.many!)}</span>}
         {f.duration > 0 && <span class="o-long">{duration(f.duration)}</span>}
         {f.time > 0 && f.duration > 0 && <i class="o-far" style={{ '--at': Math.min(1, f.time / f.duration) }} />}
       </span>
@@ -36,7 +37,7 @@ export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void
   const { channels, time } = hill.value!, guardians = family.value, w = words.value, key = only.value, all = cards.value, minutes = Math.ceil(time.left / 60), short = time.part === 'evening'
   const looked = key.startsWith(LOOKS) ? new URLSearchParams(key.slice(1)).get('q')! : ''
   const [typed, setTyped] = useState(looked), [picking, setPicking] = useState(false), page = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const channel = channels.find(c => c.id === key), stars = key === STARS
+  const channel = channels.find(c => c.id === under(key)), stars = key === STARS
 
   useLayoutEffect(() => { page.current!.scrollTop = place.of === key ? place.top : 0 }, [key, picking])
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -82,7 +83,7 @@ export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void
           <div class="o-makers">{channels.map(c => { const { colour, ink } = ofChannel(c.id); return <button type="button" key={c.id} style={{ '--c': colour, '--ink': ink }} onClick={() => choose(c.id)}><Maker of={c} /><span>{c.name}</span></button> })}</div>
         ) : <>
           {!key && <Line />}
-          {channel && <h2>{channel.name}</h2>}
+          {channel && (isSeries(key) ? <div class="o-in"><button type="button" aria-label={w.return} onClick={() => choose(channel.id)}><Pic name="back" size={20} /></button><h2>{all[0]?.of ?? channel.name}</h2></div> : <h2>{channel.name}</h2>)}
           {short && all.length > 0 && <p class="o-note">{w.shortOnes}</p>}
           {all.length ? <div class="o-cards">{all.map(f => <Card key={f.id} f={f} />)}</div> : <div class="o-none">{none}</div>}
           {more.value && all.length > 0 && <End />}

@@ -1,10 +1,3 @@
-.tabs { overflow-x: auto; scrollbar-width: none; margin-bottom: 24px }
-.tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: var(--c4); color: var(--ov); font-weight: 600; white-space: nowrap; transition: border-radius var(--fast), background-color .2s }
-.tabs a:first-child { border-radius: 22px 8px 8px 22px }
-.tabs a:last-child { border-radius: 8px 22px 22px 8px }
-.tabs a[aria-current] { border-radius: 22px; background: var(--p); color: var(--op) }
-.tabs a:focus-visible { outline-offset: -3px }
-
 /* A bar above the rows; the preview or the contents stand beside them. */
 .two { display: flex; gap: 28px; align-items: flex-start }
 .two-main { flex: 1; min-width: 0; max-width: 860px; display: flex; flex-direction: column; gap: 28px }
@@ -138,7 +131,6 @@ section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
 .preview-acts .btn { flex: 1 }
 @media (max-width: 1180px) { .preview, .contents { display: none } }
 @media (max-width: 760px) {
-  .tabs { max-width: calc(100% + 32px); margin: 0 -16px 20px; padding: 0 16px }
   .two .sect { padding-left: 0; padding-right: 0 }
   .opt .grp { width: 100% }
   .opt .grp button { flex: 1; padding: 0 6px }

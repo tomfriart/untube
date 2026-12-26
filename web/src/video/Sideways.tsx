@@ -1,6 +1,8 @@
 import type { RefObject } from 'preact'
 import { useLayoutEffect, useState } from 'preact/hooks'
 import { IconButton } from '../ui/Button'
+import { msg } from '../lib/words'
+import './continue.css'
 
 /** Two arrows for a row that is wider than its place: a plain mouse cannot scroll sideways. `n`: how many are in it. */
 export function Sideways({ row, n }: { row: RefObject<HTMLElement | null>; n: number }) {
@@ -31,8 +33,8 @@ export function Sideways({ row, n }: { row: RefObject<HTMLElement | null>; n: nu
   // Not `disabled`: the arrow one just used would lose the focus at the end of the row.
   return (
     <span class="sideways">
-      <IconButton icon="arrow_back" label="Scroll left" aria-disabled={!more.left} onClick={() => more.left && go(-1)} />
-      <IconButton icon="arrow_back" label="Scroll right" aria-disabled={!more.right} onClick={() => more.right && go(1)} />
+      <IconButton icon="arrow_back" label={msg`Scroll left`} aria-disabled={!more.left} onClick={() => more.left && go(-1)} />
+      <IconButton icon="arrow_back" label={msg`Scroll right`} aria-disabled={!more.right} onClick={() => more.right && go(1)} />
     </span>
   )
 }

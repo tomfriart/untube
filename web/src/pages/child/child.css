@@ -62,3 +62,13 @@ p.look-film { display: grid; place-items: center; background: var(--c4) }
 .drawn img, .drawn-large { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover }
 .drawn-large { border-radius: 14px }
 .drawn .opt { grid-column: 1/-1; padding: 0 }
+.of-film { flex: none; width: 44px; aspect-ratio: 2/3; border-radius: 9px; overflow: hidden; background: var(--c3) }
+.of-film img { display: block; width: 100%; height: 100%; object-fit: cover }
+.of-film img[hidden] { display: none }
+.about-child .may-find { margin-top: 12px }
+.may-find .grp { max-width: 440px }
+.may-see { display: flex; flex-direction: column; gap: 14px; margin-top: 14px }
+.may-see .opt { content-visibility: auto; contain-intrinsic-height: auto 90px }
+.may-see h3 { margin: 6px 0 10px; font-size: 1rem }
+.may-see > .btn { align-self: center }
+@media (max-width: 340px) { .about-child .grp { max-width: 100% } .about-child .grp button { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: .75rem } }

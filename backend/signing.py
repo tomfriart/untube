@@ -5,6 +5,7 @@ the days, hours and minutes after which it does not count any more. Every
 moment is handed in, so nothing has to wait to be tested.
 """
 import hashlib
+import json
 import hmac
 import re
 import secrets
@@ -23,7 +24,8 @@ import people
 import schema
 
 STAYS, SESSION = timedelta(days=90), timedelta(hours=12)
-SHARED_IDLE, PROVED_IDLE = timedelta(minutes=30), timedelta(minutes=15)
+# For how many minutes nothing may be touched. `who`: then a shared device asks who is watching. `password`: then an admin is asked for it again. 0 is never.
+IDLE, SO_LONG = {'who': 30, 'password': 15}, (0, 5, 15, 30, 60, 120, 240, 720)
 HALF_DAY = 12 * 3600
 KINDS = ('phone', 'tablet', 'computer')
 METHOD = 'scrypt:32768:8:1'
@@ -255,6 +257,28 @@ def enter(conn, token, person, *, stays, name, kind, now, proved=True, session=N
     return fresh
 
 
+def idle_minutes(conn):
+    row = conn.execute("SELECT value FROM settings WHERE key = 'idle'").fetchone()
+    try:
+        kept = json.loads(row[0]) if row else {}
+    except ValueError:
+        kept = {}
+    kept = kept if isinstance(kept, dict) else {}
+    return {k: kept[k] if _so_long(kept.get(k)) else v for k, v in IDLE.items()}
+
+
+def _so_long(minutes):
+    return type(minutes) is int and minutes in SO_LONG
+
+
+def set_idle_minutes(conn, sent):
+    new = {k: sent[k] for k in IDLE if k in sent}
+    if not all(map(_so_long, new.values())):
+        raise ValueError('Choose one of the times in the list.')
+    with schema.step(conn):
+        conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('idle', ?)", (json.dumps({**idle_minutes(conn), **new}),))
+
+
 def find(conn, token, now, idle=None):
     """The device with this cookie, or None. Its `person` is None when it has to ask who is watching.
 
@@ -283,10 +307,11 @@ def find(conn, token, now, idle=None):
     if row['hash_before']:
         with schema.step(conn):
             conn.execute("UPDATE devices SET hash_before = '' WHERE id = ?", (row['id'],))
-    was = _moment(row['used'])
-    d['proved'] = bool(row['proved']) and now - was < PROVED_IDLE
-    if (d['shared'] or d['always']) and d['person'] not in (None, d['always']) and now - was >= SHARED_IDLE:
-        d['person'] = d['always']  # mostly nobody; and after half of that time nothing is proved any more
+    was, most = _moment(row['used']), idle_minutes(conn)
+    # Never asked for the pages of an admin; for one's own password and PIN it still counts.
+    d['proved'] = bool(row['proved']) and now - was < timedelta(minutes=most['password'] or IDLE['password'])
+    if most['who'] and (d['shared'] or d['always']) and d['person'] not in (None, d['always']) and now - was >= timedelta(minutes=most['who']):
+        d.update(person=d['always'], proved=False)  # mostly nobody
     if (d['person'], d['proved']) != (row['person'], bool(row['proved'])):
         with schema.step(conn):
             conn.execute("UPDATE devices SET person = ?, proved = CASE WHEN ? THEN proved ELSE '' END WHERE id = ? AND used = ?", (d['person'], d['proved'], d['id'], row['used']))

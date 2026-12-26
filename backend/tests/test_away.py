@@ -230,7 +230,7 @@ class SharedDevicesTests(AwayCase):
         self.there.spoil = {}; self.there_and_back(b); self.assertEqual((self.me(b), [p['name'] for p in b.door()['people']], b.get('/me')[1]['shared']), ('Noor', ['Noor', 'Sam'], True))
 
     def test_not_from_the_kids_look(self):
-        self.connected('robin'); kids.looked_after_by(self.conn, self.who['Finn'], {1}); b = Away(); b.sign_in('Robin', ROBIN); to = b.leave()[1]['to']; b.post('/door/open', {'person': self.who['Finn']}); self.assertEqual(self.me(b), 'Finn')
+        self.connected('robin'); kids.add(self.conn, self.who['Finn'], 1, 'en'); b = Away(); b.sign_in('Robin', ROBIN); to = b.leave()[1]['to']; b.post('/door/open', {'person': self.who['Finn']}); self.assertEqual(self.me(b), 'Finn')
         self.there.sign_in('robin')
         self.assertEqual((b.leave()[0], b.land(self.there.visit(to)), self.me(b)), (403, (303, '/'), 'Finn'))
         self.assertEqual([b.post(p, {'name': 'Robin', 'password': ROBIN})[0] for p in ('/door/connect', '/door/new')], [403, 403])
@@ -324,7 +324,7 @@ class MyOwnTests(AwayCase):
         self.assertEqual((b.put('/me/password', {'password': 'a password of my own'})[0], b.delete('/me/outside')[0]), (200, 200))
 
     def test_a_child_hears_nothing_of_it(self):
-        kids.looked_after_by(self.conn, self.who['Finn'], {1}); robin = Browser(); robin.sign_in('Robin', ROBIN); self.assertIn('outside', robin.get('/me')[1]); self.assertEqual(robin.post('/door/open', {'person': self.who['Finn']})[0], 200); self.assertNotIn('outside', robin.get('/me')[1])
+        kids.add(self.conn, self.who['Finn'], 1, 'en'); robin = Browser(); robin.sign_in('Robin', ROBIN); self.assertIn('outside', robin.get('/me')[1]); self.assertEqual(robin.post('/door/open', {'person': self.who['Finn']})[0], 200); self.assertNotIn('outside', robin.get('/me')[1])
 
 
 class ItIsYouTests(AwayCase):

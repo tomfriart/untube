@@ -8,6 +8,7 @@ from unittest import mock
 import access
 import downloads
 import faces
+import filmkids
 import following
 import kit
 import library
@@ -406,7 +407,7 @@ class RemovedTests(OneOfThem):
             c.execute("INSERT INTO playlists (id, person, name) VALUES ('p', 2, 'Tea')"); c.execute("INSERT INTO playlist_videos (playlist_id, video_id) VALUES ('p', ?)", ('a' * 11,))
             c.execute("INSERT INTO requests (person, kind, subject, made, answered_by) VALUES (2, 'channel', 'UCb', ?, 2)", (day,)); c.execute("INSERT INTO activity_log (person, message) VALUES (2, 'x')")
             c.execute('UPDATE library SET sent_by = 2'); c.execute('UPDATE devices SET always = 2'); c.execute('INSERT INTO guardians (child, person) VALUES (2, 2)')
-        watching.saw(c, 2, 'a' * 11)
+        watching.saw(c, 2, 'a' * 11); kit.film(c, 1, 'a' * 11); filmkids.give(c, 2, 1, True)
         for table, column in with_person:  # the rest: one line each, so none is forgotten here
             if not c.execute(f'SELECT 1 FROM {table} WHERE {column} = 2').fetchone():
                 needs = {r['name']: day if 'date' in r['name'] or r['name'].endswith('_at') else ('a' * 11 if 'video' in r['name'] else 1) for r in c.execute(f'PRAGMA table_info({table})') if r['notnull'] and r['dflt_value'] is None and not r['pk'] or r['pk'] and r['type'] == 'TEXT'}

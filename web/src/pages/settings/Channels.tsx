@@ -27,6 +27,7 @@ import { Cleaning, GetVideos } from './Downloads'
 import { QUALITIES } from './fields'
 import { found, Row, Section } from './Row'
 import { Skipped } from './Skipped'
+import { msg, NUMBERS, said } from '../../lib/words'
 
 const nameOf = (c: Channel) => c.name || c.id
 /** The folder the server makes for a channel. */
@@ -35,15 +36,15 @@ const folder = (c: Channel) => (c.name || '').replace(/[^\p{L}\p{N} \-_]/gu, '')
 /** What is special about a channel, in one line. */
 function summary(c: Channel, size?: number): string {
   const parts = [
-    !c.enabled && 'paused',
-    !inFeed(c) && 'not in your feed',
-    c.download_mode === 'latest' ? 'only the newest video' : c.max_days_old ? `not older than ${count(c.max_days_old, 'day', 'days')}` : 'all videos',
+    !c.enabled && msg`paused`,
+    !inFeed(c) && msg`not in your feed`,
+    c.download_mode === 'latest' ? msg`only the newest video` : c.max_days_old ? msg`not older than ${count(c.max_days_old, msg`day`, msg`days`)}` : msg`all videos`,
     c.quality && (QUALITIES.find(([q]) => q === c.quality)?.[1] ?? c.quality),
-    c.rate_limit_kbps > 0 && `${c.rate_limit_kbps} KB/s`,
-    c.max_video_duration != null && (c.max_video_duration > 0 ? `up to ${count(c.max_video_duration, 'minute', 'minutes')}` : 'any length'),
-    c.keep_last_n > 0 && `keeps ${c.keep_last_n}`,
-    c.max_storage_gb > 0 && `at most ${c.max_storage_gb} GB`,
-    c.auto_delete_days != null && (c.auto_delete_days > 0 ? `deleted after ${count(c.auto_delete_days, 'day', 'days')}` : 'never deleted'),
+    c.rate_limit_kbps > 0 && msg`${c.rate_limit_kbps} KB/s`,
+    c.max_video_duration != null && (c.max_video_duration > 0 ? msg`up to ${count(c.max_video_duration, msg`minute`, msg`minutes`)}` : msg`any length`),
+    c.keep_last_n > 0 && msg`keeps ${c.keep_last_n}`,
+    c.max_storage_gb > 0 && msg`at most ${c.max_storage_gb} GB`,
+    c.auto_delete_days != null && (c.auto_delete_days > 0 ? msg`deleted after ${count(c.auto_delete_days, msg`day`, msg`days`)}` : msg`never deleted`),
     size !== undefined && bytes(size),
   ].filter(Boolean).join(', ')
   return parts[0]!.toUpperCase() + parts.slice(1)
@@ -51,27 +52,27 @@ function summary(c: Channel, size?: number): string {
 
 function One({ c, size, open, flip }: { c: Channel; size: number | undefined; open: boolean; flip: () => void }) {
   const { act } = useAct(), name = nameOf(c)
-  const test = () => act('test', 'Could not test the connection', async () => {
+  const test = () => act('test', msg`Could not test the connection`, async () => {
     const r = await api<{ ok: boolean; error?: string }>(`/api/channels/${encodeURIComponent(c.id)}/health`)
-    if (r.ok) toast(`${name} can be reached`); else toast(`${name} cannot be reached: ${r.error ?? 'no reason given'}`, { kind: 'error' })
+    if (r.ok) toast(msg`${name} can be reached`); else toast(msg`${name} cannot be reached: ${r.error ?? msg`no reason given`}`, { kind: 'error' })
   })
   const items: MenuItem[] = [
-    ...(mayCheck() ? [{ label: 'Check for new videos', icon: 'refresh' as const, onSelect: () => { void checkNow(c) } }] : []),
-    { label: 'Test the connection', icon: MORE.monitor_heart, onSelect: () => { void test() } },
-    { label: c.enabled ? 'Pause' : 'Resume', icon: c.enabled ? MORE.pause : 'play_arrow', onSelect: () => { void saveChannel(c, { enabled: !c.enabled }) } },
+    ...(mayCheck() ? [{ label: msg`Check for new videos`, icon: 'refresh' as const, onSelect: () => { void checkNow(c) } }] : []),
+    { label: msg`Test the connection`, icon: MORE.monitor_heart, onSelect: () => { void test() } },
+    { label: c.enabled ? msg`Pause` : msg`Resume`, icon: c.enabled ? MORE.pause : 'play_arrow', onSelect: () => { void saveChannel(c, { enabled: !c.enabled }) } },
     { ...feedAct(c), onSelect: () => { void turnInFeed(c) } },
-    { label: 'Browse all videos', icon: 'search', onSelect: () => go({ page: 'browse', channel: c.id }) },
-    { label: 'Remove', icon: 'delete', danger: true, onSelect: () => { void removeChannel(c) } },
+    { label: msg`Browse all videos`, icon: 'search', onSelect: () => go({ page: 'browse', channel: c.id }) },
+    { label: msg`Remove`, icon: 'delete', danger: true, onSelect: () => { void removeChannel(c) } },
   ]
   return (
     <div class={`chan ${open ? 'open' : ''} ${found.value === c.id ? 'arrived' : ''}`} data-at={c.id} tabIndex={-1}>
       <div class="opt">
         <button type="button" class="chan-head" aria-expanded={open} onClick={flip}>
           <Avatar id={c.id} name={name} src={c.thumbnail} size={44} />
-          <span class="opt-text"><strong class="chan-name">{name}</strong><span class="mut">{summary(c, size)}</span>{c.error_count > 0 && <span class="bad">Failed {count(c.error_count, 'time', 'times')}{c.last_error && `: ${c.last_error}`}</span>}</span>
+          <span class="opt-text"><strong class="chan-name">{name}</strong><span class="mut">{summary(c, size)}</span>{c.error_count > 0 && <span class="bad">{msg`Failed ${count(c.error_count, msg`time`, msg`times`)}`}{c.last_error && `: ${said(c.last_error)}`}</span>}</span>
           <Icon name="expand_more" />
         </button>
-        <Menu label={name} items={items} trigger={t => <IconButton {...t} icon="more_vert" label={`Options for ${name}`} />} />
+        <Menu label={name} items={items} trigger={t => <IconButton {...t} icon="more_vert" label={msg`Options for ${name}`} />} />
       </div>
       {open && <ChannelFields c={c} />}
     </div>
@@ -83,7 +84,7 @@ const CONTENTS: SectionName[] = ['get', 'cleaning', 'channel_list', 'skipped', '
 
 /** What waits for an admin, and what they said. */
 const Asked = ({ all }: { all: readonly Question[] }) => (
-  <Section name="asked">{all.map(q => <Row key={q.id} lead={<Avatar id={q.subject} name={q.name} src={q.picture} size={40} />} title={q.older ? `${q.name}, all videos` : q.name} text={q.answer ? outcome(q) : 'Waiting for an answer'} />)}</Section>
+  <Section name="asked">{all.map(q => <Row key={q.id} lead={<Avatar id={q.subject} name={q.name} src={q.picture} size={40} />} title={q.older ? msg`${q.name}, all videos` : q.name} text={q.answer ? outcome(q) : msg`Waiting for an answer`} />)}</Section>
 )
 
 export function Channels() {
@@ -99,9 +100,9 @@ export function Channels() {
     <div class="two"><div class="two-main">
       {mine.length > 0 && <Asked all={mine} />}
       {several && <><GetVideos /><Cleaning /></>}
-      <Section name="channel_list" {...(all.length > 0 && { note: all.length.toLocaleString('en') })} acts={<Button icon="add" onClick={() => { adding.value = 'channel' }}>Add channel</Button>}>
-        {all.length > 0 && <div class="opt full"><Search label="Find a channel" value={q} onChange={setQ} wait={60} /></div>}
-        {!shown.length && <div class="opt"><p class="opt-text mut">{all.length ? 'No channel matches' : 'No channels yet. Add one and its new videos are downloaded by themselves.'}</p></div>}
+      <Section name="channel_list" {...(all.length > 0 && { note: all.length.toLocaleString(NUMBERS) })} acts={<Button icon="add" onClick={() => { adding.value = 'channel' }}>{msg`Add channel`}</Button>}>
+        {all.length > 0 && <div class="opt full"><Search label={msg`Find a channel`} value={q} onChange={setQ} wait={60} /></div>}
+        {!shown.length && <div class="opt"><p class="opt-text mut">{all.length ? msg`No channel matches` : msg`No channels yet. Add one and its new videos are downloaded by themselves.`}</p></div>}
         {shown.map(c => <One key={c.id} c={c} size={sizes?.[folder(c)]} open={open === c.id} flip={() => setOpen(open === c.id ? '' : c.id)} />)}
       </Section>
       {several && <><Skipped />{!asks && <Section name="elsewhere"><Subscriptions /></Section>}</>}

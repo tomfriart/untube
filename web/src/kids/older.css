@@ -42,6 +42,9 @@
 .o-still > .o-long { right: 7px; bottom: 9px }
 .o-still > .o-from { left: 7px; top: 7px; max-width: calc(100% - 14px); background: #ff8ccb; color: #5a0b3b }
 .o-still > .o-star { left: 7px; bottom: 9px; padding: 0 5px; color: #ffcb2e }
+.o-in { display: flex; align-items: center; gap: 12px; margin-top: 16px }
+.older .o-in h2 { margin-top: 0 }
+.o-in button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgb(255 255 255 / .14); color: inherit }
 .o-far { position: absolute; inset: auto 0 0; height: 5px; background: rgb(14 14 30 / .55) }
 .o-far::after { content: ''; display: block; width: calc(var(--at) * 100%); height: 100%; background: #fff }
 .o-card strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin: 7px 6px 5px; overflow: hidden; font-size: 1.1429rem; font-weight: 800; line-height: 1.19; overflow-wrap: anywhere }

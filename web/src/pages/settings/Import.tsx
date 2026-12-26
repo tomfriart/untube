@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { refreshNow } from '../../data/sync'
 import { api } from '../../lib/api'
-import { count } from '../../lib/format'
+import { count, num } from '../../lib/format'
 import { Amount } from '../../ui/Amount'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { toast } from '../../ui/Toast'
 import { PickList, type Pickable } from '../../video/PickList'
+import { msg } from '../../lib/words'
 
 interface Found { title: string; videos: Pickable[] }
 
@@ -32,22 +33,22 @@ export function Import({ onClose }: { onClose: () => void }) {
   }
   const take = () => ask('take', async () => {
     const got = await api<{ queued: number; skipped: number }>('/api/playlists/import', { method: 'POST', json: { videos: list!.videos.filter(v => picked.has(v.id)) } })
-    toast(`${count(got.queued, 'video is', 'videos are')} waiting to be downloaded${got.skipped ? `, ${got.skipped.toLocaleString('en')} ${got.skipped === 1 ? 'was' : 'were'} already known or too long` : ''}`)
+    toast((got.queued === 1 ? msg`${num(got.queued)} video is waiting to be downloaded` : msg`${num(got.queued)} videos are waiting to be downloaded`) + (!got.skipped ? '' : got.skipped === 1 ? msg`, ${num(got.skipped)} was already known or too long` : msg`, ${num(got.skipped)} were already known or too long`))
     refreshNow()
     onClose()
   })
   return (
-    <Dialog open broad title="Import a playlist or channel" onClose={onClose}>
+    <Dialog open broad title={msg`Import a playlist or channel`} onClose={onClose}>
       <form class="stack" onSubmit={look}>
-        <label class="stack"><span class="lbl">Link</span><input class="field" data-first inputMode="url" autocomplete="off" spellcheck={false} value={url} placeholder="https://www.youtube.com/playlist?list=" onInput={e => setUrl(e.currentTarget.value)} /></label>
-        <div class="pair"><span class="lbl">At most</span><Amount label="At most" value={limit} min={1} max={100} step={10} unit={['video', 'videos']} onChange={setLimit} /><Button kind={list ? 'soft' : 'fill'} type="submit" busy={busy === 'look'} disabled={!url.trim()}>{busy === 'look' ? 'Looking' : 'Look'}</Button></div>
+        <label class="stack"><span class="lbl">{msg`Link`}</span><input class="field" data-first inputMode="url" autocomplete="off" spellcheck={false} value={url} placeholder="https://www.youtube.com/playlist?list=" onInput={e => setUrl(e.currentTarget.value)} /></label>
+        <div class="pair"><span class="lbl">{msg`At most`}</span><Amount label={msg`At most`} value={limit} min={1} max={100} step={10} unit={[msg`video`, msg`videos`]} onChange={setLimit} /><Button kind={list ? 'soft' : 'fill'} type="submit" busy={busy === 'look'} disabled={!url.trim()}>{busy === 'look' ? msg`Looking` : msg`Look`}</Button></div>
         {error && <p class="bad" role="alert">{error}</p>}
       </form>
       {list && <>
-        <div class="pair"><strong class="grow">{list.title}</strong><Button kind="text" onClick={() => setPicked(all())}>All</Button><Button kind="text" onClick={() => setPicked(new Set())}>None</Button></div>
-        {list.videos.length ? <PickList label={list.title} videos={list.videos} picked={picked} flip={flip} /> : <p class="mut">There are no videos in it.</p>}
+        <div class="pair"><strong class="grow">{list.title}</strong><Button kind="text" onClick={() => setPicked(all())}>{msg`All`}</Button><Button kind="text" onClick={() => setPicked(new Set())}>{msg`None`}</Button></div>
+        {list.videos.length ? <PickList label={list.title} videos={list.videos} picked={picked} flip={flip} /> : <p class="mut">{msg`There are no videos in it.`}</p>}
       </>}
-      <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" icon="download" busy={busy === 'take'} disabled={!list || !picked.size || !!busy} onClick={() => { void take() }}>{picked.size && list ? `Download ${count(picked.size, 'video', 'videos')}` : 'Download'}</Button></div>
+      <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" icon="download" busy={busy === 'take'} disabled={!list || !picked.size || !!busy} onClick={() => { void take() }}>{picked.size && list ? msg`Download ${count(picked.size, msg`video`, msg`videos`)}` : msg`Download`}</Button></div>
     </Dialog>
   )
 }

@@ -5,6 +5,7 @@ import { href, keep, type Route } from '../../shell/router'
 import { Empty } from '../../ui/Empty'
 import { CHANNEL_ITEMS, ITEMS, placeOf, search, SECTIONS, settingsTabs, type Hit, type Item } from './catalog'
 import { found } from './Row'
+import { msg } from '../../lib/words'
 
 /** Where an address leads now. Old ones name a page that somebody does not have, or a row that moved. */
 export function homeOf(r: Route, several: boolean, admin: boolean): Route {
@@ -24,7 +25,7 @@ export const atOf = (r: Route) => 'at' in r && !(r.page === 'admin' && r.tab ===
 
 export function Hits({ q, open }: { q: string; open: (h: Hit) => void }) {
   const hits = hitsFor(q)
-  if (!hits.length) return <Empty icon="search" title="No setting matches" text="Try another word, such as quality, space or backup." />
+  if (!hits.length) return <Empty icon="search" title={msg`No setting matches`} text={msg`Try another word, such as quality, space or backup.`} />
   return <ul class="opts hits">{hits.map(h => <li key={h.key}><a class="opt" href={href(h.to)} onClick={() => open(h)}><span class="opt-text"><strong>{h.title}</strong><span class="mut">{h.text}</span></span><span class="mut">{h.where}</span></a></li>)}</ul>
 }
 

@@ -49,6 +49,13 @@
 .still { aspect-ratio: var(--shape); border-radius: calc(var(--round) - 12 * var(--u)); overflow: hidden; background: color-mix(in srgb, var(--c) 82%, #000) }
 .still img { width: 100%; height: 100%; object-fit: cover }
 .still img[hidden] { display: none }
+/* How far a film is. */
+.still:has(.so-far) { position: relative }
+.so-far { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); bottom: calc(16 * var(--u)); height: max(8px, calc(14 * var(--u))); border-radius: 999px; background: rgb(14 14 30 / .6); overflow: hidden }
+.so-far::after { content: ''; display: block; width: calc(var(--at) * 100%); min-width: 1em; height: 100%; border-radius: inherit; background: var(--sun) }
+/* A series: the edges of more cards behind it. */
+.many::before, .many::after { content: ''; position: absolute; bottom: 100%; left: calc(30 * var(--u)); right: calc(30 * var(--u)); height: calc(10 * var(--u)); border-radius: calc(20 * var(--u)) calc(20 * var(--u)) 0 0; background: color-mix(in srgb, var(--c) 74%, #fff) }
+.many::after { bottom: calc(100% + 10 * var(--u)); left: calc(62 * var(--u)); right: calc(62 * var(--u)); height: calc(9 * var(--u)); background: color-mix(in srgb, var(--c) 48%, #fff) }
 .name { display: flex; align-items: center; gap: calc(12 * var(--u)); min-height: calc(88 * var(--u)); padding: calc(6 * var(--u)) calc(4 * var(--u)) 0 }
 .name strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: clamp(1.0625rem, calc(31 * var(--u)), 1.9375rem); font-weight: 800; line-height: 1.13; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere }
 .loud { position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: max(44px, calc(59 * var(--u))); height: max(44px, calc(59 * var(--u))); border-radius: 50%; background: rgb(255 255 255 / .45) }
@@ -115,7 +122,7 @@
 .night { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top) + 9vh) 32px calc(env(safe-area-inset-bottom) + 34px); text-align: center }
 .moon { flex: 0 1 164px; min-height: 60px }
 .night h1 { margin-top: 32px; font-size: 2.625rem; font-weight: 850; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance }
-.night p { max-width: 400px; margin-top: 14px; color: #dcdcff; font-size: 1.25rem; font-weight: 600; line-height: 1.35; text-wrap: balance }
+.night p { max-width: 400px; margin-top: 14px; color: #f6f6ff; font-size: 1.25rem; font-weight: 600; line-height: 1.35; text-wrap: balance }
 .kids .more { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 72px; margin-top: 26px; background: #ff8ccb; color: #4a0a31; font-size: 1.375rem; font-weight: 800 }
 /* What one may still do: beside each other where there is room. */
 .wakes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 16px; margin-top: 26px }
@@ -236,6 +243,9 @@
   .film { padding: calc(8 * var(--u)); width: min(100vw - 450 * var(--u), (100dvh - var(--top) - var(--foot) - var(--rest)) * 1.7778 + 16 * var(--u)) }
   .name { min-height: calc(54 * var(--u)); padding: calc(4 * var(--u)) calc(2 * var(--u)) 0; gap: calc(8 * var(--u)) }
   .kids .begin { --edge-of: calc(8 * var(--u)); --name: calc(54 * var(--u)) }
+  .many::before { height: calc(7 * var(--u)) }
+  .many::after { display: none }
+  .so-far { left: calc(12 * var(--u)); right: calc(12 * var(--u)); bottom: calc(12 * var(--u)) }
   .name strong { font-size: clamp(1.0625rem, calc(19 * var(--u)), 1.1875rem) }
   .loud { width: max(44px, calc(44 * var(--u))); height: max(44px, calc(44 * var(--u))) }
   .begin span { width: calc(74 * var(--u)); height: calc(74 * var(--u)) }

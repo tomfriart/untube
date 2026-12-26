@@ -3,6 +3,7 @@ import { useRef, useState } from 'preact/hooks'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
+import { msg } from '../../lib/words'
 
 const two = (n: number) => String(n).padStart(2, '0')
 /** Of the face's width: its two rings of hours; minutes use the outer one. */
@@ -57,12 +58,12 @@ export function Clock({ title, value, onClose, onPick }: { title: string; value:
   )
   return (
     <Dialog open title={title} onClose={onClose}>
-      <div class="dial-time">{box('h', 'Hour')}<b aria-hidden="true">:</b>{box('m', 'Minutes')}</div>
+      <div class="dial-time">{box('h', msg`Hour`)}<b aria-hidden="true">:</b>{box('m', msg`Minutes`)}</div>
       <div class={`dial ${held ? 'held' : ''}`} aria-hidden="true" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <i class="dial-hand" style={{ transform: `rotate(${turn.current}deg)`, height: `${far * 100}%` }} />
         {(part === 'h' ? HOURS : MINUTES).map(p => <span key={`${part}${p.n}`} style={place(p.turn, p.far)} data-now={p.n === n ? '' : undefined} data-in={p.far === INNER ? '' : undefined}>{part === 'h' && p.n ? p.n : two(p.n)}</span>)}
       </div>
-      <div class="dlg-acts"><Button kind="text" onClick={onClose}>Cancel</Button><Button kind="fill" onClick={save}>Save</Button></div>
+      <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" onClick={save}>{msg`Save`}</Button></div>
     </Dialog>
   )
 }
@@ -71,7 +72,7 @@ export function Clock({ title, value, onClose, onPick }: { title: string; value:
 export function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" class="sel" aria-haspopup="dialog" aria-label={`${label}: ${value || 'not set'}`} onClick={() => setOpen(true)}><Icon name="schedule" size={20} />{value || 'Choose'}</button>
+    <button type="button" class="sel" aria-haspopup="dialog" aria-label={`${label}: ${value || msg`not set`}`} onClick={() => setOpen(true)}><Icon name="schedule" size={20} />{value || msg`Choose`}</button>
     {open && <Clock title={label} value={value} onClose={() => setOpen(false)} onPick={v => { setOpen(false); if (v !== value) onChange(v) }} />}
   </>
 }

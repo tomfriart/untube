@@ -15,6 +15,7 @@ import { restart, Restarting } from './restart'
 import { Row, Section, Setting } from './Row'
 import { LoginScreen } from './LoginScreen'
 import { Several } from './Several'
+import { msg } from '../../lib/words'
 
 interface Version { app: string; schema: number; uptime_seconds: number }
 interface Ytdlp { version: string; loaded: string; restart_required: boolean }
@@ -23,10 +24,10 @@ function About() {
   const v = useGet<Version>('/api/version').data.value, { act, busy } = useAct(), hidden = !!settings.value.secrets_hidden, known = hasKey()
   return (
     <Section name="about">
-      <Setting is="version" text={v ? `UnTube ${v.app}, database ${v.schema}, running for ${watchTime(v.uptime_seconds)}` : 'Looking'}><Button icon={MORE.restart_alt} onClick={() => { void restart() }}>Restart UnTube</Button></Setting>
-      <Setting is="metadata_refresh"><Button icon="refresh" busy={busy('details')} onClick={() => { void act('details', 'Not started', () => api('/api/metadata-refresh', { method: 'POST' }), 'Updating the details of your videos') }}>Update</Button></Setting>
-      <Setting is="api_key" text={me.value ? undefined : hidden ? 'This UnTube has a key, and this device does not know it. Without it nothing can be changed here.' : known ? 'This device knows the key and sends it along with every change.' : 'Not in use. Set UNTube_API_KEY on the container so that only devices that know the key can change things.'}>
-        {(hidden || known) && <Button icon={MORE.key} onClick={() => { needsKey.value = 'missing' }}>{hidden ? 'Enter the key' : 'Change the key'}</Button>}
+      <Setting is="version" text={v ? msg`UnTube ${v.app}, database ${v.schema}, running for ${watchTime(v.uptime_seconds)}` : msg`Looking`}><Button icon={MORE.restart_alt} onClick={() => { void restart() }}>{msg`Restart UnTube`}</Button></Setting>
+      <Setting is="metadata_refresh"><Button icon="refresh" busy={busy('details')} onClick={() => { void act('details', msg`Not started`, () => api('/api/metadata-refresh', { method: 'POST' }), msg`Updating the details of your videos`) }}>{msg`Update`}</Button></Setting>
+      <Setting is="api_key" text={me.value ? undefined : hidden ? msg`This UnTube has a key, and this device does not know it. Without it nothing can be changed here.` : known ? msg`This device knows the key and sends it along with every change.` : msg`Not in use. Set UNTube_API_KEY on the container so that only devices that know the key can change things.`}>
+        {(hidden || known) && <Button icon={MORE.key} onClick={() => { needsKey.value = 'missing' }}>{hidden ? msg`Enter the key` : msg`Change the key`}</Button>}
       </Setting>
     </Section>
   )
@@ -40,17 +41,17 @@ function Downloader() {
     if (updating) { was.current ||= status.data.peek()?.version ?? '?'; return }
     if (!was.current) return
     const now = status.data.peek()?.version ?? ''
-    toast(now !== was.current ? `yt-dlp ${now} is installed` : 'yt-dlp was not changed. The log below says why.')
+    toast(now !== was.current ? msg`yt-dlp ${now} is installed` : msg`yt-dlp was not changed. The log below says why.`)
     was.current = ''
     void version.reload(); void latest.reload()
   }, [updating])
-  const update = () => act('update', 'Not updated', async () => { await api('/api/ytdlp/update', { method: 'POST' }); await status.reload() })
-  const state = (v: Ytdlp) => v.version !== v.loaded || v.restart_required ? `UnTube still uses ${v.loaded}. Restart it to use the new one.` : !latest.data.value ? 'Looking for a newer one' : !newest ? 'The newest version could not be looked up.' : newest === v.version ? 'This is the newest.' : `${newest} is available.`
+  const update = () => act('update', msg`Not updated`, async () => { await api('/api/ytdlp/update', { method: 'POST' }); await status.reload() })
+  const state = (v: Ytdlp) => v.version !== v.loaded || v.restart_required ? msg`UnTube still uses ${v.loaded}. Restart it to use the new one.` : !latest.data.value ? msg`Looking for a newer one` : !newest ? msg`The newest version could not be looked up.` : newest === v.version ? msg`This is the newest.` : msg`${newest} is available.`
   return (
     <Section name="ytdlp">
-      <Loaded got={version} what="The version">{v => (
-        <Row title={`Version ${v.version}`} text={state(v)}>
-          <div class="opt-acts"><Button icon="download" busy={updating} onClick={() => { void update() }}>{updating ? 'Updating' : 'Update'}</Button>{(v.version !== v.loaded || v.restart_required) && <Button kind="fill" icon={MORE.restart_alt} onClick={() => { void restart() }}>Restart</Button>}</div>
+      <Loaded got={version} what={msg`The version`}>{v => (
+        <Row title={msg`Version ${v.version}`} text={state(v)}>
+          <div class="opt-acts"><Button icon="download" busy={updating} onClick={() => { void update() }}>{updating ? msg`Updating` : msg`Update`}</Button>{(v.version !== v.loaded || v.restart_required) && <Button kind="fill" icon={MORE.restart_alt} onClick={() => { void restart() }}>{msg`Restart`}</Button>}</div>
         </Row>)}</Loaded>
     </Section>
   )

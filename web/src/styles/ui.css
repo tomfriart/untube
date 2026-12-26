@@ -172,7 +172,7 @@ input[type=checkbox]:disabled { opacity: .5 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 12px; background: var(--c4); color: var(--ov); font-weight: 600; transition: border-radius var(--fast), background-color .2s }
-.chip[aria-pressed=true] { border-radius: 20px; background: var(--sc); color: var(--osc) }
+.chip:is([aria-pressed=true], [aria-checked=true], .on) { border-radius: 20px; background: var(--sc); color: var(--osc) }
 .spot { flex: none; display: inline-block; width: 16px; height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(128 128 128 / .5) }
 .pair { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px }
 .pair > .lbl, .grow { flex: 1; min-width: 0 }
@@ -181,3 +181,18 @@ input[type=checkbox]:disabled { opacity: .5 }
 /* iOS zooms the whole app in on a box with smaller letters than this. */
 @media (pointer: coarse) { .field, .find input, .step input { font-size: 16px } }
 .scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain }
+
+/* The parts of a page beside each other. */
+.tabs { overflow-x: auto; scrollbar-width: none; margin-bottom: 24px }
+.tabs a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: var(--c4); color: var(--ov); font-weight: 600; white-space: nowrap; transition: border-radius var(--fast), background-color .2s }
+.tabs a:first-child { border-radius: 22px 8px 8px 22px }
+.tabs a:last-child { border-radius: 8px 22px 22px 8px }
+.tabs a[aria-current] { border-radius: 22px; background: var(--p); color: var(--op) }
+.tabs a:focus-visible { outline-offset: -3px }
+@media (max-width: 760px) { .tabs { max-width: calc(100% + 32px); margin: 0 -16px 20px; padding: 0 16px } }
+
+/* From below, as wide as the screen. */
+.dlg.sheet { width: 100%; max-width: 100%; max-height: calc(100dvh - 40px); margin: auto 0 0; border-radius: 30px 30px 0 0 }
+.dlg.sheet[open] { animation: from-below var(--mid) }
+@keyframes from-below { from { transform: translateY(40%); opacity: 0 } }
+.sheet .dlg-in { background: inherit; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)) }

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import type { IconSource } from './Icon'
+import { msg } from '../lib/words'
 
 interface Question { title: string; text: string; action: string; icon?: IconSource; danger?: boolean; /** A choice shown with a tick box. */ option?: string }
 type Answer = false | { option: boolean }
@@ -24,7 +25,7 @@ function Asking({ title, text, action, danger, icon = danger ? 'delete' : 'check
     <Dialog open icon={icon} {...(danger && { danger })} title={title} onClose={() => answer(false)}>
       {lines.map((t, i) => <p key={t} class={!i && lines.length > 1 ? 'subject' : 'mut'}>{t}</p>)}
       {option && <label class="tick"><input type="checkbox" checked={on} onChange={e => setOn(e.currentTarget.checked)} />{option}</label>}
-      <div class="dlg-acts"><Button kind="text" data-first onClick={() => answer(false)}>Cancel</Button><Button kind={danger ? 'danger' : 'fill'} onClick={() => answer({ option: on })}>{action}</Button></div>
+      <div class="dlg-acts"><Button kind="text" data-first onClick={() => answer(false)}>{msg`Cancel`}</Button><Button kind={danger ? 'danger' : 'fill'} onClick={() => answer({ option: on })}>{action}</Button></div>
     </Dialog>
   )
 }

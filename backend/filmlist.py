@@ -1,0 +1,233 @@
+"""The films and series in the folders of the server, as the database knows them. The folders are only read."""
+import hashlib
+import os
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
+
+import filmfile
+import filmnames
+import schema
+
+STAYS = timedelta(days=60)  # that a film is remembered when its file is not there
+KINDS = ('films', 'series', 'each')
+
+
+class File(NamedTuple):
+    parts: list  # its folders and name, from the folder in /media
+    path: bytes
+    size: int
+    changed: int
+
+
+class Title(NamedTuple):
+    kind: str
+    name: str
+    year: int | None
+    videos: dict  # id: Video
+
+
+class Video(NamedTuple):
+    file: File
+    season: int | None = None
+    part: str = ''
+    episode: int = 0
+    until: int = 0
+    name: str = ''
+
+
+# ── What is there ──
+
+def folders(media):
+    """The folders that the container was given."""
+    try:
+        return sorted(e.name for e in os.scandir(media) if e.is_dir() and not e.name.startswith('.'))
+    except OSError:
+        return []
+
+
+def text(name):
+    """A name that is not in UTF-8 can still be read."""
+    return os.fsencode(name).decode('utf-8', 'replace')
+
+
+def files(media, top):
+    """([File], whether everything could be read). No links: one can point anywhere."""
+    found, whole = [], True
+
+    def trouble(_):
+        nonlocal whole
+        whole = False
+    for at, inside, names in os.walk(os.path.join(media, top), onerror=trouble):
+        inside[:] = [d for d in inside if not d.startswith('.')]
+        for name in names:
+            if name.startswith('.') or not name.lower().endswith(filmfile.FILMS):
+                continue
+            path = os.path.join(at, name)
+            parts = [text(p) for p in os.path.relpath(path, os.path.join(media, top)).split(os.sep)]
+            if os.path.islink(path) or filmnames.extra(parts):
+                continue
+            try:
+                st = os.stat(path)
+            except OSError:
+                whole = False
+                continue
+            found.append(File(parts, os.fsencode(os.path.relpath(path, media)), st.st_size, st.st_mtime_ns))
+    return found, whole
+
+
+# ── Which films and series these are ──
+
+def _id(text):
+    return 'f' + hashlib.sha1(text if isinstance(text, bytes) else text.encode()).hexdigest()[:20]
+
+
+def _key(top, kind, name, year):
+    return f'{top}/{kind}/{filmnames.plain(name)}/{year or ""}'
+
+
+def _add(titles, key, kind, name, year, i, video):
+    videos = titles.setdefault(key, Title(kind, name, year, {})).videos
+    if i not in videos or videos[i].file.size < video.file.size:  # the largest is the best
+        videos[i] = video
+        titles[key] = titles[key]._replace(name=name)
+
+
+def _films(titles, top, found):
+    beside = defaultdict(list)
+    for f in found:
+        beside[tuple(f.parts[:-1])].append(filmnames.stem(f.parts[-1]))
+    cut = {folder: filmnames.parts_of(stems) for folder, stems in beside.items()}
+    for f in found:
+        name, year = filmnames.film(f.parts)
+        key, part = _key(top, 'film', name, year), cut[tuple(f.parts[:-1])].get(filmnames.stem(f.parts[-1]), 0)
+        _add(titles, key, 'film', name, year, _id(f'{key}/{part}'), Video(f, episode=part))
+
+
+def _two_in_one(episodes):
+    """The names of series that share a folder with another one: they have the same numbers, but not the same name."""
+    own, at = filmnames.plain(episodes[0][1].show), defaultdict(set)
+    for _, e in episodes:
+        if e.episode is not None and e.front:
+            at[e.season, e.episode].add(filmnames.plain(e.front))
+    return {name for names in at.values() if len(names) > 1 for name in names if name != own}
+
+
+def _series(titles, top, found, read):
+    shows, alone = defaultdict(list), []
+    for f in found:
+        e = read(f.parts) if len(f.parts) > 1 or read is filmnames.episode else None
+        shows[f.parts[0] if len(f.parts) > 1 else e.show].append((f, e)) if e else alone.append(f)
+    for episodes in shows.values():
+        others, unnumbered = _two_in_one(episodes), defaultdict(list)
+        for f, e in episodes:
+            other = filmnames.plain(e.front) in others
+            name, year = (e.front, None) if other else (e.show, e.year)
+            key = _key(top, 'series', name, year)
+            if e.episode is None:
+                unnumbered[key, name, year, e.group].append((f, e))
+            else:
+                _add(titles, key, 'series', name, year, _id(f'{key}/{e.season}/{e.episode}'), Video(f, e.season, '', e.episode, e.until, e.name))
+        for (key, name, year, group), those in unnumbered.items():
+            for n, (f, e) in enumerate(sorted(those, key=lambda x: (filmnames.order(x[1].name), x[0].path)), 1):
+                _add(titles, key, 'series', name, year, _id(f.path), Video(f, None, group, n, n, e.name))
+    _films(titles, top, alone)
+
+
+def titles_in(top, kind, found):
+    """{key: Title}"""
+    titles = {}
+    if kind == 'films':
+        _films(titles, top, found)
+    else:
+        _series(titles, top, found, filmnames.episode if kind == 'series' else filmnames.loose)
+    return titles
+
+
+# ── Into the database ──
+
+def choose(conn, name, kind):
+    """What a folder holds; '' when that follows from what is in it."""
+    if kind not in ('', *KINDS):
+        raise ValueError('A folder holds films or series.')
+    with schema.step(conn):
+        if not conn.execute("UPDATE film_folders SET kind = coalesce(nullif(?, ''), kind), chosen = ? WHERE name = ?", (kind, kind != '', name)).rowcount:
+            raise ValueError('This folder is not there.')
+
+
+def own_place(folder):
+    """The name of its own place in the menu, or ''. One without seasons has one until an admin says something else."""
+    if folder['shown'] is not None:
+        return folder['shown']
+    return folder['name'][:1].upper() + folder['name'][1:] if folder['kind'] == 'each' else ''
+
+
+def places(conn):
+    """The folders that have a place of their own, in the order of those names."""
+    all_of_them = [{'folder': r['name'], 'name': own_place(r)} for r in conn.execute('SELECT * FROM film_folders')]
+    return sorted((p for p in all_of_them if p['name']), key=lambda p: filmnames.order(p['name']))
+
+
+def show(conn, name, shown):
+    """What the place of a folder is called; '': it stands among the films and series."""
+    shown = ' '.join(shown.split()) if isinstance(shown, str) else None
+    if shown is None or len(shown) > 40:
+        raise ValueError('This name is too long.' if shown else 'A name is needed.')
+    with schema.step(conn):
+        if not conn.execute('UPDATE film_folders SET shown = ? WHERE name = ?', (shown, name)).rowcount:
+            raise ValueError('This folder is not there.')
+
+
+def look(conn, media, now, told=lambda done, of: None):
+    """Compares all folders with what is known. A folder that is suddenly empty is a disk that is away: nothing of it changes."""
+    tops = folders(media)
+    names = {top: text(top) for top in tops}
+    for n, top in enumerate(tops):
+        told(n, len(tops))
+        found, whole = files(media, top)
+        _compare(conn, names[top], found, whole, now)
+    with schema.step(conn):
+        marks = ','.join('?' * len(names))
+        conn.execute(f'DELETE FROM film_folders WHERE name NOT IN ({marks})', (*names.values(),))
+        conn.execute(f"UPDATE film_videos SET gone = ? WHERE gone = '' AND film IN (SELECT id FROM films WHERE folder NOT IN ({marks}))", (now.isoformat(), *names.values()))
+        conn.execute("DELETE FROM film_videos WHERE gone != '' AND gone < ?", ((now - STAYS).isoformat(),))
+        conn.execute('DELETE FROM films WHERE NOT EXISTS (SELECT 1 FROM film_videos v WHERE v.film = films.id)')
+
+
+def _compare(conn, top, found, whole, now):
+    known = conn.execute('SELECT kind, chosen FROM film_folders WHERE name = ?', (top,)).fetchone()
+    had = {r['id']: r for r in conn.execute('SELECT v.* FROM film_videos v JOIN films f ON f.id = v.film WHERE f.folder = ?', (top,))}
+    away = not found and any(not r['gone'] for r in had.values())
+    kind = known['kind'] if known and (known['chosen'] or away) else filmnames.kind([f.parts for f in found])
+    with schema.step(conn):
+        conn.execute('INSERT INTO film_folders (name, kind, away) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, away = excluded.away', (top, kind, away or not whole))
+        if away:
+            return
+        seen = set()
+        for key, t in titles_in(top, kind, found).items():
+            came = {i: _came(v.file, now, first=known is None) for i, v in t.videos.items()}
+            row = conn.execute('SELECT id, name FROM films WHERE key = ?', (key,)).fetchone()
+            film = row['id'] if row else conn.execute('INSERT INTO films (key, folder, kind, name, year, added) VALUES (?, ?, ?, ?, ?, ?)', (key, top, t.kind, t.name, t.year, max(came.values()))).lastrowid
+            if row and row['name'] != t.name:
+                conn.execute('UPDATE films SET name = ? WHERE id = ?', (t.name, film))
+            for i, v in t.videos.items():
+                seen.add(i)
+                _keep(conn, i, film, v, had.get(i), came[i])
+        if whole:
+            there = {f.path for f in found}  # what was taken for something else before is not remembered
+            conn.executemany('DELETE FROM film_videos WHERE id = ?', [(i,) for i, r in had.items() if i not in seen and r['path'] in there])
+            conn.executemany("UPDATE film_videos SET gone = ? WHERE id = ? AND gone = ''", [(now.isoformat(), i) for i in had if i not in seen])
+
+
+def _came(file, now, first):
+    """When it came. What is there the first time was there before that."""
+    at = datetime.fromtimestamp(file.changed / 1e9, timezone.utc) if first else now
+    return min(at, now).isoformat()
+
+
+def _keep(conn, i, film, v, had, came):
+    new = (film, v.season, v.part, v.episode, v.until, v.name, v.file.path, v.file.size, v.file.changed)
+    if had is None:
+        conn.execute('INSERT INTO film_videos (id, film, season, part, episode, until, name, path, size, changed, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', (i, *new, came))
+    elif had['gone'] or new != tuple(had[k] for k in ('film', 'season', 'part', 'episode', 'until', 'name', 'path', 'size', 'changed')):
+        conn.execute("UPDATE film_videos SET film = ?, season = ?, part = ?, episode = ?, until = ?, name = ?, path = ?, size = ?, changed = ?, quality = 0, seconds = 0, gone = '' WHERE id = ?", (*new, i))

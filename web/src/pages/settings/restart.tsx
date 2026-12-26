@@ -6,6 +6,7 @@ import { confirm } from '../../ui/Confirm'
 import { Dialog } from '../../ui/Dialog'
 import { MORE } from '../../ui/more'
 import { toast } from '../../ui/Toast'
+import { msg } from '../../lib/words'
 
 /** Replaced in tests. */
 export const page = { reload: () => location.reload() }
@@ -16,8 +17,8 @@ const EVERY = 1000, SURE = 10_000
 export const awaitRestart = () => { restarting.value = Date.now() }
 
 export async function restart() {
-  if (!await confirm({ icon: MORE.restart_alt, title: 'Restart UnTube?', text: 'It is away for a few seconds. Downloads must be finished first.', action: 'Restart' })) return
-  try { await api('/api/app/restart', { method: 'POST' }); awaitRestart() } catch (e) { toast(`Not restarted: ${(e as Error).message}`, { kind: 'error' }) }
+  if (!await confirm({ icon: MORE.restart_alt, title: msg`Restart UnTube?`, text: msg`It is away for a few seconds. Downloads must be finished first.`, action: msg`Restart` })) return
+  try { await api('/api/app/restart', { method: 'POST' }); awaitRestart() } catch (e) { toast(msg`Not restarted: ${(e as Error).message}`, { kind: 'error' }) }
 }
 
 export function Restarting() { return restarting.value ? <Waiting key={restarting.value} from={restarting.value} /> : null }
@@ -44,9 +45,9 @@ function Waiting({ from }: { from: number }) {
   }, [])
   const close = () => { restarting.value = 0 }
   return (
-    <Dialog open icon={MORE.restart_alt} title="UnTube is restarting" onClose={() => { if (late) close() }}>
-      {late ? <><p role="alert">UnTube did not come back within a minute. Look at the log of its container.</p><div class="dlg-acts"><Button kind="text" onClick={close}>Close</Button><Button kind="fill" onClick={() => page.reload()}>Load the page again</Button></div></>
-        : <p role="status">This page loads again by itself as soon as it is back.</p>}
+    <Dialog open icon={MORE.restart_alt} title={msg`UnTube is restarting`} onClose={() => { if (late) close() }}>
+      {late ? <><p role="alert">{msg`UnTube did not come back within a minute. Look at the log of its container.`}</p><div class="dlg-acts"><Button kind="text" onClick={close}>{msg`Close`}</Button><Button kind="fill" onClick={() => page.reload()}>{msg`Load the page again`}</Button></div></>
+        : <p role="status">{msg`This page loads again by itself as soon as it is back.`}</p>}
     </Dialog>
   )
 }

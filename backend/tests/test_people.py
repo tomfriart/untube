@@ -11,12 +11,12 @@ backend = kit.backend
 OF_THE_SERVER = '''door_skin door_theme door_accent codec_preference check_interval max_concurrent check_fetch_count downloads_paused download_rate_limit_kbps
     quiet_hours_enabled quiet_hours_start quiet_hours_end verify_downloads latest_recover_hours subtitle_langs subtitle_backfill min_free_gb
     notify_failures notify_disk notify_channel_errors auto_pause_failed_channels auto_pause_after stale_part_days auto_cleanup_parts
-    backup_enabled backup_keep webhook_url app_url highest_quality bin_days take_turns ntfy_server space_new skip_shorts max_video_duration'''.split()
+    backup_enabled backup_keep webhook_url app_url highest_quality bin_days take_turns ntfy_server space_new skip_shorts max_video_duration pieces_folder'''.split()
 OF_A_PERSON = '''quality new_badge_days feed_filter feed_sort ntfy_url auto_delete_days card_density feed_add_button
     view_mode thumbnail_size subtitle_size subtitle_bg loop_video player_rounded watched_style theme accent accent_custom skin glass_tint glass_colours glass_strength expressive_colours dot_colours
     dot_accent dot_mono incognito autoplay show_subtitles subtitle_lang playback_rate player_mode sponsorblock_enabled sponsorblock_categories
     dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled smart_retention_days smart_retention_protect_liked rejected_retention_days
-    playlist_countdown'''.split()
+    playlist_countdown language'''.split()
 
 
 class SettingsTests(unittest.TestCase):

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { api } from '../lib/api'
 import { toast } from '../ui/Toast'
 import { page } from './update'
+import { msg } from '../lib/words'
 
 /** How it went there. `as` and the rest only for who tries it. */
 export interface Went { back: boolean; /** Why it did not go. */ bad: string; as?: string; groups?: string[]; role?: '' | 'member' | 'admin' }
@@ -46,5 +47,5 @@ export function taken(what: Later): boolean {
 /** Whoever said who they are with the service comes back to a page that forgot what they were doing. The admin pages ask for what they need by themselves. */
 export function backFromProof() {
   if (!taken('untube_proving') || location.hash.startsWith('#admin')) return
-  how('prove').then(went => { if (went.back) toast(went.bad || 'It’s you. Now do that once more.', went.bad ? { kind: 'error' } : undefined) }, () => {})
+  how('prove').then(went => { if (went.back) toast(went.bad || msg`It’s you. Now do that once more.`, went.bad ? { kind: 'error' } : undefined) }, () => {})
 }

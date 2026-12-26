@@ -71,7 +71,7 @@ class LaterTests(unittest.TestCase):
         new = lambda table: {k: after[table][0][k] for k in after[table][0].keys() - before[table][0].keys()}  # noqa: E731
         self.assertEqual(new('people'), {'password': '', 'password_at': '', 'pin': '', 'pin_digits': 0, 'shape': '', 'tint': 0, 'photo': 0, 'asks': 0, 'last_here': '', 'may_look': 0} if version == 7 else {} if version >= 11 else {'may_look': 0})
         self.assertEqual(new('videos'), {} if version >= 9 else {'adult': 0})
-        self.assertEqual(new('kids') if version >= 9 else {}, {**{9: {'may_ask': 1, 'told': ''}, 10: {'told': ''}}.get(version, {}), 'games': 1, 'games_time': 'together', 'games_minutes': 30, 'games_grow': 1, 'games_aloud': 1, 'watched_before': 0, 'played_before': 0} if version >= 9 else {})
+        self.assertEqual(new('kids') if version >= 9 else {}, {**{9: {'may_ask': 1, 'told': ''}, 10: {'told': ''}}.get(version, {}), 'games': 1, 'games_time': 'together', 'games_minutes': 30, 'games_grow': 1, 'games_aloud': 1, 'watched_before': 0, 'played_before': 0, 'films_over': 'tomorrow', 'last_rest': 0, 'wraps': 1} if version >= 9 else {})
         self.assertEqual((new('subscriptions'), new('devices') if version >= 8 else {}), ({'in_feed': 1}, {'came_at': ''}) if version >= 11 else ({'look_first': 0, 'in_feed': 1}, {'always': None, 'came_at': ''} if version >= 8 else {}))
         self.assertEqual([p['name'] for p in after['people'] if p['may_look']], ['Noor'] if version >= 9 else [])  # who looked after a child still may
         self.assertFalse(self.run_it())

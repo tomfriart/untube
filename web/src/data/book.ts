@@ -3,6 +3,7 @@ import { signal, type Signal } from '@preact/signals'
 import { api } from '../lib/api'
 import { toast } from '../ui/Toast'
 import type { Settings } from './types'
+import { msg } from '../lib/words'
 
 /** Replaces a value only when it differs, so nothing is drawn again for nothing. */
 export function put<T>(target: Signal<T>, value: T) {
@@ -39,7 +40,7 @@ export function book<T extends object = Settings>(path: string, values: Signal<P
         try { confirmed = await send(confirmed) } catch (e) { error = (e as Error).message }
         pending = pending.filter(p => p !== patch)
         show()
-        if (error && !quiet) toast(`Not saved: ${error}`, { kind: 'error' })
+        if (error && !quiet) toast(msg`Not saved: ${error}`, { kind: 'error' })
         return !error
       })
       queue = run

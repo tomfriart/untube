@@ -24,12 +24,13 @@ import { End, NotLoaded } from '../video/ListPage'
 import { Row } from '../video/Row'
 import { useDragOrder } from './useDragOrder'
 import './playlist.css'
+import { msg } from '../lib/words'
 
 export const Playlist: Page = ({ route }) => {
   const id = route.page === 'playlist' ? route.id : '', found = playlists.value.find(x => x.id === id), p = useLast(found), left = useRef(false)
   const list = useVideos({ list: `playlist:${id}` }), videos = list.videos.value, state = list.state.value
   const [open, setOpen] = useState<'' | 'edit' | 'add' | 'order'>(''), first = videos.find(v => !v.ghost)
-  if (loaded.value && !found && !left.current) return <><PageHead title="Playlist" /><Empty icon="queue_music" title="This playlist is gone" text="It was deleted, perhaps on another device."><Button kind="fill" href="#feed">Go to the feed</Button></Empty></>
+  if (loaded.value && !found && !left.current) return <><PageHead title={msg`Playlist`} /><Empty icon="queue_music" title={msg`This playlist is gone`} text={msg`It was deleted, perhaps on another device.`}><Button kind="fill" href="#feed">{msg`Go to the feed`}</Button></Empty></>
 
   const order = async (next: Video[]) => {
     const before = videos
@@ -41,26 +42,26 @@ export const Playlist: Page = ({ route }) => {
     const before = videos.map(x => x.id)
     if (!await takeFromPlaylist({ id }, v.id)) return
     await changeCard(v.id, 'leave', () => list.change(v.id, () => null))
-    toast('Removed from the playlist', { action: ['Undo', () => { void putInPlaylist({ id }, v.id).then(ok => ok && !list.hasMore && orderPlaylist({ id }, before)) }] })
+    toast(msg`Removed from the playlist`, { action: [msg`Undo`, () => { void putInPlaylist({ id }, v.id).then(ok => ok && !list.hasMore && orderPlaylist({ id }, before)) }] })
   }
   const tools: MenuItem[] = [
-    ...(videos.length > 1 && !list.hasMore ? [{ label: open === 'order' ? 'Done with the order' : 'Change the order', icon: 'sort' as const, onSelect: () => setOpen(open === 'order' ? '' : 'order') }] : []),
-    { label: 'Edit name and description', icon: 'edit', onSelect: () => setOpen('edit') },
-    { label: 'Delete this playlist', icon: 'delete', danger: true, onSelect: () => { if (p) void deletePlaylist(p, () => { left.current = true; go({ page: 'feed' }) }) } },
+    ...(videos.length > 1 && !list.hasMore ? [{ label: open === 'order' ? msg`Done with the order` : msg`Change the order`, icon: 'sort' as const, onSelect: () => setOpen(open === 'order' ? '' : 'order') }] : []),
+    { label: msg`Edit name and description`, icon: 'edit', onSelect: () => setOpen('edit') },
+    { label: msg`Delete this playlist`, icon: 'delete', danger: true, onSelect: () => { if (p) void deletePlaylist(p, () => { left.current = true; go({ page: 'feed' }) }) } },
   ]
   return (
     <>
-      <PageHead class="of-playlist" title={p?.name || id} note={count(list.total.value || p?.video_count || 0, 'video', 'videos')}>
-        {first && <Button kind="fill" icon="play_arrow" href={href({ page: 'watch', id: first.id, list: id })}>Play all</Button>}
-        <Button icon="add" onClick={() => setOpen('add')}>Add videos</Button>
-        {phone.value ? <Menu label="Playlist options" items={tools} trigger={t => <IconButton {...t} kind="soft" icon="more_vert" label="Playlist options" />} />
+      <PageHead class="of-playlist" title={p?.name || id} note={count(list.total.value || p?.video_count || 0, msg`video`, msg`videos`)}>
+        {first && <Button kind="fill" icon="play_arrow" href={href({ page: 'watch', id: first.id, list: id })}>{msg`Play all`}</Button>}
+        <Button icon="add" onClick={() => setOpen('add')}>{msg`Add videos`}</Button>
+        {phone.value ? <Menu label={msg`Playlist options`} items={tools} trigger={t => <IconButton {...t} kind="soft" icon="more_vert" label={msg`Playlist options`} />} />
           : tools.map(t => <IconButton key={t.icon} kind={t.icon === 'sort' && open === 'order' ? 'fill' : 'soft'} icon={t.icon!} label={t.label} onClick={t.onSelect} />)}
       </PageHead>
       {p?.description && <p class="mut about">{p.description}</p>}
-      {state === 'loading' ? <Waiting /> : state === 'failed' ? <NotLoaded list={list} what="This playlist" />
-        : !videos.length ? <Empty icon="queue_music" title="No videos yet" text="Add videos here, or choose Add to playlist in the menu of a video."><Button kind="fill" icon="add" onClick={() => setOpen('add')}>Add videos</Button></Empty>
+      {state === 'loading' ? <Waiting /> : state === 'failed' ? <NotLoaded list={list} what={msg`This playlist`} />
+        : !videos.length ? <Empty icon="queue_music" title={msg`No videos yet`} text={msg`Add videos here, or choose Add to playlist in the menu of a video.`}><Button kind="fill" icon="add" onClick={() => setOpen('add')}>{msg`Add videos`}</Button></Empty>
         : open === 'order' ? <Order videos={videos} move={move} set={order} /> : <>
-          <Grid label={p?.name || 'Playlist'}>{videos.map(v => <Card key={v.id} v={v} place="playlist" playlist={id} extra={[{ label: 'Remove from this playlist', icon: 'close', onSelect: () => { void take(v) } }]} />)}</Grid>
+          <Grid label={p?.name || msg`Playlist`}>{videos.map(v => <Card key={v.id} v={v} place="playlist" playlist={id} extra={[{ label: msg`Remove from this playlist`, icon: 'close', onSelect: () => { void take(v) } }]} />)}</Grid>
           {list.hasMore && <End list={list} />}
         </>}
       {open === 'edit' && p && <Edit p={p} close={() => setOpen('')} />}
@@ -74,11 +75,11 @@ function Order({ videos, move, set }: { videos: Video[]; move: (from: number, to
   const { host, grip } = useDragOrder(videos.length, move)
   return (
     <>
-      <p class="mut about">Drag the videos, or use the arrows. <Button kind="text" onClick={() => { void set([...videos].reverse()) }}>Turn the order around</Button></p>
+      <p class="mut about">{msg`Drag the videos, or use the arrows.`}{' '}<Button kind="text" onClick={() => { void set([...videos].reverse()) }}>{msg`Turn the order around`}</Button></p>
       <ol class="list order" ref={host}>{videos.map((v, i) => (
         <Row key={v.id} v={v}>
-          <IconButton icon="arrow_upward" label={`Move up: ${v.title}`} disabled={i === 0} onClick={() => move(i, i - 1)} />
-          <IconButton icon="arrow_downward" label={`Move down: ${v.title}`} disabled={i === videos.length - 1} onClick={() => move(i, i + 1)} />
+          <IconButton icon="arrow_upward" label={msg`Move up: ${v.title}`} disabled={i === 0} onClick={() => move(i, i - 1)} />
+          <IconButton icon="arrow_downward" label={msg`Move down: ${v.title}`} disabled={i === videos.length - 1} onClick={() => move(i, i + 1)} />
           <span class="grip" aria-hidden="true" onPointerDown={e => grip(e, i)}><Icon name={MORE.drag_indicator} /></span>
         </Row>
       ))}</ol>
@@ -94,11 +95,11 @@ function Edit({ p, close }: { p: List; close: () => void }) {
     if (await editPlaylist(p, name.trim(), text.trim())) close(); else setBusy(false)
   }
   return (
-    <Dialog open title="Edit playlist" onClose={close}>
+    <Dialog open title={msg`Edit playlist`} onClose={close}>
       <form class="stack" onSubmit={save}>
-        <label class="stack"><span class="lbl">Name</span><input class="field" data-first value={name} maxLength={200} onInput={e => setName(e.currentTarget.value)} /></label>
-        <label class="stack"><span class="lbl">Description (optional)</span><input class="field" value={text} onInput={e => setText(e.currentTarget.value)} /></label>
-        <div class="dlg-acts"><Button kind="text" onClick={close}>Cancel</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>Save</Button></div>
+        <label class="stack"><span class="lbl">{msg`Name`}</span><input class="field" data-first value={name} maxLength={200} onInput={e => setName(e.currentTarget.value)} /></label>
+        <label class="stack"><span class="lbl">{msg`Description (optional)`}</span><input class="field" value={text} onInput={e => setText(e.currentTarget.value)} /></label>
+        <div class="dlg-acts"><Button kind="text" onClick={close}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy} disabled={!name.trim()}>{msg`Save`}</Button></div>
       </form>
     </Dialog>
   )
@@ -108,15 +109,15 @@ function Add({ id, name, within, close }: { id: string; name: string; within: Se
   const [q, setQ] = useState(''), list = useVideos({ q, ghosts: false }), [added, setAdded] = useState(new Set<string>())
   const add = async (v: Video) => { if (await putInPlaylist({ id }, v.id)) setAdded(a => new Set(a).add(v.id)) }
   return (
-    <Dialog open title={`Add to ${name}`} onClose={close}>
-      <Search label="Search your videos" value={q} onChange={setQ} focus />
-      <ul class="list found" aria-label="Videos">{list.videos.value.slice(0, 50).map(v => {
+    <Dialog open title={msg`Add to ${name}`} onClose={close}>
+      <Search label={msg`Search your videos`} value={q} onChange={setQ} focus />
+      <ul class="list found" aria-label={msg`Videos`}>{list.videos.value.slice(0, 50).map(v => {
         const done = within.has(v.id) || added.has(v.id)
-        return <li key={v.id} class="found-row"><img src={`/api/videos/${encodeURIComponent(v.id)}/thumb`} alt="" loading="lazy" /><span><b>{v.title}</b><span class="by">{v.channel_name}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? `Already in the playlist: ${v.title}` : `Add ${v.title}`} disabled={done} onClick={() => { void add(v) }} /></li>
+        return <li key={v.id} class="found-row"><img src={`/api/videos/${encodeURIComponent(v.id)}/thumb`} alt="" loading="lazy" /><span><b>{v.title}</b><span class="by">{v.channel_name}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? msg`Already in the playlist: ${v.title}` : msg`Add ${v.title}`} disabled={done} onClick={() => { void add(v) }} /></li>
       })}</ul>
-      {list.state.value === 'ready' && !list.videos.value.length && <p class="mut">No videos match.</p>}
-      {list.state.value === 'failed' && <p class="bad">The search did not work. Check the connection to UnTube.</p>}
-      <div class="dlg-acts"><Button kind="fill" onClick={close}>Done</Button></div>
+      {list.state.value === 'ready' && !list.videos.value.length && <p class="mut">{msg`No videos match.`}</p>}
+      {list.state.value === 'failed' && <p class="bad">{msg`The search did not work. Check the connection to UnTube.`}</p>}
+      <div class="dlg-acts"><Button kind="fill" onClick={close}>{msg`Done`}</Button></div>
     </Dialog>
   )
 }

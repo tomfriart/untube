@@ -12,10 +12,11 @@ const on = () => wanted.value
 
 /** Each picture as 16 x 9 dots, made once, and as early as possible: while scrolling there is no time for it. */
 const [ACROSS, DOWN] = [16, 9], known = new Map<string, HTMLCanvasElement>(), asked = new Set<string>()
+const fresh = (img: HTMLImageElement) => img.complete && !!img.naturalWidth && !known.has(img.currentSrc || img.src) && !asked.has(img.currentSrc || img.src), AT_ONCE = 2
 function dots(img: HTMLImageElement): HTMLCanvasElement | null {
   const at = img.currentSrc || img.src, had = known.get(at)
   if (had) return had
-  if (!img.complete || !img.naturalWidth || asked.has(at)) return null
+  if (!fresh(img)) return null
   asked.add(at)
   const keep = (from: CanvasImageSource) => {
     // In two steps, so that all of the picture counts and not just a few of its points.
@@ -114,10 +115,12 @@ function look() {
   }
   const all = pictures()
   if (!all.length) return // a page without videos keeps the colours it was reached with
-  for (const a of all) dots(a.img)
   // The one nearest to the middle; another one has to be clearly nearer, or two would keep taking turns.
   const far = ({ img, box: b }: typeof all[number]) => Math.hypot(b.top + b.height / 2 - innerHeight * .42, (b.left + b.width / 2 - innerWidth / 2) * .3) - (img.src === leading ? 24 : 0)
   const { img } = all.reduce((x, y) => far(y) < far(x) ? y : x), d = dots(img)
+  // The others for later, a few at a time: the browser stands still while it reads a picture, and a page can have dozens.
+  const others = all.filter(a => fresh(a.img)); for (const a of others.slice(0, AT_ONCE)) dots(a.img)
+  if (others.length > AT_ONCE) soon()
   if (!d || d === shown) return
   if (performance.now() - begunAt < GAP || !cover(colours(d))) return soon()
   shown = d; leading = img.src

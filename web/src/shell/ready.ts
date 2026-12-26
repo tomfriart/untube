@@ -11,6 +11,8 @@ export async function ready(page: HTMLElement, at: number, longest = LONGEST): P
   while (page.querySelector('.wait, [data-wait]') && left()) await pause(16)
   page.scrollTop = at
   const view = page.getBoundingClientRect()
-  const pictures = [...page.querySelectorAll('img')].filter(i => { const b = i.getBoundingClientRect(); return b.width > 0 && b.bottom > view.top && b.top < view.bottom })
+  // Measuring what the browser skips makes it lay that out after all, one by one: seconds, with a thousand posters.
+  const drawnNow = (i: Element) => i.checkVisibility?.({ contentVisibilityAuto: true }) ?? true
+  const pictures = [...page.querySelectorAll('img')].filter(drawnNow).filter(i => { const b = i.getBoundingClientRect(); return b.width > 0 && b.bottom > view.top && b.top < view.bottom })
   await Promise.race([Promise.allSettled(pictures.map(i => i.decode?.())), pause(left())])
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import { scroller } from '../shell/scroll'
 import { Icon } from '../ui/Icon'
 import { Ring } from '../ui/Progress'
+import { msg } from '../lib/words'
 
 /** How far a finger goes before something shows, and before letting go loads again, in px. */
 export const SHOWS = 80, ENOUGH = 340
@@ -51,7 +52,7 @@ export function Pull({ load }: { load: () => Promise<unknown> }) {
   return (
     <div class={`pull ${s}`} style={{ '--far': far.value }}>
       <span class="pull-in"><Ring value={0} at={share} busy={busy && 'asks'} size={44} />{!busy && <Icon name="refresh" size={20} />}</span>
-      <span class="sr" role="status">{busy && 'Loading again'}</span>
+      <span class="sr" role="status">{busy && msg`Loading again`}</span>
     </div>
   )
 }

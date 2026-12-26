@@ -337,6 +337,22 @@ def change_settings():
     return jsonify(people.server_settings(g.db))
 
 
+# ── Without use ──
+
+@addresses.get('/api/admin/idle')
+@level('admin')
+def idle():
+    """After how many minutes a shared device asks who is watching, and an admin is asked for the password again."""
+    return jsonify(signing.idle_minutes(g.db))
+
+
+@addresses.put('/api/admin/idle')
+@level('admin')
+def change_idle():
+    signing.set_idle_minutes(g.db, _sent())
+    return idle()
+
+
 # ── Signing in with authentik ──
 
 def _outside():

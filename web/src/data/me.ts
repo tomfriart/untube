@@ -1,6 +1,7 @@
 /** Who has UnTube open here. While nobody has to sign in, `me` is null and nothing of this happens. */
 import { batch, effect, signal } from '@preact/signals'
 import { forget, read, remove, write } from '../lib/storage'
+import { follow } from '../lib/words'
 import { page } from './update'
 
 export interface Card { id: number; name: string; role: 'admin' | 'member' | 'child'; shape: string; tint: number; /** 0: none. */ photo: number }
@@ -8,7 +9,13 @@ export interface Me extends Card {
   /** How many digits the PIN has; 0 without one. */
   pin: number; asks: boolean; password_at: string; shared: boolean; others: Card[]
   /** Who is always in on this device: a child for whom it opens by itself, or a grown-up who is not asked. */
+  /** After how many minutes without use this device asks who is watching, and what only admins can do asks for the password again; 0: never. */
+  idle?: number; again?: number
   always?: number | null; /** Whether one may add a Kids profile. */ may_look?: boolean
+  /** 'auto': that of the device. */
+  language?: string
+  /** The server has folders with films, and this admin may try them. */
+  films?: boolean; /** Folders of it with a place of their own in the menu. */ shelves?: { folder: string; name: string }[]
   /** Whom one looks after. Not there in what version 3.0 stored. */
   children?: Card[]
   /** The service people can sign in with, and who one is there. Not there while there is none. */
@@ -19,7 +26,6 @@ type At = 'who' | 'sign-in'
 /** What this browser keeps of a person. The theme and the narrow menu belong to the device. */
 const OWN = ['untube_view', 'feed_ghosts', 'untube_glass_colours', 'untube_api_key']
 const ME = 'untube_me', DOOR = 'untube_door', HERE = 'untube_here'
-const LEFT_ALONE = 30 * 60 // seconds, as on the server
 
 const isMe = (v: unknown): v is Me => !!v && typeof (v as Me).id === 'number' && typeof (v as Me).name === 'string'
 const isAt = (v: unknown): v is At => v === 'who' || v === 'sign-in'
@@ -74,8 +80,12 @@ export function known(next: Me | null) {
   const last = me.peek()
   if (!next) { if (last) remove(ME); me.value = null; return }
   if (JSON.stringify(last) !== JSON.stringify(next)) { write(ME, next); me.value = next }
+  if (follow(next.language, next.role !== 'child')) page.reload()
   if (!last && asks(next) && opened()) { isNew = true; door.value = 'who' } else if (!door.peek()) stay()
 }
+
+/** The language in the settings counts only while nobody signs in. */
+export function alone(language: unknown) { if (!me.peek() && !door.peek() && follow(language)) page.reload() }
 
 let leaving = false
 /** Loads the page anew, for `next`. Of somebody else nothing stays behind. `at`: where they begin. */
@@ -104,7 +114,8 @@ export function startMe(): () => void {
   const now = () => { used = Date.now() }
   // The server would say so as well, but a moment later: until then the page of the last one would show.
   const shown = () => {
-    if (document.visibilityState === 'hidden' || !asks(me.peek()) || door.peek() || idle() < LEFT_ALONE) return
+    const most = me.peek()?.idle ?? 30
+    if (document.visibilityState === 'hidden' || !asks(me.peek()) || door.peek() || !most || idle() < most * 60) return
     isNew = !!me.peek()!.always // as if it was opened anew: for that child
     knock('who')
   }

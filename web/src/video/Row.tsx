@@ -6,6 +6,7 @@ import type { Video } from '../data/types'
 import { href } from '../shell/router'
 import { Wave } from '../ui/Progress'
 import { gone, Reached, share, Thumb } from './Card'
+import { msg } from '../lib/words'
 
 /** A small video, for queues, suggestions and Continue watching. */
 export function Row({ v, playlist, note, current, wave, under, children }: { v: Video; playlist?: string; note?: string; current?: boolean; /** Progress under the title. */ wave?: boolean; /** Instead of the channel. */ under?: ComponentChildren; children?: ComponentChildren }) {
@@ -16,7 +17,7 @@ export function Row({ v, playlist, note, current, wave, under, children }: { v: 
       <div class="info">
         {v.ghost ? <span class="ti">{titleFor(v)}</span>
           : <a class="ti go" aria-current={current ? 'true' : undefined} href={href({ page: 'watch', id: v.id, ...(playlist && { list: playlist }) })} onClick={() => launch(v.id, li.current?.querySelector('.th'))}>{titleFor(v)}</a>}
-        {under ?? (wave ? <Wave value={p} label="Watched" /> : <span class="by t1">{v.ghost ? gone() : note ?? v.channel_name}</span>)}
+        {under ?? (wave ? <Wave value={p} label={msg`Watched`} /> : <span class="by t1">{v.ghost ? gone() : note ?? v.channel_name}</span>)}
       </div>
       {children}
     </li>

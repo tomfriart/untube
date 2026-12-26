@@ -67,7 +67,9 @@ class OpenTests(Home):
         status, got = b.post('/door/open', {'person': self.finn})
         self.assertEqual((status, got['person']), (200, self.finn))
         me = b.get('/me')[1]
-        self.assertEqual((me['name'], me['role'], me['others'], me['children'], me['shared']), ('Finn', 'child', [], [], True))
+        self.assertEqual((me['name'], me['role'], me['others'], me['children'], me['shared'], me['language']), ('Finn', 'child', [], [], True, 'en'))
+        kids.change(self.conn, self.finn, language='nl')
+        self.assertEqual(b.get('/me')[1]['language'], 'nl')  # that of its profile, not of whoever opened it
         self.assertEqual(b.get('/feed'), NOT_FOR_KIDS)
 
     def test_only_where_somebody_who_looks_after_it_signed_in(self):
@@ -324,7 +326,7 @@ class SinglesTests(Home):
     """Single videos: finding them, sending them and taking them back."""
 
     def setUp(self):
-        super().setUp()
+        super().setUp(); kids.change(self.conn, self.finn, wraps=False)  # presents have tests of their own
         self.asked = []
         def search(words, n):
             self.asked.append(words)
@@ -373,7 +375,7 @@ class SinglesTests(Home):
         self.assertEqual(self.send('a1')[0], 200)
         self.assertEqual((self.list(), self.state('a1')), ({'a1': 'active'}, 'active')); self.assertEqual(self.tablet().get('/kids')[1]['videos'][0]['sent']['name'], 'Robin')
         got = self.r.get(f'/children/{self.finn}/videos')[1]['videos'][0]
-        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
+        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own', 'wrapped'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
 
     def test_one_from_youtube(self):
         self.assertEqual(self.send(title='Trains in the snow', duration=300)[0], 200); self.fetch_video_stub.assert_not_called(); self.assertTrue(self._wake.called)
