@@ -135,7 +135,7 @@ li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
   .ci-az { height: min(570px, calc(100dvh - var(--az) - 88px - env(safe-area-inset-bottom))); padding: 4px 0; border-radius: 11px }
   .ci-az button { width: 20px; max-height: 20px; font-size: min(.71875rem, 2.4dvh) }
   .title-acts .btn { flex: 1 0 auto }
-  .title > .drop { margin: calc(-16px - env(safe-area-inset-top)) -16px 0; border-radius: 0 }
+  .page .title > .th.drop { margin: calc(-16px - env(safe-area-inset-top)) -16px 0; border-radius: 0 }
   .has-drop .drop-back { left: 0; top: 0 }
   .episodes a, .ci-next a { grid-template-columns: 124px minmax(0, 1fr); gap: 12px }
 }

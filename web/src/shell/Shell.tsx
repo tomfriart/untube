@@ -1,7 +1,6 @@
 import { useSignalEffect } from '@preact/signals'
 import { useEffect, useErrorBoundary, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { ios, phone } from '../lib/screen'
-import { painted } from '../theme/theme'
+import { phone } from '../lib/screen'
 import { Button } from '../ui/Button'
 import { BottomBar } from './BottomBar'
 import { OfflineBar } from './OfflineBar'
@@ -11,6 +10,7 @@ import { Rail } from './Rail'
 import { href, isPlace, measureWith, playsFilm, route, startAt, type Route } from './router'
 import { loadRest } from './rest'
 import { drawn, ready } from './ready'
+import { Roof } from './Roof'
 import { scroller } from './scroll'
 import { titleOf } from './titles'
 import { msg } from '../lib/words'
@@ -84,8 +84,7 @@ export function Shell() {
     <div class="app">
       <button type="button" class="skip btn fill" onClick={skip}>{msg`Skip to the page`}</button>
       <OfflineBar />
-      {/* iOS takes over another colour only from a new element. */}
-      {ios && <div class="roof" key={painted.value} />}
+      <Roof />
       <div class="app-row">{!phone.value && <Rail />}<Pane />{phone.value && <BottomBar />}</div>
     </div>
   )

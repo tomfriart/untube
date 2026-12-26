@@ -25,8 +25,8 @@ SRT = '1\n00:00:01,000 --> 00:00:02,500\nWat een {}\n'
 class Case(unittest.TestCase):
     def setUp(self):
         backend.init_db()
-        kit.family(backend._get_conn())
-        self.addCleanup(lambda: access.turn(backend._get_conn(), False))
+        self.who = kit.family(backend._get_conn())
+        self.addCleanup(lambda: kit.alone(backend._get_conn()))
         self.media = Path(tempfile.mkdtemp(prefix='untube-media-'))
         self.addCleanup(shutil.rmtree, self.media, True)
         self.addCleanup(filmstream.stop_all)
@@ -311,11 +311,10 @@ class StreamTests(Case):
     def test_two_people_with_the_same_tab(self):
         i = self.look()['Tidewatch - S01E02 - Kelp & co']
         self.get(f'{i}/tab123/0-0/0.m4s').close()
-        conn = backend._get_conn(); conn.execute("UPDATE people SET role = 'admin' WHERE id = 2"); conn.commit()
-        self.addCleanup(lambda: (conn.execute("UPDATE people SET role = 'member' WHERE id = 2"), conn.commit()))
+        conn = backend._get_conn(); conn.execute("UPDATE people SET role = 'admin' WHERE name = 'Noor'"); conn.commit()
         noor = kit.client('Noor')
         self.get(f'{i}/tab123/0-0/0.m4s', who=noor).close()
-        self.assertEqual(sorted(filmstream.streams), ['1-tab123', '2-tab123'])
+        self.assertEqual(sorted(filmstream.streams), ['1-tab123', f'{self.who["Noor"]}-tab123'])
 
 
 class SubtitleTests(Case):

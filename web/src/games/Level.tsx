@@ -6,6 +6,7 @@ import { nth, ofChild } from '../kids/looks'
 import { Pic } from '../kids/Pic'
 import { hush, say, speak, speaks, voiceOn } from '../kids/sound'
 import { hill } from '../kids/state'
+import { Roof } from '../shell/Roof'
 import { chance, LEVELS } from './chance'
 import type { About, Game } from './game'
 import { Grown } from './list'
@@ -52,6 +53,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   if (picking) return <Steps id={game.id} open={Math.max(1, far)} who={who} w={w} at={level} onPick={go} onBack={() => setPicking(false)} onSheet={onSheet} />
   return (
     <section class="g-game" style={{ '--back': game.back[0], '--deco': game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
+      <Roof of={won ? `color-mix(in srgb, #0e2350 50%, ${game.back[0]})` : game.back[0]} />
       <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={game.task(round, w, asked)} lines={lines} w={w} /></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} onTurn={setAsked} onFree={onSheet} />}</div>
       {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}

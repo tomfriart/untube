@@ -57,11 +57,9 @@
 @media (max-width: 760px) {
   .page:has(.watch, .film-page) { padding: 0 16px calc(92px + env(safe-area-inset-bottom)) }
   .watch { display: block }
-  /* Flush with the top. As the header does in version 1, the picture itself is the solid
-     sticky element iOS wants along that edge, so the strip of other pages is not needed.
-     No padding in here: Safari adds it to the height of the player as well. */
+  /* Flush with the top. No padding in here: Safari adds it to the height of the player as well. */
   .stage { position: sticky; top: env(safe-area-inset-top); width: auto; margin: env(safe-area-inset-top) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * env(safe-area-inset-top)) #000; z-index: 35; max-height: none }
-  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage) { height: env(safe-area-inset-top); -webkit-mask-image: none; mask-image: none; background: #000 }
+  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage) { background-color: #000 }
   .w-main { gap: 14px; margin: 16px 0 20px }
   .watch h1 { font-size: 1.5rem }
   .w-by { flex-wrap: nowrap; gap: 8px }

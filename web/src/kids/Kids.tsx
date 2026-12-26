@@ -10,6 +10,7 @@ import './kids.css'
 import { Leave } from './Leave'
 import { Me } from './Me'
 import { Later } from '../shell/Later'
+import { Roof } from '../shell/Roof'
 import { Night } from './Night'
 import { Opening } from './Opening'
 import { Older } from './Older'
@@ -23,10 +24,12 @@ import { Watch } from './Watch'
 const loadGames = () => import('../games/Games').then(m => m.Games)
 const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, PLAYS = 3 * 60_000, SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
 
+const skyNow = () => { const part = hill.value?.time.part ?? 'day'; return SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part] }
+
 /** The look belongs to the device, and a child has its own. What the device keeps stays as it is. */
 const wear = () => effect(() => {
   void painted.value
-  const root = document.documentElement, part = hill.value?.time.part ?? 'day', sky = SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part]
+  const root = document.documentElement, sky = skyNow()
   Object.assign(root.dataset, { skin: 'expressive', theme: 'light', accent: 'blue' })
   root.style.background = sky
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', sky)
@@ -56,10 +59,11 @@ export function Kids() {
     return () => { clearTimeout(t); for (const e of TOUCHES) removeEventListener(e, again) }
   }, [at])
 
-  const part = there?.time.part ?? 'day', games = !!there?.games, onGames = () => { wake(); setAt('games') }
+  const part = there?.time.part ?? 'day', sky = skyNow(), games = !!there?.games, onGames = () => { wake(); setAt('games') }
   useEffect(() => { if (!games) return undefined; const t = setTimeout(() => { void loadGames().catch(() => {}); if (speaks.peek()) void loadVoice().catch(() => {}) }, 4000); return () => clearTimeout(t) }, [games])
   return (
     <main class="kids" lang={there?.language ?? 'en'} data-part={part} onContextMenu={e => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
+      <Roof of={sky} />
       {!there ? <><Land /><i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>
         : plays ? <Watch key={plays.id} film={plays} who={who} />
         : at === 'leave' ? <Leave onBack={() => setAt(part === 'night' ? '' : 'me')} />
@@ -69,7 +73,7 @@ export function Kids() {
         : at === 'ask' ? <Ask who={who} own={own} onBack={() => setAt('')} />
         : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} onGames={onGames} />
         : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} onGames={onGames} />}
-      {opening.value && !plays && !at && part !== 'night' && <Opening older={there?.look === 'older'} />}
+      {opening.value && !plays && !at && part !== 'night' && <Opening older={there?.look === 'older'} sky={sky} />}
     </main>
   )
 }

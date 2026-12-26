@@ -21,3 +21,11 @@ it('many pictures at once: first the one in the middle, then a few at a time', a
   expect(asked.length).toBeGreaterThan(0); expect(asked.length).toBeLessThanOrEqual(3); expect(['/p14.jpg', '/p15.jpg']).toContain(asked[0])
   await vi.advanceTimersByTimeAsync(3000); expect(new Set(asked).size).toBe(30); expect(asked).toHaveLength(30)
 })
+it('names its colour along the top for iOS, and lays nothing over the page there', async () => {
+  vi.stubGlobal('CSS', { supports: (what: string) => what === '-webkit-touch-callout' }); vi.resetModules(); document.documentElement.style.removeProperty('--roof')
+  document.body.innerHTML = '<div class="page"><span class="th"><img src="/a.jpg"></span></div>'; const img = document.querySelector('img')!
+  Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 300 } }); img.getBoundingClientRect = () => ({ left: 0, top: 0, width: 140, height: 140, right: 140, bottom: 140 }) as DOMRect
+  const { colours } = await import('../src/theme/theme'), { roof } = await import('../src/lib/roof'), { startGround } = await import('../src/skins/ground'); (colours as { value: boolean }).value = true; startGround(); await vi.advanceTimersByTimeAsync(300)
+  const page = document.querySelector<HTMLElement>('.ground')!; expect(document.querySelectorAll('.ground, .ground-top')).toHaveLength(1); expect(roof.value).toMatch(/^rgb\(\d+ \d+ \d+\)$/); expect(page.style.getPropertyValue('--roof')).toBe(roof.value); expect(document.documentElement.style.getPropertyValue('--roof')).toBe('');
+  (colours as { value: boolean }).value = false; expect(roof.value).toBe('')
+})

@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.0.1] - 2026-12-26
+### Fixed
+- The top of the page on an iPhone and iPad, with UnTube on the home screen. iOS laid a blur over it in a Kids profile and in the games, and with the colours of the videos the piece behind the clock was black. Every screen now gives iOS its own colour for that piece, and the page begins in it
+- The picture on the page of a film runs on to the edge of a phone
+
 ## [4.0.0] - 2026-12-26
 ### Added
 - Cinema: films and series from folders of your own server. Give the container a folder as `/media/films` or `/media/series`, read-only, and UnTube looks through it at night or when you ask. It never changes a file there. What you were watching, what is new, and the next episode come first; everything can be filtered, sorted and searched

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
+import { Roof } from '../shell/Roof'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
 import { Path } from './Path'
@@ -31,7 +32,7 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
   return (
     // A tap on the picture never pauses: little hands touch it all the time.
     <div class={`viewing ${quiet ? 'quiet' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
-      <Land />
+      <Roof of="#000" /><Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
         <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />

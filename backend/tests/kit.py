@@ -35,8 +35,16 @@ REAL_METHOD, signing.METHOD = signing.METHOD, 'scrypt:1024:8:1'  # the real one 
 
 # People. Robin, the first admin, is always person 1.
 
+def alone(conn):
+    """Only the first person is left, and nobody signs in: as the next test expects it, since all of them may run in one process."""
+    conn.execute('DELETE FROM people WHERE id != 1')
+    conn.commit()
+    access.turn(conn, False)
+
+
 def family(conn):
     """The made-up family, and signing in is on. Returns their numbers."""
+    alone(conn)
     signing.tries.forget()
     people.rename(conn, 1, 'Robin')
     signing.set_password(conn, 1, 'the password of Robin', signing.now())

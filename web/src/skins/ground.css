@@ -1,19 +1,10 @@
 /* The page in the colours of the video in view (ground.ts), for all themes. */
 :root[data-ground] {
-  .ground, .ground-top { position: fixed; pointer-events: none; overflow: hidden }
-  .ground { inset: 0; z-index: -1; background: var(--sf) }
-  .ground canvas, .ground-top canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; will-change: opacity }
-  .ground::after, .ground-top::after { content: ''; position: absolute; inset: 0; z-index: 1000000000; background: var(--grain) 0 0 / 128px 128px }
-  /* The strip along the top of an iPhone shows the same piece of the page as lies behind it. */
-  .ground-top { inset: 0 0 auto; z-index: 61; height: max(12px, env(safe-area-inset-top)) }
-  @media (max-width: 760px) {
-    body:has(.app) .ground-top { height: calc(env(safe-area-inset-top) + 16px); -webkit-mask-image: var(--fades); mask-image: var(--fades) }
-    /* Two that fade over each other would hide more than one. */
-    .app > .roof { -webkit-mask-image: linear-gradient(#000 6px, transparent 6px); mask-image: linear-gradient(#000 6px, transparent 6px) }
-  }
-  body:not(:has(.roof)) .ground-top, body:has(.page:not([data-coming]) .stage) .ground-top { display: none }
-  .roof { background: var(--roof, var(--sf)); transition: background-color 1.4s ease-in-out }
-  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage) { -webkit-mask-image: none; mask-image: none; background: #000; transition: none }
+  .ground { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--sf); pointer-events: none }
+  .ground canvas { position: absolute; left: 0; top: 0; width: 100vw; height: 100lvh; will-change: opacity }
+  .ground::after { content: ''; position: absolute; inset: 0; z-index: 1000000000; background: var(--grain) 0 0 / 128px 128px }
+  /* Behind the clock iOS can only paint one colour (shell.css). The page begins with that one, and goes over into its own. */
+  .ground.under-clock::before { content: ''; position: absolute; inset: 0 0 auto; z-index: 999999999; height: calc(env(safe-area-inset-top) + 140px); background: linear-gradient(var(--roof, transparent), transparent) }
   .pane { background: none }
 }
 
@@ -29,6 +20,6 @@
 
 /* Dot: a sheet full of small holes lies over them. */
 :root[data-ground][data-skin=dot] {
-  .ground::after, .ground-top::after { background: radial-gradient(circle, transparent 1.5px, var(--sf) 2.1px) 0 0 / 7px 7px }
-  .roof { background: var(--sf) }
+  .ground::after { background: radial-gradient(circle, transparent 1.5px, var(--sf) 2.1px) 0 0 / 7px 7px }
+  .roof { background-color: var(--sf) }
 }

@@ -157,7 +157,7 @@ describe('the coloured page of the Expressive theme', () => {
     act(() => setCalm(true)); expect(document.querySelector('.scatter img')).toBeInTheDocument(); expect(document.querySelector('.scatter svg')).toBeNull(); expect(localStorage.getItem('untube_calm')).toBe('true'); act(() => setCalm(false)); expect(calm.value).toBe(false)
   })
   it('light, and blue', async () => { await look('light', 'blue', 'expressive'); expect(door().style.getPropertyValue('--sf')).toBe('#b5ccff') })
-  it('the strip behind the clock of an iPhone has it too', async () => { vi.stubGlobal('CSS', { supports: (what: string) => what === '-webkit-touch-callout' }); try { await look('dark', 'violet', 'expressive'); expect(document.querySelector<HTMLElement>('.roof')!.style.getPropertyValue('--sf')).toBe('#2c1c66') } finally { vi.unstubAllGlobals() } })
+  it('the strip behind the clock of an iPhone has it too', async () => { vi.stubGlobal('CSS', { supports: (what: string) => what === '-webkit-touch-callout' }); try { await look('dark', 'violet', 'expressive'); expect(document.querySelector<HTMLElement>('.roof')!.style.getPropertyValue('--roof')).toBe('#2c1c66') } finally { vi.unstubAllGlobals() } })
   it('Glass and Dot keep their own', async () => { await look('dark', 'violet', 'dot'); expect(document.documentElement.dataset.skin).toBe('dot'); expect(door()).not.toHaveClass('coat'); expect(door().style.length).toBe(0); expect(document.querySelector('.scatter')).toBeNull() })
 })
 

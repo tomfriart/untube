@@ -1,6 +1,5 @@
 /* The door: who is watching, the PIN, signing in. What differs in Glass and Dot is in skins/. */
 .door { position: relative; display: flex; height: 100dvh; padding: calc(max(12px, env(safe-area-inset-top)) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px); overflow-y: auto; overscroll-behavior-y: contain; background: var(--sf); text-align: center }
-.roof:has(~ .door) { background: var(--sf) }
 /* The same page over the app: choosing a PIN. In Glass the page behind it shows through, so the app has to go. */
 .door.on-top { position: fixed; inset: 0; width: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; color: var(--on) }
 .door.on-top::backdrop { background: none }

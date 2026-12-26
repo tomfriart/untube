@@ -4,7 +4,7 @@ import { keep } from '../data/there'
 import { anew, change, door, knock, me, type Card } from '../data/me'
 import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
-import { ios } from '../lib/screen'
+import { Roof } from '../shell/Roof'
 import { calm } from '../theme/calm'
 import { accent, atDoor, customColour, guests, lastDoor, painted, settle, skin, wear, type DoorLook } from '../theme/theme'
 import { Button, IconButton } from '../ui/Button'
@@ -114,7 +114,7 @@ export function Door() {
 
   return (
     <>
-      {ios && <div class="roof" key={painted.value} style={dressed} />}
+      <Roof of={coat?.sf} />
       <main ref={box} class={`door ${coat ? 'coat' : ''}`} style={dressed}>
         {state && coat && <Scatter key={calm.value ? 'calm' : ''} calm={calm.value} coat={coat} page={state === 'down' ? 'down' : `${at.name} ${who?.id ?? people.length}`} />}
         {back && <IconButton class="door-back" icon="arrow_back" label={said} onClick={back} />}

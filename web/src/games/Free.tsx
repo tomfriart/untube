@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
 import { read, write } from '../lib/storage'
+import { Roof } from '../shell/Roof'
 import { Brick, TINTS } from './Blocks'
 import { drops, height, KINDS, known, room, settle, type Loose } from './free'
 import type { Point } from './lay'
@@ -39,6 +40,7 @@ export function Free({ who, w, over, onHome }: { who: Me; w: Words; /** The time
   const look = (kind: number, hue: number) => { const [k, w, h] = KINDS[kind]!; return { kind: k, w, h, hue } }, one = held && (held.what.id === undefined ? { kind: held.what.kind, hue } : lies.find(b => b.id === held.what.id))
   return (
     <section class="g-game" style={{ '--back': '#8edcff', '--deco': '#8edcff' }} aria-label={w.building.free} data-game="free">
+      <Roof of="#8edcff" />
       <Bar w={w} onHome={onHome}><h1 class="g-task">{w.building.free}</h1></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <>
         <i class="g-ground" aria-hidden="true" style={{ top: `${r.ground - 2}px` }} />

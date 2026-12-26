@@ -3,6 +3,7 @@ import { COATS, dress } from '../door/coat'
 import { Scatter } from '../door/Scatter'
 import type { Thing } from '../door/scatter'
 import type { Me } from '../data/me'
+import { Roof } from '../shell/Roof'
 import { Figure } from './Figure'
 import { nth } from './looks'
 import { hill } from './state'
@@ -14,5 +15,5 @@ const GROWN = 52
 export function Playground({ who, page, kind = '', children }: { who: Me | null; page: string; kind?: string; children: ComponentChildren }) {
   const night = hill.value?.time.part === 'night', coat = COATS.violet[night || hill.value?.look === 'older' ? 'dark' : 'light']
   const alive = (t: Thing) => t.size >= GROWN && t.id % 3 !== 2 ? <Figure look={nth(t.id, who)} mood={night ? 'asleep' : 'awake'} glad={!night && t.id % 2 === 0} /> : undefined
-  return <div class={`own-page coat ${kind}`} style={dress(coat)}><Scatter calm page={page} coat={coat} alive={alive} />{children}</div>
+  return <div class={`own-page coat ${kind}`} style={dress(coat)}><Roof of={coat.sf} /><Scatter calm page={page} coat={coat} alive={alive} />{children}</div>
 }

@@ -1,6 +1,8 @@
 /** The page in the colours of the video in view: its picture, shrunk to a few dots of colour, mixed, and
     stretched over the whole screen. That looks like a very strong blur and costs almost nothing. */
 import { effect } from '@preact/signals'
+import { noRoof, roof, turnRoof } from '../lib/roof'
+import { ios } from '../lib/screen'
 import { read, write } from '../lib/storage'
 import { colours as wanted, glassStrength, guests, painted } from '../theme/theme'
 import './ground.css'
@@ -32,32 +34,31 @@ function dots(img: HTMLImageElement): HTMLCanvasElement | null {
 }
 
 /** The colours lie on the page in layers. A new one fades in over all others, which then go. The browser does that by
-    itself, on every frame and also while one scrolls; and since nothing below stops, a new one can come at any time.
-    Each has two canvases: the page, and the same piece of it for the strip along the top of an iPhone. */
-interface Layer { on: HTMLCanvasElement[]; plays: Animation[]; z: number }
+    itself, on every frame and also while one scrolls; and since nothing below stops, a new one can come at any time. */
+interface Layer { on: HTMLCanvasElement; plays?: Animation | undefined; z: number }
 /** How long a fade takes and how long after its start the next may begin, in ms. The layers have to be enough for that. */
 const FADE = 1400, GAP = 300, LAYERS = 7
 let layers: Layer[] = [], newest: Layer | null = null, z = 0, begunAt = -1e9
 const out = new ImageData(N, N); out.data.fill(255)
-function put(l: Layer, p: Float32Array) {
+function put(l: Layer, p: Float32Array, ms = 0) {
   const top = [0, 0, 0]
   for (let i = 0, k = 0; i < p.length; i++) { out.data[k++] = p[i]!; if (i < N * 3) top[i % 3]! += p[i]! / N; if (i % 3 === 2) k++ }
-  for (const c of l.on) c.getContext('2d')!.putImageData(out, 0, 0)
-  root.style.setProperty('--roof', `rgb(${top.map(Math.round).join(' ')})`)
+  l.on.getContext('2d')!.putImageData(out, 0, 0)
+  if (ios) turnRoof(top, ms)
 }
-function leave(l: Layer) { l.z = 0; for (const a of l.plays) a.cancel(); l.plays = []; for (const c of l.on) c.style.visibility = 'hidden' }
+function leave(l: Layer) { l.z = 0; l.plays?.cancel(); l.plays = undefined; l.on.style.visibility = 'hidden' }
 const alone = (l: Layer) => { for (const x of layers) if (x.z && x.z < l.z) leave(x) }
 /** Letters change at once with the theme, so the page has to as well. */
-function replace(l: Layer, p: Float32Array) { put(l, p); for (const a of l.plays) a.finish(); alone(l) }
+function replace(l: Layer, p: Float32Array) { put(l, p); l.plays?.finish(); alone(l) }
 /** False when all layers are still busy. */
 function cover(p: Float32Array): boolean {
   const l = layers.find(x => !x.z)
   if (!l) return false
-  put(l, p); l.z = ++z
-  for (const c of l.on) { c.style.zIndex = String(z); c.style.visibility = 'visible' }
+  put(l, p, newest ? FADE : 0); l.z = ++z
+  l.on.style.zIndex = String(z); l.on.style.visibility = 'visible'
   if (newest) {
-    l.plays = l.on.map(c => c.animate({ opacity: [0, 1] }, { duration: FADE, easing: 'cubic-bezier(.45, 0, .55, 1)' }))
-    l.plays[0]!.finished.then(() => alone(l)).catch(() => {})
+    l.plays = l.on.animate({ opacity: [0, 1] }, { duration: FADE, easing: 'cubic-bezier(.45, 0, .55, 1)' })
+    l.plays.finished.then(() => alone(l)).catch(() => {})
   }
   newest = l; begunAt = performance.now()
   return true
@@ -154,9 +155,9 @@ let begun = false
 export function startGround() {
   if (begun) return
   begun = true
-  const page = document.createElement('div'), top = document.createElement('div'); page.className = 'ground'; top.className = 'ground-top'
-  for (const d of [page, top]) { d.setAttribute('aria-hidden', 'true'); document.body.prepend(d) }
-  layers = Array.from({ length: LAYERS }, () => ({ on: [page, top].map(d => { const c = small(N, N); c.style.visibility = 'hidden'; d.append(c); return c }), plays: [], z: 0 }))
+  const page = document.createElement('div'); page.className = 'ground'; page.setAttribute('aria-hidden', 'true'); document.body.prepend(page)
+  layers = Array.from({ length: LAYERS }, () => { const on = small(N, N); on.style.visibility = 'hidden'; page.append(on); return { on, z: 0 } })
+  if (ios) { page.classList.add('under-clock'); effect(() => { if (roof.value) page.style.setProperty('--roof', roof.value) }) }
   root.style.setProperty('--grain', `url(${grain()})`)
   recall()
   document.addEventListener('scroll', soon, true); addEventListener('resize', soon); document.addEventListener('load', soon, true)
@@ -164,5 +165,5 @@ export function startGround() {
   // For what nothing tells of, such as another page coming on screen with pictures that were already there.
   setInterval(() => { if (!document.hidden) look() }, 500)
   effect(() => { if (guests.value.length) look() })
-  effect(() => { painted.value; const now = on(); root.toggleAttribute('data-ground', now); page.hidden = top.hidden = !now; if (!now) return; if (shown && newest) replace(newest, colours(shown)); soon() })
+  effect(() => { painted.value; const now = on(); root.toggleAttribute('data-ground', now); page.hidden = !now; if (!now) return noRoof(); if (shown && newest) replace(newest, colours(shown)); soon() })
 }

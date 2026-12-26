@@ -524,6 +524,9 @@ docker compose start
   [First Time Setup](#first-time-setup)).
 - **Permission denied on a NAS?** Set `PUID` and `PGID` to the owner of your
   download folder (Unraid: `99` and `100`).
+- **The top of the page is blurred on an iPhone or iPad?** An icon that was put on
+  the home screen before version 2 keeps the old look of the bar with the clock.
+  Remove UnTube from the home screen and add it again.
 - **Running out of disk?** The disk guard pauses downloads below the free-space
   limit in Settings → Downloads. Per-channel retention, auto-archive and
   rejected retention keep the library in check; higher quality means bigger

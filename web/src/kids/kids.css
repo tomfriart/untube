@@ -102,6 +102,9 @@
 .kids .signs [aria-pressed=true] { background: #453200; color: #ffcb2e }
 .kids .round:focus-visible { outline: 0; background: #0e2350; color: #fff }
 
+/* That of the sky lies below that of a page or a game. */
+.kids > .roof { z-index: 0 }
+
 /* Watching: the picture, and below it the way to the flag. */
 .viewing .meadow { display: none }
 .viewing { position: relative; display: flex; flex-direction: column; height: 100% }
@@ -195,6 +198,7 @@
   .wishes { width: calc(3 * var(--wide) + 2 * var(--between) + 2px) }
   .path { align-self: flex-end; height: calc(130 * var(--u)) }
   .screen { background: linear-gradient(#000, #000) center / 100% min(100%, 56.25vw) no-repeat }
+  .viewing > .roof { display: none }
 }
 @media (max-width: 600px) {
   .kids { --u: min(1px, 100vw / 390, 100dvh / 844); --beside: calc(36 * var(--u)); --top: calc(max(env(safe-area-inset-top), 20 * var(--u)) + 226 * var(--u)); --rest: calc(100 * var(--u)); --shape: 11 / 8; --round: calc(40 * var(--u)) }

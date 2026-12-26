@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { limit } from '../data/sync'
 import { api } from '../lib/api'
 import { words } from '../kids/state'
+import { Roof } from '../shell/Roof'
 import { Bar } from './Level'
 import type { Words } from './words'
 
@@ -13,6 +14,7 @@ export function Room({ w, onBack, onSheet }: { w: Words; onBack: () => void; onS
   useEffect(load, [])
   return (
     <section class="g-game g-room" style={{ '--back': '#ffe3b8', '--deco': '#ffd79a' }} aria-label={w.room}>
+      <Roof of="#ffe3b8" />
       <Bar w={w} onHome={onBack} end={<button type="button" class="g-round" aria-label={w.blank} onClick={onSheet}><svg viewBox="0 0 40 40" width="36" aria-hidden="true"><path d="M9 5h15l7 7v23H9z" fill="#fff" stroke="#0e2350" stroke-width="3.500" stroke-linejoin="round" /><path d="M20 17v12M14 23h12" stroke="#f2543d" stroke-width="4" stroke-linecap="round" /></svg></button>}><h1 class="g-task">{w.room}</h1></Bar>
       {failed ? <div class="g-none" role="alert"><p>{words.value.down}</p><button type="button" class="g-big" onClick={load}>{words.value.again}</button></div>
         : all && !all.length ? <div class="g-none"><p>{w.noDrawings}</p><button type="button" class="g-big" onClick={onSheet}>{w.blank}</button></div>

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { Roof } from '../shell/Roof'
 import { Gift, Sparkles, type Step } from './Parcel'
 import { calls, initial, landed, ofChannel, opening, words, type Film } from './state'
 
@@ -36,7 +37,7 @@ function Flying({ f, i }: { f: Film; i: number }) {
 }
 
 /** Opening the present: the bow comes off, then the lid goes up, and then everything flies out of it and into the carousel. The server has opened it by now. */
-export function Opening({ older }: { older: boolean }) {
+export function Opening({ older, sky }: { older: boolean; sky: string }) {
   const [{ films, from }] = useState(() => opening.peek()!), [step, setStep] = useState<Step>(0), [mode, setMode] = useState<'in' | 'wait' | 'burst' | 'out'>('in')
   const box = useRef<HTMLDivElement>(null), gift = useRef<HTMLButtonElement>(null), gone = useRef(false), some = films.slice(0, FLY)
 
@@ -75,7 +76,7 @@ export function Opening({ older }: { older: boolean }) {
   }
   return (
     <div ref={box} class="opening" data-mode={mode} onClick={tap}>
-      <div class="dim" /><svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0 L-9-100 L9-100Z" transform={`rotate(${i * 30})`} fill="#fff3b0" />)}</svg>
+      <Roof of={`color-mix(in srgb, #0e2350 62%, ${sky})`} /><div class="dim" /><svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0 L-9-100 L9-100Z" transform={`rotate(${i * 30})`} fill="#fff3b0" />)}</svg>
       <button ref={gift} type="button" class="the-gift" aria-label={words.value.unwrap}>
         <Gift step={step} />{mode === 'wait' && <><Sparkles /><i class="here" /><svg class="finger" viewBox="0 0 60 70" aria-hidden="true"><path d="M22 6a6 6 0 0 1 12 0v24l14 5q8 3 7 12l-2 12q-1 7-8 7H27q-6 0-9-5L6 44q-3-6 2-8 5-2 9 3l5 6z" fill="#fff" stroke="#0e2350" stroke-width="3.5" stroke-linejoin="round" /></svg></>}
       </button>
