@@ -42,7 +42,7 @@ NOT_HERE = {
     '/api/backups/<name>': 'the whole library as a file; for admins from stage 2 on',
 }
 # Functions that are about everybody or about nobody.
-FOR_ALL = {feed: set(), messages: {'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
+FOR_ALL = {feed: set(), messages: {'origin', 'about_token', 'set_token', 'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
            downloads: {'rows', 'due', 'take', 'takers', 'put_off', 'give_up', 'skip', 'recover', 'revive', 'arrive', 'stop'},
            library: {'at', 'wanted_by', 'remove_for_all', 'store', 'facts', 'owners', 'settle', 'space', 'only', 'full', 'stored', 'several', 'on_storage'}}
 

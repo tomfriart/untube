@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.0.2] - 2026-12-26
+### Added
+- An access token for an ntfy server that only takes messages of who it knows, below the address of that server. UnTube never shows it again and sends it to no other server
+- The test of messages says what is wrong when ntfy refuses one, also when a page to sign in stands in front of it. That counted as sent before, and the message was gone
+### Changed
+- New topics for messages begin with `untube-`, so an ntfy server can allow `untube-*` at once. Topics from before stay as they are
+### Fixed
+- UnTube did not start on a server with many processor cores ("can't start new thread"): its web server took 33 threads for every core, more than the 2048 that Unraid gives a container. It now takes the same small number on every server
+
 ## [4.0.1] - 2026-12-26
 ### Fixed
 - The top of the page on an iPhone and iPad, with UnTube on the home screen. iOS laid a blur over it in a Kids profile and in the games, and with the colours of the videos the piece behind the clock was black. Every screen now gives iOS its own colour for that piece, and the page begins in it

@@ -28,7 +28,7 @@ ADMIN = {
     'GET /api/admin/people', 'POST /api/admin/people', 'PUT /api/admin/people/<int:person>', 'DELETE /api/admin/people/<int:person>',
     'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/idle', 'PUT /api/admin/idle', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
-    'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
+    'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
     'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
@@ -69,7 +69,7 @@ MEMBER = {
     'GET /api/hls/<vid>/<int:q>/index.m3u8', 'GET /api/hls/<vid>/<int:q>/<segment>', 'POST /api/hls/<vid>/<int:q>/stop',
 }
 # What asks for the API key, besides everything that changes something.
-READ_WITH_KEY = {'GET /api/export', 'GET /api/backups/<name>', 'GET /api/admin/settings'}
+READ_WITH_KEY = {'GET /api/export', 'GET /api/backups/<name>', 'GET /api/admin/settings', 'GET /api/admin/ntfy'}
 WHEN_ON = {'PUT /api/door/always', 'PUT /api/me/pin', 'POST /api/door/prove/away', 'POST /api/admin/sign-in/try', 'POST /api/me/outside', 'DELETE /api/me/outside', 'POST /signed-out', 'POST /api/door/away', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/prove', 'PUT /api/me', 'PUT /api/me/photo', 'DELETE /api/me/photo', 'DELETE /api/me/devices/<int:device>', 'PUT /api/me/messages', 'POST /api/me/messages', *AGAIN}  # nothing to do while nobody signs in
 
 
@@ -300,7 +300,7 @@ class SettingsTests(AccessCase):
         self.assertNotRegex(kit.client('Noor').get('/api/settings').get_data(as_text=True), 'hook.invalid|ntfy.invalid')
         self.assertNotIn('hook.invalid', kit.client('Robin', proved=True).get('/api/settings').get_data(as_text=True))
         self.assertIn('hook.invalid', kit.client('Robin', proved=True).get('/api/admin/settings').get_data(as_text=True))
-        with mock.patch('urllib.request.urlopen') as sent:
+        with mock.patch('urllib.request.OpenerDirector.open') as sent:
             self.assertEqual(kit.client('Noor').post('/api/notifications/test').status_code, 400)
         sent.assert_not_called()
 

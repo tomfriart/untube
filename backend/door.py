@@ -464,12 +464,7 @@ def prove():
 
 def _messages_through(ntfy_url):
     """The server where everybody gets their messages: the one that is used already."""
-    try:
-        at = urlsplit(ntfy_url)
-        host = at.netloc.rpartition('@')[2]
-        return f'{at.scheme}://{host}' if at.scheme in ('http', 'https') and host else 'https://ntfy.sh'
-    except ValueError:
-        return 'https://ntfy.sh'
+    return messages.origin(ntfy_url) or 'https://ntfy.sh'
 
 
 @addresses.post('/api/several')

@@ -17,13 +17,13 @@ import { title } from './fields'
 import { Row, Section, Setting } from './Row'
 import { msg } from '../../lib/words'
 
-interface Phone { on: boolean; /** Through an address of their own. */ own: boolean; topic: string; server: string; address: string }
+interface Phone { on: boolean; /** Through an address of their own. */ own: boolean; topic: string; server: string; address: string; /** The server has a lock. */ login: boolean }
 const PUBLIC = 'https://ntfy.sh', PATH = '/api/me/messages'
 
 function Topic({ phone, trying, onTry }: { phone: Phone; trying: boolean; onTry: () => void }) {
   const [copied, setCopied] = useState<{ topic: string; ok: boolean }>(), at = useRef<HTMLDivElement>(null), done = copied?.topic === phone.topic ? copied.ok : undefined
   return (
-    <Row at="topic" wide title={msg`Your topic`} text={msg`Install the app ntfy and add this topic there${phone.server === PUBLIC ? '' : msg`, with the server ${phone.server}`}. Keep it to yourself: whoever knows it can read your messages.`}>
+    <Row at="topic" wide title={msg`Your topic`} text={msg`Install the app ntfy and add this topic there${phone.server === PUBLIC ? '' : msg`, with the server ${phone.server}`}. Keep it to yourself: whoever knows it can read your messages.${phone.login && msg` This server asks for a login: add your own for it in the settings of the ntfy app.`}`}>
       <div class="topic" ref={at}>{phone.topic}</div>
       <div class="opt-acts">
         <Button icon={done ? 'check' : MORE.copy} onClick={() => { void copy(phone.topic, at.current!).then(ok => setCopied({ topic: phone.topic, ok })) }}>{done ? msg`Copied` : msg`Copy`}</Button>

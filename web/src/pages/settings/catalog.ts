@@ -135,6 +135,7 @@ export const ITEMS = describe({
 
   ntfy_url: { tab: 'downloads', title: msg`ntfy address`, text: msg`Sends messages to your phone. For new videos, also turn it on for the channel.`, words: msg`notification push topic`, then: 'you', admins: true, signed: { title: msg`My own ntfy address`, text: msg`Goes before the topic that UnTube makes.` } },
   ntfy_server: { tab: 'downloads', title: msg`ntfy server`, text: msg`Everybody’s messages go through this one. It has to be there for their phones too.`, words: msg`notification push address`, when: 'several' },
+  ntfy_token: { tab: 'downloads', title: msg`Access token for ntfy`, text: msg`Only when the server asks for one. You make it in ntfy, under Account.`, words: msg`notification login password lock` },
   webhook_url: { tab: 'downloads', title: msg`Webhook address`, text: msg`Sends the same messages to another program, such as Discord.`, words: msg`notification json post slack` },
   app_url: { tab: 'downloads', title: msg`Address of UnTube`, text: msg`Tapping a message opens this address.`, words: msg`notification link url` },
   notify_failures: { tab: 'downloads', title: msg`When a download gives up`, text: msg`After the last try.`, words: msg`notification failed` },

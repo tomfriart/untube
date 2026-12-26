@@ -1027,8 +1027,8 @@ class DatabaseTests(unittest.TestCase):
 
     def _capture_notifications(self, send):
         sent = []
-        with mock.patch('urllib.request.urlopen',
-                        side_effect=lambda req, timeout=None: sent.append(req)), \
+        with mock.patch('urllib.request.OpenerDirector.open',
+                        side_effect=lambda req, *a, **kw: sent.append(req) or mock.Mock()), \
                 mock.patch.object(backend.messages, '_soon', lambda send, *what: send(*what)):
             send()
         return sent

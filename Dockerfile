@@ -40,7 +40,11 @@ RUN mkdir -p /app/data /app/downloads /app/data/backups
 
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
 
+# One worker per core, each with 32 threads, passes the 2048 threads that Unraid
+# gives a container on a server with many cores. Four are plenty.
 RUN rm -f /etc/nginx/sites-enabled/default \
+    && sed -i -e 's/^worker_processes .*/worker_processes 4;/' -e '/^worker_cpu_affinity /d' /etc/nginx/nginx.conf \
+    && grep -qx 'worker_processes 4;' /etc/nginx/nginx.conf \
     && printf "client_max_body_size 50m;\n" > /etc/nginx/upload.conf \
     && : > /etc/nginx/auth.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

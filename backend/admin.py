@@ -7,6 +7,7 @@ import faces
 import games
 import kids
 import library
+import messages
 import oidc
 import outside
 import people
@@ -335,6 +336,20 @@ def the_settings():
 def change_settings():
     server.change_settings(people.split(_sent())[0])
     return jsonify(people.server_settings(g.db))
+
+
+@addresses.get('/api/admin/ntfy')
+@level('admin', key=True)
+def ntfy():
+    """Whether there is an access token, never which one."""
+    return jsonify(messages.about_token(g.db))
+
+
+@addresses.put('/api/admin/ntfy')
+@level('admin')
+def ntfy_token():
+    messages.set_token(g.db, _sent().get('token'))
+    return ntfy()
 
 
 # ── Without use ──

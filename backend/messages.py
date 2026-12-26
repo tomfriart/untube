@@ -1,12 +1,14 @@
 """Messages: on each person's phone through ntfy, and to the webhook. No answer and no download waits for them."""
 import json
 import logging
+import re
 import secrets
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 import kids
 import people
@@ -16,6 +18,7 @@ from helpers import header_value
 
 logger = logging.getLogger(__name__)
 WAIT = 10  # seconds, for a server that does not answer
+AGENT = 'UnTube/1.0'
 LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'  # without those that look alike
 
 
@@ -27,7 +30,8 @@ def about(conn, person):
     own = str(s.get('ntfy_url') or '').strip() if row and row['role'] == 'admin' else ''  # the server opens it, so only an admin's counts
     server = s['ntfy_server']
     topic = s.get('ntfy_topic', '') if server and not own else ''
-    return {'on': bool(own or topic), 'own': bool(own), 'topic': topic, 'server': server, 'address': own or (f'{server}/{topic}' if topic else '')}
+    to = own or (f'{server}/{topic}' if topic else '')
+    return {'on': bool(to), 'own': bool(own), 'topic': topic, 'server': server, 'address': to, 'login': bool(_token(conn, to or server))}
 
 
 def address(conn, person):
@@ -36,13 +40,57 @@ def address(conn, person):
 
 
 def turn(conn, person, on):
-    """On gives a topic nobody guesses, off forgets it. Returns the topic."""
+    """On gives a topic nobody guesses, off forgets it. Returns the topic. They all begin alike, so a server with a lock can allow untube-*."""
     with schema.step(conn):
         s = people.settings(conn, person)
-        topic = on and (s.get('ntfy_topic') or ''.join(secrets.choice(LETTERS) for _ in range(16))) or ''
+        topic = on and (s.get('ntfy_topic') or 'untube-' + ''.join(secrets.choice(LETTERS) for _ in range(16))) or ''
         s.pop('ntfy_topic', None)
         people.save_settings(conn, person, {**s, **({'ntfy_topic': topic} if topic else {})}, server=False)
     return topic
+
+
+# ── The token of a server with a lock ──
+
+def origin(url):
+    """The server in an address, or ''."""
+    try:
+        at = urlsplit(url)
+    except ValueError:
+        return ''
+    host = at.netloc.rpartition('@')[2]
+    return f'{at.scheme}://{host}'.lower() if at.scheme in ('http', 'https') and host else ''
+
+
+def _kept(conn):
+    """The token and the server it is for. A row of its own, because pages get the settings of the server."""
+    row = conn.execute("SELECT value FROM settings WHERE key = 'ntfy'").fetchone()
+    return json.loads(row[0]) if row else {'at': '', 'token': ''}
+
+
+def _token(conn, url):
+    """What opens this address. No other server ever gets it."""
+    kept = _kept(conn)
+    return kept['token'] if kept['at'] and origin(url) == kept['at'] else ''
+
+
+def about_token(conn):
+    """{the server that messages go through, the one the token is for, whether there is one}"""
+    s, kept = people.settings(conn, people.first_admin(conn)), _kept(conn)
+    return {'server': origin(s['ntfy_server'] or s['ntfy_url']), 'at': kept['at'], 'set': bool(kept['token'])}
+
+
+def set_token(conn, token):
+    """For the server of now; '' forgets it."""
+    token = token.strip() if isinstance(token, str) else None
+    if token != '' and not re.fullmatch(r'tk_[A-Za-z0-9]{8,100}', token or ''):
+        raise ValueError('An access token of ntfy begins with tk_.')
+    with schema.step(conn):
+        at = about_token(conn)['server']
+        if token and not at:
+            raise ValueError('Fill in the address of the ntfy server first.')
+        conn.execute("DELETE FROM settings WHERE key = 'ntfy'")
+        if token:
+            conn.execute("INSERT INTO settings (key, value) VALUES ('ntfy', ?)", (json.dumps({'at': at, 'token': token}),))
 
 
 def app_link(conn, fragment=''):
@@ -66,16 +114,43 @@ def app_link(conn, fragment=''):
 # ── Sending ──
 
 def _post(url, body, headers):
-    urllib.request.urlopen(urllib.request.Request(url, data=body, headers={'User-Agent': 'UnTube/1.0', **headers}), timeout=WAIT)
+    urllib.request.urlopen(urllib.request.Request(url, data=body, headers={'User-Agent': AGENT, **headers}), timeout=WAIT)
 
 
-def _phone(url, title, text, picture='', link=''):
-    headers = {'Title': header_value(title)}
+class _Stay(urllib.request.HTTPRedirectHandler):
+    """A page to sign in, of something in front of ntfy, says all is well to whoever is sent there: the message would be gone."""
+    def redirect_request(self, *a):
+        return None
+
+
+_direct = urllib.request.build_opener(_Stay)
+
+
+def _refused(code, token):
+    """Why a message was not taken, where that is about who sends it."""
+    if 300 <= code < 400:
+        return f'The ntfy server sends UnTube on to another page ({code}), such as one to sign in. Fill in the address where ntfy itself answers.'
+    if not token and code in (401, 403):
+        return f'The ntfy server only takes messages with an access token ({code}). An admin fills it in below the address of that server.'
+    return {401: 'The ntfy server does not accept the access token (401).',
+            403: 'The access token may not send to this topic (403). Its user needs the right to write there. The topics that UnTube makes begin with untube-.'}.get(code)
+
+
+def _phone(url, title, text, picture='', link='', token=''):
+    headers = {'User-Agent': AGENT, 'Title': header_value(title)}
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
     if picture:
         headers['Attach'] = picture
     if link:
         headers['Click'] = link
-    _post(url, text.encode('utf-8'), headers)
+    try:
+        _direct.open(urllib.request.Request(url, data=text.encode('utf-8'), headers=headers), timeout=WAIT).close()
+    except urllib.error.HTTPError as e:
+        why = _refused(e.code, token)
+        if why:
+            raise RuntimeError(why) from None
+        raise
 
 
 def _hook(url, data):
@@ -113,7 +188,7 @@ def new_video(conn, person, video, channel):
     """A new video of a channel somebody follows. The webhook hears what the first admin hears."""
     to, picture, link = address(conn, person), (video.get('thumbnail') or '').strip(), app_link(conn, f"#watch/{video['id']}")
     if to:
-        _soon(_phone, to, say(of(conn, person), f"New video from {channel['name']}"), video['title'], picture, link)
+        _soon(_phone, to, say(of(conn, person), f"New video from {channel['name']}"), video['title'], picture, link, _token(conn, to))
     hook = _webhook(conn) if person == people.first_admin(conn) else ''
     if hook:
         _soon(_hook, hook, {'channel': channel['name'], 'channel_id': channel['id'], 'title': video['title'], 'video_id': video['id'], 'thumbnail': picture, 'url': link})
@@ -131,7 +206,7 @@ def _to_each(conn, persons, words, picture='', link=''):
         if to and to not in done:
             done.add(to)
             language = of(conn, person)
-            _soon(_phone, to, *words(lambda text: say(language, text)), picture, link)
+            _soon(_phone, to, *words(lambda text: say(language, text)), picture, link, _token(conn, to))
 
 
 def to_admins(conn, words, video=None, link=''):
@@ -204,7 +279,7 @@ def try_it(conn, person):
     """Sends a test to someone's phone: 'ok', what went wrong, or '' without an address. Tapping it opens UnTube, which checks that address too."""
     to = address(conn, person)
     language = of(conn, person)
-    return _tried(_phone, to, say(language, 'UnTube test'), say(language, 'UnTube test notification'), '', app_link(conn)) if to else ''
+    return _tried(_phone, to, say(language, 'UnTube test'), say(language, 'UnTube test notification'), '', app_link(conn), _token(conn, to)) if to else ''
 
 
 def try_webhook(conn):

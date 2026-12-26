@@ -189,7 +189,7 @@ class OneDownloadTests(Two):
 
         class AtOnce:
             def __init__(self, target, args=(), daemon=None): self.start = lambda: target(*args)
-        with mock.patch.object(backend.threading, 'Thread', AtOnce), mock.patch('urllib.request.urlopen', side_effect=lambda req, timeout=None: sent.append(req.full_url)):
+        with mock.patch.object(backend.threading, 'Thread', AtOnce), mock.patch('urllib.request.OpenerDirector.open', side_effect=lambda req, *a, **kw: sent.append(req.full_url) or mock.Mock()):
             self.both('a'); self.want(self.noor, 'b'); self.work()
             self.assertEqual(sorted(sent), ['https://hook.invalid/all', 'https://ntfy.invalid/me', 'https://ntfy.invalid/noor', 'https://ntfy.invalid/noor'])
             self.wish(ME, notify=False); sent.clear(); self.both('c'); self.work()

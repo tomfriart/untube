@@ -16,7 +16,10 @@ import people
 from test_sharing import Family
 
 backend = kit.backend
+TOKEN = 'tk_' + 'madeup' * 4 + 'token'
 FILM = {'id': 'film0000001', 'title': 'Harbour lights — 2026', 'thumbnail': 'https://i.ytimg.com/f.jpg'}
+
+REALLY_SOON = messages._soon
 
 
 class Post(unittest.TestCase):
@@ -29,7 +32,13 @@ class Post(unittest.TestCase):
             def do_POST(self):
                 body = self.rfile.read(int(self.headers['Content-Length'])).decode()
                 got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
-                self.send_response(404 if 'nowhere' in self.path else 200); self.send_header('Content-Length', '0'); self.end_headers()
+                known, locked = self.headers.get('Authorization') == 'Bearer ' + TOKEN, 'locked' in self.path
+                self.send_response(404 if 'nowhere' in self.path else 302 if 'elsewhere' in self.path else 403 if 'forbidden' in self.path or locked and 'Authorization' not in self.headers else 401 if locked and not known else 200)
+                if 'elsewhere' in self.path: self.send_header('Location', '/a-login-page')
+                self.send_header('Content-Length', '0'); self.end_headers()
+
+            def do_GET(self):
+                got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, 'GET')); self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
 
             def log_message(self, *a): pass
         office = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Takes)
@@ -62,17 +71,17 @@ class MessagesCase(Post, Family):
 
 class AddressTests(MessagesCase):
     def test_a_topic_nobody_guesses(self):
-        self.assertEqual(self.noor.get('/api/me/messages').get_json(), {'on': False, 'own': False, 'topic': '', 'server': self.at, 'address': ''})
+        self.assertEqual(self.noor.get('/api/me/messages').get_json(), {'on': False, 'own': False, 'topic': '', 'server': self.at, 'address': '', 'login': False})
         status, now = self.turn(self.noor, True)
         self.assertEqual((status, now['on'], now['own'], now['address']), (200, True, False, f"{self.at}/{now['topic']}"))
-        self.assertRegex(now['topic'], r'^[a-z0-9]{16}$')
+        self.assertRegex(now['topic'], r'^untube-[a-z0-9]{16}$')  # so a server can allow untube-*
         self.assertEqual(self.noor.get('/api/me/messages').get_json(), now)
         self.assertEqual(self.turn(self.noor, True)[1], now)  # on again while it is on
         self.assertNotEqual(self.turn(self.sam, True)[1]['topic'], now['topic'])
 
     def test_off_forgets_it(self):
         first = self.turn(self.noor, True)[1]['topic']
-        self.assertEqual(self.turn(self.noor, False)[1], {'on': False, 'own': False, 'topic': '', 'server': self.at, 'address': ''})
+        self.assertEqual(self.turn(self.noor, False)[1], {'on': False, 'own': False, 'topic': '', 'server': self.at, 'address': '', 'login': False})
         self.assertNotIn(first, self.conn.execute('SELECT settings FROM people WHERE id = ?', (self.who['Noor'],)).fetchone()[0])
         self.assertNotEqual(self.turn(self.noor, True)[1]['topic'], first)
 
@@ -81,12 +90,12 @@ class AddressTests(MessagesCase):
         people.save_server(self.conn, {'ntfy_server': 'https://push.example'})
         self.assertEqual(messages.address(self.conn, self.who['Noor']), 'https://push.example/' + topic)
         people.save_server(self.conn, {'ntfy_server': ''})
-        self.assertEqual(self.noor.get('/api/me/messages').get_json(), {'on': False, 'own': False, 'topic': '', 'server': '', 'address': ''})
+        self.assertEqual(self.noor.get('/api/me/messages').get_json(), {'on': False, 'own': False, 'topic': '', 'server': '', 'address': '', 'login': False})
         self.assertEqual(self.turn(self.sam, True), (409, {'error': 'An admin has to choose a server for messages first.'}))
 
     def test_only_an_admin_has_an_address_of_their_own(self):
         self.own('Robin', ntfy_url='https://robin.example/mine'); self.own('Noor', ntfy_url='https://noor.example/mine')
-        self.assertEqual(self.robin.get('/api/me/messages').get_json(), {'on': True, 'own': True, 'topic': '', 'server': self.at, 'address': 'https://robin.example/mine'})
+        self.assertEqual(self.robin.get('/api/me/messages').get_json(), {'on': True, 'own': True, 'topic': '', 'server': self.at, 'address': 'https://robin.example/mine', 'login': False})
         self.assertEqual(messages.address(self.conn, self.who['Noor']), '')
         self.on('Robin', 'Noor')
         self.assertEqual(messages.address(self.conn, self.who['Robin']), 'https://robin.example/mine')
@@ -234,6 +243,94 @@ class LanguageTests(MessagesCase):
         self.assertEqual(said, set(speaking.NL))
         for k, v in speaking.NL.items():
             self.assertEqual(k.count('{}'), v.count('{}'), k)
+
+
+class TokenTests(MessagesCase):
+    """An ntfy server that only takes messages of who it knows."""
+
+    def setUp(self):
+        super().setUp()
+        people.save_server(self.conn, {'ntfy_server': self.at + '/locked'})
+        self.admin = kit.client('Robin', proved=True)
+
+    def token(self, token=TOKEN):
+        r = self.admin.put('/api/admin/ntfy', json={'token': token})
+        return r.status_code, r.get_json()
+
+    def tries(self, name='Noor'):
+        r = kit.client(name).post('/api/me/messages')
+        return r.status_code, r.get_json().get('error', '')
+
+    def test_it_opens_the_server(self):
+        self.on('Noor'); self.assertEqual(self.tries(), (502, 'The ntfy server only takes messages with an access token (403). An admin fills it in below the address of that server.'))
+        self.assertEqual(self.token(f' {TOKEN} '), (200, {'server': self.at, 'at': self.at, 'set': True}))
+        self.assertEqual(self.tries(), (200, '')); self.assertEqual(self.got[-1][1]['authorization'], 'Bearer ' + TOKEN)
+
+    def test_the_wrong_one(self):
+        self.on('Noor'); self.token(TOKEN[:-1] + 'x'); self.assertEqual(self.tries(), (502, 'The ntfy server does not accept the access token (401).'))
+
+    def test_one_that_may_not_write_there(self):
+        self.on('Noor'); people.save_server(self.conn, {'ntfy_server': self.at + '/forbidden'}); self.token()
+        self.assertEqual(self.tries(), (502, 'The access token may not send to this topic (403). Its user needs the right to write there. The topics that UnTube makes begin with untube-.'))
+
+    def test_every_message_brings_it(self):
+        self.on('Robin', 'Noor'); self.token()
+        messages.new_video(self.conn, self.who['Noor'], FILM, {'id': 'UCa', 'name': 'Trains'}); messages.about_server(self.conn, 'x', 'Low disk space')
+        self.assertEqual([h.get('authorization') for _, h, _ in self.got], ['Bearer ' + TOKEN] * 2)
+
+    def test_only_for_the_server_it_was_given_for(self):
+        self.on('Noor'); self.token(); other = self.at.replace('127.0.0.1', 'localhost')
+        people.save_server(self.conn, {'ntfy_server': other, 'webhook_url': self.at + '/hook'}); self.own('Robin', ntfy_url=other + '/mine')
+        self.tries(); self.tries('Robin'); messages.about_server(self.conn, 'x', 'Low disk space')
+        self.assertEqual(len(self.got), 4); self.assertTrue(all('authorization' not in h for _, h, _ in self.got))
+        self.assertEqual(self.admin.get('/api/admin/ntfy').get_json(), {'server': other, 'at': self.at, 'set': True}); self.assertFalse(self.noor.get('/api/me/messages').get_json()['login'])
+        self.assertEqual(self.token()[1], {'server': other, 'at': other, 'set': True}); self.tries(); self.assertEqual(self.got[-1][1]['authorization'], 'Bearer ' + TOKEN)
+
+    def test_an_own_address_on_the_same_server(self):
+        self.token(); self.own('Robin', ntfy_url=self.at + '/locked/mine'); self.assertEqual(self.tries('Robin'), (200, ''))
+
+    def test_a_page_of_something_in_front_is_no_success(self):
+        """That page answers 200 to whoever is sent there, and the message would be gone."""
+        self.on('Noor'); self.token(); people.save_server(self.conn, {'ntfy_server': self.at + '/elsewhere'})
+        self.assertEqual(self.tries(), (502, 'The ntfy server sends UnTube on to another page (302), such as one to sign in. Fill in the address where ntfy itself answers.'))
+        self.assertEqual(len(self.got), 1)
+
+    def test_nobody_gets_to_see_it(self):
+        self.on('Noor'); self.token()
+        for path in ('/api/admin/ntfy', '/api/admin/settings', '/api/settings', '/api/export', '/api/me/data', '/api/me/messages', '/api/me'):
+            r = self.admin.get(path); self.assertEqual(r.status_code, 200, path); self.assertNotIn(TOKEN, r.get_data(as_text=True), path)
+        self.assertTrue(self.noor.get('/api/me/messages').get_json()['login'])
+        for client in (self.noor, self.sam):
+            self.assertEqual((client.get('/api/admin/ntfy').status_code, client.put('/api/admin/ntfy', json={'token': TOKEN}).status_code), (403, 403))
+        people.save_server(self.conn, {'ntfy_server': self.at + '/nowhere'})
+        with self.assertLogs('messages', 'WARNING') as log, mock.patch.object(messages, '_soon', REALLY_SOON):
+            messages.about_server(self.conn, 'x', 'Low disk space'); messages.new_video(self.conn, self.who['Noor'], FILM, {'id': 'UCa', 'name': 'Trains'})
+            end = time.monotonic() + 3
+            while not log.output and time.monotonic() < end:
+                time.sleep(.01)
+        self.assertIn('404', str(log.output)); self.assertNotIn(TOKEN, str(log.output))
+
+    def test_removed(self):
+        self.on('Noor'); self.token(); self.assertEqual(self.token(''), (200, {'server': self.at, 'at': '', 'set': False}))
+        self.assertNotIn(TOKEN, str([tuple(r) for r in self.conn.execute('SELECT * FROM settings')])); self.assertEqual(self.tries()[0], 502); self.assertFalse(self.noor.get('/api/me/messages').get_json()['login'])
+
+    def test_what_is_no_token(self):
+        for sent in ('a password', 'tk_', TOKEN + '\nX: y', 'tk_' + 'x' * 300, 5, None):
+            self.assertEqual(self.token(sent), (400, {'error': 'An access token of ntfy begins with tk_.'}), sent)
+        people.save_server(self.conn, {'ntfy_server': ''}); self.assertEqual(self.token(), (400, {'error': 'Fill in the address of the ntfy server first.'}))
+
+
+class AloneTests(Post):
+    """While nobody signs in there is one address, with the topic in it."""
+
+    def test_the_token_goes_with_it(self):
+        kit.empty_library(self); at, client = self.post_office(), kit.client(); before = kit.settings()
+        ask = lambda how, path, **sent: (lambda r: (r.status_code, r.get_json()))(getattr(client, how)(path, headers=kit.KEY, **sent))
+        kit.save_settings({**before, 'ntfy_url': '', 'ntfy_server': '', 'webhook_url': ''}); self.assertEqual(ask('put', '/api/admin/ntfy', json={'token': TOKEN})[0], 400)
+        ask('put', '/api/settings', json={'ntfy_url': at + '/locked'}); self.assertIn('(403)', ask('post', '/api/notifications/test')[1]['ntfy'])
+        self.assertEqual(ask('put', '/api/admin/ntfy', json={'token': TOKEN}), (200, {'server': at, 'at': at, 'set': True}))
+        self.assertEqual(ask('post', '/api/notifications/test'), (200, {'ntfy': 'ok'}))
+        self.assertEqual((client.get('/api/admin/ntfy').status_code, ask('get', '/api/admin/ntfy')[0]), (401, 200))  # the address may hold a secret
 
 
 class TryingTests(MessagesCase):

@@ -492,6 +492,11 @@ is deliberately exempt so container health checks keep working.
   video: the ntfy click action, the Discord embed title, and a `url` field in
   other webhooks' JSON. Use an address your phone can reach. Once people sign in,
   these are under Admin → Downloads.
+- An ntfy server of your own with a lock works too: make an access token in ntfy
+  and fill it in as **Access token for ntfy**, below the address of the server.
+  The user of that token needs the right to write to `untube-*`
+  (`ntfy access <user> "untube-*" write-only`), and everybody who gets messages
+  the right to read their own topic. UnTube sends the token to that server only.
 - yt-dlp update panel shows installed vs loaded vs latest versions and offers a
   restart when a restart is needed. Updates are refused while downloads run.
 
