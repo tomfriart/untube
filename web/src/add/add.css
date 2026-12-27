@@ -1,0 +1,48 @@
+/* What to add. What is in a drawing keeps to its width: cqw is a hundredth of that, but not for the drawing itself. */
+.add-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; outline: none }
+.add-way { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 10px 16px; border-radius: 28px; background: var(--c4); text-align: start; transition: border-radius var(--fast), transform var(--fast) }
+.add-way:hover { border-radius: 36px }
+.add-way:active { border-radius: 18px; transform: scale(.985) }
+.add-way strong { margin: 12px 8px 0; font-size: 1.125rem; font-weight: 700 }
+.add-way > .mut { margin: 0 8px; text-wrap: balance }
+.add-art { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; aspect-ratio: 320 / 230; overflow: hidden; border-radius: 20px; background: color-mix(in oklab, var(--p) 16%, var(--c2)); container-type: inline-size; white-space: nowrap }
+.add-who { display: flex; align-items: center; gap: 4cqw; width: 84cqw }
+.add-who > span { display: flex; flex-direction: column; font-size: 5.4cqw; line-height: 1.3 }
+.add-who b { font-size: 7.4cqw; font-weight: 700 }
+.add-who img { width: 23cqw; height: 23cqw; object-fit: cover; clip-path: var(--x-c9) }
+.add-some { display: flex; gap: 2.5cqw; width: 84cqw; margin-top: 6cqw }
+.add-some img { flex: 1 1 0; min-width: 0; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 3.4cqw }
+.add-link { display: flex; align-items: center; gap: 2cqw; padding: 2.2cqw 5cqw 2.2cqw 3.5cqw; border-radius: 99px; background: var(--c4); font-size: 5.4cqw }
+.add-link svg { width: 7cqw; height: 7cqw; color: var(--p) }
+.add-one { position: relative; display: grid; place-items: center; width: 62cqw; margin-top: 4cqw }
+.add-one > * { grid-area: 1 / 1 }
+.add-one img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5cqw }
+.add-one svg { width: 15cqw; height: 15cqw; padding: 2.6cqw; border-radius: 50%; background: var(--p); color: var(--op) }
+.add-one > span { place-self: end; margin: 2.4cqw; padding: .4cqw 2cqw; border-radius: 99px; background: rgb(0 0 0 / .72); color: #fff; font-size: 4cqw; font-weight: 650 }
+/* On a phone the drawing is higher, and what is in it larger. */
+@media (max-width: 560px) {
+  .add-ways { gap: 8px }
+  .add-way { padding: 8px 8px 14px }
+  .add-way strong { margin: 10px 6px 0; font-size: 1.0625rem }
+  .add-way > .mut { margin: 0 6px }
+  .add-art { aspect-ratio: 1 }
+  .add-who { width: 90cqw }
+  .add-who > span { font-size: 8cqw }
+  .add-who b { font-size: 10.4cqw }
+  .add-who img { width: 27cqw; height: 27cqw }
+  .add-some { width: 90cqw; gap: 4cqw; margin-top: 8cqw }
+  .add-some img { border-radius: 5cqw }
+  .add-some img:first-child { display: none }
+  .add-link { font-size: 6.8cqw; padding: 2.6cqw 4.5cqw 2.6cqw 3.5cqw }
+  .add-one { width: 84cqw; margin-top: 6cqw }
+  .add-one svg { width: 20cqw; height: 20cqw; padding: 3.4cqw }
+  .add-one > span { font-size: 6.5cqw }
+}
+/* A phone on its side. */
+@media (max-height: 480px) { .add-art { aspect-ratio: 2 } .add-one { width: 50cqw; margin-top: 3cqw } .add-some { margin-top: 2.5cqw } .add-who img { width: 18cqw; height: 18cqw } }
+@media (prefers-reduced-motion: no-preference) {
+  .add-one, .add-some img:last-child { animation: add-in var(--slow) .15s backwards }
+  .add-one, .add-some img:last-child { transition: translate var(--mid) }
+  .add-way:hover :is(.add-one, .add-some img:last-child) { translate: 0 -5px }
+}
+@keyframes add-in { from { opacity: 0; translate: 0 -14px } }

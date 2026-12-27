@@ -13,7 +13,7 @@ import { Backups, Transfer } from './Backups'
 import { Log } from './Log'
 import { restart, Restarting } from './restart'
 import { Row, Section, Setting } from './Row'
-import { LoginScreen } from './LoginScreen'
+import { Notify } from './Notify'
 import { Several } from './Several'
 import { msg } from '../../lib/words'
 
@@ -58,4 +58,4 @@ function Downloader() {
 }
 
 /** The same page under Settings while nobody signs in, and on the admin pages once people do. */
-export const System = () => <div class="two"><div class="two-main">{!me.value && <Several />}<About />{me.value && <LoginScreen />}<Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>
+export const System = () => <div class="two"><div class="two-main">{!me.value && <Several />}<About />{me.value && <Notify />}<Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>

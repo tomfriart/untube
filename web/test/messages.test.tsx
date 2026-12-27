@@ -19,7 +19,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 describe('messages on my phone', () => {
   it('stand between the devices and the data, off at first', async () => {
-    await open(NOOR); expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Signing in', 'Your space', 'Your devices', 'Messages', 'Your data'])
+    await open(NOOR); expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Signing in', 'Your space', 'Your devices', 'Messages', 'Privacy', 'Your data'])
     expect(toggle()).not.toBeChecked(); expect(row('my_phone')).toHaveTextContent('New videos of the channels where you turn that on.'); expect(row('my_phone')).not.toHaveTextContent('uestions'); expect(document.querySelector('[data-at=topic]')).toBeNull()
   })
   it('on shows the topic, with all that is needed to follow it', async () => {

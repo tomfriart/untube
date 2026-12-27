@@ -160,17 +160,17 @@ describe('coming back', () => {
 
 describe('the header on a phone', () => {
   it('has Add where a computer checks all channels', async () => {
-    await open([video('a')], '#feed', { phone: true }); const add = await screen.findByRole('button', { name: 'Add' }); expect(add.closest('header')).not.toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull(); expect(add.closest('.add-top')!.nextElementSibling!.querySelector('[aria-label=View]') ?? add.closest('.add-top')!.nextElementSibling).toHaveAccessibleName('View'); expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1)
+    await open([video('a')], '#feed', { phone: true }); const add = await screen.findByRole('button', { name: 'Add a channel or a video' }); expect(add.closest('header')).not.toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull(); expect(add.nextElementSibling!.querySelector('[aria-label=View]') ?? add.nextElementSibling).toHaveAccessibleName('View'); expect(screen.getAllByRole('button', { name: 'Add a channel or a video' })).toHaveLength(1)
   })
-  it('of one channel checks that channel', async () => { await open([video('a')], '#feed/a', { phone: true }); expect(await screen.findByRole('button', { name: 'Check this channel for new videos' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add' })).toBeNull() })
+  it('of one channel checks that channel', async () => { await open([video('a')], '#feed/a', { phone: true }); expect(await screen.findByRole('button', { name: 'Check this channel for new videos' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add a channel or a video' })).toBeNull() })
   it('for a member checks nothing', async () => {
     localStorage.setItem('untube_me', JSON.stringify({ id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] }))
     try { for (const [hash, phone] of [['#feed', false], ['#feed/a', true]] as const) { cleanup(); await open([video('a')], hash, { phone }); await screen.findByRole('button', { name: 'View' }); expect(screen.queryByRole('button', { name: /for new videos/ })).toBeNull() } } finally { localStorage.removeItem('untube_me') }
   })
   it('leaves Add out when that is chosen, on a phone only', async () => {
-    const s = await open([video('a')], '#feed', { phone: true, settings: { feed_add_button: false } }); expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add' })).toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull()
-    act(() => { s.lib.settings.value = { feed_add_button: true } as Settings }); expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+    const s = await open([video('a')], '#feed', { phone: true, settings: { feed_add_button: false } }); expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Add a channel or a video' })).toBeNull(); expect(screen.queryByRole('button', { name: 'Check for new videos' })).toBeNull()
+    act(() => { s.lib.settings.value = { feed_add_button: true } as Settings }); expect(screen.getByRole('button', { name: 'Add a channel or a video' })).toBeInTheDocument()
   })
-  it('keeps Add in the menu of a computer', async () => { await open([video('a')], '#feed', { settings: { feed_add_button: false } }); expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1) })
-  it('of a computer keeps both', async () => { await open([video('a')], '#feed'); expect(await screen.findByRole('button', { name: 'Check for new videos' })).toBeInTheDocument(); expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1) })
+  it('keeps Add in the menu of a computer', async () => { await open([video('a')], '#feed', { settings: { feed_add_button: false } }); expect(screen.getAllByRole('button', { name: 'Add a channel or a video' })).toHaveLength(1) })
+  it('of a computer keeps both', async () => { await open([video('a')], '#feed'); expect(await screen.findByRole('button', { name: 'Check for new videos' })).toBeInTheDocument(); expect(screen.getAllByRole('button', { name: 'Add a channel or a video' })).toHaveLength(1) })
 })

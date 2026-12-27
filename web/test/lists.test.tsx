@@ -7,7 +7,7 @@ import { readLink } from '../src/add/link'
 import type { Playlist } from '../src/data/types'
 
 const pick = async (title: string, item: string) => { await userEvent.click(screen.getByRole('button', { name: `Options for ${title}` })); await userEvent.click(screen.getByRole('menuitem', { name: item })) }
-const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+const press = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }))
 
 describe('Watch Later and Rejected', () => {
   it('takes a video out of Watch Later', async () => {
@@ -68,15 +68,22 @@ describe('links', () => {
 })
 
 describe('adding', () => {
-  const open = async (what: 'Channel' | 'Video by URL', answers = {}, phone = false) => { const s = await openApp([], phone ? '#feed' : '#rejected', { answers, phone }); await press('Add'); await press(what); return Object.assign(s, { field: await screen.findByLabelText(what === 'Channel' ? 'Link to the channel' : 'Link to the video') }) }
+  const open = async (what: 'Channel' | 'Video by URL', answers = {}, phone = false) => { const s = await openApp([], phone ? '#feed' : '#rejected', { answers, phone }); await press('Add a channel or a video'); await press(what === 'Channel' ? /^Channel/ : /^Video by URL/); return Object.assign(s, { field: await screen.findByLabelText(what === 'Channel' ? 'Link to the channel' : 'Link to the video') }) }
   const add = () => within(screen.getByRole('dialog')).getByRole('button', { name: /^(Add|Download)$/ })
-  it('opens to its choices and closes again', async () => {
-    await openApp([], '#rejected'); const button = screen.getByRole('button', { name: 'Add' }); expect(button).toHaveAttribute('aria-expanded', 'false'); await userEvent.click(button); expect(button).toHaveAttribute('aria-expanded', 'true')
-    expect(within(screen.getByRole('group', { name: 'What to add' })).getAllByRole('button').map(b => b.textContent)).toEqual(['Channel', 'Video by URL']); expect(screen.queryByRole('dialog')).toBeNull()
-    await userEvent.keyboard('{Escape}'); expect(screen.queryByRole('group', { name: 'What to add' })).toBeNull(); expect(button).toHaveFocus(); await userEvent.click(button); await userEvent.click(screen.getByRole('heading', { level: 1 })); expect(button).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(button); location.hash = '#feed'; await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toHaveAttribute('aria-expanded', 'false'))
+  const asks = () => screen.findByRole('dialog', { name: 'What do you want to add?' })
+  it('asks what, with two big buttons that say what comes of them', async () => {
+    await openApp([], '#rejected'); const button = screen.getByRole('button', { name: 'Add a channel or a video' }); await userEvent.click(button); const d = within(await asks())
+    expect(d.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? [...b.querySelectorAll('strong, .mut')].map(e => e.textContent).join(': '))).toEqual(['Channel: Its new videos come by themselves.', 'Video by URL: One video, from its link.'])
+    for (const b of d.getAllByRole('button')) { const drawn = b.querySelector('[aria-hidden=true]')!; expect(drawn.querySelectorAll('img').length).toBeGreaterThan(0); expect(b).not.toHaveAccessibleName(/slowrails|youtube/) }
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true })); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); expect(button).toHaveFocus()
   })
-  it('works the same on a phone', async () => { await open('Video by URL', {}, true); expect(screen.getByRole('dialog', { name: 'Download a video' })).toBeInTheDocument(); expect(document.querySelector('.shade')).toBeNull() })
+  it('one dialog follows the other, and the focus comes back to the button', async () => {
+    await open('Channel'); expect(screen.getAllByRole('dialog')).toHaveLength(1); expect(screen.getByLabelText('Link to the channel')).toHaveFocus(); await press('Cancel'); expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByRole('button', { name: 'Add a channel or a video' })).toHaveFocus()
+  })
+  it('stands beside its heading in the library of a phone too', async () => {
+    await openApp([], '#library', { phone: true }); const box = within((await screen.findByRole('heading', { level: 2, name: 'Channels' })).closest('section')!); await userEvent.click(box.getByRole('button', { name: 'Add a channel or a video' })); await asks(); expect(screen.getAllByRole('button', { name: 'Add a channel or a video' })).toHaveLength(1)
+  })
+  it('works the same on a phone', async () => { await open('Video by URL', {}, true); expect(screen.getByRole('dialog', { name: 'Download a video' })).toBeInTheDocument() })
   it('downloads a video', async () => {
     const s = await open('Video by URL', { 'POST /api/downloads/oneoff': () => ({ title: 'Boat' }) }); expect(screen.queryByText('Not older than, in days')).toBeNull(); expect(add()).toBeDisabled(); await userEvent.type(s.field, 'youtu.be/dQw4w9WgXcQ'); await userEvent.click(add())
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); expect(s.sent('POST', '/api/downloads/oneoff')[0]!.body).toEqual({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }); expect(screen.getByText('Download started: Boat')).toBeInTheDocument()

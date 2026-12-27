@@ -63,8 +63,8 @@
   .btn:active:not(:disabled), .ib:active, .chip:active, .tile:active, .pb:active, .add:active, .dl-chip:active { transform: scale(.95) }
   .btn, .btn:active:not(:disabled) { border-radius: 22px }
   .ib:active { border-radius: 22px }
-  .btn.fill, .ib.fill, .add-to button, .left, .ci-az button[aria-current], .ci-bubble { background: var(--fl); color: #fff }
-  .btn.fill, .add-to button { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35) }
+  .btn.fill, .ib.fill, .left, .ci-az button[aria-current], .ci-bubble { background: var(--fl); color: #fff }
+  .btn.fill { box-shadow: inset 0 1px 0 rgb(255 255 255 / .35) }
   .btn.soft, .ib.soft { background: var(--c2) }
   .btn.soft .lines { color: var(--p) }
   .btn.soft[aria-label], .acts-row .btn.soft, .ib.soft { box-shadow: var(--shine) }
@@ -176,9 +176,7 @@
   .palette li, .palette li[aria-selected=true] { border-radius: 16px }
   .palette-find { background: var(--c4) }
 
-  .add { padding: 0 12px; background: none; color: var(--p); font-weight: 600; border-radius: 20px }
-  .add[aria-expanded=true], .add:active { border-radius: 22px }
-  .add-top .add { color: var(--on) }
+  .add, .add:active { background: none; color: var(--on); border-radius: 22px }
   .dl-chip { background: none; color: var(--p) }
   .mark { background: var(--fl); color: #fff }
   .pull-in { background: var(--thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade) }
@@ -237,7 +235,6 @@
     .rail .mini .main { min-height: 58px }
     .rail .nv[aria-current] { background: var(--mark); color: var(--on); font-weight: 600 }
     .rail .nv[aria-current] svg { color: var(--near) }
-    .rail .add { color: var(--near) }
     .pane { margin: 0; border-radius: 0 }
     .page { padding-left: var(--side) }
     .page:has(.watch) { padding-left: calc(var(--side) - 8px) }
@@ -284,7 +281,7 @@
   &[data-ground][data-theme=dark] { --solid: #1c1c1e; --solid-2: #303034; --c2: rgb(20 20 24 / .5) !important; --c4: rgb(255 255 255 / .09) !important; --ob: rgb(255 255 255 / .13) !important; --rise: rgb(255 255 255 / .22) }
   &[data-ground][data-theme=light] { --solid: #fff; --solid-2: #ebebf0; --c2: rgb(255 255 255 / .62) !important; --c4: rgb(60 60 80 / .08) !important; --ov: #4c4c54 !important; .grp, .tabs { background: rgb(60 60 80 / .1) !important }
     /* Coloured letters lie on a coloured page here, so they are a little darker. */
-    .btn.text, .add:not(.rail *), .dl-chip { color: color-mix(in oklab, var(--p) 82%, #000) } }
+    .btn.text, .dl-chip { color: color-mix(in oklab, var(--p) 82%, #000) } }
 }
 
 /* The door: keys and frames are glass too. */

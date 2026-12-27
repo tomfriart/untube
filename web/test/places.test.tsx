@@ -34,26 +34,28 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 /** Alone, for a member, for an admin; "-": nowhere. */
 const HOMES: [string, string, string, string][] = [
   ['-', 'settings/you', 'settings/you', 'signing_in kids_profiles your_space your_devices your_data picture pin my_outside password biggest always_me my_data seen_now my_messages my_phone'],
+  ['dashboard?at=watch_time', 'dashboard?at=watch_time', 'dashboard?at=watch_time', 'watch_time'],
   ['settings/downloads', 'settings/channels', 'settings/channels', 'get add_video import_list quality cleaning auto_delete_days smart_retention_days smart_retention_protect_liked rejected_retention_days skipped'],
   ['settings/system', 'settings/channels', 'settings/channels', 'import_opml import_takeout'],
   ['settings/downloads', '-', 'settings/channels', 'check_now'], ['settings/downloads', '-', 'admin/downloads', 'skip_shorts max_video_duration'],
   ['-', 'settings/channels', 'settings/channels', 'elsewhere asked'],
   ['-', '-', 'admin/requests', 'answered'],
-  ['settings/playback', 'settings/playback', 'settings/playback', 'player captions sponsors dearrow below watch_time player_mode playback_quality player_rounded autoplay loop_video playlist_countdown subtitle_size subtitle_bg sponsorblock_enabled sponsorblock_categories dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled'],
+  ['settings/playback', 'settings/playback', 'settings/playback', 'player captions sponsors dearrow below player_mode playback_quality player_rounded autoplay loop_video playlist_countdown subtitle_size subtitle_bg sponsorblock_enabled sponsorblock_categories dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled'],
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
-  ['-', '-', 'admin/system', 'login_screen door_skin door_theme door_accent'],
+  ['settings/appearance', 'settings/you', 'settings/you', 'privacy incognito'],
   ['settings/playback', '-', 'settings/playback', 'intros intro_skip ending_skip'],
   ['settings/downloads', '-', 'admin/films', 'film_folders film_details films_key film_intros films_intros'],
-  ['-', '-', 'admin/sign-in', 'ways_in without_use idle_who idle_password copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
-  ['settings/appearance', 'settings/appearance', 'settings/appearance', 'speech look cards on_phone privacy language skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button incognito'],
-  ['settings/downloads', '-', 'admin/downloads', 'downloads_paused codec_preference verify_downloads checking check_interval check_fetch_count latest_recover_hours auto_pause_failed_channels auto_pause_after speed max_concurrent download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end subtitles subtitle_langs subtitle_backfill missing_subtitles notifications ntfy_token webhook_url app_url notify_failures notify_disk notify_channel_errors notify_test cookies cookies_file'],
-  ['-', '-', 'admin/downloads', 'for_all check_all highest_quality refused'],
+  ['-', '-', 'admin/sign-in', 'ways_in without_use idle_who idle_password login_screen door_skin door_theme door_accent copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
+  ['settings/appearance', 'settings/appearance', 'settings/appearance', 'speech look cards on_phone language skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button'],
+  ['settings/downloads', '-', 'admin/downloads', 'downloads_paused codec_preference verify_downloads checking check_interval check_fetch_count latest_recover_hours auto_pause_failed_channels auto_pause_after speed max_concurrent download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end subtitles subtitle_langs subtitle_backfill missing_subtitles cookies cookies_file'],
+  ['-', '-', 'admin/downloads', 'for_all check_all highest_quality take_turns refused'],
   ['settings/downloads', '-', 'admin/storage', 'min_free_gb pieces_folder stale_part_days auto_cleanup_parts unfinished_files unknown_files file_permissions channel_limits library_check'],
   ['settings/system', '-', 'admin/system', 'about version metadata_refresh api_key ytdlp backups backup_enabled backup_keep backup_now backup_restore import log'],
+  ['settings/downloads', '-', 'admin/system', 'notifications ntfy_token webhook_url app_url notify_failures notify_disk notify_channel_errors notify_test'],
   ['settings/system', '-', '-', 'several set_up'],
-  ['-', '-', 'admin/storage', 'several_have bin_rules disk_files the_bin bin_days space_new take_turns'],
-  ['settings/downloads', '-', 'settings/you', 'ntfy_url'], ['-', '-', 'admin/downloads', 'ntfy_server'],
+  ['-', '-', 'admin/storage', 'several_have room bin_rules disk_files the_bin bin_days space_new'],
+  ['settings/downloads', '-', 'settings/you', 'ntfy_url'], ['-', '-', 'admin/system', 'ntfy_server'],
   // A member has something of their own instead.
   ['settings/downloads', 'dashboard', 'admin/downloads', 'queue'], ['settings/downloads', 'settings/channels?at=quality', 'admin/downloads', 'files'], ['settings/downloads', 'settings/you?at=your_space', 'admin/storage', 'storage'],
   ['settings/system', 'settings/channels?at=elsewhere', 'admin/system', 'transfer'], ['settings/system', 'settings/you?at=my_data', 'admin/system', 'export'],
@@ -72,12 +74,16 @@ describe('every row has a home', () => {
 })
 
 describe('an address of 2.3.0', () => {
-  const OLD = HOMES.flatMap(([alone, , , names]) => alone === '-' ? [] : names.split(' ').map(n => [`#${alone}?at=${n}`, n] as const)), to = (hash: string, admin: boolean) => href(homeOf(parse(hash), true, admin))
+  const OLD = HOMES.flatMap(([alone, , , names]) => !alone.startsWith('settings/') ? [] : names.split(' ').map(n => [`#${alone}?at=${n}`, n] as const)), to = (hash: string, admin: boolean) => href(homeOf(parse(hash), true, admin))
   it('of a row leads to that row, or to where the rest of its page went', () => {
     for (const [hash, name] of OLD) for (const admin of [true, false]) {
       const place = placeOf(name, true, admin), page = hash.split('?')[0]!
       expect(to(hash, admin), `${hash} ${admin}`).toBe(place ? href(place) : { '#settings/downloads': admin ? '#admin/downloads' : '#settings/channels', '#settings/system': admin ? '#admin/system' : '#settings/you' }[page] ?? hash)
     }
+  })
+  it('of a row that moved since leads to it too, also under Admin', () => {
+    expect(['#settings/playback?at=watch_time', '#settings/appearance?at=incognito', '#admin/system?at=door_skin', '#admin/downloads?at=app_url', '#admin/storage?at=take_turns', '#admin/downloads?at=quiet_hours_start', '#admin/people?at=2', '#admin/films?at=nothing'].map(h => to(h, true)))
+      .toEqual(['#dashboard?at=watch_time', '#settings/you?at=incognito', '#admin/sign-in?at=door_skin', '#admin/system?at=app_url', '#admin/downloads?at=take_turns', '#admin/downloads?at=quiet_hours_start', '#admin/people?at=2', '#admin/films?at=nothing'])
   })
   it('of a page leads to its new home', () => {
     for (const t of TABS) { const same = `#settings/${t}`, gone = { downloads: ['#admin/downloads', '#settings/channels'], system: ['#admin/system', '#settings/you'] }[t as string]; expect([to(same, true), to(same, false)], t).toEqual(gone ?? [same, same]) }
@@ -88,10 +94,16 @@ describe('an address of 2.3.0', () => {
     act(() => { me.value = who as typeof me.value; s.lib.loaded.value = true }); await waitFor(() => expect(location.hash).toBe(there)); await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', { current: 'page' })).toHaveTextContent(who ? 'You' : 'Downloads'))
   })
   it('stays what it was while nobody signs in', () => { for (const [hash] of OLD) expect(href(homeOf(parse(hash), false, false))).toBe(hash); expect(href(homeOf(parse('#settings/you'), false, false))).toBe('#settings/downloads') })
+  it('brings one to the time one watched, on the dashboard', async () => {
+    await open(NOOR, '#feed'); location.hash = '#settings/playback?at=watch_time'; await waitFor(() => expect(location.hash).toBe('#dashboard?at=watch_time')); await waitFor(() => expect(document.querySelector('.dash [data-at=watch_time]')).toHaveFocus(), { timeout: 4000 })
+  })
+  it.each([[ROBIN, '#admin/downloads?at=app_url', '#admin/system?at=app_url', '#settings/appearance?at=incognito', '#settings/you?at=incognito'], [NOOR, '#settings/downloads?at=quality', '#settings/channels?at=quality', '#rejected', '#rejected'], [ROBIN, '#settings/system?at=log', '#admin/system?at=log', '#library', '#library']])('$name goes on from there, and is not brought back: %s', async (who, from, there, next, end) => {
+    await open(who, '#feed'); location.hash = from; await waitFor(() => expect(location.hash).toBe(there)); await waitFor(() => row(there.split('=')[1]!)); location.hash = next; await waitFor(() => expect(location.hash).toBe(end)); await new Promise(r => setTimeout(r, 400)); expect(location.hash).toBe(end)
+  })
   it('brings one there, and Back does not return to it', async () => {
     await open(NOOR, '#feed'); const steps = history.length; location.hash = '#settings/downloads?at=quality'; await waitFor(() => expect(location.hash).toBe('#settings/channels?at=quality')); await waitFor(() => expect(row('quality')).toHaveFocus()); expect(history.length).toBe(steps + 1)
   })
-  it.each([[ROBIN, '#settings/system?at=log', '#admin/system?at=log', 'log'], [ROBIN, '#settings/downloads?at=quiet_hours_start', '#admin/downloads?at=quiet_hours_start', 'quiet_hours_start'], [NOOR, '#settings/downloads?at=storage', '#settings/you?at=your_space', 'your_space']])('$name: %s %s', async (who, from, there, at) => {
+  it.each([[ROBIN, '#admin/system?at=door_skin', '#admin/sign-in?at=door_skin', 'door_skin'], [ROBIN, '#settings/system?at=log', '#admin/system?at=log', 'log'], [ROBIN, '#settings/downloads?at=quiet_hours_start', '#admin/downloads?at=quiet_hours_start', 'quiet_hours_start'], [NOOR, '#settings/downloads?at=storage', '#settings/you?at=your_space', 'your_space']])('$name: %s %s', async (who, from, there, at) => {
     await open(who, from); await waitFor(() => expect(location.hash).toBe(there)); await waitFor(() => expect(row(at)).toHaveFocus())
   })
 })
@@ -111,6 +123,9 @@ describe('alone', () => {
     if (tab === 'downloads') { const at = now.indexOf('Folders with films and series'); now.splice(at, now.indexOf('Notifications') - at); const line = now.indexOf('Folders with films and series'); expect(now.splice(line, 3)).toEqual(['Folders with films and series', 'Intros and endings', 'Posters and descriptions']) }
     // Skipping intros came with 4.3.0: its section, and the line in the contents.
     if (tab === 'playback') { const at = now.lastIndexOf('Intros and endings'), next = now.lastIndexOf('Titles and pictures'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at); now = now.filter(l => l !== 'Intros and endings') }
+    // The time one watched is on the dashboard since 4.3.1, and one of the two addresses of UnTube has another name.
+    if (tab === 'playback') { const at = was.indexOf('Watch time'); expect(at).toBeGreaterThan(0); expect(now).not.toContain('Watch time'); was = was.slice(0, at) }
+    if (tab === 'downloads') { expect(now).toContain('Address in messages'); now = now.map(l => l.replaceAll('Address in messages', 'Address of UnTube')) }
     // A card says when a video came, no longer how often it was watched.
     // A sentence is one text since there is another language, no longer pieces: what counts is what one reads.
     const read = (lines: readonly string[]) => lines.join(' ').replace(/ ([.,])/g, '$1')
@@ -150,7 +165,7 @@ describe('the two books of settings', () => {
     let up = false; await open(ROBIN, '#admin/system', { 'GET /api/admin/settings': () => up ? part(k => SERVER.includes(k)) : new Error('No') }); expect(await screen.findByText('The settings of the server could not be loaded.')).toBeInTheDocument(); up = true; await press('Try again'); await waitFor(() => row('backup_enabled'))
   })
   it('the server for messages and the webhook stand there, the own phone stands under You', async () => {
-    const s = await open(ROBIN, '#admin/downloads'), type = async (at: string, text: string) => { await userEvent.type(inRow(at).getByRole('textbox'), `${text}{Enter}`) }; await waitFor(() => row('ntfy_server')); expect(document.querySelector('[data-at=ntfy_url]')).toBeNull(); expect(inRow('notifications').getByRole('heading')).toHaveTextContent('Messages about the server')
+    const s = await open(ROBIN, '#admin/system'), type = async (at: string, text: string) => { await userEvent.type(inRow(at).getByRole('textbox'), `${text}{Enter}`) }; await waitFor(() => row('ntfy_server')); expect(document.querySelector('[data-at=ntfy_url]')).toBeNull(); expect(inRow('notifications').getByRole('heading')).toHaveTextContent('Messages about the server')
     await type('ntfy_server', 'https://ntfy.invalid'); await type('webhook_url', 'https://hook.invalid'); await waitFor(() => expect(s.sent('PUT', '/api/admin/settings').map(c => c.body)).toEqual([{ ntfy_server: 'https://ntfy.invalid' }, { webhook_url: 'https://hook.invalid' }])); expect(s.sent('PUT', '/api/settings')).toEqual([]); expect(inRow('notify_test').getByRole('button')).toBeEnabled(); expect(row('notify_test')).toHaveTextContent('Sends a test message to your phone and the webhook.')
   })
 })

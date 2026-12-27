@@ -13,7 +13,8 @@ export type Place = { page: 'films' | 'series' } | { page: 'folder'; folder: str
     `all`: everything there is, and what one wants to see of it as in an address. */
 type Inside = { id?: string; start?: true; mix?: number; all?: string }
 export type Route =
-  | { page: 'dashboard' | 'rejected' | 'later' | 'library' | 'cinema' }
+  | { page: 'rejected' | 'later' | 'library' | 'cinema' }
+  | { page: 'dashboard'; at?: string }
   | { page: 'feed'; channel?: string }
   | Place & Inside
   | { page: 'watch'; id: string; /** The playlist it plays in. */ list?: string }
@@ -37,7 +38,8 @@ export function parse(hash: string): Route {
   let id = ''
   try { id = cut < 0 ? '' : decodeURIComponent(text.slice(cut + 1)) } catch { return { page: 'feed' } }
   switch (name) {
-    case 'dashboard': case 'rejected': case 'library': case 'cinema': return { page: name }
+    case 'rejected': case 'library': case 'cinema': return { page: name }
+    case 'dashboard': { const at = new URLSearchParams(more).get('at'); return { page: name, ...(at && { at }) } }
     case 'watch-later': return { page: 'later' }
     case 'films': case 'series': return { page: name, ...inside(id, more) }
     case 'folder': {
@@ -93,6 +95,7 @@ export function href(r: Route): string {
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
     case 'playlist': case 'youtube': return `#${r.page}/${encodeURIComponent(r.id)}`
     case 'child': return `#child/${encodeURIComponent(r.id)}${r.channel ? `/channel/${encodeURIComponent(r.channel)}${r.videos ? '/videos' : ''}` : r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : ''}`
+    case 'dashboard': return `#dashboard${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }

@@ -108,13 +108,13 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 
 ### Setting up
 
-| 1. Add a channel | 2. Let others in |
+| 1. Add a channel or a video | 2. Let others in |
 | --- | --- |
-| ![A window to paste the link to a channel, with a choice between the latest and all videos](screenshots/add-channel.webp) | ![A window that asks for a name and a password, to become the first admin](screenshots/several.webp) |
+| ![A window that asks what to add, with an example of a channel and one of a single video](screenshots/add-channel.webp) | ![A window that asks for a name and a password, to become the first admin](screenshots/several.webp) |
 | **3. Add people** | **4. Who's watching?** |
 | ![The admin page with everybody's role and space](screenshots/people.webp) | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) |
 | **Folders with films and series** | **Versions and backups** |
-| ![The admin page with the folders for Cinema, and how far it is with intros and endings](screenshots/folders.webp) | ![The admin page with the versions of UnTube and yt-dlp, the login screen and the backups](screenshots/system.webp) |
+| ![The admin page with the folders for Cinema, and how far it is with intros and endings](screenshots/folders.webp) | ![The admin page with the version of UnTube and the messages about the server](screenshots/system.webp) |
 
 ### Settings
 
@@ -309,7 +309,7 @@ OpenID Connect. Kids profiles never do: they open with a tap, as before.
 
 | Copy this into authentik | Fill in what authentik gives you, and try it |
 | --- | --- |
-| ![The address of UnTube, the Redirect URI and the Logout URI, each with a button to copy it](screenshots/authentik-copy.webp) | ![The address of authentik, the client ID and the client secret, and a try that worked](screenshots/authentik-service.webp) |
+| ![The address for signing in, and the Redirect URI and the Logout URI with a button to copy them](screenshots/authentik-copy.webp) | ![The address of authentik, the client ID and the client secret, and a try that worked](screenshots/authentik-service.webp) |
 | **Who becomes what** | **The sign-in page afterwards** |
 | ![Two groups of authentik, one for members and one for admins, and no access for everyone else](screenshots/authentik-groups.webp) | ![The sign-in page with the button Continue with authentik](screenshots/authentik-door.webp) |
 
@@ -373,7 +373,7 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
 - **Asking**: a child can ask for something to see, such as trains or the sea, and for
   more time when the day is over. You get a message and answer with a tap.
   A question for more time has buttons in the message itself: 15 minutes, 30 minutes or No. For
-  that, fill in **Address of UnTube** under Admin → Downloads → Messages about the server.
+  that, fill in **Address in messages** under Admin → System → Messages about the server.
 - **Games**: eighteen for ages three and up, with sixty levels each: puzzles, drawing,
   racing, building with blocks (also whatever one likes), cooking soup and pizza with a
   cutting board, washing toys, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
@@ -464,16 +464,17 @@ is deliberately exempt so container health checks keep working.
 ## Dashboard and Navigation
 
 - The dashboard starts with what needs attention, followed by the downloads,
-  storage, channels, library, yt-dlp and the last check, Continue Watching and
-  videos you have not opened yet.
+  storage, channels, library, yt-dlp and the last check, Continue Watching,
+  videos you have not opened yet, and how long you watched.
 - Admins see there what is playing at this moment, for whom and on which device. It is not
-  written down, and in Incognito nothing is shown.
+  written down, and in Incognito nothing is shown. Incognito is under Settings → You.
 - Press `Ctrl/Cmd+K` anywhere for the command palette.
 - Settings has a "Find a setting" search box that opens the result and marks it.
 - On a phone, pull the feed down to load it again. The pull is long on purpose,
   so that scrolling never triggers it.
 - Theme, colour, layout, spacing, thumbnail size and what the feed shows on a
-  phone are under Settings → Appearance.
+  phone are under Settings → Appearance. The look of the login screen, for everybody, is
+  under Admin → Sign-in.
 
 ## Player
 
@@ -575,11 +576,11 @@ is deliberately exempt so container health checks keep working.
 - Disk guard pauses downloads below `min_free_gb`; stale `.part` files and
   unreferenced media can be reviewed and cleaned up from Settings.
 - ntfy/webhook notifications for new videos (per channel), retry exhaustion,
-  low disk space, and channel failures. Set **Address of UnTube** under
+  low disk space, and channel failures. Set **Address in messages** under
   Settings → Downloads → Notifications and new-video notifications link to the
   video: the ntfy click action, the Discord embed title, and a `url` field in
   other webhooks' JSON. Use an address your phone can reach. Once people sign in,
-  these are under Admin → Downloads.
+  these are under Admin → System.
 - An ntfy server of your own with a lock works too: make an access token in ntfy
   and fill it in as **Access token for ntfy**, below the address of the server.
   The user of that token needs the right to write to `untube-*`

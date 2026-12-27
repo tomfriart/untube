@@ -6,7 +6,6 @@ import { Contents } from '../settings/Contents'
 import { Cookies } from '../settings/Cookies'
 import { Checked, Checking, FileType, Longest, Pause, Shorts, Speed, Subtitles } from '../settings/Downloads'
 import { Pick, QUALITIES } from '../settings/fields'
-import { Notify } from '../settings/Notify'
 import { Queue } from '../settings/Queue'
 import { Section, Setting } from '../settings/Row'
 import { Skipped } from '../settings/Skipped'
@@ -14,7 +13,7 @@ import { msg } from '../../lib/words'
 
 /** Here no limit is a choice of its own, not the name of a quality. */
 const HIGHEST = [...QUALITIES.filter(([q]) => q !== 'best'), ['', msg`No limit`]] as const
-const CONTENTS: SectionName[] = ['for_all', 'queue', 'files', 'checking', 'speed', 'subtitles', 'notifications', 'refused', 'cookies']
+const CONTENTS: SectionName[] = ['for_all', 'queue', 'files', 'checking', 'speed', 'subtitles', 'refused', 'cookies']
 
 export const Downloads = () => (
   <div class="two">
@@ -28,7 +27,6 @@ export const Downloads = () => (
       <Checking />
       <Speed />
       <Subtitles />
-      <Notify />
       <Skipped refused />
       <Cookies />
     </div>

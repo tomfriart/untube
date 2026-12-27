@@ -20,7 +20,7 @@ const TOLD = 'Asked. You see the answer under Channels.', ago = (hours: number) 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 describe('all videos are for admins', () => {
-  const add = async (who: object, here: object) => { const s = await open(who, '#rejected', { 'GET /api/channels/look': () => here, 'POST /api/channels': () => ({ id: 'UCrails', name: 'Slow Rails' }) }); await press('Add'); await press('Channel'); const d = within(await screen.findByRole('dialog')); await userEvent.type(d.getByRole('textbox'), '@slowrails'); return Object.assign(s, { d }) }
+  const add = async (who: object, here: object) => { const s = await open(who, '#rejected', { 'GET /api/channels/look': () => here, 'POST /api/channels': () => ({ id: 'UCrails', name: 'Slow Rails' }) }); await press('Add a channel or a video'); await press(/^Channel/); const d = within(await screen.findByRole('dialog')); await userEvent.type(d.getByRole('textbox'), '@slowrails'); return Object.assign(s, { d }) }
   const HERE = { id: 'UCrails', name: 'Slow Rails', thumbnail: '', there: 38, mine: false }, choices = (d: { getAllByRole: (role: string) => HTMLElement[] }) => d.getAllByRole('radio').map(r => r.textContent)
   it('a member gets the latest, without a choice', async () => {
     const s = await add(as(SAM), {}); expect(s.d.queryByRole('radiogroup')).toBeNull(); expect(s.d.queryByRole('spinbutton')).toBeNull(); expect(s.d.getByText('Its new videos are downloaded by themselves from now on.')).toBeInTheDocument()
@@ -39,7 +39,7 @@ describe('all videos are for admins', () => {
 describe('who asks first', () => {
   const sam = as(SAM, true), asked = (body: object = { asked: true, name: 'Two Wheels North' }) => () => refuse(202, body)
   const add = async (what: 'Channel' | 'Video', answers: Record<string, Answer> = {}) => {
-    const s = await open(sam, '#rejected', { 'GET /api/channels/look': () => ({}), ...answers }); await press('Add'); await press(what === 'Video' ? 'Video by URL' : what); const d = within(await screen.findByRole('dialog')); return Object.assign(s, { d, field: d.getByRole('textbox') })
+    const s = await open(sam, '#rejected', { 'GET /api/channels/look': () => ({}), ...answers }); await press('Add a channel or a video'); await press(what === 'Video' ? /^Video by URL/ : /^Channel/); const d = within(await screen.findByRole('dialog')); return Object.assign(s, { d, field: d.getByRole('textbox') })
   }
   it('asks for a channel, and the admin chooses which videos', async () => {
     const s = await add('Channel', { 'POST /api/channels': asked() }); expect(s.d.queryByRole('radiogroup')).toBeNull(); expect(s.d.queryByRole('button', { name: 'Add' })).toBeNull(); await userEvent.type(s.field, '@twowheels')
@@ -83,7 +83,7 @@ describe('who asks first', () => {
   it('for everybody else everything stays', async () => {
     const s = await open(as(SAM), '#settings/channels'); await waitFor(() => row('elsewhere')); expect(s.sent('GET', '/api/me/requests')).toHaveLength(0); expect(row('import_list')).toBeInTheDocument()
   })
-  it('an admin with that mark asks nobody', async () => { await open(as(ROBIN, true), '#rejected'); await press('Add'); await press('Video by URL'); expect(await screen.findByRole('button', { name: 'Download' })).toBeInTheDocument() })
+  it('an admin with that mark asks nobody', async () => { await open(as(ROBIN, true), '#rejected'); await press('Add a channel or a video'); await press(/^Video by URL/); expect(await screen.findByRole('button', { name: 'Download' })).toBeInTheDocument() })
 })
 
 describe('the questions', () => {
@@ -142,13 +142,13 @@ describe('the questions', () => {
 describe('the login screen, for admins', () => {
   const opened = async (server: object = {}) => {
     let now: object = { ...DEFAULTS, check_interval: 180, ...server }
-    const s = await open(as(ROBIN), '#admin/system', { 'GET /api/admin/settings': () => now, 'PUT /api/admin/settings': c => now = { ...now, ...c.body as object } }); await waitFor(() => row('login_screen'))
+    const s = await open(as(ROBIN), '#admin/sign-in', { 'GET /api/admin/settings': () => now, 'PUT /api/admin/settings': c => now = { ...now, ...c.body as object } }); await waitFor(() => row('login_screen'))
     return { s, saved: () => s.sent('PUT', '/api/admin/settings').map(c => c.body), pick: (name: string) => userEvent.click(within(row('login_screen')).getByRole('radio', { name })) }
   }
   const colours = () => within(within(row('login_screen')).getByRole('radiogroup', { name: 'Colour of the login screen' })).getAllByRole('radio').map(r => r.textContent)
   it('looks like the device, or has a theme of its own', async () => {
-    const { saved, pick } = await opened(); expect(within(row('login_screen')).getByRole('radio', { name: 'As on the device' })).toBeChecked(); expect(document.querySelector('[data-at=door_theme], [data-at=door_accent]')).toBeNull()
-    await pick('Expressive'); await waitFor(() => row('door_theme')); expect(colours()).toEqual(['Violet', 'Blue', 'Teal', 'Green']); await pick('Teal'); await pick('Dark'); await pick('As on the device'); await waitFor(() => expect(document.querySelector('[data-at=door_theme]')).toBeNull())
+    const { saved, pick } = await opened(); expect(within(row('login_screen')).getByRole('radio', { name: 'Per device' })).toBeChecked(); expect(document.querySelector('[data-at=door_theme], [data-at=door_accent]')).toBeNull()
+    await pick('Expressive'); await waitFor(() => row('door_theme')); expect(colours()).toEqual(['Violet', 'Blue', 'Teal', 'Green']); await pick('Teal'); await pick('Dark'); await pick('Per device'); await waitFor(() => expect(document.querySelector('[data-at=door_theme]')).toBeNull())
     expect(saved()).toEqual([{ door_skin: 'expressive', door_accent: 'violet' }, { door_accent: 'teal' }, { door_theme: 'dark' }, { door_skin: '' }])
   })
   it('takes a colour that fits the theme', async () => {

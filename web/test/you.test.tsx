@@ -29,7 +29,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear(); vi.doUnmock('..
 describe('who I am', () => {
   it('stands on top, with everything of mine below it', async () => {
     await open(); expect(head()).toHaveTextContent('NNoorMemberEdit'); expect(face().style.width).toBe('76px')
-    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Signing in', 'Your space', 'Your devices', 'Messages', 'Your data'])
+    expect(within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Signing in', 'Your space', 'Your devices', 'Messages', 'Privacy', 'Your data'])
   })
   it('another name and another picture', async () => {
     const s = await open(), d = await edit(); expect(d.getByLabelText('Name')).toHaveValue('Noor'); expect(d.getAllByRole('radio')).toHaveLength(16); expect(d.getAllByRole('radio', { checked: true }).map(r => r.getAttribute('aria-label'))).toEqual(['Clover', 'Teal'])

@@ -4,10 +4,14 @@ import { said, type Words } from '../lib/words'
 const HERE: Words = {
   // add/AddButton.tsx
   Add: 'Toevoegen',
-  'What to add': 'Wat wil je toevoegen',
+  'Add a channel or a video': 'Een kanaal of een video toevoegen',
   Channel: 'Kanaal',
   'Video by URL': 'Video met een link',
   'Could not open this. Check the connection to UnTube.': 'Dit kon niet geopend worden. Kijk of je verbinding hebt met UnTube.',
+  // add/Choose.tsx
+  'What do you want to add?': 'Wat wil je toevoegen?',
+  'Its new videos come by themselves.': 'Nieuwe video’s komen vanzelf.',
+  'One video, from its link.': 'Eén video, met de link.',
   // add/AddDialog.tsx
   'An admin says whether it comes, and whether with all its videos or only new ones.': 'Een beheerder zegt of het komt, en of dat met alle video’s is of alleen met nieuwe.',
   'An admin looks at it first, unless it is on the server already.': 'Een beheerder kijkt er eerst naar, tenzij hij al op de server staat.',
@@ -1492,7 +1496,7 @@ const HERE: Words = {
   Log: 'Logboek',
   'Nothing has happened yet.': 'Er is nog niets gebeurd.',
   // pages/settings/LoginScreen.tsx
-  'As on the device': 'Zoals op het apparaat',
+  'Per device': 'Per apparaat',
   Expressive: 'Expressive',
   Glass: 'Glass',
   Dot: 'Dot',
@@ -2035,7 +2039,9 @@ const HERE: Words = {
   'Webhook address': 'Webhook-adres',
   'Sends the same messages to another program, such as Discord.': 'Stuurt dezelfde meldingen naar een ander programma, zoals Discord.',
   'notification json post slack': 'melding json post slack',
-  'Address of UnTube': 'Adres van UnTube',
+  'disk free full limit gb': 'schijf vrij vol limiet gb',
+  'Address in messages': 'Adres in berichten',
+  'Address for signing in': 'Adres om aan te melden',
   'Tapping a message opens this address.': 'Een tik op een melding opent dit adres.',
   'notification link url': 'melding link url',
   'When a download gives up': 'Als een download het opgeeft',

@@ -66,7 +66,7 @@ export const Appearance = () => (
         <Num is="new_badge_days" max={30} unit={DAYS} none={msg`Off`} />
       </Section>
       <Section name="on_phone"><Toggle is="feed_add_button" /></Section>
-      <Section name="privacy"><Toggle is="incognito" /></Section>
+      {!me.value && <Section name="privacy"><Toggle is="incognito" /></Section>}
     </div>
     <Preview />
   </div>

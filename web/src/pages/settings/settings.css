@@ -9,6 +9,8 @@
 /* Where one was just brought to. */
 .arrived { box-shadow: inset 0 0 0 3px var(--p); transition: box-shadow .3s }
 section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
+/* Here the heading stands at the very edge: the ring keeps its distance. */
+.dash > section.arrived { border-radius: 16px; box-shadow: none; outline: 3px solid var(--p); outline-offset: 9px }
 
 /* Who one is, on top of the page You. */
 .me-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 0 4px; border-radius: 26px }
@@ -132,8 +134,8 @@ section.arrived { border-radius: 26px; box-shadow: 0 0 0 3px var(--p) }
 @media (max-width: 1180px) { .preview, .contents { display: none } }
 @media (max-width: 760px) {
   .two .sect { padding-left: 0; padding-right: 0 }
-  .opt .grp { width: 100% }
-  .opt .grp button { flex: 1; padding: 0 6px }
+  .opt .grp { width: 100%; flex-wrap: wrap }
+  .opt .grp button { flex: 1 0 auto; min-width: 44px; padding: 0 6px }
   .files summary { min-height: 44px }
   .chan > .opt { padding-left: 16px }
   .swatches button { width: 25% }

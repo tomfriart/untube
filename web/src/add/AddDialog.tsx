@@ -17,11 +17,12 @@ import { Switch } from '../ui/Switch'
 import { toast } from '../ui/Toast'
 import { Told } from '../ui/Told'
 import { adding } from './AddButton'
+import { Choose } from './Choose'
 import { readLink } from './link'
 import { msg, NUMBERS } from '../lib/words'
 
 const close = () => { adding.value = '' }
-export const AddDialog = () => adding.value === 'playlist' ? <NewPlaylist /> : <AddLink />
+export const AddDialog = () => adding.value === 'choose' ? <Choose /> : adding.value === 'playlist' ? <NewPlaylist /> : <AddLink />
 
 const NOT_YET = { channel: msg`An admin says whether it comes, and whether with all its videos or only new ones.`, video: msg`An admin looks at it first, unless it is on the server already.` }
 const HINTS = {

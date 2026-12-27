@@ -165,10 +165,7 @@
   .dlg-mark.bad { background: var(--red); color: #fff }
   .palette li, .palette li[aria-selected=true] { border-radius: 16px }
 
-  .add { border-radius: 20px; background: var(--c4); color: var(--on); font-weight: 500 }
-  .add[aria-expanded=true], .add:active { border-radius: 22px }
-  .add-top .add { border-radius: 22px; background: var(--p); color: var(--op) }
-  .add-to button { font-weight: 600 }
+  .add, .add:active { border-radius: 22px; background: var(--p); color: var(--op) }
   .dl-chip { background: var(--c4); color: var(--on) }
   .rail .ch .ct, .strip .ct { font-family: var(--mono) }
   .rail:not(.mini) .ch .ct { display: flex; align-items: center; gap: 6px; padding: 0; background: none; color: inherit; font-size: .8125rem }

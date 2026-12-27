@@ -8,7 +8,7 @@ import { Button } from '../../ui/Button'
 import { tintOf } from '../../ui/Face'
 import { Loaded } from '../../ui/Loaded'
 import { Table } from '../../ui/Table'
-import { DAYS, GB, Num, Toggle } from '../settings/fields'
+import { DAYS, GB, Num } from '../settings/fields'
 import { Marked, Section, Setting } from '../settings/Row'
 import { FAR, Free, Storage as Files } from '../settings/Storage'
 import { Bin, Picture } from './Bin'
@@ -56,12 +56,10 @@ export function Storage() {
     <div class="two">
       <div class={`two-main ${s?.several.length ? 'with-list' : ''}`}>
         <Loaded got={got} what={msg`Storage`}>{s => <><Uses s={s} />{s.several.length > 0 && <Several videos={s.several} />}</>}</Loaded>
+        <Section name="room"><Free /><Num is="space_new" max={100_000} step={5} unit={GB} none={msg`No limit`} /></Section>
         <Section name="bin_rules">
           <Setting is="the_bin" text={!s ? '' : n ? msg`${count(n, msg`video`, msg`videos`)} nobody has any more` : msg`Empty`}><Button disabled={!n} onClick={() => setInside(true)}>{msg`Look inside`}</Button></Setting>
           <Num is="bin_days" max={3650} unit={DAYS} none={msg`At once`} />
-          <Free />
-          <Num is="space_new" max={100_000} step={5} unit={GB} none={msg`No limit`} />
-          <Toggle is="take_turns" />
         </Section>
         <Files />
       </div>

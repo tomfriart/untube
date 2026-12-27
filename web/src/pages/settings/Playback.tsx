@@ -1,7 +1,5 @@
-import { useGet } from '../../data/get'
 import { saveSettings, settings } from '../../data/library'
 import { rights } from '../../data/me'
-import { watchTime } from '../../lib/format'
 import { QUALITIES } from '../../player/logic'
 import { Select } from '../../ui/Select'
 import { ITEMS } from './catalog'
@@ -23,12 +21,6 @@ function Kinds() {
 }
 
 const SKIPS: [string, string][] = [['5', msg`After 5 seconds`], ['3', msg`After 3 seconds`], ['now', msg`At once`], ['button', msg`Only a button`], ['off', msg`Off`]]
-
-interface Watched { today: number; this_week: number; this_month: number; all_time: number }
-function WatchTime() {
-  const t = useGet<Watched>('/api/watch-stats').data.value
-  return <dl class="figures">{([[msg`Today`, t?.today], [msg`This week`, t?.this_week], [msg`This month`, t?.this_month], [msg`In all`, t?.all_time]] as const).map(([name, s]) => <div key={name} class={t ? '' : 'wait'}><dt class="mut">{name}</dt><dd>{t ? watchTime(s) : '–'}</dd></div>)}</dl>
-}
 
 /** What was chosen and is too much by now counts as the best there is. */
 function Watching() {
@@ -56,7 +48,6 @@ export function Playback() {
       {rights().all && <Section name="intros"><Pick is="intro_skip" options={SKIPS} otherwise="5" /><Pick is="ending_skip" options={SKIPS} otherwise="5" /></Section>}
       <Section name="dearrow"><Toggle is="dearrow_enabled" />{s.dearrow_enabled && <><Toggle is="dearrow_titles" /><Toggle is="dearrow_thumbnails" /></>}</Section>
       <Section name="below"><Toggle is="comments_enabled" /></Section>
-      <Section name="watch_time"><WatchTime /></Section>
     </div></div>
   )
 }

@@ -1,5 +1,5 @@
 import { useSignalEffect } from '@preact/signals'
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import { adding } from '../../add/AddButton'
 import { checking, checkNow } from '../../data/actions'
 import { useGet } from '../../data/get'
@@ -9,17 +9,19 @@ import { useVideos } from '../../data/list'
 import { phone } from '../../lib/screen'
 import type { Page } from '../../shell/pages'
 import { PageHead } from '../../shell/PageHead'
-import { href } from '../../shell/router'
+import { href, recall } from '../../shell/router'
 import { Button, IconButton } from '../../ui/Button'
 import { Card } from '../../video/Card'
 import { Continue } from '../../video/Continue'
 import { Grid, Waiting } from '../../video/Grid'
 import { ComingTo } from '../child/Coming'
+import { jump } from '../settings/find'
 import { Queue } from '../settings/Queue'
 import { Activity } from './Activity'
 import { Attention } from './Attention'
 import { Figures, type Status } from './Figures'
 import { Now } from './Now'
+import { WatchTime } from './WatchTime'
 import './dashboard.css'
 import { msg, NUMBERS } from '../../lib/words'
 
@@ -37,10 +39,12 @@ function Unopened() {
   )
 }
 
-export const Dashboard: Page = () => {
+export const Dashboard: Page = ({ route }) => {
+  const at = route.page === 'dashboard' ? route.at : undefined
   const status = useGet<Status>('/api/status', { every: 15_000 }), s = status.data.value, [again, setAgain] = useState(0)
   // A download that starts or ends changes the figures at once.
   useSignalEffect(() => { downloads.value.map(d => d.id).join(); void status.reload() })
+  useEffect(() => at && recall('jumped') !== at ? jump(at) : undefined, [route])
   return (
     <div class="dash">
       <PageHead title={msg`Dashboard`}>
@@ -58,6 +62,7 @@ export const Dashboard: Page = () => {
       {me.value?.children?.map(c => <ComingTo key={c.id} who={c} />)}
       <Continue />
       <Unopened />
+      <WatchTime />
       <Activity again={again} />
     </div>
   )

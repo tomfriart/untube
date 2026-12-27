@@ -21,6 +21,8 @@ import { ITEMS, type SectionName } from '../settings/catalog'
 import { Contents } from '../settings/Contents'
 import { Row, Section, Setting } from '../settings/Row'
 import { Idle } from './Idle'
+import { Served } from './Served'
+import { LoginScreen } from '../settings/LoginScreen'
 import { msg, NUMBERS } from '../../lib/words'
 
 type Role = 'admin' | 'member'
@@ -28,7 +30,7 @@ interface Group { name: string; role: Role }
 interface Service { on: boolean; issuer: string; client: string; /** There is one; which one the server keeps to itself. */ secret: boolean; name: string; groups: Group[]; others: '' | 'member'; new: boolean; /** The only one of UnTube that the service knows; '': whichever one somebody is at. */ address: string; /** When it said last that a session is over. */ heard: string; /** Whether names and passwords of here open UnTube too. */ passwords: boolean; /** Whose still does when they do not. */ keeper: string; /** Who does not sign in with it yet. */ unconnected: string[] }
 type Some = Partial<Omit<Service, 'secret' | 'heard' | 'keeper' | 'unconnected'>> & { secret?: string }
 type Save = (what: Some | ((now: Service) => Some)) => Promise<unknown>
-const PATH = '/api/admin/sign-in', CONTENTS: SectionName[] = ['ways_in', 'without_use', 'copy_over', 'service', 'who_is_what', 'new_people']
+const PATH = '/api/admin/sign-in', CONTENTS: SectionName[] = ['ways_in', 'without_use', 'login_screen', 'copy_over', 'service', 'who_is_what', 'new_people']
 
 const AND = new Intl.ListFormat(NUMBERS)
 const ready = (is: Service) => !!is.issuer && !!is.client, FIRST = msg`Fill in the address of authentik and the client ID first.`
@@ -123,7 +125,7 @@ function Groups({ is, save }: { is: Service; save: Save }) {
 }
 
 export function SignIn() {
-  const got = useGet<Service>(PATH), { act } = useAct(), last = useRef<Promise<unknown>>(Promise.resolve()), turn = useRef(0)
+  const got = useGet<Service>(PATH), { act } = useAct(), last = useRef<Promise<unknown>>(Promise.resolve()), turn = useRef(0), is = got.data.value
   // One after the other: a tap on the switch also leaves the field one was typing in, and that has to be there first.
   const put: Save = what => {
     const mine = last.current.catch(() => {}).then(async () => { got.data.value = await api<Service>(PATH, { method: 'PUT', json: typeof what === 'function' ? what(got.data.value!) : what }); return true })
@@ -132,9 +134,11 @@ export function SignIn() {
   const save: Save = what => act(`save ${++turn.current}`, msg`Not saved`, () => put(what))
   return (
     <div class="two">
-      <div class="two-main"><Loaded got={got} what={msg`How people sign in`}>{is => <>
-        <Section name="ways_in"><Passwords is={is} put={put} /><Turn is={is} put={put} /></Section>
+      <div class="two-main">
+        <Section name="ways_in"><Loaded got={got} what={msg`How people sign in`}>{is => <><Passwords is={is} put={put} /><Turn is={is} put={put} /></>}</Loaded></Section>
         <Idle />
+        <Served><LoginScreen /></Served>
+        {is && <>
         <Section name="copy_over">
           <Setting is="outside_address" wide><TextField type="url" label={ITEMS.outside_address.title} placeholder={location.origin} value={is.address} onChange={address => { void save({ address }) }} /></Setting>
           <Address at={(is.address || location.origin) + '/signed-in'} title={msg`Redirect URI`} called="redirect URI" text={is.address ? undefined : msg`For the address you have open now. Add one for every address you use.`} />
@@ -151,7 +155,8 @@ export function SignIn() {
         <Groups is={is} save={save} />
         <Section name="new_people"><Setting is="outside_new"><Switch label={ITEMS.outside_new.title} checked={is.new} onChange={on => { void save({ new: on }) }} /></Setting></Section>
         <div class="opts"><Row lead={<Icon name="person" />} title={msg`Kids profiles stay out of this`} text={msg`They never sign in with authentik. You open them from your own device, as now, and leaving takes a PIN or a password of UnTube.`} /></div>
-      </>}</Loaded></div>
+        </>}
+      </div>
       <Contents of={CONTENTS} />
     </div>
   )

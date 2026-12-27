@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.3.1] - 2026-12-27
+### Changed
+- Adding a channel or a single video begins with a "+" beside Channels, as Playlists has one. It asks which of the two, with an example of each. On a phone it stands beside Channels in the library too, instead of below the whole list
+- Settings that stood in an odd place moved. Addresses of before still lead to them, and so does searching
+  - The look of the login screen: from Admin, System to Admin, Sign-in, also without authentik
+  - "Take turns": from Storage to Admin, Downloads, below "Downloads at once"
+  - "Always keep free" and "For a new person" have a part of their own in Admin, Storage, called Space. What is left there is called The bin
+  - The messages about the server: from Admin, Downloads to Admin, System
+  - Incognito: from Appearance to You, beside what admins see of you. While nobody signs in it stays under Appearance
+  - The time you watched: from Playback to the dashboard
+- The two settings called "Address of UnTube" are now "Address in messages" and "Address for signing in"
+### Fixed
+- After an old address of a setting had led to its new place, the next page one opened could bring one back there
+- A setting one searched for could end up below the edge of the screen instead of in the middle
+
 ## [4.3.0] - 2026-12-27
 ### Added
 - Intros and endings of series are skipped. UnTube finds them by itself: it listens to what sounds the same in the episodes of a season, also when the intro begins at another moment each time. Where the chapters of a file name them, it takes those

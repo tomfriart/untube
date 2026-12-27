@@ -77,7 +77,7 @@ describe('each setting', () => {
   it('a refused one goes back and says so', async () => {
     await openSettings('playback', {}, { 'PUT /api/settings': () => new Error('Disk full') }); await userEvent.click(inRow('autoplay').getByRole('switch')); expect(await screen.findByRole('alert')).toHaveTextContent('Not saved: Disk full'); expect(inRow('autoplay').getByRole('switch')).toHaveAttribute('aria-checked', 'true')
   })
-  it('says how long one watched', async () => { await openSettings('playback'); const times = await waitFor(() => { const all = inRow('watch_time').getAllByRole('definition'); expect(all).toHaveLength(4); return all }); expect(times.map(d => d.textContent)).toEqual(['25 min', '2 h 30 min', '11 h 6 min', '111 h 6 min']) })
+  it('says how long one watched, on the dashboard', async () => { await openSettings('playback'); expect(document.querySelector('[data-at=watch_time]')).toBeNull(); location.hash = '#dashboard'; const times = await waitFor(() => { const all = inRow('watch_time').getAllByRole('definition'); expect(all).toHaveLength(4); expect(all[0]).not.toHaveTextContent('–'); return all }); expect(times.map(d => d.textContent)).toEqual(['25 min', '2 h 30 min', '11 h 6 min', '111 h 6 min']) })
   it('waits for the settings of the server, and says when they do not come', async () => {
     const s = await openSettings('playback'); s.lib.settings.value = { theme: 'auto' }; await waitFor(() => expect(document.querySelector('[data-at=autoplay]')).toBeNull()); s.lib.online.value = false; expect(await screen.findByText('Your settings could not be loaded')).toBeInTheDocument()
   })

@@ -37,7 +37,7 @@ interface Shown { key: string; route: Route; page: Page }
 function Pane() {
   const now = route.value, key = keyOf(now)
   // The page on screen, and while it gets ready the one that takes its place.
-  const [pages, setPages] = useState<Shown[]>([]), pane = useRef<HTMLElement>(null), first = useRef(true)
+  const [pages, setPages] = useState<Shown[]>([]), pane = useRef<HTMLElement>(null), first = useRef(true), start = useRef<number | null>(null)
   const seen = pages[0], current = useRef(seen)
   current.current = seen
 
@@ -55,14 +55,16 @@ function Pane() {
         if (wanted && behind) await ready(behind, at)
         if (!wanted) return
       }
+      start.current = old && old.key !== key ? at : null
       setPages([next(page)])
-      if (old && old.key !== key) { await drawn(); const top = box(); if (wanted && top) top.scrollTop = at }
     })
     return () => { wanted = false }
   }, [key])
 
   useLayoutEffect(() => {
     if (!seen) return
+    // At the moment it is shown, not after: a page that goes to a row by itself would be brought back.
+    if (start.current !== null) { pane.current!.lastElementChild!.scrollTop = start.current; start.current = null }
     if (first.current) { first.current = false; return }
     pane.current!.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
   }, [seen?.key])
@@ -75,7 +77,9 @@ function Pane() {
   useSignalEffect(() => { document.title = msg`${titleOf(route.value)} - UnTube` })
 
   // Until the next page is there the old one keeps the address it was made for.
-  return <main class="pane" ref={pane}>{pages.map((s, i) => <div class="page" key={s.key} data-coming={i > 0 || undefined}><Guard page={s.page} route={s.key === key ? now : s.route} /></div>)}</main>
+  // Once it leaves, a page keeps the last address it had: with the one it was opened with it could go somewhere again.
+  for (const s of pages) if (s.key === key) s.route = now
+  return <main class="pane" ref={pane}>{pages.map((s, i) => <div class="page" key={s.key} data-coming={i > 0 || undefined}><Guard page={s.page} route={s.route} /></div>)}</main>
 }
 
 export function Shell() {

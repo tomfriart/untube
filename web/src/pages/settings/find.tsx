@@ -9,6 +9,7 @@ import { msg } from '../../lib/words'
 
 /** Where an address leads now. Old ones name a page that somebody does not have, or a row that moved. */
 export function homeOf(r: Route, several: boolean, admin: boolean): Route {
+  if (r.page === 'admin') return r.tab !== 'people' && r.at !== undefined && several && admin && placeOf(r.at, several, admin) || r
   if (r.page !== 'settings') return r
   const there = settingsTabs(several).includes(r.tab)
   if (!several) return there ? r : { page: 'settings', tab: 'downloads' }

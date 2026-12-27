@@ -23,7 +23,7 @@ async function open(stored: object = STORED, more: Record<string, Answer> = {}, 
     'GET /api/admin/bin': () => inside, 'POST /api/admin/bin/boat': () => { inside = inside.filter(v => v.id !== 'boat'); return { ok: true } }, 'DELETE /api/admin/bin/moon': () => { inside = inside.filter(v => v.id !== 'moon'); return { ok: true, deleted: 1, left: 1 } },
     'DELETE /api/admin/bin': () => { inside = []; return { ok: true, deleted: 2, left: 0 } }, ...more,
   } })
-  await screen.findByRole('heading', { name: 'Cleaning up' }); await waitFor(() => { if (document.querySelector('.wait')) throw new Error('still loading') })
+  await screen.findByRole('heading', { name: 'The bin' }); await waitFor(() => { if (document.querySelector('.wait')) throw new Error('still loading') })
   return s
 }
 const toast = (text: string | RegExp) => screen.findByText(text, { selector: '.toast span' }), panel = () => inRow('storage')
@@ -75,8 +75,9 @@ describe('where converting happens', () => {
 
 describe('cleaning up', () => {
   it('its rows, saved for the server', async () => {
-    const s = await open(); expect([...row('bin_rules').querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at'))).toEqual(['the_bin', 'bin_days', 'min_free_gb', 'space_new', 'take_turns']); inRow('the_bin').getByText('12 videos nobody has any more')
-    await userEvent.click(inRow('bin_days').getByRole('button', { name: 'Empty after: less' })); await userEvent.click(inRow('take_turns').getByRole('switch')); await waitFor(() => expect(s.sent('PUT', '/api/admin/settings').map(c => c.body)).toEqual([{ bin_days: 6 }, { take_turns: false }]))
+    const s = await open(); expect([...row('bin_rules').querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at'))).toEqual(['the_bin', 'bin_days']); inRow('the_bin').getByText('12 videos nobody has any more'); expect([...row('room').querySelectorAll('[data-at]')].map(e => e.getAttribute('data-at'))).toEqual(['min_free_gb', 'space_new'])
+    expect(['room', 'bin_rules'].map(n => within(row(n)).getByRole('heading').textContent)).toEqual(['Space', 'The bin'])
+    await userEvent.click(inRow('bin_days').getByRole('button', { name: 'Empty after: less' })); await userEvent.click(inRow('space_new').getByRole('button', { name: 'For a new person: less' })); await waitFor(() => expect(s.sent('PUT', '/api/admin/settings').map(c => c.body)).toEqual([{ bin_days: 6 }, { space_new: 45 }]))
   })
   it('looks inside: titles, sizes and when each goes', async () => {
     await open(); const d = await look(); expect(d.getAllByRole('listitem').map(li => [...li.querySelectorAll('.what > *')].map(e => e.textContent))).toEqual([['A walnut moon', 'Low Orbit Weekly, 520 MB, goes today'], ['The rowing boat', 'Harbour Workshop, 910 MB, goes tomorrow']])

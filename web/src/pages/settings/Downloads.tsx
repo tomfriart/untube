@@ -59,6 +59,7 @@ export function Speed() {
     <Section name="speed">
       <Num is="max_concurrent" min={1} max={10} unit={[msg`download`, msg`downloads`]} warn={n => n > 3 && msg`YouTube may block UnTube for a while with this many at once.`} />
       <Num is="download_rate_limit_kbps" max={10_000_000} step={500} unit={KBPS} none={msg`No limit`} />
+      {rights().several && <Toggle is="take_turns" />}
       <Toggle is="quiet_hours_enabled" />
       {s.quiet_hours_enabled ? <><Time is="quiet_hours_start" /><Time is="quiet_hours_end" /></> : null}
     </Section>

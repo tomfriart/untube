@@ -21,6 +21,11 @@ it('keeps the old page on screen until the next one has its videos', async () =>
 })
 it('does not wait for a slow server for ever', async () => { await openApp([], '#feed', slow(900)); await tap('Later'); await wait(600); expect(names()).toEqual(['Watch Later']); expect(boxes()[0]!.querySelector('.wait')).not.toBeNull() })
 it('goes to the last of several quick taps', async () => { await openApp([], '#feed', slow(60)); await tap('Later'); await tap('Library'); await tap('Dashboard'); await waitFor(() => expect(names()).toEqual(['Dashboard'])); await wait(200); expect(names()).toEqual(['Dashboard']) })
+it('is where it should begin once it is shown, and whoever scrolls it from then on is not undone', async () => {
+  await openApp([], '#feed', slow(20)); boxes()[0]!.scrollTop = 300; let shown = 0
+  new MutationObserver(() => { const now = boxes()[0]; if (boxes().length === 1 && within(now!).queryByRole('heading', { level: 1, name: 'Watch Later' }) && !shown++) now!.scrollTop = 500 }).observe(document.querySelector('.pane')!, { childList: true, subtree: true, attributes: true })
+  await tap('Later'); await waitFor(() => expect(shown).toBe(1)); await wait(80); expect(boxes()[0]!.scrollTop).toBe(500)
+})
 it('stays when one returns before the next page is ready', async () => { await openApp([], '#feed', slow(200)); const feed = boxes()[0]; feed!.scrollTop = 300; await tap('Later'); await wait(30); history.back(); await wait(300); expect(names()).toEqual(['Feed']); expect(boxes()[0]).toBe(feed); expect(feed!.scrollTop).toBe(300) })
 it('does not call a playlist gone that is being deleted here', async () => {
   const seen: string[] = [], s = await openApp([video('a')], '#playlist/p1', { playlists: [{ id: 'p1', name: 'Trains', video_count: 1 }] as Playlist[], answers: { 'DELETE /api/playlists/p1': () => ({ ok: true }) } })
@@ -29,7 +34,7 @@ it('does not call a playlist gone that is being deleted here', async () => {
   expect(s.sent('DELETE', '/api/playlists/p1')).toHaveLength(1); expect(seen.length).toBeGreaterThan(0); expect(seen.some(t => t.includes('This playlist is gone'))).toBe(false)
 })
 it('has Add beside the heading of the channels, not above the menu', async () => {
-  await openApp([], '#rejected'); const add = screen.getByRole('button', { name: 'Add' }), box = add.closest('section')!; expect(within(box).getByRole('heading')).toHaveTextContent('Channels'); await userEvent.click(add); expect(within(box).getByRole('button', { name: 'Video by URL' })).toBeInTheDocument()
+  await openApp([], '#rejected'); const add = screen.getByRole('button', { name: 'Add a channel or a video' }), box = add.closest('section')!; expect(within(box).getByRole('heading')).toHaveTextContent('Channels'); expect(add.className).toBe(screen.getByRole('button', { name: 'New playlist' }).className)
 })
 it('has a strip along the top on an iPhone, and keeps the same one', async () => {
   onIOS(); const only = strip(); await openApp([], '#feed', { phone: true }); const knock = document.querySelector('.knock'); expect(knock).toBeInTheDocument()

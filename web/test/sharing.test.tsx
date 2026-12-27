@@ -60,7 +60,7 @@ describe('adding what is already there', () => {
   const RAILS = { id: 'UCrails', name: 'Slow Rails', thumbnail: '' }, HERE = { ...RAILS, there: 38, mine: false }
   const open = async (answers: Record<string, Answer> = {}, what = 'Channel') => {
     const admin = { ...NOOR, role: 'admin' }; if (localStorage.getItem('untube_me')) localStorage.setItem('untube_me', JSON.stringify(admin))
-    const s = await openApp([], '#rejected', { answers: { 'GET /api/me': () => admin, 'GET /api/channels/look': () => HERE, 'POST /api/channels': () => ({ ...RAILS, taken: 38 }), ...answers } }); await press('Add'); await press(what)
+    const s = await openApp([], '#rejected', { answers: { 'GET /api/me': () => admin, 'GET /api/channels/look': () => HERE, 'POST /api/channels': () => ({ ...RAILS, taken: 38 }), ...answers } }); await press('Add a channel or a video'); await press(new RegExp(`^${what}`))
     const d = within(await screen.findByRole('dialog')); return Object.assign(s, { d, field: d.getByRole('textbox'), add: () => d.getByRole('button', { name: /^(Add|Download)$/ }) })
   }
   const looks = (s: { sent: (method: string, path: string) => { query: Record<string, string> }[] }) => s.sent('GET', '/api/channels/look').map(c => c.query.url)

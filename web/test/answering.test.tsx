@@ -37,7 +37,7 @@ describe('a question for more time', () => {
 })
 
 describe('whether the buttons of a message come through', () => {
-  const settings = (answers: string) => open('#admin/downloads', [], { ...ANSWERS, 'GET /api/admin/settings': () => DEFAULTS, 'GET /api/admin/people': () => [], 'GET /api/admin/answers': () => ({ answers }) })
+  const settings = (answers: string) => open('#admin/system', [], { ...ANSWERS, 'GET /api/admin/settings': () => DEFAULTS, 'GET /api/admin/people': () => [], 'GET /api/admin/answers': () => ({ answers }) })
   it('says it when something in front of UnTube keeps them out', async () => { await settings('kept out'); await waitFor(() => expect(row('app_url')).toHaveTextContent('A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets everything under /api/answer/ through.')) })
   it('says that all below the path has to pass, with the star of Pangolin', async () => { await settings('kept out'); await waitFor(() => expect(row('app_url')).toHaveTextContent('until it lets everything under /api/answer/ through. In Pangolin that is the path /api/answer/*.')) })
   it('and in Dutch', async () => {

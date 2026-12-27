@@ -111,27 +111,9 @@
   .toasts { bottom: calc(84px + env(safe-area-inset-bottom)) }
 }
 
-.add { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 14px; background: var(--pc); color: var(--opc); font-weight: 700; transition: border-radius var(--fast) }
-.add svg { width: 20px; transition: transform var(--fast) }
-.add:hover, .add[aria-expanded=true] { border-radius: 20px }
-.add[aria-expanded=true] svg { transform: rotate(45deg) }
+.add { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--pc); color: var(--opc); transition: border-radius var(--fast) }
+.add:hover { border-radius: 20px }
 .add:active { border-radius: 8px }
-.add-to { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 0 10px 6px }
-.add-to button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px 0 16px; border-radius: 24px; background: var(--p); color: var(--op); font-weight: 650; white-space: nowrap; transition: border-radius var(--fast); transform-origin: 28px 0; animation: pop var(--fast) backwards }
-.add-to button + button { animation-delay: 40ms }
-.add-to button:active { border-radius: 12px }
-@keyframes pop { from { opacity: 0; transform: scale(.7) } }
-.mini .add { min-width: 48px; justify-content: center; padding: 0 }
-.mini .add .t1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-.mini .add-to { padding: 6px 0; align-items: stretch }
-.mini .add-to button { flex-direction: column; justify-content: center; gap: 3px; min-height: 60px; padding: 6px 2px; border-radius: 20px; font-size: .75rem; transform-origin: 50% 0 }
-.add-top { position: relative; z-index: 40; display: flex }
-.add-top .add { position: relative; justify-content: center; width: 44px; min-height: 44px; padding: 0 }
-.add-top .add svg { width: 24px }
-.add-top .add[aria-expanded=true] { border-radius: 22px }
-.add-top .add-to { position: absolute; top: calc(100% + 8px); right: 0; align-items: flex-end; gap: 8px; padding: 0 }
-.add-top .add-to button { min-height: 56px; padding: 0 24px 0 20px; border-radius: 28px; font-size: 1rem; box-shadow: 0 4px 14px rgb(0 0 0 / .4); transform-origin: calc(100% - 28px) 0 }
-.shade { position: fixed; inset: 0; background: rgb(0 0 0 / .55); animation: page-in .16s }
 .dlg .start { align-self: flex-start }
 .sec { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 0 0 }
 .mini .sec { justify-content: center; padding: 0 }

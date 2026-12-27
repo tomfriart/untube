@@ -4,7 +4,7 @@
 import { ADMIN_TABS, TABS, type AdminTab, type Route, type Tab } from '../../shell/router'
 import { msg } from '../../lib/words'
 
-type Home = Tab | `admin/${AdminTab}`
+type Home = Tab | 'dashboard' | `admin/${AdminTab}`
 export interface Item {
   tab: Tab; title: string; text?: string
   /** Other words people may search for. */ words?: string
@@ -33,12 +33,13 @@ export const SECTIONS = describe({
   cleaning: { tab: 'downloads', then: 'channels', title: msg`Cleaning up`, words: msg`retention cleanup delete old` },
   storage: { tab: 'downloads', then: 'admin/storage', title: msg`Storage`, words: msg`disk space free full cleanup` },
   several_have: { tab: 'downloads', then: 'admin/storage', title: msg`Videos that several people have`, words: msg`shared saved once twice`, when: 'several', under: 'storage' },
-  bin_rules: { tab: 'downloads', then: 'admin/storage', title: msg`Cleaning up`, words: msg`trash recycle bin space`, when: 'several' },
+  room: { tab: 'downloads', then: 'admin/storage', title: msg`Space`, words: msg`disk free full limit gb`, when: 'several' },
+  bin_rules: { tab: 'downloads', then: 'admin/storage', title: msg`The bin`, words: msg`trash recycle bin space`, when: 'several' },
   disk_files: { tab: 'downloads', then: 'admin/storage', title: msg`Files on the disk`, words: msg`cleanup repair`, when: 'several' },
   film_folders: { tab: 'downloads', then: 'admin/films', title: msg`Folders with films and series`, words: msg`movies shows library local media tv` },
   film_intros: { tab: 'downloads', then: 'admin/films', title: msg`Intros and endings`, words: msg`series episodes skip credits` },
   film_details: { tab: 'downloads', then: 'admin/films', title: msg`Posters and descriptions`, words: msg`tmdb movies shows metadata covers` },
-  notifications: { tab: 'downloads', title: msg`Notifications`, words: msg`messages alerts`, signed: { title: msg`Messages about the server` } },
+  notifications: { tab: 'downloads', then: 'admin/system', title: msg`Notifications`, words: msg`messages alerts`, signed: { title: msg`Messages about the server` } },
   skipped: { tab: 'downloads', then: 'channels', title: msg`Skipped videos`, words: msg`unskip too long shorts ignored` },
   refused: { tab: 'downloads', title: msg`What YouTube gives nobody`, words: msg`skipped members only private removed blocked`, when: 'several' },
   cookies: { tab: 'downloads', title: msg`YouTube account`, words: msg`cookies login sign in age restricted members only private` },
@@ -48,14 +49,14 @@ export const SECTIONS = describe({
   intros: { tab: 'playback', admins: true, title: msg`Intros and endings`, words: msg`series episodes cinema skip credits opening` },
   dearrow: { tab: 'playback', title: msg`Titles and pictures` },
   below: { tab: 'playback', title: msg`Below the video` },
-  watch_time: { tab: 'playback', title: msg`Watch time`, words: msg`statistics hours watched today week month` },
+  watch_time: { tab: 'playback', then: 'dashboard', title: msg`Watch time`, words: msg`statistics hours watched today week month` },
   channel_list: { tab: 'channels', title: msg`Channels`, words: msg`subscriptions pause edit remove health error check` },
   elsewhere: { tab: 'channels', title: msg`Subscriptions from elsewhere`, when: 'several' },
   asked: { tab: 'channels', title: msg`You asked for`, words: msg`requests questions waiting answer admin`, when: 'several', under: 'channel_list' },
   answered: { tab: 'channels', then: 'admin/requests', title: msg`Answered`, words: msg`requests questions said yes no`, when: 'several' },
   tag_list: { tab: 'tags', title: msg`Tags`, words: msg`labels colours categories` },
   rule_list: { tab: 'rules', title: msg`Rules`, words: msg`filter automatic pattern regex reject keep tag` },
-  login_screen: { tab: 'system', title: msg`Login screen`, words: msg`sign in who is watching door`, when: 'several' },
+  login_screen: { tab: 'system', then: 'admin/sign-in', title: msg`Login screen`, words: msg`sign in who is watching door`, when: 'several' },
   without_use: { tab: 'system', then: 'admin/sign-in', title: msg`When nobody uses it`, words: msg`idle inactive timeout minutes hours`, when: 'several' },
   ways_in: { tab: 'system', then: 'admin/sign-in', title: msg`Ways to sign in`, words: msg`login authentik oidc openid sso single password`, when: 'several' },
   copy_over: { tab: 'system', then: 'admin/sign-in', title: msg`Copy this into authentik`, words: msg`redirect uri callback address oidc logout back-channel sign out`, when: 'several' },
@@ -66,7 +67,7 @@ export const SECTIONS = describe({
   look: { tab: 'appearance', title: msg`Theme and colour` },
   cards: { tab: 'appearance', title: msg`Video cards` },
   on_phone: { tab: 'appearance', title: msg`On a phone` },
-  privacy: { tab: 'appearance', title: msg`Privacy` },
+  privacy: { tab: 'appearance', then: 'you', title: msg`Privacy` },
   several: { tab: 'system', title: msg`Several people`, words: msg`users family accounts profiles login`, when: 'alone' },
   about: { tab: 'system', title: msg`This UnTube` },
   ytdlp: { tab: 'system', title: 'yt-dlp', words: msg`ytdlp downloader update version restart latest` },
@@ -122,11 +123,11 @@ export const ITEMS = describe({
   smart_retention_protect_liked: { tab: 'downloads', then: 'channels', title: msg`Protect saved videos`, text: msg`Never rejects what is in a playlist or in Watch Later.`, words: msg`retention playlist later`, under: 'smart_retention_days' },
   rejected_retention_days: { tab: 'downloads', then: 'channels', title: msg`Delete rejected videos after`, text: msg`Counted from the day a video was rejected.`, words: msg`retention archive remove` },
 
-  the_bin: { tab: 'downloads', then: 'admin/storage', title: msg`The bin`, words: msg`trash recycle deleted look inside empty`, when: 'several' },
+  the_bin: { tab: 'downloads', then: 'admin/storage', title: msg`In the bin`, words: msg`trash recycle deleted look inside empty`, when: 'several' },
   bin_days: { tab: 'downloads', then: 'admin/storage', title: msg`Empty after`, text: msg`A file nobody has any more stays this long.`, words: msg`bin trash recycle days`, when: 'several' },
   min_free_gb: { tab: 'downloads', then: 'admin/storage', title: msg`Keep free`, text: msg`New downloads wait while less space than this is left.`, words: msg`disk guard space gb full minimum`, signed: { title: msg`Always keep free`, text: msg`Below this the bin is emptied first, then new downloads wait.` } },
   space_new: { tab: 'downloads', then: 'admin/storage', title: msg`For a new person`, text: msg`The most space somebody new gets.`, words: msg`gb limit quota person`, when: 'several' },
-  take_turns: { tab: 'downloads', then: 'admin/storage', title: msg`Take turns`, text: msg`One long list does not hold up the others.`, words: msg`fair queue downloads order`, when: 'several' },
+  take_turns: { tab: 'downloads', title: msg`Take turns`, text: msg`One long list does not hold up the others.`, words: msg`fair queue downloads order`, when: 'several' },
   pieces_folder: { tab: 'downloads', then: 'admin/storage', title: msg`Folder for converting`, text: msg`What is converted while it plays is kept here for minutes.`, words: msg`transcode transcoding temporary temp cache films pieces hls folder path` },
   stale_part_days: { tab: 'downloads', then: 'admin/storage', title: msg`Unfinished files are old after`, text: msg`Pieces of downloads that never finished.`, words: msg`part stale days` },
   auto_cleanup_parts: { tab: 'downloads', then: 'admin/storage', title: msg`Delete old unfinished files`, text: msg`UnTube does this by itself.`, words: msg`part stale automatic clean` },
@@ -137,14 +138,14 @@ export const ITEMS = describe({
   library_check: { tab: 'downloads', then: 'admin/storage', title: msg`Library check`, text: msg`Finds videos without a file, files without a video, and double files.`, words: msg`health missing untracked duplicate reconcile scan` },
 
   ntfy_url: { tab: 'downloads', title: msg`ntfy address`, text: msg`Sends messages to your phone. For new videos, also turn it on for the channel.`, words: msg`notification push topic`, then: 'you', admins: true, signed: { title: msg`My own ntfy address`, text: msg`Goes before the topic that UnTube makes.` } },
-  ntfy_server: { tab: 'downloads', title: msg`ntfy server`, text: msg`Everybody’s messages go through this one. It has to be there for their phones too.`, words: msg`notification push address`, when: 'several' },
-  ntfy_token: { tab: 'downloads', title: msg`Access token for ntfy`, text: msg`Only when the server asks for one. You make it in ntfy, under Account.`, words: msg`notification login password lock` },
-  webhook_url: { tab: 'downloads', title: msg`Webhook address`, text: msg`Sends the same messages to another program, such as Discord.`, words: msg`notification json post slack` },
-  app_url: { tab: 'downloads', title: msg`Address of UnTube`, text: msg`Tapping a message opens this address.`, words: msg`notification link url` },
-  notify_failures: { tab: 'downloads', title: msg`When a download gives up`, text: msg`After the last try.`, words: msg`notification failed` },
-  notify_disk: { tab: 'downloads', title: msg`When space runs out`, text: msg`At most once every 6 hours.`, words: msg`notification disk low` },
-  notify_channel_errors: { tab: 'downloads', title: msg`When a channel fails`, words: msg`notification error` },
-  notify_test: { tab: 'downloads', title: msg`Try it`, text: msg`Sends a test message to the addresses above.`, words: msg`notification test`, signed: { text: msg`Sends a test message to your phone and the webhook.` } },
+  ntfy_server: { tab: 'downloads', then: 'admin/system', title: msg`ntfy server`, text: msg`Everybody’s messages go through this one. It has to be there for their phones too.`, words: msg`notification push address`, when: 'several' },
+  ntfy_token: { tab: 'downloads', then: 'admin/system', title: msg`Access token for ntfy`, text: msg`Only when the server asks for one. You make it in ntfy, under Account.`, words: msg`notification login password lock` },
+  webhook_url: { tab: 'downloads', then: 'admin/system', title: msg`Webhook address`, text: msg`Sends the same messages to another program, such as Discord.`, words: msg`notification json post slack` },
+  app_url: { tab: 'downloads', then: 'admin/system', title: msg`Address in messages`, text: msg`Tapping a message opens this address.`, words: msg`notification link url` },
+  notify_failures: { tab: 'downloads', then: 'admin/system', title: msg`When a download gives up`, text: msg`After the last try.`, words: msg`notification failed` },
+  notify_disk: { tab: 'downloads', then: 'admin/system', title: msg`When space runs out`, text: msg`At most once every 6 hours.`, words: msg`notification disk low` },
+  notify_channel_errors: { tab: 'downloads', then: 'admin/system', title: msg`When a channel fails`, words: msg`notification error` },
+  notify_test: { tab: 'downloads', then: 'admin/system', title: msg`Try it`, text: msg`Sends a test message to the addresses above.`, words: msg`notification test`, signed: { text: msg`Sends a test message to your phone and the webhook.` } },
   cookies_file: { tab: 'downloads', title: 'cookies.txt', words: msg`cookies login netscape browser` },
 
   language: { tab: 'appearance', title: msg`Language of UnTube`, text: msg`Names of videos stay as they are.`, words: msg`taal dutch english nederlands engels translate` },
@@ -172,9 +173,9 @@ export const ITEMS = describe({
   dot_colours: { tab: 'appearance', title: msg`Colours of your videos`, text: msg`The page takes the colours of the video in view, seen through dots.`, words: msg`background blur ambient glow picture`, under: 'skin' },
   glass_strength: { tab: 'appearance', title: msg`Strength of the colours`, words: msg`background intensity faint strong`, under: 'skin' },
   dot_mono: { tab: 'appearance', title: msg`Pictures`, text: msg`Videos keep their colours.`, words: msg`black white grey thumbnails`, under: 'skin' },
-  door_skin: { tab: 'system', title: msg`Theme of the login screen`, text: msg`The same on every device, or the one that was used there last.`, words: msg`sign in fixed style design expressive glass dot`, when: 'several' },
-  door_theme: { tab: 'system', title: msg`Login screen in light or dark`, text: msg`Auto follows the device.`, words: msg`sign in mode night`, when: 'several', under: 'door_skin' },
-  door_accent: { tab: 'system', title: msg`Colour of the login screen`, words: msg`sign in accent color violet blue teal green`, when: 'several', under: 'door_skin' },
+  door_skin: { tab: 'system', then: 'admin/sign-in', title: msg`Theme of the login screen`, text: msg`The same on every device, or the one that was used there last.`, words: msg`sign in fixed style design expressive glass dot`, when: 'several' },
+  door_theme: { tab: 'system', then: 'admin/sign-in', title: msg`Login screen in light or dark`, text: msg`Auto follows the device.`, words: msg`sign in mode night`, when: 'several', under: 'door_skin' },
+  door_accent: { tab: 'system', then: 'admin/sign-in', title: msg`Colour of the login screen`, words: msg`sign in accent color violet blue teal green`, when: 'several', under: 'door_skin' },
   theme: { tab: 'appearance', title: msg`Light or dark`, text: msg`Auto follows your device.`, words: msg`theme mode night` },
   door_calm: { tab: 'appearance', title: msg`Reduce login screen motion`, text: msg`Only on this device, for a browser in which the shapes stutter.`, words: msg`sign in animation background slow firefox`, when: 'several' },
   accent: { tab: 'appearance', title: msg`Colour`, text: msg`Used for buttons, progress and highlights.`, words: msg`accent color blue red custom` },
@@ -184,7 +185,7 @@ export const ITEMS = describe({
   watched_style: { tab: 'appearance', title: msg`Watched videos`, text: msg`How they look in the feed.`, words: msg`dim strike` },
   new_badge_days: { tab: 'appearance', title: msg`New badge`, text: msg`How long after its download a video is marked as new.`, words: msg`days recent` },
   feed_add_button: { tab: 'appearance', title: msg`Add button in the feed`, text: msg`Without it you can still add from the dashboard and these settings.`, words: msg`mobile plus hide show channel video header` },
-  incognito: { tab: 'appearance', title: msg`Incognito`, text: msg`Watching leaves no history or progress.`, words: msg`private history` },
+  incognito: { tab: 'appearance', then: 'you', title: msg`Incognito`, text: msg`Watching leaves no history or progress.`, words: msg`private history` },
 
   idle_who: { tab: 'system', then: 'admin/sign-in', title: msg`Ask who’s watching after`, text: msg`On a shared device, and on one that always opens for a child. A playing video counts as use.`, words: msg`idle inactive timeout minutes hours switch person lock`, when: 'several' },
   idle_password: { tab: 'system', then: 'admin/sign-in', title: msg`Ask admins for their password after`, text: msg`For what only admins can do. A PIN is not enough there, unless you choose “Never”.`, words: msg`idle inactive timeout minutes hours again re-enter settings pin`, when: 'several' },
@@ -193,7 +194,7 @@ export const ITEMS = describe({
   films_intros: { tab: 'downloads', then: 'admin/films', title: msg`Look for intros and endings`, text: msg`UnTube listens to what sounds the same in the episodes of a season. What somebody watches goes first, the rest at night between one and six, or now with the button.`, words: msg`series skip credits background` },
   films_key: { tab: 'downloads', then: 'admin/films', title: msg`Key of themoviedb.org`, text: msg`Titles, posters, descriptions and ages come from there. It hears the name and the year of a film, and nothing else. The key is free: make an account there and ask for an API key in its settings.`, words: msg`tmdb api token movies posters` },
   outside_on: { tab: 'system', then: 'admin/sign-in', title: 'authentik', text: msg`Or another service with OpenID Connect.`, words: msg`login oidc openid sso single`, when: 'several' },
-  outside_address: { tab: 'system', then: 'admin/sign-in', title: msg`Address of UnTube`, text: msg`Empty: the one you opened UnTube with. Fill it in when authentik knows only one; then everybody signs in there.`, words: msg`authentik oidc redirect uri hostname https domain`, when: 'several' },
+  outside_address: { tab: 'system', then: 'admin/sign-in', title: msg`Address for signing in`, text: msg`Empty: the one you opened UnTube with. Fill it in when authentik knows only one; then everybody signs in there.`, words: msg`authentik oidc redirect uri hostname https domain`, when: 'several' },
   outside_issuer: { tab: 'system', then: 'admin/sign-in', title: msg`Address of authentik`, text: msg`In authentik it is called OpenID Configuration Issuer. It has to open from your phone and from the server.`, words: msg`authentik oidc issuer url`, when: 'several' },
   outside_client: { tab: 'system', then: 'admin/sign-in', title: msg`Client ID`, words: msg`authentik oidc`, when: 'several' },
   outside_secret: { tab: 'system', then: 'admin/sign-in', title: msg`Client secret`, words: msg`authentik oidc`, when: 'several' },
@@ -251,6 +252,7 @@ const INSTEAD: Record<string, string> = { files: 'quality', storage: 'your_space
 /** Where a section or row is; null when it is nowhere for this person. */
 export function placeOf(name: string, several: boolean, admin: boolean): Route | null {
   const i = known(name)
+  if (i?.then === 'dashboard') return { page: 'dashboard', at: name }
   if (!i || i.when === (several ? 'alone' : 'several') || (!several && i.tab === 'you') || (several && !admin && i.admins)) return null
   const home = !several ? i.tab : i.then ?? (i.tab === 'downloads' ? 'admin/downloads' : i.tab === 'system' ? 'admin/system' : i.tab)
   if (!home.startsWith('admin/')) return { page: 'settings', tab: home as Tab, at: name }
@@ -272,7 +274,7 @@ export function search(query: string, { several, admin, asks = false, kids = fal
   if (!words.length) return []
   const found: { hit: Hit; rank: number }[] = []
   const add = (hit: Omit<Hit, 'where'>, more = '') => {
-    const { to } = hit, where = to.page === 'admin' ? msg`Admin, ${cap(to.tab)}` : 'tab' in to ? cap(to.tab) : '', title = hit.title.toLowerCase(), all = `${title} ${hit.text} ${more} ${where}`.toLowerCase()
+    const { to } = hit, where = to.page === 'admin' ? msg`Admin, ${cap(to.tab)}` : 'tab' in to ? cap(to.tab) : to.page === 'dashboard' ? msg`Dashboard` : '', title = hit.title.toLowerCase(), all = `${title} ${hit.text} ${more} ${where}`.toLowerCase()
     if (words.every(w => all.includes(w))) found.push({ hit: { ...hit, where }, rank: title.startsWith(words[0]!) ? 0 : words.every(w => title.includes(w)) ? 1 : 2 })
   }
   for (const tab of settingsTabs(several)) add({ key: tab, to: { page: 'settings', tab }, title: cap(tab), text: msg`Settings page` }, TAB_WORDS[tab])
@@ -280,7 +282,7 @@ export function search(query: string, { several, admin, asks = false, kids = fal
   for (const all of [SECTIONS, ITEMS]) for (const [name, item] of Object.entries(all) as [string, Item][]) {
     const to = (asks ? LISTS.includes(name) : name === 'asked') || (name === 'kids_profiles' && !kids) ? null : placeOf(name, several, admin), i = said(item, several)
     // Something else stands there for a member, or its page has the same name.
-    if (!to || !('at' in to) || to.at !== name || (all === SECTIONS && i.title === cap(to.tab))) continue
+    if (!to || !('at' in to) || to.at !== name || (all === SECTIONS && 'tab' in to && i.title === cap(to.tab))) continue
     add({ key: name, to, title: i.title, text: i.text ?? '' }, i.words)
   }
   for (const name of Object.keys(CHANNEL_ITEMS) as ChannelItem[]) { const i = channelItem(name, { several, admin }); if (i) add({ key: `of ${name}`, to: { page: 'settings', tab: 'channels' }, title: msg`${i.title}, for one channel`, text: msg`Open a channel to change it.` }, `${i.text ?? ''} ${i.words ?? ''}`) }

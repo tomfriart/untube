@@ -13,7 +13,7 @@ const EMPTY = { on: false, issuer: '', client: '', secret: false, name: 'authent
 const FILLED = { ...EMPTY, issuer: 'https://auth.example.com/application/o/untube/', client: 'untube', secret: true }
 const open = async (is: object = FILLED, answers: Record<string, Answer> = {}, hash = '#admin/sign-in') => {
   let now = is; localStorage.setItem('untube_me', JSON.stringify(ROBIN))
-  const s = await openApp([video('x')], hash, { settings: DEFAULTS as Partial<Settings>, answers: { ...ANSWERS, 'GET /api/me': () => ROBIN, [`GET ${PATH}`]: () => now, [`PUT ${PATH}`]: c => now = { ...now, ...c.body as object, ...('secret' in (c.body as object) && { secret: true }) }, ...answers } })
+  const s = await openApp([video('x')], hash, { settings: DEFAULTS as Partial<Settings>, answers: { ...ANSWERS, 'GET /api/me': () => ROBIN, 'GET /api/admin/settings': () => DEFAULTS, [`GET ${PATH}`]: () => now, [`PUT ${PATH}`]: c => now = { ...now, ...c.body as object, ...('secret' in (c.body as object) && { secret: true }) }, ...answers } })
   await settle(); return { ...s, saved: () => s.sent('PUT', PATH).map(c => c.body) }
 }
 const headings = () => within(document.querySelector<HTMLElement>('.two-main')!).getAllByRole('heading', { level: 2 }).map(h => h.textContent), field = (name: string) => screen.getByLabelText<HTMLInputElement>(name)
@@ -24,8 +24,15 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 describe('Admin, Sign-in', () => {
   it('stands between downloads and the system', async () => {
     await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Cinema', 'Downloads', 'Sign-in', 'System'])
-    expect(headings()).toEqual(['Ways to sign in', 'When nobody uses it', 'Copy this into authentik', 'authentik', 'Who becomes what', 'New people']); screen.getByText('Kids profiles stay out of this')
+    await waitFor(() => expect(headings()).toHaveLength(7)); expect(headings()).toEqual(['Ways to sign in', 'When nobody uses it', 'Login screen', 'Copy this into authentik', 'authentik', 'Who becomes what', 'New people']); screen.getByText('Kids profiles stay out of this')
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('link').map(a => a.textContent)).toEqual(headings())
+  })
+  it('is there without authentik, with the look of the login screen', async () => {
+    const s = await open(EMPTY, { 'GET /api/admin/settings': () => DEFAULTS, 'PUT /api/admin/settings': c => ({ ...DEFAULTS, ...c.body as object }) }); await waitFor(() => expect(headings()).toContain('Login screen')); expect(inRow('outside_on').getByRole('switch')).not.toBeChecked()
+    await userEvent.click(inRow('door_skin').getByRole('radio', { name: 'Glass' })); await waitFor(() => expect(s.sent('PUT', '/api/admin/settings').map(c => c.body)).toEqual([{ door_skin: 'glass', door_accent: 'violet' }]))
+  })
+  it('keeps that look when what is known of authentik does not come', async () => {
+    await open(EMPTY, { [`GET ${PATH}`]: () => refuse(500, { error: 'Broken' }), 'GET /api/admin/settings': () => DEFAULTS }); await waitFor(() => expect(headings()).toContain('Login screen')); expect(inRow('door_skin').getByRole('radio', { name: 'Per device' })).toBeChecked(); expect(headings()).not.toContain('authentik')
   })
   describe('when nobody uses it', () => {
     const times = (now = { who: 30, password: 15 }): Record<string, Answer> => ({ 'GET /api/admin/idle': () => now, 'PUT /api/admin/idle': c => now = { ...now, ...c.body as object } }), said = (s: Awaited<ReturnType<typeof open>>) => s.sent('PUT', '/api/admin/idle').map(c => c.body)
@@ -53,12 +60,12 @@ describe('Admin, Sign-in', () => {
   })
   it('gives the addresses to copy, for the one it is open at', async () => {
     const write = vi.fn(() => Promise.resolve()); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: write } })); await open()
-    expect(['Redirect URI', 'Logout URI'].map(n => field(n).value)).toEqual([location.origin + '/signed-in', location.origin + '/signed-out']); expect(field('Redirect URI').readOnly).toBe(true); expect([field('Address of UnTube').value, field('Address of UnTube').placeholder]).toEqual(['', location.origin])
+    expect(['Redirect URI', 'Logout URI'].map(n => field(n).value)).toEqual([location.origin + '/signed-in', location.origin + '/signed-out']); expect(field('Redirect URI').readOnly).toBe(true); expect([field('Address for signing in').value, field('Address for signing in').placeholder]).toEqual(['', location.origin])
     screen.getByText('For the address you have open now. Add one for every address you use.'); await press('Copy the redirect URI'); expect(write).toHaveBeenCalledWith(location.origin + '/signed-in'); await screen.findByRole('button', { name: 'Copied' })
     await press('Copy the logout URI'); expect(write).toHaveBeenLastCalledWith(location.origin + '/signed-out'); vi.unstubAllGlobals()
   })
   it('gives those of the one that was chosen', async () => {
-    const s = await open(); await type('Address of UnTube', 'https://untube.example.com'); await waitFor(() => expect(field('Redirect URI').value).toBe('https://untube.example.com/signed-in')); expect(field('Logout URI').value).toBe('https://untube.example.com/signed-out')
+    const s = await open(); await type('Address for signing in', 'https://untube.example.com'); await waitFor(() => expect(field('Redirect URI').value).toBe('https://untube.example.com/signed-in')); expect(field('Logout URI').value).toBe('https://untube.example.com/signed-out')
     expect(s.saved()).toEqual([{ address: 'https://untube.example.com' }]); expect(screen.queryByText(/For the address you have open now/)).toBeNull()
   })
   it('says when the service was heard last', async () => {
