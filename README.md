@@ -112,8 +112,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | ![A window to paste the link to a channel, with a choice between the latest and all videos](screenshots/add-channel.webp) | ![A window that asks for a name and a password, to become the first admin](screenshots/several.webp) |
 | **3. Add people** | **4. Who's watching?** |
 | ![The admin page with everybody's role and space](screenshots/people.webp) | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) |
-| **Folders with films and series** | **Signing in with authentik** |
-| ![The admin page with the folders for Cinema, and the key for posters and descriptions](screenshots/folders.webp) | ![The admin page for signing in, with the addresses to copy into authentik](screenshots/authentik.webp) |
+| **Folders with films and series** | **Versions and backups** |
+| ![The admin page with the folders for Cinema, and the key for posters and descriptions](screenshots/folders.webp) | ![The admin page with the versions of UnTube and yt-dlp, the login screen and the backups](screenshots/system.webp) |
 
 ### Settings
 
@@ -300,6 +300,12 @@ OpenID Connect. Kids profiles never do: they open with a tap, as before.
    groups become admin or member, and what happens to everyone else.
 4. **Try it** goes there and back and shows what came back. Nothing changes. Then
    switch authentik on.
+
+| Step 2: copy this into authentik | Steps 3 and 4: fill in what authentik gives you, and try it |
+| --- | --- |
+| ![The address of UnTube, the Redirect URI and the Logout URI, each with a button to copy it](screenshots/authentik-copy.webp) | ![The address of authentik, the client ID and the client secret, and a try that worked](screenshots/authentik-service.webp) |
+| **Step 3: who becomes what** | **The sign-in page afterwards** |
+| ![Two groups of authentik, one for members and one for admins, and no access for everyone else](screenshots/authentik-groups.webp) | ![The sign-in page with the button Continue with authentik](screenshots/authentik-door.webp) |
 
 - **Who has an account here** connects the two: at the first sign-in with authentik, or
   under Settings → You. Whoever is new gets an account of their own, if you allow that,
