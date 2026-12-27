@@ -301,10 +301,10 @@ OpenID Connect. Kids profiles never do: they open with a tap, as before.
 4. **Try it** goes there and back and shows what came back. Nothing changes. Then
    switch authentik on.
 
-| Step 2: copy this into authentik | Steps 3 and 4: fill in what authentik gives you, and try it |
+| Copy this into authentik | Fill in what authentik gives you, and try it |
 | --- | --- |
 | ![The address of UnTube, the Redirect URI and the Logout URI, each with a button to copy it](screenshots/authentik-copy.webp) | ![The address of authentik, the client ID and the client secret, and a try that worked](screenshots/authentik-service.webp) |
-| **Step 3: who becomes what** | **The sign-in page afterwards** |
+| **Who becomes what** | **The sign-in page afterwards** |
 | ![Two groups of authentik, one for members and one for admins, and no access for everyone else](screenshots/authentik-groups.webp) | ![The sign-in page with the button Continue with authentik](screenshots/authentik-door.webp) |
 
 - **Who has an account here** connects the two: at the first sign-in with authentik, or
