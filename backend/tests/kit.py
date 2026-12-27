@@ -12,6 +12,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
+from flask.testing import FlaskClient
+
 BASE = tempfile.mkdtemp(prefix='untube-test-')
 atexit.register(shutil.rmtree, BASE, ignore_errors=True)
 os.environ.update(DATA_DIR=os.path.join(BASE, 'data'), DOWNLOADS_DIR=os.path.join(BASE, 'downloads'),
@@ -64,6 +66,30 @@ def family(conn):
         signing.set_password(conn, who[name], f'the password of {name}', signing.now())
     access.turn(conn, True)
     return who
+
+
+class _LeftOpen(logging.Handler):
+    """What access.py says about a write that nobody finished: with one connection for a whole test nothing else would show it."""
+    said = []
+
+    def emit(self, record):
+        if record.getMessage().startswith(access.LEFT_OPEN):
+            self.said.append(record.getMessage())
+
+
+logging.getLogger('access').addHandler(_LeftOpen())
+
+
+class _Browser(FlaskClient):
+    def open(self, *args, **kwargs):
+        _LeftOpen.said.clear()
+        answer = super().open(*args, **kwargs)
+        if _LeftOpen.said:
+            raise AssertionError(_LeftOpen.said[0])
+        return answer
+
+
+backend.app.test_client_class = _Browser
 
 
 def client(name=None, proved=False):

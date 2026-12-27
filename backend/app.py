@@ -162,7 +162,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.1.1'
+APP_VERSION = '4.1.2'
 START_TIME = time.time()
 
 _local = threading.local()

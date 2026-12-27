@@ -1,5 +1,6 @@
 """Answering a child's question for more time from the message on a phone."""
 import json
+import sqlite3
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -99,6 +100,12 @@ class OnceTests(Asking):
             self.assertEqual(kit.client().post(path).status_code, 404, path)
         self.assertEqual(kit.client().get(got['url'].removeprefix('https://tube.example.com')).status_code, 405)  # a page that only looks at the address answers nothing
         self.assertEqual(self.press(got)[0], 200)
+
+    def test_the_library_is_free_again(self):
+        """While a write stays open nobody else can save anything: the app stands still for everybody."""
+        self.ask(); self.assertFalse(self.conn.in_transaction)
+        other = sqlite3.connect(str(kit.backend.DB_PATH), timeout=0, isolation_level=None); self.addCleanup(other.close)
+        other.execute('BEGIN IMMEDIATE'); self.assertEqual(other.execute('SELECT COUNT(*) FROM answer_codes').fetchone()[0], 1); other.execute('ROLLBACK')
 
     def test_the_library_does_not_hold_the_code(self):
         code = self.ask()['No']['url'].split('/')[-2]; self.assertNotIn(code, '\n'.join(self.conn.iterdump()))

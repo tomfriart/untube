@@ -21,7 +21,7 @@ const Failed = ({ title, text }: { title: string; text: string }) => (
 const NotFetched: Page = () => <Failed title={msg`This page could not be loaded`} text={msg`Check the connection to UnTube, then reload. This can also happen right after an update.`} />
 
 /** The door is not there, for example without a connection. */
-export const NotOpened = () => <div class="app"><div class="app-row"><main class="pane"><div class="page"><NotFetched route={route.peek()} /></div></main></div></div>
+export const NotOpened = () => <div class="app"><Roof /><div class="app-row"><main class="pane"><div class="page"><NotFetched route={route.peek()} /></div></main></div></div>
 
 /** A page that breaks takes nothing else down with it. */
 function Guard({ page: P, route: r }: { page: Page; route: Route }) {

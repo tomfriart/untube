@@ -103,6 +103,33 @@ class AccessCase(unittest.TestCase):
         return client.open(path, method=method, **kw)
 
 
+class LeftOpenTests(AccessCase):
+    """A write that nobody finishes locks the library for everybody else. No answer leaves one behind."""
+    def after(self, fails=False):
+        def view():
+            backend._get_conn().execute("UPDATE people SET name = 'Robin the First' WHERE id = 1")
+            if fails:
+                raise RuntimeError('made up')
+            return {}
+        view.level, view.needs_key, view.passes, view.again = 'open', None, None, None
+        with mock.patch.dict(backend.app.view_functions, {backend.app.url_map.bind('').match('/api/door')[0]: view}), self.assertLogs('access', 'ERROR') as said, mock.patch.object(backend.app, 'test_client_class', None):
+            r = backend.app.test_client().get('/api/door')
+        self.assertFalse(self.conn.in_transaction); self.assertIn('GET /api/door', said.output[0])
+        return r.status_code, people.card(self.conn, 1)['name']
+
+    def test_what_was_written_is_kept(self):
+        self.assertEqual(self.after(), (200, 'Robin the First'))
+
+    def test_what_went_wrong_is_not(self):
+        self.assertEqual(self.after(fails=True), (500, 'Robin'))
+
+    def test_the_tests_themselves_say_it(self):
+        view = lambda: (backend._get_conn().execute("UPDATE people SET name = 'Robin the First' WHERE id = 1"), {})[1]
+        view.level, view.needs_key, view.passes, view.again = 'open', None, None, None
+        with mock.patch.dict(backend.app.view_functions, {backend.app.url_map.bind('').match('/api/door')[0]: view}), self.assertRaisesRegex(AssertionError, 'GET /api/door'):
+            kit.client().get('/api/door')
+
+
 class DoorTests(AccessCase):
     def test_every_door(self):
         self.assertEqual({a for a, _ in addresses()}, OPEN | ADMIN | CHECK | MEMBER | AGAIN | CHILD)

@@ -26,6 +26,10 @@ describe('the colour goes along with the page', () => {
   })
 })
 
+it('is there too when the app could not be loaded', async () => {
+  vi.resetModules(); const { NotOpened } = await import('../src/shell/Shell'); render(<NotOpened />); expect(screen.getByRole('heading', { name: 'This page could not be loaded' })).toBeInTheDocument(); expect(strips()).toHaveLength(1)
+})
+
 describe('in Kids', () => {
   const button = (name: string) => screen.findByRole('button', { name })
   it('the colour of the sky, at every hour', async () => {

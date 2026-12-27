@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.1.2] - 2026-12-27
+### Fixed
+- UnTube stood still for everybody after a child asked for more time, while messages have their answer buttons: the code behind those buttons was written, but that write was never finished, so nothing else could be saved until a restart. It came with 4.1.0
+- A write that is left open by mistake is now finished with the answer, and the log says where it happened, so it can not lock the library any more
+- Without a connection the top of the app was blurry again on iPhones and iPads in Glass. The bar that says so lay over the edge that iOS takes the colour from, and its words stood behind the clock. It now stands below the clock, on one or two lines
+
 ## [4.1.1] - 2026-12-27
 ### Changed
 - The settings say more clearly what a page to sign in before UnTube has to let through for the answer buttons in messages: everything under `/api/answer/`, which is the path `/api/answer/*` in Pangolin. Without the star the answers still end at that page

@@ -1,10 +1,11 @@
-.app { display: flex; flex-direction: column; height: 100dvh }
+.app { --clock: env(safe-area-inset-top); display: flex; flex-direction: column; height: 100dvh }
+/* The bar about the connection keeps clear of the clock and of the strip there (.roof), and then the page need not. */
+.app:has(.offline) .app-row { --clock: 0px }
 .app-row { flex: 1; min-height: 0; display: flex }
 .pane { position: relative; flex: 1; min-width: 0; min-height: 0; margin: 12px 12px 12px 0; border-radius: 32px; background: var(--sf); overflow: hidden }
 .page { position: absolute; inset: 0; padding: 24px 28px 28px; overflow-y: auto; overscroll-behavior-y: contain }
 /* Drawn at full size behind the old page, which it replaces in one frame. */
 .page[data-coming] { visibility: hidden }
-.offline + .app-row .pane { margin-top: 0 }
 /* iOS lays a blur over the top of an app, unless something fixed or sticky lies along that
    edge: over 10 px high, at least 90% wide, with a background of its own, and the topmost
    thing 4 px down. Behind the clock it then paints that colour. This strip only names the
@@ -102,8 +103,9 @@
   .pane { margin: 0; border-radius: 0 }
   .head-acts:has(> .find) { flex: 1 0 100% }
   .head-acts > .find { flex: 1; width: auto }
-  .page { padding: calc(16px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom)) }
-  .offline { position: sticky; top: 0; z-index: 61 }
+  .page { padding: calc(16px + var(--clock)) 16px calc(92px + env(safe-area-inset-bottom)) }
+  /* Around the bar one sees what lies behind the page: the same colour, unless the videos give theirs. */
+  :root:not([data-ground]) .app:has(.offline) { background: var(--sf) }
   .head h1 { font-size: 2rem }
   .toasts { bottom: calc(84px + env(safe-area-inset-bottom)) }
 }

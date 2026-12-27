@@ -4,6 +4,7 @@ Each address says its level with @level(...). While nobody has to sign in, who
 asks is the first admin and only the API key counts, as it always did.
 """
 import hmac
+import logging
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -13,6 +14,8 @@ import people
 import schema
 import signing
 
+logger = logging.getLogger(__name__)
+LEFT_OPEN = 'A write was left open by'
 server = SimpleNamespace()  # what other files with addresses need of the server that runs; app.py fills it in
 LEVELS = {'open': 0, 'child': 1, 'member': 2, 'admin': 3}
 
@@ -179,6 +182,7 @@ def guard(app, conn, key, origins):
             return None  # there is nothing here, or a browser asks what it may send
         needs = getattr(view, 'level', None)
         db = g.db = conn()
+        g.begun = db.in_transaction  # by who asks, in a test
         g.on = on(db)
         g.elsewhere = request.method not in ('GET', 'HEAD') and not getattr(view, 'anywhere', False) and from_elsewhere(origins())
         if needs is None:
@@ -214,6 +218,18 @@ def guard(app, conn, key, origins):
         if view.again and not sure() and not (view.again == 'admin' and not signing.idle_minutes(db)['password']):
             return ask_again()
         return None
+
+    @app.teardown_request
+    def finish(error):
+        """A thread keeps its connection, so a write that nobody finished would lock the library for everybody else until a restart, and take along whatever this thread writes later."""
+        db = g.get('db')
+        if db is None or g.begun or not db.in_transaction:
+            return
+        logger.error(f'{LEFT_OPEN} {request.method} {request.url_rule}')
+        if error:
+            db.rollback()
+        else:
+            db.commit()
 
     @app.after_request
     def not_kept(answer):

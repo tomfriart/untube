@@ -192,7 +192,8 @@ def _hash(code):
 def code(conn, request, person):
     """Whoever has this answers that question as that person, once. It is only told to that person."""
     new = secrets.token_urlsafe(32)
-    conn.execute('INSERT INTO answer_codes (code, request, person) VALUES (?,?,?)', (_hash(new), request, person))
+    with schema.step(conn):
+        conn.execute('INSERT INTO answer_codes (code, request, person) VALUES (?,?,?)', (_hash(new), request, person))
     return new
 
 
