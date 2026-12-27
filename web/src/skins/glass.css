@@ -212,7 +212,7 @@
   .part { border-radius: 4px }
   .head-at { top: 7px; width: 18px; height: 18px; margin-left: -9px; border-radius: 9px; box-shadow: 0 2px 8px rgb(0 0 0 / .4); opacity: 0; transition: opacity .15s }
   .held .head-at, .seek:focus-visible .head-at { opacity: 1 }
-  .tip, .skipped { background: rgb(16 18 24 / .82); box-shadow: var(--clear-shine) }
+  .tip, .skipped, .timing { background: rgb(16 18 24 / .82); box-shadow: var(--clear-shine) }
   .skipped button { font-weight: 600 }
   .busy-at i { width: 44px; height: 44px; clip-path: none; border: 4px solid rgb(255 255 255 / .3); border-top-color: #fff; border-radius: 50%; background: none; animation-duration: .9s, .4s }
   .stage { border-radius: 26px }
@@ -262,7 +262,7 @@
     .tabs { margin: 0 0 20px; padding: 3px }
     .tile.big { grid-column: auto; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 14px }
     .big .tile-in { flex: none }
-    .stage { border-radius: 0 }
+    .stage:not([data-in]) { border-radius: 0 }
     .cards.rows .card { --from: 152px }
     .grp button { min-height: 38px }
   }

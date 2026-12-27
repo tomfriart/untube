@@ -1,6 +1,7 @@
 /** The player's arithmetic: no elements and no requests, so easy to test. */
 import type { Settings } from '../data/types'
 import { count } from '../lib/format'
+import type { Fit } from './shift'
 import { msg, NUMBERS } from '../lib/words'
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
@@ -92,7 +93,7 @@ export function segmentToSkip(segments: Segment[], before: number, t: number, al
   return segments.find(({ segment: [start, end] }) => end > start && !allowed.has(start) && t >= start && t < end - 0.5 && (before < start || (before <= 0.5 && start <= 0.5)))
 }
 
-export interface Track { lang: string; url: string; default?: boolean; /** The server may need a while for these. */ later?: boolean }
+export interface Track { lang: string; url: string; default?: boolean; /** The server may need a while for these. */ later?: boolean; /** Which of the subtitles of a film, and how far somebody moved them. */ key?: string; fit?: Fit }
 export const pickTrack = (tracks: Track[], lang: string | undefined) => tracks.find(t => t.lang === lang) ?? tracks.find(t => t.default) ?? tracks[0]
 export function languageName(code: string): string {
   if (!code || code === 'und') return msg`Unknown language`

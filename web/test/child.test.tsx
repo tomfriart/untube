@@ -41,6 +41,9 @@ describe('the page of a child', () => {
     const s = await openChild(); await button('From: 07:00'); await button('To: 19:00'); await userEvent.click(screen.getByRole('switch', { name: 'Only between' })); await waitFor(() => expect(s.saves()).toEqual([{ opens: '', closes: '' }])); await waitFor(() => expect(screen.queryByRole('button', { name: /^From/ })).toBeNull())
     await userEvent.click(screen.getByRole('switch', { name: 'Only between' })); await waitFor(() => expect(s.saves().at(-1)).toEqual({ opens: '07:00', closes: '19:00' }))
   })
+  it('the hours stand under the switch, which stays where every switch is', async () => {
+    await openChild(); await button('From: 07:00'); const row = screen.getByRole('switch', { name: 'Only between' }).parentElement!; expect(row).toHaveClass('opt'); expect([...row.children].map(e => e.className.split(' ')[0])).toEqual(['opt-text', expect.anything(), 'from-to'])
+  })
   it('the last video, reading aloud and the language', async () => {
     const s = await openChild(); await userEvent.click(await screen.findByRole('switch', { name: 'Finish the last video' })); await userEvent.click(screen.getByRole('switch', { name: 'Read titles aloud' })); await userEvent.click(screen.getByRole('radio', { name: 'Nederlands' })); await waitFor(() => expect(s.saves()).toEqual([{ finish: false }, { aloud: false }, { language: 'nl' }]))
   })

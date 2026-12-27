@@ -77,5 +77,5 @@ def youtube(asked, fetch, longest):
             continue
         seconds = int(e.get('duration') or 0)
         if seconds >= SHORTEST and (not longest or seconds <= longest * 60):
-            found.setdefault(e['id'], {'id': e['id'], 'title': str(e['title']), 'channel': str(e.get('channel') or e.get('uploader') or ''), 'duration': seconds, 'thumbnail': picture(e['id'])})
+            found.setdefault(e['id'], {'id': e['id'], 'title': str(e['title']), 'channel': str(e.get('channel') or e.get('uploader') or ''), 'channel_id': str(e.get('channel_id') or ''), 'duration': seconds, 'thumbnail': picture(e['id'])})
     return list(found.values())[:FOUND]

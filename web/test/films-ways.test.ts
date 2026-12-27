@@ -42,7 +42,7 @@ describe('what the player gets', () => {
   it('subtitles: one for each language, those that are there at once first, none that are only for signs', () => {
     const sub = (key: string, lang: string, kind = '') => ({ key, lang, title: '', kind })
     const s = open(film({ subtitles: [sub('b1', 'nl', 'hi'), sub('b2', 'nl'), sub('b3', 'nl', 'forced'), sub('i0', 'nl'), sub('i1', 'en'), sub('i2', '')] }))
-    expect(s.tracks).toEqual([{ lang: 'nl', url: '/api/films/f1/subtitles/b2.vtt' }, { lang: 'en', url: '/api/films/f1/subtitles/i1.vtt', later: true }, { lang: 'und', url: '/api/films/f1/subtitles/i2.vtt', later: true }])
+    expect(s.tracks).toEqual([{ lang: 'nl', url: '/api/films/f1/subtitles/b2.vtt', key: 'b2', fit: { by: 0, speed: '' } }, { lang: 'en', url: '/api/films/f1/subtitles/i1.vtt', key: 'i1', fit: { by: 0, speed: '' }, later: true }, { lang: 'und', url: '/api/films/f1/subtitles/i2.vtt', key: 'i2', fit: { by: 0, speed: '' }, later: true }])
   })
   it('sounds in words', () => {
     const s = open(film({ sounds: [{ n: 0, codec: 'eac3', channels: 6, lang: 'en', title: '', says: '' }, { n: 1, codec: 'aac', channels: 2, lang: 'en', title: 'The captain speaks', says: '' }, { n: 2, codec: 'dts', channels: 8, lang: '', title: '', says: '' }] }))

@@ -5,6 +5,7 @@ import { film } from './film'
 import { video, type Answer } from './library'
 import { fakeMedia } from './media'
 import { openApp } from './open'
+import type { Playlist } from '../src/data/types'
 import type { Card, Fresh, Part, Title } from '../src/films/list'
 
 export const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] as object[], films: true, shelves: [] as object[] }
@@ -21,9 +22,9 @@ export const NIGHT = { ...TRAIN, text: 'A train leaves.', known: true, videos: [
 export const WATCH = { ...TIDE, text: 'Two sisters.', known: true, go: { id: 'f2', time: 0 }, videos: [part('f2', 1, 1, 'Kelp', { text: 'Low tide.' }), part('f3', 1, 2, 'Storm', { until: 3 }), part('f4', 2, 1, ''), part('f5', 0, 1, 'Making of'), part('f6', null, 1, 'Loose', { part: 'More' })] }
 export const SHELF = [{ folder: 'children', name: 'Kids videos' }]
 
-export async function open(hash = '#cinema', { who = ROBIN as object | null, shelves = [] as { folder: string; name: string }[], phone = false, answers = {} as Record<string, Answer> } = {}) {
+export async function open(hash = '#cinema', { who = ROBIN as object | null, shelves = [] as { folder: string; name: string }[], phone = false, answers = {} as Record<string, Answer>, videos = [video('x')], playlists = [] as Playlist[] } = {}) {
   if (who) localStorage.setItem('untube_me', JSON.stringify({ ...who, shelves })); HTMLMediaElement.prototype.canPlayType = () => 'maybe'; const media = fakeMedia(5400)
-  const s = await openApp([video('x')], hash, { phone, settings: who ? {} : { films: true, shelves }, answers: {
+  const s = await openApp(videos, hash, { phone, playlists, settings: who ? {} : { films: true, shelves }, answers: {
     'GET /api/me': () => ({ ...who, shelves }), 'GET /api/films/home': () => HOME, 'GET /api/films/titles': ({ query }) => query.kind === 'series' ? [TIDE] : [TRAIN, KELP], 'GET /api/films/title/1': () => NIGHT, 'GET /api/films/title/3': () => WATCH,
     'GET /api/films/f1': () => film(), 'GET /api/films/f2': () => film({ id: 'f2', of: 3, title: 'Kelp', series: 'Tidewatch', number: 'S1 E1', season: 1, episode: 1, until: 1 }), 'PUT /api/films/seen': () => ({ ok: true }), 'PUT /api/films/f1/progress': () => ({ ok: true }), 'PUT /api/films/f2/progress': () => ({ ok: true }), 'DELETE /api/films/going/3': () => ({ ok: true }), ...answers } })
   return Object.assign(s, { media })

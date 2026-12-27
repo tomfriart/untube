@@ -26,10 +26,11 @@ import { Room } from './Room'
 import { shapes } from './PlayShapes'
 import { tracing } from './PlayTracing'
 import { train } from './PlayTrain'
+import { washing } from './PlayWashing'
 import type { Words } from './words'
 import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, drawing, racing, building, cooking, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+const ALL = { puzzle, drawing, racing, building, cooking, washing, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined

@@ -242,7 +242,7 @@
 
 /* Cooking. */
 .g-counter { position: absolute; inset: 0 0 -60px; border-top: 14px solid #e2933f; background: #fff }
-.g-order { position: absolute; z-index: 2; display: grid; place-items: center; padding: 14px; border-radius: 32px; background: #fff }
+.g-order { position: absolute; z-index: 2; display: grid; place-items: center; padding: 10px; border-radius: 32px; background: #fff }
 .g-order[data-tail]::after { content: ''; position: absolute; left: 34%; bottom: -24px; border: solid transparent; border-width: 26px 26px 0 0; border-top-color: #fff }
 .g-order[data-tail=right]::after { left: auto; right: -20px; bottom: 26%; border-width: 0 0 22px 22px; border-color: transparent transparent transparent #fff }
 .g-heaps { display: grid; gap: calc(var(--cell) * .1) calc(var(--cell) * .4); justify-content: center; justify-items: start; align-items: center }
@@ -264,6 +264,28 @@
 .kids .g-stir { position: absolute; z-index: 4; touch-action: none; cursor: grab }
 .g-stir > i { position: absolute; left: 20%; right: 20%; bottom: -8px; height: 20px; border-radius: 99px; background: #0e2350; overflow: hidden }
 .g-stir > i::after { content: ''; position: absolute; inset: 4px; border-radius: 99px; background: #ffcb2e; transform: scaleX(var(--part)); transform-origin: 0 50% }
+/* The table on a low screen, where board and vegetables lie beside the pan. */
+.g-table { inset: 0 -60px -60px auto; border: solid #e2933f; border-width: 0 0 0 14px }
+/* The board, what lies on it, and the knife. */
+.g-board { position: absolute; z-index: 1; background: #f7dcae; box-shadow: inset 0 0 0 6px #d39a5c, 0 7px 0 #b57c42 }
+.g-board > i { position: absolute; inset: 22% 9%; border: solid #ebc68e; border-width: 5px 0; border-radius: 99px }
+.g-lying[data-nudge] { animation: g-no .4s }
+.g-strip { position: absolute; z-index: 2; pointer-events: none; transition: translate .22s cubic-bezier(.3, 1.6, .5, 1) }
+.g-strip > i { display: block; width: 100%; height: 100% }
+.g-line { position: absolute; z-index: 2; width: 0; border-left: 5px dashed #0e2350; opacity: .55; translate: -2.5px 0; pointer-events: none; transition: left .22s }
+.kids .g-cut { position: absolute; z-index: 5; touch-action: none; cursor: grab }
+.kids .g-slices, .kids .g-slice { position: absolute; z-index: 3; padding: 0; touch-action: none; cursor: grab }
+.g-slices > span, .kids .g-slice { animation: g-pops .25s cubic-bezier(.3, 1.6, .5, 1) }
+.g-slices > span { position: absolute; display: block }
+.g-slices[data-out] > span, .g-slice[data-out] { opacity: .25 }
+.g-slice[aria-pressed=true] { z-index: 4; scale: 1.15; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 7px #fff) }
+.g-knife { position: absolute; z-index: 4; aspect-ratio: 40 / 150; margin: 0; pointer-events: none; transform: translate(-50%, -50%); filter: drop-shadow(0 5px 4px rgb(14 35 80 / .3)) }
+.g-knife[data-held] { z-index: 9; transform: translate(-50%, -62%) }
+.g-knife > .g-thing { display: block; width: 100%; height: 100% }
+.g-chop { z-index: 9; animation: g-chops .3s both }
+@keyframes g-chops { from { translate: 0 -34%; opacity: 0 } 40% { translate: 0 -34%; opacity: 1 } 75% { translate: 0 8%; opacity: 1 } to { translate: 0 0; opacity: 0 } }
+.g-heaped > .g-thing { position: absolute; width: 56%; height: 56% }
+.g-heaped > :nth-child(2) { left: 40% } .g-heaped > :nth-child(3) { top: 38%; left: 18% } .g-heaped > :nth-child(4) { top: 36%; left: 48% } .g-heaped > :nth-child(5) { top: 20%; left: 26% }
 .g-plate { border-radius: 50%; background: #fff; box-shadow: 0 14px 0 #e8a75c }
 .g-pizza { z-index: 1 }
 .g-pizza > svg:first-child { display: block; width: 100%; height: 100% }
@@ -275,7 +297,7 @@
 .g-halves[data-below] { flex-direction: column }
 .g-halves section { display: flex; flex-direction: column; align-items: center; gap: 6px }
 .g-halves[data-below] section { flex-direction: row; gap: 10px }
-.g-half { flex: none; width: clamp(24px, calc(var(--cell) * .8), 52px) }
+.g-half { flex: none; width: clamp(18px, calc(var(--cell) * .8), 52px) }
 .kids .g-side { z-index: 2 }
 .kids .g-oven { position: absolute; z-index: 5; display: grid; place-items: center; border-radius: 50%; background: #0e2350; box-shadow: 0 0 0 5px #fff }
 .g-oven svg { width: 62% }
@@ -403,3 +425,36 @@
 @media (prefers-reduced-motion: reduce) {
   .g-bush[data-ducks] > span, .g-steam, .g-fire, .g-oven[data-calls], .g-lights, .g-goal:not(:disabled)::after { animation: none }
 }
+
+/* Washing. */
+.g-wash { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none }
+.g-tiles, .g-tub { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.g-tub { z-index: 3 }
+.kids .g-dirty { position: absolute; z-index: 2; border-radius: 24%; cursor: grab; touch-action: none }
+.g-dirty > span { position: absolute; inset: 0 }
+.g-dirty canvas { position: absolute; width: calc(100% + 24%); height: calc(100% + 24%); pointer-events: none; transition: opacity .25s }
+.g-dirty canvas[data-off] { opacity: 0 }
+.g-dirty[data-shines] { z-index: 4; transition: translate .6s cubic-bezier(.5, 0, .3, 1), scale .6s }
+.g-dirty[data-shines=here] { animation: g-glad .55s 2 }
+@keyframes g-glad { 40% { translate: 0 -7% } }
+.g-star { position: absolute; aspect-ratio: 1; animation: g-pops .5s cubic-bezier(.3, 1.6, .5, 1) backwards }
+.g-star svg { display: block; width: 100% }
+.g-chest, .g-in { position: absolute; z-index: 1; pointer-events: none }
+.g-chest.front { z-index: 5 }
+.kids .g-washer { position: absolute; z-index: 5; display: grid; place-items: center; padding: 0; border-radius: 30%; background: rgb(255 255 255 / .62); cursor: grab; touch-action: none; transition: opacity .2s }
+.g-washer > .g-thing { width: 76%; height: 76% }
+.g-bit { position: absolute; right: -7%; bottom: -7%; width: 38%; padding: 5%; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(14 35 80 / .25) }
+.g-bit svg { display: block; width: 100% }
+.kids .g-washer[aria-checked=true] { background: #fff; box-shadow: 0 0 0 5px #0e2350 }
+.g-washer[data-out] .g-thing { opacity: .25 }
+.g-washer:disabled { opacity: .38; cursor: default }
+.g-washer[data-calls] { animation: g-calling .8s infinite alternate ease-in-out }
+@keyframes g-calling { to { scale: 1.1 } }
+.g-using { position: absolute; left: 0; top: 0; z-index: 7; aspect-ratio: 1; margin: 0; pointer-events: none; filter: drop-shadow(0 6px 5px rgb(14 35 80 / .3)) }
+.g-using > .g-thing { translate: -50% -50% }
+.g-using[data-with=shower] > .g-thing { translate: -8% -88% }
+.g-rain { position: absolute; left: 0; top: 0 }
+.g-rain i { position: absolute; width: 5px; height: 17px; border-radius: 4px; background: #5b9dff; animation: g-rains .45s infinite linear }
+.g-rain i:nth-child(1) { left: -26px } .g-rain i:nth-child(2) { left: -13px; animation-delay: -.12s } .g-rain i:nth-child(3) { left: 0; animation-delay: -.3s } .g-rain i:nth-child(4) { left: 13px; animation-delay: -.21s } .g-rain i:nth-child(5) { left: 26px; animation-delay: -.38s }
+@keyframes g-rains { from { translate: 0 -34px; opacity: 1 } to { translate: -8px 14px; opacity: .15 } }
+@media (prefers-reduced-motion: reduce) { .g-washer[data-calls], .g-rain i, .g-dirty[data-shines=here] { animation: none } }

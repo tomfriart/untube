@@ -4,7 +4,7 @@ import glob
 from collections import deque
 from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory
@@ -26,6 +26,7 @@ import asking
 import checking
 import clockwork
 import children
+import direct
 import cleaning
 import conversions
 import downloads
@@ -34,6 +35,7 @@ import kids
 import library
 import messages
 import mine
+import nowplaying
 import people
 import pieces
 import playlists
@@ -160,7 +162,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.0.2'
+APP_VERSION = '4.1.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -345,9 +347,11 @@ app.register_blueprint(mine.addresses)
 app.register_blueprint(sharing.addresses)
 app.register_blueprint(children.addresses)
 app.register_blueprint(films.addresses)
+app.register_blueprint(direct.addresses)
+app.register_blueprint(nowplaying.addresses)
 access.server.__dict__.update(connect=_get_conn, data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
                               wake=lambda: _wake(), stop=lambda person, vids: _stop(person, vids), tidy=lambda vids: _tidy(vids),
-                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid),
+                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid), look=lambda vid: _look_at(vid), saw=lambda stubs: _saw(stubs), browse=lambda ch, words, n: _on_youtube(ch, words, n), channel=lambda link: _channel_of(link),
                               waiting=lambda: _everybodys(), follow_up=lambda done: _follow_up(done), empty=lambda vids: wastebin.empty(_get_conn(), _files(), vids, in_use=_in_use))
 
 
@@ -787,6 +791,13 @@ def fetch_video_stub(vid, url=None):
     except Exception as e:
         logger.warning(f"  Could not fetch stub for {vid}: {e}")
     return {'id': vid, 'title': vid, 'url': url, 'duration': 0, 'thumbnail': ''}
+
+
+def _look_at(vid):
+    """All that YouTube says of a video, with the addresses of its files. Somebody waits for it, so without pauses."""
+    with yt_dlp.YoutubeDL({**base_opts(), 'format': 'bv*/b', 'sleep_interval_requests': 0, 'socket_timeout': 10, 'extractor_retries': 1,
+                           'writesubtitles': True, 'writeautomaticsub': True, 'subtitleslangs': _subtitle_langs(), 'subtitlesformat': 'vtt'}) as ydl:
+        return ydl.extract_info(f'https://www.youtube.com/watch?v={vid}', download=False)
 
 
 def _search_youtube(words, n):
@@ -1840,23 +1851,30 @@ def r_channels():
     return jsonify(channels)
 
 
+def _channel_link(text):
+    """The address somebody means with a handle or an address; '' when it is not one of YouTube."""
+    if not re.match(r'^https?://', text, re.I):
+        text = ('https://' if text.lower().startswith(('youtube.com', 'www.youtube.com', 'm.youtube.com')) else 'https://www.youtube.com/') + text
+    try:
+        host = urlparse(text).hostname
+    except ValueError:
+        return ''
+    return text if host in ('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com', 'music.youtube.com') else ''
+
+
+def _channel_of(text):
+    """The channel somebody means, as YouTube has it. None: there is none."""
+    info = get_channel_info(link) if (link := _channel_link(text)) else None
+    return info and {k: info.get(k) for k in ('id', 'name', 'url', 'thumbnail', 'subscriber_count')}
+
+
 @app.route('/api/channels', methods=['POST'])
 @level('member')
 def r_add():
     d = _json_object(); url = str(d.get('url') or '').strip()
     if not url: return jsonify({'error': 'URL required'}), 400
-    import re as _re
-    if not _re.match(r'^https?://', url, _re.I):
-        if url.startswith('@'):
-            url = 'https://www.youtube.com/' + url
-        elif url.lower().startswith(('youtube.com', 'www.youtube.com', 'm.youtube.com')):
-            url = 'https://' + url
-        else:
-            url = 'https://www.youtube.com/' + url
-    from urllib.parse import urlparse as _urlparse
-    _host = _urlparse(url).hostname or ''
-    _yt_hosts = ('youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com', 'music.youtube.com')
-    if _host not in _yt_hosts:
+    url = _channel_link(url)
+    if not url:
         return jsonify({'error': 'Only YouTube URLs are supported'}), 400
     take, conn, s = d.get('take'), _get_conn(), get_settings()
     if take not in (None, 'there', 'new', 'older'):
@@ -1968,7 +1986,7 @@ def r_feed():
             _get_conn(), me(), **_feed_filters(request.args),
             sort=request.args.get('sort', 'date'),
             watched=request.args.get('watched', '1') != '0',
-            ghosts=request.args.get('ghosts', '1') != '0',
+            ghosts=request.args.get('ghosts', '1') != '0', films=_cinema(),
             page=max(1, _qint('page', 1)),
             per_page=max(1, min(200, _qint('per_page', 100)))))
     except ValueError as e:
@@ -2347,7 +2365,7 @@ def r_oneoff():
     # Fetch metadata up front so the duration limit (and the title/thumbnail)
     # apply to one-off downloads too. Previously the stub had no duration, so
     # the limit was silently bypassed on this path.
-    stub = _is_there(vid_id) or fetch_video_stub(vid_id, url)
+    stub = _is_there(vid_id) or _seen.get(vid_id) or fetch_video_stub(vid_id, url)
     max_dur = int(s.get('max_video_duration', 60) or 0)
     dur = int(stub.get('duration') or 0)
     if max_dur > 0 and dur > max_dur * 60:
@@ -2496,6 +2514,11 @@ def r_settings():
 def _shelves():
     """For the menu while nobody signs in; otherwise `/api/me` says it."""
     return {'films': True, 'shelves': filmlist.places(_get_conn())} if films.there() else {}
+
+
+def _cinema():
+    """Whether who asks sees films and series."""
+    return (access.is_admin() or not access.signing_in()) and films.there()
 
 
 def _own_settings():
@@ -3169,7 +3192,7 @@ def r_playlist_import():
 @app.route('/api/playlists', methods=['GET'])
 @level('member')
 def r_playlists():
-    return jsonify(playlists.all_of(_get_conn(), me()))
+    return jsonify(playlists.all_of(_get_conn(), me(), _cinema()))
 
 
 @app.route('/api/playlists', methods=['POST'])
@@ -3203,7 +3226,7 @@ def r_add_to_playlist(pl_id):
     video_ids = (request.json or {}).get('video_ids', [])
     if not video_ids:
         return jsonify({'error': 'No video IDs provided'}), 400
-    added = playlists.put_in(_get_conn(), me(), pl_id, video_ids)
+    added = playlists.put_in(_get_conn(), me(), pl_id, video_ids, _cinema())
     if added is None:
         return jsonify({'error': 'Playlist not found'}), 404
     return jsonify({'ok': True, 'added': added})
@@ -3510,6 +3533,14 @@ def r_channel_health(cid):
         return jsonify({'ok': False, 'error': str(e)})
 
 
+def _on_youtube(ch, words, most):
+    """What a channel has there, or what is found in it; None when YouTube does not answer."""
+    stubs = search_channel(ch['url'], words, most) if words else fetch_channel_videos(ch['url'], most)[0]
+    if stubs is not None:
+        _saw(stubs)
+    return stubs
+
+
 @app.route('/api/channels/<cid>/browse', methods=['GET'])
 @level('member')
 def r_browse(cid):
@@ -3527,10 +3558,9 @@ def r_browse(cid):
             v['status'] = 'deleted' if v.get('ghost') else 'downloaded'
         return jsonify(videos)
 
-    stubs = search_channel(ch['url'], words, max_items) if words else fetch_channel_videos(ch['url'], max_items)[0]
+    stubs = _on_youtube(ch, words, max_items)
     if stubs is None:
         return jsonify({'error': 'YouTube does not answer. Try again in a moment.'}), 502
-    _saw(stubs)
 
     mine, of_channel = library.states(_get_conn(), me()), library.states(_get_conn(), me(), cid)
     downloading_ids = {d['id'] for d in _on_the_way(me())[0] if d['channel_id'] == cid}

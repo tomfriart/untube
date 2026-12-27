@@ -7,7 +7,7 @@ import { OfflineBar } from './OfflineBar'
 import { PageHead } from './PageHead'
 import { PAGES, type Page } from './pages'
 import { Rail } from './Rail'
-import { href, isPlace, measureWith, playsFilm, route, startAt, type Route } from './router'
+import { href, isPlace, measureWith, playsFilm, playsVideo, route, startAt, type Route } from './router'
 import { loadRest } from './rest'
 import { drawn, ready } from './ready'
 import { Roof } from './Roof'
@@ -48,7 +48,7 @@ function Pane() {
       if (!wanted) return
       // A video starts at once: its picture grows out of the list.
       const old = current.current, box = () => pane.current?.lastElementChild as HTMLElement | null | undefined
-      if (old && old.key !== key && now.page !== 'watch') {
+      if (old && old.key !== key && !playsVideo(now)) {
         setPages([old, next(page)])
         await drawn()
         const behind = box()

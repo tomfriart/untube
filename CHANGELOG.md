@@ -1,5 +1,32 @@
 # Changelog
 
+## [4.1.0] - 2026-12-27
+### Added
+- Shuffle on the page of a series: every episode once, in a random order, each from its beginning. Where you were in the series stays as it was
+- On the first page of Cinema a tap on the name opens the page of the series or film. The picture plays, as before
+- Subtitles of a film that come too early or too late can be moved while it plays: Subtitles, Timing. A quarter of a second for each tap, faster while one holds the button, or with the keys [ and ]. Subtitles that run away from the film can be made 4% slower or faster. UnTube remembers it for that film, for everybody, and never changes the file
+- A fourth way for a channel of a child: Only what I pick. Nothing of it comes by itself. A page shows everything the channel has on YouTube, and you tick what the child may have, also of a channel that does not stand in your own list. The videos stand under that channel on its screen
+- A button on Films, on Series and on each folder with a place of its own to check for something new, only there. It counts up to 100% while it is busy, and then says what came
+- Correct on the page of a film or series: say which one it is when UnTube has the wrong one, pick another poster, or give it a title, year, description or picture of your own. What you write stays
+- What an episode is about is in Dutch when your UnTube is, and when somebody wrote it
+- Films and episodes in your playlists, among the videos. They play one after the other in the same player, with the playlist beside it. Add to playlist stands on the page of a film, in the menu of an episode and beside what plays, and Add videos in a playlist finds films as well
+- The search of the feed and the window with commands (Ctrl K) find films, series and episodes too
+- A single video you find for a child goes under its channel when the child has that one
+- Answer a child that asks for more time from the message on your phone: 15 minutes, 30 minutes or No, and To the end for a film. It needs the address of UnTube under Notifications; a page to sign in before UnTube has to let `/api/answer/` through, and the settings say so when it does not
+- That question also comes up in the app, on whatever page you are, with 15, 30 or 60 minutes
+- Watch a video directly from YouTube, without downloading it: Watch now at Video by URL, the play button beside every video in the list of a channel, and on the page of a video that is not here any more. It plays in the player of UnTube, in up to 1080p, with its subtitles, chapters and other sounds, and goes on where you were in that browser. Keep it downloads it, also while it plays
+- What you find on YouTube for a child or pick from a channel for it can be seen first without downloading it, and so can a video that somebody asks an admin for
+- Now playing on the Dashboard of admins: who watches what at this moment, on which device, how far they are, and whether the server converts it. Children are shown too. Nothing of it is kept, and in Incognito there is nothing to see. Settings, You says so to everybody
+- Cooking in Kids profiles is real cooking now: take a vegetable, lay it on the cutting board, cut it into pieces with the knife, and put the pieces in the pan or on the pizza
+- A game of washing toys in Kids profiles, with sixty levels: brush off the mud, wipe off jam and chalk, rinse and dry. Each kind of dirt wants its own tool, and later one only finds out under the mud what it is
+- Watch what your child has: a tap on a video on its page plays it in a window, also what it watched this week, what you find for it, and each video of a channel you choose from. It counts as watched for nobody
+### Changed
+- The button on the page of a series says only Play or Continue. Which episode that is stands below it, so a very long name no longer makes the page wider than a phone. In the list of episodes a long name gets two lines
+### Fixed
+- The frame of the player keeps the shape of the picture at every size of the window. In a wide, low window it had black bars left and right
+- The line below a password field that the app asks for in between has the same size from the start
+- The switch for "Only between" on the page of a child stays at the right on a phone, with the two times below it
+
 ## [4.0.2] - 2026-12-26
 ### Added
 - An access token for an ntfy server that only takes messages of who it knows, below the address of that server. UnTube never shows it again and sends it to no other server

@@ -24,7 +24,7 @@ interface Drawing { id: number; made: string; picture: string }
 const STEP = 5, DAY = 24 * 60, MINUTES: [string, string] = [msg`minute`, msg`minutes`]
 const TIME = [['together', msg`With the videos`], ['own', msg`Own minutes`], ['free', msg`No limit`]] as const, GROW = [['grow', msg`Grows by itself`], ['choose', msg`I choose`]] as const
 const GOOD_FOR: Record<GameId, string> = {
-  puzzle: msg`Looking closely, fitting`, drawing: msg`Colours, a steady hand`, racing: msg`Reacting, colours, numbers`, building: msg`Looking closely, what comes first`, cooking: msg`Following a recipe, counting`, shapes: msg`Circle, square, triangle`, train: msg`What belongs together`, pairs: msg`Remembering`,
+  puzzle: msg`Looking closely, fitting`, drawing: msg`Colours, a steady hand`, racing: msg`Reacting, colours, numbers`, building: msg`Looking closely, what comes first`, cooking: msg`Following a recipe, counting`, washing: msg`What goes with what, a steady hand`, shapes: msg`Circle, square, triangle`, train: msg`What belongs together`, pairs: msg`Remembering`,
   counting: msg`Numbers, small sums`, tracing: msg`Lines, digits, capitals`, writing: msg`Letters, printed and joined-up`, numbers: msg`Writing 1 to 100`, name: msg`Writing their own name`, first: msg`Letters and sounds, first words`, next: msg`Seeing a pattern`, music: msg`Listening, repeating`, hiding: msg`Looking around`,
 }
 const HOW_LONG = { together: () => msg`together with the videos`, own: (c: Child) => msg`${count(c.games_minutes, ...MINUTES)} a day`, free: () => msg`without a limit` }

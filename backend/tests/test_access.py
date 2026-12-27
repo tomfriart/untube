@@ -16,7 +16,8 @@ backend = kit.backend
 
 # Every address with its level. One that is not here fails the test, so a new one needs a line.
 OPEN = {'GET /api/people/<int:person>/face', 'GET /healthz', 'GET /metrics', 'GET /api/door', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/leave', 'POST /api/door/sign-out',
-        'POST /api/door/away', 'GET /signed-in', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /signed-out'}
+        'POST /api/door/away', 'GET /signed-in', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /signed-out',
+        'POST /api/answer/try', 'POST /api/answer/<code>/<what>'}
 ADMIN = {
     'POST /api/downloads/pause', 'POST /api/downloads/resume',
     'GET /api/subtitles/missing', 'POST /api/subtitles/<vid>/retry', 'POST /api/videos/<vid>/subtitles',
@@ -28,17 +29,17 @@ ADMIN = {
     'GET /api/admin/people', 'POST /api/admin/people', 'PUT /api/admin/people/<int:person>', 'DELETE /api/admin/people/<int:person>',
     'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/idle', 'PUT /api/admin/idle', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
-    'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
+    'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/answers', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
     'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
 CHILD = {
     'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/present', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
-    'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
+    'PUT /api/now/<tab>', 'DELETE /api/now/<tab>', 'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
     # A child only what it was given, and a member nothing: films.film() says so.
     'GET /api/films/<i>', 'GET /api/films/<i>/file', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/index.m3u8', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/begin.mp4', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s', 'POST /api/films/stop/<tab>', 'GET /api/films/<i>/subtitles/<key>.vtt',
 }
-CHECK = {'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/titles', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>',
+CHECK = {'GET /api/now', 'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/titles', 'GET /api/films/look', 'POST /api/films/look', 'GET /api/films/title/<int:n>/own', 'GET /api/films/title/<int:n>/which', 'GET /api/films/title/<int:n>/posters', 'GET /api/films/posters/<name>', 'PUT /api/films/title/<int:n>', 'PUT /api/films/title/<int:n>/poster', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/<i>/subtitles/<key>', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>',
          'GET /api/children/<int:child>/films', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
 AGAIN = {'PUT /api/me/password', 'POST /api/me/outside', 'DELETE /api/me/outside'}  # for members, after the password
 MEMBER = {
@@ -46,7 +47,7 @@ MEMBER = {
     'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/present', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched', 'GET /api/children/<int:child>/films/<i>/picture',
     'GET /api/children/<int:child>/videos', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
-    'PUT /api/children/<int:child>/channels/<cid>', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
+    'PUT /api/children/<int:child>/channels/<cid>', 'POST /api/children/<int:child>/channels', 'GET /api/children/<int:child>/channels/<cid>/browse', 'POST /api/children/<int:child>/channels/<cid>/picked', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
     'POST /api/children/<int:child>/own', 'PUT /api/children/<int:child>/own/<int:n>', 'DELETE /api/children/<int:child>/own/<int:n>', 'GET /api/children/<int:child>/own/<int:n>/picture', 'PUT /api/children/<int:child>/own/<int:n>/picture',
     'DELETE /api/children/<int:child>/own/<int:n>/picture', 'GET /api/children/<int:child>/own/<int:n>/videos', 'PUT /api/children/<int:child>/own/<int:n>/videos/<vid>', 'DELETE /api/children/<int:child>/own/<int:n>/videos/<vid>',
     'PUT /api/children/<int:child>/games/<game>', 'GET /api/children/<int:child>/drawings', 'GET /api/children/<int:child>/drawings/<int:n>/picture', 'DELETE /api/children/<int:child>/drawings/<int:n>',
@@ -55,6 +56,7 @@ MEMBER = {
     'GET /api/channels', 'POST /api/channels', 'PUT /api/channels/<cid>', 'DELETE /api/channels/<cid>', 'GET /api/channels/<cid>/health',
     'GET /api/channels/<cid>/browse', 'PUT /api/channels/<cid>/speed', 'GET /api/channels/<cid>/tags', 'POST /api/channels/<cid>/tags', 'DELETE /api/channels/<cid>/tags/<int:tag_id>',
     'GET /api/feed', 'POST /api/feed/watched', 'GET /api/watch/<vid>', 'GET /api/changes', 'GET /api/status', 'GET /api/activity', 'GET /api/storage',
+    'GET /api/direct/<vid>', 'GET /api/direct/<vid>/<int:size>-<int:sound>/index.m3u8', 'GET /api/direct/<vid>/<int:size>-<int:sound>/begin.mp4', 'GET /api/direct/<vid>/<int:size>-<int:sound>/<int:n>.m4s', 'GET /api/direct/<vid>/subtitles/<lang>',
     'GET /api/videos/<vid>/subtitles', 'GET /api/videos/<vid>/subtitles/<lang>', 'GET /api/videos/<vid>/resolution', 'GET /api/videos/<vid>/storyboard', 'GET /api/videos/<vid>/storyboard.jpg',
     'GET /api/videos/<vid>/thumb', 'DELETE /api/videos/<vid>', 'POST /api/videos/<vid>/remove', 'POST /api/videos/<vid>/restore', 'POST /api/videos/<vid>/archive', 'POST /api/videos/download',
     'POST /api/downloads/<vid>/cancel', 'POST /api/downloads/cancel-all', 'GET /api/downloads/queue', 'PUT /api/downloads/queue/<vid>/priority', 'POST /api/downloads/queue/<vid>/run',

@@ -1,9 +1,12 @@
 import { useRef, useState } from 'preact/hooks'
 import { deletePlaylist, editPlaylist, orderPlaylist, putInPlaylist, takeFromPlaylist } from '../data/actions'
-import { loaded, playlists } from '../data/library'
+import { thumbFor } from '../data/dearrow'
+import { useGet } from '../data/get'
+import { loaded, playlists, shelves } from '../data/library'
 import { useVideos } from '../data/list'
 import { changeCard } from '../data/motion'
 import type { Playlist as List, Video } from '../data/types'
+import { inShort, linesOf, pictureOf, small, type Found } from '../films/list'
 import { count } from '../lib/format'
 import { useLast } from '../lib/last'
 import { phone } from '../lib/screen'
@@ -25,6 +28,8 @@ import { Row } from '../video/Row'
 import { useDragOrder } from './useDragOrder'
 import './playlist.css'
 import { msg } from '../lib/words'
+
+const FILMS = 12
 
 export const Playlist: Page = ({ route }) => {
   const id = route.page === 'playlist' ? route.id : '', found = playlists.value.find(x => x.id === id), p = useLast(found), left = useRef(false)
@@ -106,16 +111,23 @@ function Edit({ p, close }: { p: List; close: () => void }) {
 }
 
 function Add({ id, name, within, close }: { id: string; name: string; within: Set<string>; close: () => void }) {
-  const [q, setQ] = useState(''), list = useVideos({ q, ghosts: false }), [added, setAdded] = useState(new Set<string>())
-  const add = async (v: Video) => { if (await putInPlaylist({ id }, v.id)) setAdded(a => new Set(a).add(v.id)) }
+  const [q, setQ] = useState(''), list = useVideos({ q, ghosts: false }), [added, setAdded] = useState(new Set<string>()), words = q.trim()
+  const films = useGet<Found>(shelves.value && words ? `/api/films/find?q=${encodeURIComponent(words)}` : null).data.value
+  // Films first: they are only looked for by name, and there are few of them.
+  const rows: { ids: string[]; title: string; by: string; picture: string }[] = [
+    ...(films?.titles ?? []).filter(t => t.plays?.length).slice(0, FILMS).map(t => ({ ids: t.plays!, title: t.title, by: inShort(t), picture: small(t.backdrop || t.poster) })),
+    ...(films?.videos ?? []).slice(0, FILMS).map(v => ({ ids: [v.id], title: linesOf(v)[0], by: linesOf(v)[1], picture: pictureOf(v) })),
+    ...list.videos.value.slice(0, 50).map(v => ({ ids: [v.id], title: v.title, by: v.channel_name, picture: thumbFor(v) })),
+  ]
+  const add = async (ids: string[]) => { if (await putInPlaylist({ id }, ...ids)) setAdded(a => new Set([...a, ...ids])) }
   return (
     <Dialog open title={msg`Add to ${name}`} onClose={close}>
       <Search label={msg`Search your videos`} value={q} onChange={setQ} focus />
-      <ul class="list found" aria-label={msg`Videos`}>{list.videos.value.slice(0, 50).map(v => {
-        const done = within.has(v.id) || added.has(v.id)
-        return <li key={v.id} class="found-row"><img src={`/api/videos/${encodeURIComponent(v.id)}/thumb`} alt="" loading="lazy" /><span><b>{v.title}</b><span class="by">{v.channel_name}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? msg`Already in the playlist: ${v.title}` : msg`Add ${v.title}`} disabled={done} onClick={() => { void add(v) }} /></li>
+      <ul class="list found" aria-label={msg`Videos`}>{rows.map(r => {
+        const done = r.ids.every(x => within.has(x) || added.has(x))
+        return <li key={r.ids[0]} class="found-row"><img src={r.picture} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /><span><b>{r.title}</b><span class="by">{r.by}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? msg`Already in the playlist: ${r.title}` : msg`Add ${r.title}`} disabled={done} onClick={() => { void add(r.ids) }} /></li>
       })}</ul>
-      {list.state.value === 'ready' && !list.videos.value.length && <p class="mut">{msg`No videos match.`}</p>}
+      {list.state.value === 'ready' && !rows.length && <p class="mut">{msg`No videos match.`}</p>}
       {list.state.value === 'failed' && <p class="bad">{msg`The search did not work. Check the connection to UnTube.`}</p>}
       <div class="dlg-acts"><Button kind="fill" onClick={close}>{msg`Done`}</Button></div>
     </Dialog>

@@ -5,13 +5,15 @@ import os
 import re
 import subprocess
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, wraps
 from pathlib import Path
 from urllib.parse import quote
 
 from flask import Blueprint, Response, abort, g, jsonify, request, send_file
 
+import faces
 import filmcare
 import filmcut
 import filmdb
@@ -26,6 +28,7 @@ import filmstream
 import kids
 import people
 import pieces
+import schema
 import speaking
 from access import level, no, server
 
@@ -49,9 +52,9 @@ def pictures():
     return Path(server.data()) / 'films'
 
 
-def look_soon(connect):
-    """In the background. `connect`: gives a connection to the library for that."""
-    return filmcare.start(connect, MEDIA, pictures())
+def look_soon(connect, only=None):
+    """In the background. `connect`: gives a connection to the library for that. `only`: the names of some folders."""
+    return filmcare.start(connect, MEDIA, pictures(), only)
 
 
 HERE = filmseen.HERE
@@ -94,10 +97,47 @@ def any_one():
     return jsonify(filmrows.any_one(g.db, g.person, 'series' if request.args.get('kind') == 'series' else 'film', request.args.get('folder')) or abort(404))
 
 
+# ── Looking for what is new, from a page of Cinema ──
+
+def _part():
+    """The folders behind that page: one with a place of its own, or those with films, or with series, among the others."""
+    rows, given = {r['name']: r for r in g.db.execute('SELECT * FROM film_folders')}, [filmlist.text(t) for t in filmlist.folders(MEDIA)]
+    if 'folder' in request.args:
+        return (request.args['folder'],) if request.args['folder'] in given else abort(404)
+    kind = 'series' if request.args.get('kind') == 'series' else 'film'
+    others = tuple(n for n in given if n not in rows or not filmlist.own_place(rows[n]))
+    holds = {r[0] for r in g.db.execute('SELECT DISTINCT folder FROM films WHERE kind = ?', (kind,))}
+    return tuple(n for n in others if n not in rows or n in holds or (rows[n]['kind'] == 'films') == (kind == 'film')) or others or abort(404)
+
+
+def _looking(part):
+    away = {r[0] for r in g.db.execute('SELECT name FROM film_folders WHERE away')}
+    return jsonify({**filmcare.about(part), 'away': [n for n in part if n in away], 'wrong': filmcare.conf(g.db)['wrong']})
+
+
+@addresses.get('/api/films/look')
+@level('admin', again=False)
+def looking():
+    """Whether UnTube is busy with that, how far it is, and what the last time brought."""
+    return _looking(_part())
+
+
+@addresses.post('/api/films/look')
+@level('admin', again=False)
+def look_here():
+    part = _part()
+    look_soon(server.connect, part)
+    return _looking(part)
+
+
+def _language():
+    return speaking.of(g.db, g.person)
+
+
 def _about(says):
     """What it is about, in the language of who asks when somebody wrote it."""
     text = json.loads(says).get('text', {})
-    return text.get(speaking.of(g.db, g.person)) or text.get('en') or ''
+    return text.get(_language()) or text.get('en') or ''
 
 
 @addresses.get('/api/films/title/<int:n>')
@@ -107,10 +147,129 @@ def title(n):
     videos = g.db.execute(f'SELECT v.*, p.time, p.duration, p.seen FROM film_videos v LEFT JOIN film_progress p ON p.video = v.id AND p.person = ? WHERE v.film = ? AND {HERE} ORDER BY {filmseen.ORDER}', (g.person, n)).fetchall()
     on = next(iter(filmseen.going(g.db, g.person, _now(), 'v.film = ?', (n,))), None)
     fresh = next((v for v in videos if not v['seen'] and v['season'] != 0), None) or videos[0]
+    language = _language()
     given = lambda child: n in filmkids.given(g.db, child)  # noqa: E731
     return jsonify({**filmrows.title(r), 'children': [{**people.card(g.db, c), 'on': given(c)} for c in kids.children_of(g.db, g.person)], 'text': _about(r['says']), 'known': r['tmdb'] is not None,
-                    'videos': [{**filmrows.video(v), 'time': v['time'] or 0, 'duration': v['duration'] or 0, 'seen': bool(v['seen'])} for v in videos],
+                    'videos': [{**filmrows.video(v, language), 'time': v['time'] or 0, 'duration': v['duration'] or 0, 'seen': bool(v['seen'])} for v in videos],
                     'go': {'id': on[0]['id'], 'time': on[1]} if on else {'id': fresh['id'], 'time': 0}})
+
+
+# ── Which one it is, and what an admin makes of it ──
+
+def _title(n):
+    return g.db.execute(f'SELECT f.* FROM films f WHERE f.id = ? AND EXISTS (SELECT 1 FROM film_videos v WHERE v.film = f.id AND {HERE})', (n,)).fetchone() or abort(404)
+
+
+@contextmanager
+def _service(needed=True):
+    """themoviedb.org, for as long as one question takes. None without a key, when it can do without."""
+    key = filmcare.conf(g.db)['key']
+    if needed and not key:
+        raise ValueError('For this UnTube needs a key of themoviedb.org.')
+    service = filmdb.Service(key) if key else None
+    try:
+        yield service
+    finally:
+        if service:
+            service.close()
+
+
+def _asks(what):
+    """An address that says what went wrong, there or here."""
+    @wraps(what)
+    def answer(*args, **more):
+        try:
+            return what(*args, **more)
+        except filmdb.Gone:
+            return no(400, 'themoviedb.org does not have this one.')
+        except filmdb.No as e:
+            return no(502, str(e))
+        except ValueError as e:
+            return no(400, str(e))
+    return answer
+
+
+@addresses.get('/api/films/title/<int:n>/own')
+@level('admin', again=False)
+def written(n):
+    """What the files say of it, and what an admin made of that."""
+    f = _title(n)
+    own = json.loads(f['own'])
+    return jsonify({'name': f['name'], 'year': f['year'], 'key': bool(filmcare.conf(g.db)['key']), 'tmdb': f['tmdb'], 'chosen': bool(f['chosen']), 'poster': 'poster' in own, 'own': {k: v for k, v in own.items() if k != 'poster'}})
+
+
+@addresses.get('/api/films/title/<int:n>/which')
+@level('admin', again=False)
+@_asks
+def which(n):
+    f, q, year = _title(n), request.args.get('q', '').strip()[:200], request.args.get('year', type=int)
+    if not q:
+        return jsonify([])
+    with _service() as service:
+        return jsonify(service.hits(f['kind'], q, year))
+
+
+@addresses.get('/api/films/title/<int:n>/posters')
+@level('admin', again=False)
+@_asks
+def posters(n):
+    f = _title(n)
+    if f['tmdb'] is None:
+        return jsonify([])
+    with _service() as service:
+        return jsonify(service.posters(f['kind'], f['tmdb']))
+
+
+@addresses.get('/api/films/posters/<name>')
+@level('admin', again=False)
+def poster_there(name):
+    """A small picture from there to choose by: the browser itself asks nobody but UnTube."""
+    if not filmdb.called('w185', f'/{name}'):
+        abort(404)
+    try:
+        with _service() as service:
+            data = service.picture('w185', f'/{name}')
+    except (filmdb.No, ValueError):
+        abort(404)
+    if not data.startswith((b'\xff\xd8\xff', b'\x89PNG\r\n')):
+        abort(404)
+    return Response(data, mimetype='image/png' if name.endswith('png') else 'image/jpeg', headers={'Cache-Control': 'private, max-age=86400'})
+
+
+@addresses.put('/api/films/title/<int:n>')
+@level('admin', again=False)
+@_asks
+def correct(n):
+    """`{which}`: its number there, null for none of them, or 'auto'. `{own: {title, year, text}}`. `{poster}`: a file from there, or '' for the one that belongs to it."""
+    said = _said()
+    _title(n)
+    if 'which' in said:
+        number = said['which']
+        if not (number is None or number == 'auto' or type(number) is int and number > 0):
+            raise ValueError('There is nothing to change.')
+        with _service(number is not None) as service:
+            filmdb.one(g.db, service, pictures(), MEDIA, n, number, _now())
+    elif 'poster' in said:
+        with _service(bool(said['poster'])) as service:
+            filmdb.poster(g.db, n, pictures(), service, f"/{said['poster']}" if said['poster'] else None)
+    elif filmdb.write(g.db, n, said.get('own')):
+        with _service(False) as service:
+            if service:
+                filmdb.again(g.db, service, pictures(), n, _now())
+    return jsonify({'ok': True})
+
+
+@addresses.put('/api/films/title/<int:n>/poster')
+@level('admin', again=False)
+@_asks
+def own_poster(n):
+    _title(n)
+    sent = request.files.get('file')
+    data = sent.read(faces.MOST + 1) if sent else b''
+    if len(data) > faces.MOST:
+        return no(413, 'Choose a picture of at most 10 MB.')
+    filmdb.poster(g.db, n, pictures(), data=data)
+    return jsonify({'ok': True})
 
 
 # ── How far one is ──
@@ -311,10 +470,35 @@ def subtitles(f):
         {'key': f'i{s["n"]}', 'lang': s['lang'], 'title': s['title'], 'kind': 'forced' if s['forced'] else ''} for s in f.info['inside'] if s['text']]
 
 
+FAR = 600  # seconds
+
+
+def _moved(i, all_of_them):
+    """With how far somebody moved each by hand. The file is as it was: the player moves the lines."""
+    by_hand = {r['key']: r for r in g.db.execute('SELECT key, by, speed FROM film_fits WHERE video = ?', (i,))}
+    return [{**s, 'by': by_hand[s['key']]['by'] if s['key'] in by_hand else 0, 'speed': by_hand[s['key']]['speed'] if s['key'] in by_hand else ''} for s in all_of_them]
+
+
+@addresses.put('/api/films/<i>/subtitles/<key>')
+@level('admin', again=False)
+def move(i, key):
+    """`{by, speed}`, for everybody who watches it: a file with the wrong times is wrong for all."""
+    by, speed = _said().get('by'), _said().get('speed')
+    if isinstance(by, bool) or not isinstance(by, (int, float)) or not -FAR <= by <= FAR or speed not in ('', 'faster', 'slower'):
+        return jsonify({'error': 'These times can not be used.'}), 400
+    if key not in [s['key'] for s in subtitles(film(i))]:
+        abort(404)
+    with schema.step(g.db):
+        g.db.execute('DELETE FROM film_fits WHERE video = ? AND key = ?', (i, key))
+        if by or speed:
+            g.db.execute('INSERT INTO film_fits (video, key, by, speed) VALUES (?, ?, ?, ?)', (i, key, round(by, 2), speed))
+    return jsonify({'ok': True})
+
+
 def _named(i):
     """What it is called when it plays, and of which film or series it is."""
     r = g.db.execute('SELECT v.*, f.kind, f.title, f.name AS its, f.backdrop, f.says AS all_says FROM film_videos v JOIN films f ON f.id = v.film WHERE v.id = ?', (i,)).fetchone()
-    v, whole = filmrows.video(r), r['title'] or r['its']
+    v, whole = filmrows.video(r, _language()), r['title'] or r['its']
     number = f"S{v['season']} E{v['episode']}" if v['season'] is not None else ''
     after = filmseen.following(g.db, r)
     about = v['text'] if r['kind'] == 'series' else _about(r['all_says'])
@@ -327,7 +511,7 @@ def one(i):
     f = film(i)
     info = f.info
     return jsonify({'id': i, **_named(i), 'duration': info['duration'], 'box': info['box'], 'picture': info['picture'], 'sounds': info['sounds'], 'chapters': info['chapters'],
-                    'subtitles': subtitles(f), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())})
+                    'subtitles': _moved(i, subtitles(f)), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())})
 
 
 @addresses.get('/api/films/<i>/file')

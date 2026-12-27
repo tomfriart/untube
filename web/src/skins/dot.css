@@ -212,7 +212,7 @@
   .head-at { top: 10px; width: 12px; height: 12px; margin-left: -6px; border-radius: 6px; background: #ff3b30; box-shadow: none; transition: transform var(--fast) }
   .held .head-at { transform: scale(1.5) }
   .busy-at i { width: 52px; height: 52px; clip-path: none; background: none; border: 5px dotted #fff; border-radius: 50%; animation-duration: 3s, .4s }
-  .skipped { background: #000 }
+  .skipped, .timing { background: #000 }
   .stage { border-radius: 12px }
 }
 /* Whole dots only, where the browser can count them. */
@@ -248,7 +248,7 @@
     .w-acts { margin-right: 0 }
     .feed .dl-chip { background: none; color: var(--on) }
     .tile.big { grid-column: auto }
-    .stage { border-radius: 0 }
+    .stage:not([data-in]) { border-radius: 0 }
     .cards.rows .card, .cards.rows.size-small .card, .cards.rows.size-large .card { grid-template-columns: 132px 1fr auto }
     .num { font-size: 3.5rem }
     .num.long { font-size: 1.625rem }

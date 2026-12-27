@@ -6,11 +6,12 @@ import type { GameId } from './list'
 import type { Picture } from './pictures'
 import type { Kind, ThingName } from './things'
 import type { Tracing } from './tracing'
+import type { Tool } from './washing'
 import type { By } from './train'
 
 const en = {
   what: 'What shall we play?', home: 'Back to the videos', games: 'Back to the games', room: 'My drawings', noDrawings: 'Nothing hangs here yet. Make a drawing!', blank: 'An empty sheet',
-  names: { puzzle: 'Puzzle', drawing: 'Drawing', shapes: 'Shapes', train: 'Sorting', pairs: 'Pairs', counting: 'Counting', tracing: 'Tracing', next: 'What’s next?', music: 'Music', hiding: 'Hide and seek', writing: 'Writing', numbers: 'Numbers', name: 'My name', first: 'First letter', cooking: 'Cooking', racing: 'Racing', building: 'Building' } as Record<GameId, string>,
+  names: { puzzle: 'Puzzle', drawing: 'Drawing', shapes: 'Shapes', train: 'Sorting', pairs: 'Pairs', counting: 'Counting', tracing: 'Tracing', next: 'What’s next?', music: 'Music', hiding: 'Hide and seek', writing: 'Writing', numbers: 'Numbers', name: 'My name', first: 'First letter', cooking: 'Cooking', racing: 'Racing', building: 'Building', washing: 'Washing' } as Record<GameId, string>,
   level: (n: number) => `Level ${n}`, levels: 'All levels', closed: (n: number) => `Level ${n}, not open yet`, done: 'Well done!', on: 'Go on', again: 'Again', repeat: 'Say it again', voice: 'Voice', earlier: 'Previous games', later: 'Next games', others: 'Other games', over: 'That was all for today', all: 'You did all levels!',
   colours: ['Purple', 'Orange', 'Turquoise', 'Light green', 'Coral', 'Blue', 'Pink', 'Yellow'],
   puzzle: 'Make the picture whole', piece: (n: number) => `Piece ${n}`, place: (n: number) => `Place ${n}`,
@@ -29,16 +30,17 @@ const en = {
   next: 'What comes next?', whole: 'The caterpillar is whole!',
   music: 'Listen, then sing it back', singer: (n: number) => `Singer ${n}`, sing: 'Sing it again', concert: 'What a concert!',
   hiding: { all: 'Who is hiding here?', like: 'Find only these' }, bush: (n: number) => `Bush ${n}`, found: (n: number, of: number) => `${n} of ${of} found`, everyone: 'You found everyone!',
-  cooking: { soup: 'Put it in the pan', stir: 'Stir round and round', pizza: 'Just as many as I want', halves: 'Each half is different', recipe: 'The recipe', look: 'Look at the recipe again', bake: 'Into the oven', off: 'Take it off', half: ['The left half', 'The right half'], yum: 'Yum, soup!', ready: 'The pizza is ready!' },
+  cooking: { soup: 'Cut it and put it in the pan', cut: 'Cut', pieces: 'in pieces', piece: 'a piece', stir: 'Stir round and round', pizza: 'Just as many as I want', halves: 'Each half is different', recipe: 'The recipe', look: 'Look at the recipe again', bake: 'Into the oven', off: 'Take it off', half: ['The left half', 'The right half'], yum: 'Yum, soup!', ready: 'The pizza is ready!' },
   food: { carrot: 'Carrot', tomato: 'Tomato', potato: 'Potato', mushroom: 'Mushroom', corn: 'Corn', pea: 'Peas', onion: 'Onion', broccoli: 'Broccoli', pumpkin: 'Pumpkin', boot: 'Boot', sock: 'Sock', duck: 'Duck', ball: 'Ball', olive: 'Olive', pepper: 'Pepper', basil: 'Basil', pineapple: 'Pineapple' } as Record<Food, string>,
   racing: { catch: 'Catch the stars', colour: 'Through the gate of this colour', shape: 'Through the gate with this shape', number: 'Count the dots', sum: 'How much is it?', start: 'Start', which: 'Which car?', car: (n: number) => `Car ${n}`, lane: (n: number) => `Lane ${n}`, gate: (n: number) => `Gate ${n}`, stars: (n: number, of: number) => `${n} of ${of} stars`, cup: 'Everyone gets a cup!' },
   building: { like: 'Make what you see', whole: 'What a building!', free: 'Build whatever you like', knock: 'Knock it down', kind: { block: 'Block', window: 'Window', door: 'Door', roof: 'Roof', arch: 'Arch', dome: 'Dome', flag: 'Flag' } as Record<BlockKind, string> },
+  washing: { wash: 'Wash it clean', what: 'What is under the mud?', rinse: 'Rinse off the foam', dry: 'Rub it dry', clean: 'All clean!', hidden: 'Something muddy', tools: 'To wash with', tool: { brush: 'Brush, for mud', sponge: 'Sponge, for jam', cloth: 'Cloth, for chalk', shower: 'Shower', towel: 'Towel' } as Record<Tool, string> },
 }
 export type Words = typeof en
 
 const nl: Words = {
   what: 'Wat gaan we spelen?', home: 'Terug naar de filmpjes', games: 'Terug naar de spelletjes', room: 'Mijn tekeningen', noDrawings: 'Hier hangt nog niets. Maak een tekening!', blank: 'Een leeg blad',
-  names: { puzzle: 'Puzzel', drawing: 'Tekenen', shapes: 'Vormen', train: 'Sorteren', pairs: 'Memory', counting: 'Tellen', tracing: 'Overtrekken', next: 'Wat volgt?', music: 'Muziek', hiding: 'Verstoppertje', writing: 'Schrijven', numbers: 'Cijfers', name: 'Mijn naam', first: 'Beginletter', cooking: 'Koken', racing: 'Racen', building: 'Bouwen' },
+  names: { puzzle: 'Puzzel', drawing: 'Tekenen', shapes: 'Vormen', train: 'Sorteren', pairs: 'Memory', counting: 'Tellen', tracing: 'Overtrekken', next: 'Wat volgt?', music: 'Muziek', hiding: 'Verstoppertje', writing: 'Schrijven', numbers: 'Cijfers', name: 'Mijn naam', first: 'Beginletter', cooking: 'Koken', racing: 'Racen', building: 'Bouwen', washing: 'Wassen' },
   level: n => `Stap ${n}`, levels: 'Alle stappen', closed: n => `Stap ${n}, nog niet open`, done: 'Goed zo!', on: 'Verder', again: 'Nog eens', repeat: 'Zeg het nog eens', voice: 'Stem', earlier: 'Vorige spelletjes', later: 'Volgende spelletjes', others: 'Andere spelletjes', over: 'Dat was het voor vandaag', all: 'Je hebt alles gedaan!',
   colours: ['Paars', 'Oranje', 'Turkoois', 'Lichtgroen', 'Koraal', 'Blauw', 'Roze', 'Geel'],
   puzzle: 'Maak de plaat weer heel', piece: n => `Stukje ${n}`, place: n => `Plek ${n}`,
@@ -57,9 +59,10 @@ const nl: Words = {
   next: 'Wat komt er nu?', whole: 'De rups is weer heel!',
   music: 'Luister en zing het na', singer: n => `Zanger ${n}`, sing: 'Zing het nog eens', concert: 'Wat een concert!',
   hiding: { all: 'Wie heeft zich verstopt?', like: 'Zoek alleen deze' }, bush: n => `Struik ${n}`, found: (n, of) => `${n} van ${of} gevonden`, everyone: 'Je hebt ze allemaal!',
-  cooking: { soup: 'Doe het in de pan', stir: 'Roer maar rond', pizza: 'Precies zoveel als ik wil', halves: 'Elke helft is anders', recipe: 'Het recept', look: 'Kijk nog eens naar het recept', bake: 'In de oven', off: 'Haal het eraf', half: ['De linkerhelft', 'De rechterhelft'], yum: 'Mmm, soep!', ready: 'De pizza is klaar!' },
+  cooking: { soup: 'Snij het en doe het in de pan', cut: 'Snijden', pieces: 'in stukjes', piece: 'een stukje', stir: 'Roer maar rond', pizza: 'Precies zoveel als ik wil', halves: 'Elke helft is anders', recipe: 'Het recept', look: 'Kijk nog eens naar het recept', bake: 'In de oven', off: 'Haal het eraf', half: ['De linkerhelft', 'De rechterhelft'], yum: 'Mmm, soep!', ready: 'De pizza is klaar!' },
   food: { carrot: 'Wortel', tomato: 'Tomaat', potato: 'Aardappel', mushroom: 'Champignon', corn: 'Mais', pea: 'Erwtjes', onion: 'Ui', broccoli: 'Broccoli', pumpkin: 'Pompoen', boot: 'Laars', sock: 'Sok', duck: 'Eend', ball: 'Bal', olive: 'Olijf', pepper: 'Paprika', basil: 'Basilicum', pineapple: 'Ananas' },
   racing: { catch: 'Vang de sterren', colour: 'Door de poort met deze kleur', shape: 'Door de poort met deze vorm', number: 'Tel de stippen', sum: 'Hoeveel is het samen?', start: 'Start', which: 'Welke auto?', car: n => `Auto ${n}`, lane: n => `Baan ${n}`, gate: n => `Poort ${n}`, stars: (n, of) => `${n} van ${of} sterren`, cup: 'Iedereen krijgt een beker!' },
   building: { like: 'Maak wat je ziet', whole: 'Wat een gebouw!', free: 'Bouw wat je maar wilt', knock: 'Omgooien', kind: { block: 'Blok', window: 'Raam', door: 'Deur', roof: 'Dak', arch: 'Boog', dome: 'Koepel', flag: 'Vlag' } },
+  washing: { wash: 'Was het schoon', what: 'Wat zit er onder de modder?', rinse: 'Spoel het schuim weg', dry: 'Wrijf het droog', clean: 'Helemaal schoon!', hidden: 'Iets vol modder', tools: 'Om mee te wassen', tool: { brush: 'Borstel, voor modder', sponge: 'Spons, voor jam', cloth: 'Doek, voor krijt', shower: 'Douche', towel: 'Handdoek' } },
 }
 export const WORDS = { en, nl }

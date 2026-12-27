@@ -1,20 +1,23 @@
-.watch { display: grid; grid-template-columns: minmax(0, 1fr) 352px; grid-template-rows: auto 1fr; gap: 20px 24px; max-width: 2000px; margin: 0 auto }
+/* `--wide`: so wide that the picture is no higher than the window has room for. Its frame always has the shape of the picture. */
+.watch, .film-page { --wide: max(480px, (100dvh - 170px) * 16 / 9) }
+.watch { display: grid; grid-template-columns: minmax(0, var(--wide)) 352px; justify-content: center; grid-template-rows: auto 1fr; gap: 20px 24px; max-width: 2000px; margin: 0 auto }
 .page:has(.watch) { padding: 20px }
 /* The picture is there from the start; what is around it comes in softly. */
 .w-main, .w-side { animation: page-in .2s ease-out }
 /* A film: only the player, and what is known of the file. */
-.film-page { display: flex; flex-direction: column; gap: 8px; max-width: 1600px; margin: 0 auto }
+.film-page { display: flex; flex-direction: column; gap: 8px; max-width: min(1600px, var(--wide)); margin: 0 auto }
 .film-page .stage { margin-bottom: 12px }
 /* The thumbnail is shown until the player is there. */
-.stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100dvh - 170px); width: 100%; overflow: hidden; border-radius: 28px; background: #000 center / contain no-repeat; z-index: 1 }
+.stage { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 28px; background: #000 center / contain no-repeat; z-index: 1 }
 .w-main { min-width: 0; display: flex; flex-direction: column; gap: 16px }
 .watch h1 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere }
 .w-by { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px }
 .w-ch { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; border-radius: 24px }
 .w-ch > span:last-child { display: grid; min-width: 0 }
 .w-ch b { font-size: 1rem; font-weight: 700 }
-.w-ch:hover b { text-decoration: underline }
+a.w-ch:hover b { text-decoration: underline }
 .w-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.w-keeps { display: grid; gap: 4px; min-width: 176px }
 .acts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; background: var(--c3) }
 .acts button[aria-pressed=true] { border-radius: 22px; background: var(--sc); color: var(--osc) }
 .boxes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start }
@@ -52,21 +55,29 @@
 @media (max-width: 1080px) and (min-width: 761px) {
   .watch { display: block }
   .w-main { margin: 20px 0 28px }
-  .stage { max-height: 70dvh }
+  .film-page { max-width: none }
+  .stage { width: min(100%, 70dvh * 16 / 9); margin: 0 auto }
 }
 @media (max-width: 760px) {
   .page:has(.watch, .film-page) { padding: 0 16px calc(92px + env(safe-area-inset-bottom)) }
   .watch { display: block }
+  .film-page { max-width: none }
   /* Flush with the top. No padding in here: Safari adds it to the height of the player as well. */
-  .stage { position: sticky; top: env(safe-area-inset-top); width: auto; margin: env(safe-area-inset-top) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * env(safe-area-inset-top)) #000; z-index: 35; max-height: none }
-  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage) { background-color: #000 }
+  .stage { position: sticky; top: env(safe-area-inset-top); width: auto; margin: env(safe-area-inset-top) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * env(safe-area-inset-top)) #000; z-index: 35 }
+  .app > .roof:has(~ .app-row .page:not([data-coming]) .stage:not([data-in])) { background-color: #000 }
   .w-main { gap: 14px; margin: 16px 0 20px }
   .watch h1 { font-size: 1.5rem }
   .w-by { flex-wrap: nowrap; gap: 8px }
   .w-ch { flex: 1 }
   .w-ch > span:last-child { text-wrap: balance }
   .w-acts { flex: none; flex-wrap: nowrap; margin-right: -10px }
+  /* To keep a video of YouTube: a line of its own, as there is no room beside the channel. */
+  .w-by:has(> .w-keep) { flex-wrap: wrap; gap: 12px }
+  .w-keep { flex: 1 0 100% }
+  .w-keep > .btn { width: 100% }
   .w-main > .grp { display: flex }
   .w-main > .grp button { flex: 1 }
   .queue, .chapters { max-height: none; overflow: visible }
 }
+/* In a window of its own (pages/child/LookFilm.tsx), on every screen. */
+.stage[data-in=window] { position: relative; top: 0; width: 100%; margin: 0; border-radius: 20px; box-shadow: none }

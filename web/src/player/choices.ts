@@ -1,5 +1,6 @@
 /** What can be chosen for a video, for the menus in both players. */
 import type { MenuItem } from '../ui/Menu'
+import { ICONS } from './icons'
 import { languageName, qualitiesFor, speedLabel, SPEEDS } from './logic'
 import type { Playback } from './playback'
 import { msg } from '../lib/words'
@@ -14,4 +15,5 @@ export const sounds = (p: Playback): MenuItem[] => { const all = p.video.value?.
 export const languages = (p: Playback): MenuItem[] => [
   { label: msg`Off`, checked: !p.track.value, onSelect: () => p.setSubtitles(false) },
   ...p.tracks.value.map(t => ({ label: languageName(t.lang), checked: p.track.value?.lang === t.lang, onSelect: () => p.setSubtitles(t.lang) })),
+  ...(p.track.value?.fit ? [{ label: msg`Timing`, icon: ICONS.speed, onSelect: () => { p.timing.value = true } }] : []),
 ]

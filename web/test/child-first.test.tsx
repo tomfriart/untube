@@ -14,7 +14,7 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 describe('three ways for a channel', () => {
   it('not shown, all at once, or I look first', async () => {
-    await openFinn(); expect(await way('Slow Rails')).toHaveTextContent('All at once'); expect(await way('Tidewatch')).toHaveTextContent('Not shown'); expect(await way('Low Orbit')).toHaveTextContent('I look first'); expect(await choices(await way('Tidewatch'))).toEqual(['Not shown', 'All at once', 'I look first'])
+    await openFinn(); expect(await way('Slow Rails')).toHaveTextContent('All at once'); expect(await way('Tidewatch')).toHaveTextContent('Not shown'); expect(await way('Low Orbit')).toHaveTextContent('I look first'); expect(await choices(await way('Tidewatch'))).toEqual(['Not shown', 'All at once', 'I look first', 'Only what I pick'])
     screen.getByText('38 videos'); screen.getByText('2 of 3 channels')
   })
   it('all at once, and not any more', async () => {

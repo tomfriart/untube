@@ -9,9 +9,9 @@ export type AdminTab = typeof ADMIN_TABS[number]
 
 /** Films, series, or a folder with a place of its own: one tab of Cinema each. */
 export type Place = { page: 'films' | 'series' } | { page: 'folder'; folder: string }
-/** `id`: a number is a film or series, and what begins with an f plays, with `start` from its beginning.
+/** `id`: a number is a film or series, and what begins with an f plays, with `start` from its beginning, and with `mix` as one of a series in that random order.
     `all`: everything there is, and what one wants to see of it as in an address. */
-type Inside = { id?: string; start?: true; all?: string }
+type Inside = { id?: string; start?: true; mix?: number; all?: string }
 export type Route =
   | { page: 'dashboard' | 'rejected' | 'later' | 'library' | 'cinema' }
   | { page: 'feed'; channel?: string }
@@ -19,7 +19,8 @@ export type Route =
   | { page: 'watch'; id: string; /** The playlist it plays in. */ list?: string }
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
-  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number }
+  | { page: 'youtube'; /** Of a video that is watched directly from there. */ id: string }
+  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number; /** One of YouTube of which somebody picks the videos. */ channel?: string }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
   | { page: 'admin'; tab: AdminTab; at?: string }
 
@@ -27,6 +28,8 @@ const CINEMA: readonly Route['page'][] = ['cinema', 'films', 'series', 'folder']
 export const inCinema = (r: Route) => CINEMA.includes(r.page)
 export const isPlace = (r: Route): r is Place & Inside => inCinema(r) && r.page !== 'cinema'
 export const playsFilm = (r: Route) => isPlace(r) && !!r.id?.startsWith('f')
+/** A video of UnTube, or one of YouTube. */
+export const playsVideo = (r: Route) => r.page === 'watch' || r.page === 'youtube'
 
 export function parse(hash: string): Route {
   const [text = '', more = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), cut = text.indexOf('/')
@@ -54,8 +57,10 @@ export function parse(hash: string): Route {
       if (sees) return { page: 'child', id: sees, films: true }
       const [, of, own] = /^(\d+)\/own\/(\d+)$/.exec(id) ?? []
       if (of) return { page: 'child', id: of, own: Number(own) }
+      const [, picks, channel] = /^(\d+)\/channel\/(.+)$/.exec(id) ?? []
+      if (picks) return { page: 'child', id: picks, channel: channel! }
     } // falls through
-    case 'playlist': return id ? { page: name, id } : { page: 'feed' }
+    case 'playlist': case 'youtube': return id ? { page: name, id } : { page: 'feed' }
     case 'browse': return id ? { page: 'browse', channel: id } : { page: 'feed' }
     case 'settings': {
       const at = new URLSearchParams(more).get('at')
@@ -70,9 +75,11 @@ export function parse(hash: string): Route {
 }
 
 function inside(id: string | undefined, more: string): Inside {
-  return !id ? {} : id === 'all' ? { all: more } : { id, ...(new URLSearchParams(more).has('start') && { start: true }) }
+  if (!id || id === 'all') return id ? { all: more } : {}
+  const how = new URLSearchParams(more), mix = Number(how.get('shuffle'))
+  return { id, ...(how.has('start') && { start: true }), ...(Number.isSafeInteger(mix) && mix > 0 && { mix }) }
 }
-const rest = (r: Inside) => r.all !== undefined ? `/all${r.all && `?${r.all}`}` : r.id ? `/${encodeURIComponent(r.id)}${r.start ? '?start' : ''}` : ''
+const rest = (r: Inside) => r.all !== undefined ? `/all${r.all && `?${r.all}`}` : r.id ? `/${encodeURIComponent(r.id)}${r.start ? '?start' : r.mix ? `?shuffle=${r.mix}` : ''}` : ''
 
 export function href(r: Route): string {
   switch (r.page) {
@@ -82,8 +89,8 @@ export function href(r: Route): string {
     case 'feed': return r.channel ? `#feed/${encodeURIComponent(r.channel)}` : '#feed'
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
-    case 'playlist': return `#playlist/${encodeURIComponent(r.id)}`
-    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : ''}`
+    case 'playlist': case 'youtube': return `#${r.page}/${encodeURIComponent(r.id)}`
+    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : r.channel ? `/channel/${encodeURIComponent(r.channel)}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }

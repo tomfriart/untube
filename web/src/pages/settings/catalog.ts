@@ -82,6 +82,7 @@ export const ITEMS = describe({
   biggest: { tab: 'you', title: msg`What takes most`, text: msg`Your 50 biggest videos.`, words: msg`space size big large` },
   always_me: { tab: 'you', title: msg`Always sign in with this profile`, text: msg`On this device. When it is off, UnTube opens with “Who’s watching?”. “Switch person” turns it off.`, words: msg`shared family tablet login account others who is watching` },
   my_phone: { tab: 'you', title: msg`On my phone`, text: msg`New videos of the channels where you turn that on.`, words: msg`notification push ntfy topic message` },
+  seen_now: { tab: 'you', title: msg`Admins see what you watch while it plays`, text: msg`Only at that moment: nothing of it is kept. In Incognito they see nothing.`, words: msg`privacy now playing incognito watching`, when: 'several' },
   my_data: { tab: 'you', title: msg`Take it along`, text: msg`Channels, history and playlists in one file.`, words: msg`export download backup json` },
 
   check_now: { tab: 'downloads', then: 'channels', admins: true, title: msg`Check for new videos`, text: msg`Looks at every channel that is not paused.`, words: msg`refresh now update` },

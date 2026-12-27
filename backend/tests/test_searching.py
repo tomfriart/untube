@@ -72,7 +72,7 @@ class YouTubeTests(unittest.TestCase):
                     self.entry('eeeeeeeeeee', duration=3601), self.entry('fffffffffff', duration=3600.0, channel=None, uploader='Rails'), self.entry('ggggggggggg', title=None)]
         found = searching.youtube(searching.words('trains', 'nl'), fetch, 60)
         self.assertEqual([v['id'] for v in found], ['abcdefghijk', 'fffffffffff']); self.assertEqual(asked, [searching.words('trains', 'nl')['youtube']])
-        self.assertEqual(found[1], {'id': 'fffffffffff', 'title': 'Trains', 'channel': 'Rails', 'duration': 3600, 'thumbnail': 'https://i.ytimg.com/vi/fffffffffff/mqdefault.jpg'})
+        self.assertEqual(found[1], {'id': 'fffffffffff', 'title': 'Trains', 'channel': 'Rails', 'channel_id': '', 'duration': 3600, 'thumbnail': 'https://i.ytimg.com/vi/fffffffffff/mqdefault.jpg'})
         self.assertEqual(len(searching.youtube(searching.typed('x'), fetch, 0)), 3)  # no limit
 
     def test_at_most_12(self):

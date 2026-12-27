@@ -14,7 +14,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks() })
 let got: ReturnType<typeof useGet<{ n: number }>>
-const Show = ({ path, every }: { path: string | null; every?: number }) => { got = useGet<{ n: number }>(path, { ...(every && { every }) }); return <p>{got.state.value} {got.data.value?.n}</p> }
+const Show = ({ path, every }: { path: string | null; every?: number | ((now: { n: number }) => number) }) => { got = useGet<{ n: number }>(path, { ...(every && { every }) }); return <p>{got.state.value} {got.data.value?.n}</p> }
 const reply = (v: unknown, i = answers.length - 1) => act(async () => { answers[i]!(v); await vi.advanceTimersByTimeAsync(5) })
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
@@ -26,6 +26,16 @@ describe('useGet', () => {
   })
   it('never lets an older answer replace a newer one', async () => {
     render(<Show path="/a" />); await act(async () => { void got.reload() }); await reply({ n: 2 }, 1); await reply({ n: 1 }, 0); expect(screen.getByText('ready 2')).toBeInTheDocument()
+  })
+  it('asks again for as long as the answer says so', async () => {
+    const every = ({ n }: { n: number }) => n < 3 ? 1000 : 0; render(<Show path="/a" every={every} />); await reply({ n: 1 }); await wait(1100); expect(asked).toHaveLength(2); await wait(5000); expect(asked).toHaveLength(2); await reply({ n: 2 }); await wait(1100); expect(asked).toHaveLength(3); await reply({ n: 3 }); await wait(9000); expect(asked).toHaveLength(3)
+  })
+  it('goes on after an answer that did not come, and when one looks again', async () => {
+    const every = ({ n }: { n: number }) => n < 3 ? 1000 : 0; render(<Show path="/a" every={every} />); await reply({ n: 1 }); await wait(1100); await reply(new Error('x')); await wait(1100); expect(asked).toHaveLength(3); await reply({ n: 2 }); await show(false); await wait(3000); expect(asked).toHaveLength(3); await show(true); expect(asked).toHaveLength(4)
+  })
+  it('takes an answer that came another way, and goes on from there', async () => {
+    const every = ({ n }: { n: number }) => n < 3 ? 1000 : 0; render(<Show path="/a" every={every} />); await reply({ n: 9 }); await wait(5000); expect(asked).toHaveLength(1); await act(async () => { void got.reload() }); await act(async () => { got.take({ n: 1 }) }); expect(screen.getByText('ready 1')).toBeInTheDocument()
+    await reply({ n: 8 }); expect(screen.getByText('ready 1')).toBeInTheDocument(); await wait(1100); expect(asked).toHaveLength(3); await reply({ n: 3 }); expect(screen.getByText('ready 3')).toBeInTheDocument()
   })
   it('asks again on a timer, one at a time, and not while hidden', async () => {
     render(<Show path="/a" every={10000} />); await wait(30000); expect(asked).toHaveLength(1)

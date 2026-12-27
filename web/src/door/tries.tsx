@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useId, useState } from 'preact/hooks'
 import type { ApiError } from '../lib/api'
 import { msg } from '../lib/words'
+import './tries.css'
 
 const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 const ENGLISH = {

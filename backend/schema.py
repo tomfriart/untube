@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 24
+VERSION = 26
 
 TABLES = '''
 CREATE TABLE people (
@@ -465,6 +465,31 @@ ALTER TABLE kids ADD COLUMN last_rest REAL NOT NULL DEFAULT 0;  -- how many seco
 ''', 24: '''
 ALTER TABLE library ADD COLUMN wrapped INTEGER NOT NULL DEFAULT 0;  -- of a child: 1 sent, 2 asked for, and still in the present
 ALTER TABLE kids ADD COLUMN wraps INTEGER NOT NULL DEFAULT 1;  -- what is sent waits in a present until the child opens it
+''', 25: '''
+CREATE TABLE film_fits (  -- subtitles that somebody moved by hand, on top of what UnTube found out itself
+    video TEXT NOT NULL REFERENCES film_videos(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,  -- which of its subtitles
+    by REAL NOT NULL,  -- seconds later; below 0 earlier
+    speed TEXT NOT NULL,  -- '', or 'slower' or 'faster': by 4%, as television runs that much faster than a cinema
+    PRIMARY KEY (video, key)
+);
+''', 26: '''
+CREATE TABLE answer_codes (  -- what stands behind the buttons of a message: whoever has the code answers that question as that person
+    code TEXT PRIMARY KEY,  -- only what comes out of it, never the code itself
+    request INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE
+);
+ALTER TABLE subscriptions ADD COLUMN picked INTEGER NOT NULL DEFAULT 0;  -- of a child: it only has what somebody picked, and nothing comes by itself
+ALTER TABLE films ADD COLUMN own TEXT NOT NULL DEFAULT '{}';  -- what an admin wrote: its title, year, text and poster
+UPDATE films SET asked = '' WHERE kind = 'series' AND tmdb IS NOT NULL;  -- what the episodes are about in Dutch was not asked yet
+CREATE TABLE playlist_films (  -- the films and episodes in a playlist: the positions count on with those in playlist_videos
+    playlist TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    film TEXT NOT NULL REFERENCES film_videos(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    added_at TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (playlist, film)
+);
+CREATE INDEX playlist_films_of ON playlist_films(film);
 '''}
 
 

@@ -1,14 +1,15 @@
 /** A film from a folder of the server, for the player: which way it gets to this browser, and what there is to choose. */
 import type { Source } from '../player/playback'
+import type { Fit } from '../player/shift'
 import type { Which } from './list'
 import { keepPlace } from './seen'
 import { languageName, type Chapter, type Track } from '../player/logic'
 import type { VideoDetails } from '../data/types'
-import { api } from '../lib/api'
+import { api, background } from '../lib/api'
 import { msg } from '../lib/words'
 
 export interface Sound { n: number; codec: string; channels: number; lang: string; title: string; /** As a browser wants to hear it; '' when none can play it. */ says: string }
-interface Subtitles { key: string; lang: string; title: string; kind: string }
+interface Subtitles { key: string; lang: string; title: string; kind: string; /** How far somebody moved them by hand. */ by?: number; speed?: Fit['speed'] }
 export interface Film {
   id: string; /** The number of its film or series. */ of: number; title: string; text: string; season: number | null; part: string; episode: number; until: number; still: string; backdrop: string
   /** Where one was, in seconds. */ time: number; next: Which | null; /** Of an episode. */ series: string; number: string; duration: number; /** What kind of file, such as mkv. */ box: string
@@ -42,7 +43,7 @@ const soundName = (s: Sound) => [languageName(s.lang), s.title || CHANNELS[s.cha
 function tracksOf(f: Film): Track[] {
   const best = new Map<string, Subtitles>(), rank = (s: Subtitles) => (s.key[0] === 'i' ? 2 : 0) + (s.kind ? 1 : 0)
   for (const s of f.subtitles) { const had = best.get(s.lang); if (s.kind !== 'forced' && (!had || rank(s) < rank(had))) best.set(s.lang, s) }
-  return [...best.values()].map(s => ({ lang: s.lang || 'und', url: `/api/films/${f.id}/subtitles/${s.key}.vtt`, ...(s.key[0] === 'i' && { later: true }) }))
+  return [...best.values()].map(s => ({ lang: s.lang || 'und', url: `/api/films/${f.id}/subtitles/${s.key}.vtt`, key: s.key, fit: { by: s.by ?? 0, speed: s.speed ?? '' }, ...(s.key[0] === 'i' && { later: true }) }))
 }
 
 /** `tab`: tells the server which screen it is, as each watches at its own place. */
@@ -56,11 +57,13 @@ export function filmSource(f: Film, tab = Math.random().toString(36).slice(2, 12
   const qualities = (): [string, string][] => [...(original() ? [['original', msg`${sizeName(f.picture)}, original`] as [string, string]] : []), ...sizes.map(s => [s, `${s}p`] as [string, string])]
   return {
     way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f), chapters: f.chapters,
+    moved: (key, fit) => background(`${path}/subtitles/${key}`, { method: 'PUT', json: fit }),
     at(quality, sound, from) {
       const w = way(quality, sound)
       if (w === 'file') return { url: `${path}/file`, stream: false }
       return { url: `${path}/${tab}/${quality === 'original' && w === 'copy' ? 0 : quality === 'original' ? sizes[0] : quality}-${sound}/index.m3u8?from=${Math.floor(from)}`, stream: true }
     },
+    made: (quality, sound) => way(quality, sound) === 'convert' ? Number(quality === 'original' ? sizes[0] : quality) : 0,
     worse(quality) {
       if (quality === 'original') { failed.add(way('original', 0)); return qualities()[0]![0] }
       return sizes[sizes.indexOf(quality) + 1] ?? null

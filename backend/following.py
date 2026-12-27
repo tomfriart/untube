@@ -151,7 +151,7 @@ def to_check(conn, cid=None, person=None, of=None):
     """
     found = {}
     for row in conn.execute('SELECT s.channel, s.person FROM subscriptions s JOIN channels c ON c.id = s.channel'
-                            " WHERE s.channel != 'uncategorized' AND (s.enabled AND NOT c.paused OR s.person = :person) AND (:cid IS NULL OR s.channel = :cid)"
+                            " WHERE s.channel != 'uncategorized' AND NOT s.picked AND (s.enabled AND NOT c.paused OR s.person = :person) AND (:cid IS NULL OR s.channel = :cid)"
                             ' AND (:of IS NULL OR s.channel IN (SELECT channel FROM subscriptions WHERE person = :of AND enabled)) ORDER BY s.n', {'cid': cid, 'person': person, 'of': of}).fetchall():
         found.setdefault(row[0], []).append({'person': row[1], 'wish': channel(conn, row[1], row[0])})
     return [{**facts(conn, cid), 'followers': who} for cid, who in found.items()]

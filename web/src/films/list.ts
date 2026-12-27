@@ -23,17 +23,22 @@ export interface Fresh { id: number; title: string; folder: string; poster: stri
 export type Row = { is: 'episodes' | 'films' | 'series' | 'short' | 'folder' | 'all'; folder?: string; name?: string; many?: Many } & ({ shows: 'titles'; items: Title[] } | { shows: 'videos'; items: Card[] } | { shows: 'episodes'; items: Fresh[] })
 export interface Many { titles: number; videos: number }
 export interface Shelf { going: Card[]; rows: Row[]; genres: { name: string; many: number; picture: string }[]; many: { films: number; series: number } | Many }
-export interface Found { titles: Title[]; videos: Card[] }
+/** `plays`: the parts of a film, mostly one. */
+export interface Found { titles: (Title & { plays?: string[] })[]; videos: Card[] }
 
 /** What is opened from a place stays there, so that Back and the menu know it. */
 export const within = (at: Place, id: string | number, start = false) => href({ ...at, id: String(id), ...(start && { start }) })
 /** Where a film or series belongs: in its folder when that has a place of its own. */
 export const placeFor = ({ kind, folder }: { kind: Title['kind']; folder: string }): Place => shelves.value?.some(s => s.folder === folder) ? { page: 'folder', folder } : { page: kind === 'series' ? 'series' : 'films' }
+/** Where otherwise the number of a video stands: this one is a film or an episode. Those of YouTube have 11 characters. */
+export const isFilm = (id: string) => /^f[0-9a-f]{20}$/.test(id)
 /** What the server is asked for. */
 export const asks = (at: Place) => at.page === 'folder' ? `folder=${encodeURIComponent(at.folder)}` : at.page === 'series' ? 'kind=series' : 'kind=film'
 export const small = (name: string) => name && `/api/films/pictures/small/${name}`
 export const large = (name: string) => `/api/films/pictures/${name}`
 export const stillOf = (v: { still: string }) => `/api/films/stills/${v.still}`
+/** The one picture for it in a list of videos. */
+export const pictureOf = (v: Pick<Card, 'kind' | 'still' | 'backdrop'>) => v.kind === 'film' && v.backdrop ? small(v.backdrop) : stillOf(v)
 
 export const films = (x: number) => count(x, msg`film`, msg`films`), series = (x: number) => msg`${num(x)} series`
 /** "12 films", or what holds for both. */
@@ -57,6 +62,8 @@ export function linesOf(v: Card, going = false): [string, string] {
   if (v.kind === 'film') return [v.episode ? msg`${v.name}, part ${v.episode}` : v.name, [v.year, rest].filter(Boolean).join(', ')]
   return v.season === null ? [v.title || v.name, [v.name, rest].filter(Boolean).join(', ')] : [v.name, [whichOne(v), rest].filter(Boolean).join(', ')]
 }
+/** In one line, where nothing else says which series it is. */
+export const fullName = (v: Pick<Card, 'kind' | 'name' | 'title'> & Pick<Which, 'season' | 'episode' | 'until'>) => v.kind === 'film' ? v.name : [v.name, v.title || whichOne(v)].filter(Boolean).join(': ')
 /** "Season 2, episode 1 and 2", "Season 3", "Seasons 1, 2 and 3". */
 export function whichNew(f: Fresh): string {
   const [one, more] = f.seasons

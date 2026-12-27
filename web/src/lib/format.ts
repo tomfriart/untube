@@ -43,7 +43,8 @@ const longDay = new Intl.DateTimeFormat(DAYS, { day: 'numeric', month: 'long', y
 /** YYYYMMDD as "21 December 2026". */
 export const day = (date: string | null | undefined): string => /^\d{8}$/.test(date ?? '') ? longDay.format(new Date(+date!.slice(0, 4), +date!.slice(4, 6) - 1, +date!.slice(6))) : ''
 
-const oneDecimal = new Intl.NumberFormat(NUMBERS, { maximumFractionDigits: 1 })
+const oneDecimal = new Intl.NumberFormat(NUMBERS, { maximumFractionDigits: 1 }), twoDecimals = new Intl.NumberFormat(NUMBERS, { maximumFractionDigits: 2 })
+export const decimal = (n: number): string => twoDecimals.format(n)
 export function bytes(n: number | null | undefined): string {
   let size = n || 0, i = 0
   while (size >= 1024 && i < 4) { size /= 1024; i++ }

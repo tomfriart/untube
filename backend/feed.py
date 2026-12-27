@@ -7,6 +7,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
+import filmrows
 import following
 import library
 import people
@@ -115,8 +116,8 @@ def _select(conn, person, *, flt='All', sort='date', q='', channel_id=None, with
     return source + ' WHERE ' + ' AND '.join(where), order, args
 
 
-def feed_page(conn, person, *, ghosts=True, page=1, per_page=100, **which):
-    """One page of video cards. See _select for `which`."""
+def feed_page(conn, person, *, ghosts=True, page=1, per_page=100, films=False, **which):
+    """One page of video cards. See _select for `which`. `films`: this person sees Cinema, so those of a playlist stand in it."""
     source, order, args = _select(conn, person, **which)
     total, ghost_count, unwatched = conn.execute(
         f'SELECT COUNT(*), COALESCE(SUM(v.ghost), 0), COALESCE(SUM({_TO_WATCH}), 0){source}', args).fetchone()
@@ -125,9 +126,12 @@ def feed_page(conn, person, *, ghosts=True, page=1, per_page=100, **which):
         total -= ghost_count
     if which.get('within') == 'continue':
         total, per_page = min(total, CONTINUE_LIMIT), CONTINUE_LIMIT
-    rows = conn.execute(f'SELECT {_CARD}{source} ORDER BY {order} LIMIT :limit OFFSET :offset',
-                        {**args, 'limit': per_page, 'offset': (page - 1) * per_page}).fetchall()
-    videos = [_card(r) for r in rows]
+    others = filmrows.in_list(conn, person, args['playlist']) if films and 'playlist' in args and not any(which.get(k) for k in ('q', 'channel_id')) and which.get('flt', 'All') == 'All' and which.get('watched', True) else []
+    if others:
+        total += len(others)
+        videos = _among(conn, others, source, order, args, (page - 1) * per_page, per_page)
+    else:
+        videos = [_card(r) for r in conn.execute(f'SELECT {_CARD}{source} ORDER BY {order} LIMIT :limit OFFSET :offset', {**args, 'limit': per_page, 'offset': (page - 1) * per_page})]
     if which.get('within') == 'sent':
         with_note = {r['video']: r for r in conn.execute("SELECT video, sent_by, note, sent_at FROM library WHERE person = ? AND sent_at != ''", (person,))}
         for v in videos:
@@ -135,6 +139,15 @@ def feed_page(conn, person, *, ghosts=True, page=1, per_page=100, **which):
             v.update({'from': people.card(conn, line['sent_by']) if line['sent_by'] else None, 'note': line['note'], 'sent_at': line['sent_at']})
     return {'videos': videos, 'total': total, 'ghosts': ghost_count, 'unwatched': unwatched,
             'page': page, 'pages': max(1, -(-total // per_page))}
+
+
+def _among(conn, films, source, order, args, start, many):
+    """So many of a playlist from `start` on, with its films in their places."""
+    all_ = [(r['position'], r['added_at'], r['id'], None) for r in conn.execute(f'SELECT v.id, pv.position, pv.added_at{source} ORDER BY {order}', args)]
+    part = sorted(all_ + [(at, when, f['id'], f) for at, when, f in films], key=lambda x: x[:3])[start:start + many]
+    ids = {f'v{n}': i for n, (_, _, i, film) in enumerate(part) if not film}
+    cards = {r['id']: _card(r) for r in conn.execute(f"SELECT {_CARD}{source} AND v.id IN ({','.join(':' + k for k in ids)})", {**args, **ids})}
+    return [film or cards[i] for _, _, i, film in part]
 
 
 def mark_watched(conn, person, **which):
@@ -183,7 +196,9 @@ def signatures(conn, person, settings):
     out['playlists'] = _hash(
         [*conn.execute('SELECT * FROM playlists WHERE person = ? ORDER BY id', (person,)),
          *conn.execute('SELECT playlist_id, video_id, position FROM playlist_videos WHERE playlist_id IN'
-                       ' (SELECT id FROM playlists WHERE person = ?) ORDER BY playlist_id, position, video_id', (person,))])
+                       ' (SELECT id FROM playlists WHERE person = ?) ORDER BY playlist_id, position, video_id', (person,)),
+         *conn.execute('SELECT x.playlist, x.film, x.position, v.gone, f.title, f.poster, f.backdrop, p.time, p.seen FROM playlist_films x JOIN playlists l ON l.id = x.playlist AND l.person = ? JOIN film_videos v ON v.id = x.film'
+                       ' JOIN films f ON f.id = v.film LEFT JOIN film_progress p ON p.video = x.film AND p.person = l.person ORDER BY x.playlist, x.position, x.film', (person,))])
     # The volume is saved while watching and is of no interest to other pages.
     kept = {k: v for k, v in settings.items() if k != 'volume'}
     out['settings'] = _hash([(json.dumps(kept, sort_keys=True, default=str),)])

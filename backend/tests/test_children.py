@@ -375,7 +375,7 @@ class SinglesTests(Home):
         self.assertEqual(self.send('a1')[0], 200)
         self.assertEqual((self.list(), self.state('a1')), ({'a1': 'active'}, 'active')); self.assertEqual(self.tablet().get('/kids')[1]['videos'][0]['sent']['name'], 'Robin')
         got = self.r.get(f'/children/{self.finn}/videos')[1]['videos'][0]
-        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own', 'wrapped'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
+        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own', 'wrapped', 'file'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
 
     def test_one_from_youtube(self):
         self.assertEqual(self.send(title='Trains in the snow', duration=300)[0], 200); self.fetch_video_stub.assert_not_called(); self.assertTrue(self._wake.called)
@@ -441,7 +441,21 @@ class SinglesTests(Home):
             self.conn.execute('INSERT INTO watch_progress (person, video_id, time, updated_at) VALUES (?,?,100,?)', (self.finn, vid, kit.ago(days=days)))
         self.conn.execute("INSERT INTO watch_progress (person, video_id, time, updated_at) VALUES (?,'b1',100,?)", (self.robin, kit.ago(days=1))); self.conn.commit()
         got = self.r.get(f'/children/{self.finn}/watched')[1]
-        self.assertEqual([(v['id'], v['time']) for v in got], [('a1', 100), ('a2', 100)]); self.assertEqual(set(got[0]), {'id', 'title', 'thumbnail', 'at', 'time', 'duration'})
+        self.assertEqual([(v['id'], v['time']) for v in got], [('a1', 100), ('a2', 100)]); self.assertEqual(set(got[0]), {'id', 'title', 'thumbnail', 'at', 'time', 'duration', 'file'})
+
+    def test_which_file_to_watch(self):
+        """With every video that who looks after the child may open, and with nothing else."""
+        path = lambda vid: self.conn.execute('SELECT file_path FROM videos WHERE id = ?', (vid,)).fetchone()[0]
+        of = lambda where: {v['id']: v['file'] for v in (lambda got: got['videos'] if isinstance(got, dict) else got)(self.r.get(f'/children/{self.finn}/{where}')[1])}
+        self.send('a1'); self.send(title='Trains in the snow', duration=300)
+        self.assertEqual(of('videos'), {'a1': path('a1'), NEW: ''}); self.assertTrue(path('a1'))
+        self.assertEqual(of('find?q=night'), {'a1': path('a1')}); self.assertEqual(of('find/youtube?q=trains'), {NEW: ''})
+        for vid in ('a1', 'b1'):
+            self.conn.execute('INSERT INTO watch_progress (person, video_id, time, updated_at) VALUES (?,?,100,?)', (self.finn, vid, kit.ago(days=1)))
+        library.remove(self.conn, self.robin, ['b1']); self.conn.commit()
+        self.assertEqual(of('watched'), {'a1': path('a1'), 'b1': ''})  # b1 is of nobody here any more
+        library.remove(self.conn, self.robin, ['a1']); self.conn.commit()
+        self.assertEqual(of('watched')['a1'], path('a1'))  # the child has it still
 
     def test_send_in_the_menu_of_a_video(self):
         said = [self.r.post('/videos/a1/send', {'to': to, 'note': 'For you'})[0] for to in (self.finn, self.lou)]
@@ -654,6 +668,7 @@ class LookingFirstTests(Home):
         self.first('a1'); self.comes('a4', adult=1); kit.video(self.conn, 'a5', self.noor, channel_id='UCa'); library.remove(self.conn, self.robin, ['a3']); self.conn.commit()
         got = self.r.get(self.at + '/channels/UCa/videos')[1]
         self.assertEqual({v['id']: (v['there'], v['adult']) for v in got}, {'a1': (True, False), 'a2': (False, False), 'a4': (False, True)})  # not what is only Noor's, nor what Robin threw away
+        self.assertTrue(all(v['file'] for v in got))  # to watch it before it is ticked
         self.assertEqual({k: next(v for v in got if v['id'] == 'a1')[k] for k in ('title', 'duration', 'thumbnail')}, {'title': 'Video a1', 'duration': 300, 'thumbnail': ''})
         library.remove(self.conn, self.robin, ['a1']); self.conn.commit(); self.assertEqual(self.list()['a1'], True)  # Finn has it
         self.assertEqual(([(v['id'], v['there']) for v in self.r.get(self.at + '/channels/UCb/videos')[1]], self.r.put(self.at + '/channels/UCb/videos', {'videos': ['b1']})), ([('b1', False)], NOT_FOUND))  # to pick from before Finn has the channel

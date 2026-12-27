@@ -1,4 +1,4 @@
-/** What cooking, racing and building do that the other games do not. */
+/** What cooking, racing, building and washing do that the other games do not. */
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
 import { buttons, click, games, open, play, start, type Id } from './games'
@@ -11,42 +11,77 @@ const drag = async (b: HTMLElement, to: { x: number; y: number }) => { const p =
 const asked = (game: HTMLElement): Record<string, number> => Object.fromEntries([...game.querySelectorAll('.g-heaps [role=img]')].map(e => e.getAttribute('aria-label')!.split(': ')).map(([a, n]) => [a, Number(n)]))
 const take = (game: HTMLElement, name: string) => within(game).getByRole('button', { name })
 
+const knife = (game: HTMLElement) => game.querySelector<HTMLButtonElement>('.g-cut'), order = (game: HTMLElement) => game.querySelector('.g-order')!.className, bits = (game: HTMLElement) => buttons(game, '.g-slice')
+/** Takes it to the board and cuts it all the way; returns in how many pieces. */
+const cut = async (game: HTMLElement, name: string) => { click(take(game, name)); await pause(0); const strips = () => game.querySelectorAll('.g-strip').length; let n = 1; for (;;) { click(knife(game)!); await pause(0); if (strips() === n) break; n = strips() } await waitFor(() => expect(game.querySelector('.g-slices, .g-slice')).toBeTruthy()); return n }
 describe('soup', () => {
-  it('takes only what the recipe says, as often as it says, and asks to stir when all is in', async () => {
-    const { game } = await at('cooking', 1), want = asked(game), other = buttons(game, '.g-take').find(b => !(b.getAttribute('aria-label')! in want))!, inPan = () => game.querySelectorAll('.g-pan .g-falls').length
-    click(other); await pause(0); expect(inPan()).toBe(0); expect(game.querySelector('.g-order')!.className).toMatch(/g-no/)
-    const [one, ...rest] = Object.entries(want); for (let i = 0; i < one![1] + 2; i++) click(take(game, one![0])); await pause(0); expect(inPan()).toBe(one![1])
-    expect(screen.getByRole('heading').textContent).toBe('Put it in the pan'); for (const [f, n] of rest) for (let i = 0; i < n; i++) click(take(game, f)); await waitFor(() => expect(screen.getByRole('heading').textContent).toBe('Stir round and round'))
-    expect(screen.queryByRole('dialog')).toBeNull(); await play('cooking', game); await screen.findByRole('dialog', { name: 'Yum, soup!' }, { timeout: 4000 })
+  const inPan = (game: HTMLElement) => game.querySelectorAll('.g-pan .g-falls').length, pieces = (game: HTMLElement) => game.querySelector<HTMLButtonElement>('.g-slices')
+  it('take it, cut it, and only then it goes into the pan, all pieces at once', async () => {
+    const { game } = await at('cooking', 1), [f] = Object.keys(asked(game)); expect(screen.getByRole('heading').textContent).toBe('Cut it and put it in the pan'); expect(knife(game)).toBeNull()
+    click(take(game, f!)); await pause(0); expect(inPan(game)).toBe(0); expect(knife(game)!.getAttribute('aria-label')).toBe(`Cut: ${f}`); expect(game.querySelectorAll('.g-strip').length).toBe(1)
+    click(knife(game)!); await pause(0); expect(game.querySelectorAll('.g-strip').length).toBe(2); await pause(600); expect(pieces(game), 'one cut is not enough').toBeNull(); expect(game.querySelectorAll('.g-strip').length).toBe(2); click(knife(game)!); await waitFor(() => expect(pieces(game)!.getAttribute('aria-label')).toBe(`${f}, in pieces`)); expect(knife(game)).toBeNull(); expect(inPan(game)).toBe(0)
+    click(pieces(game)!); await pause(0); expect(inPan(game)).toBe(3); expect(pieces(game)).toBeNull()
   })
-  it('is carried to the pan, and falls back beside it', async () => {
-    const { game } = await at('cooking', 1), [f] = Object.keys(asked(game)), pan = middle(game.querySelector<HTMLElement>('.g-pan')!), inPan = () => game.querySelectorAll('.g-pan .g-falls').length
-    await drag(take(game, f!), { x: 5, y: 5 }); expect(inPan()).toBe(0); await drag(take(game, f!), pan); expect(inPan()).toBe(1); expect(game.querySelector('.g-copy')).toBeNull()
+  it('a stroke of the finger over it cuts, and so does the way back; beside it nothing does', async () => {
+    const { game } = await at('cooking', 41), [f] = Object.keys(asked(game)); click(take(game, f!)); await pause(0); const b = knife(game)!, m = middle(b), e = (x: number, y: number) => ({ pointerId: 1, clientX: x, clientY: y, button: 0 }), strips = () => game.querySelectorAll('.g-strip').length
+    const stroke = (x: number, ...ys: number[]) => { fireEvent.pointerDown(b, e(x, ys[0]!)); for (let i = 1; i < ys.length; i++) for (let k = 1; k <= 8; k++) fireEvent.pointerMove(b, e(x, ys[i - 1]! + (ys[i]! - ys[i - 1]!) * k / 8)); fireEvent.pointerUp(b, e(x, ys.at(-1)!)); fireEvent.click(b) }
+    const high = parseFloat(b.style.height) * .36; stroke(m.x - parseFloat(b.style.width) * .48, m.y - high, m.y + high); await pause(0); expect(strips()).toBe(1)
+    stroke(m.x, m.y - high, m.y + high); await pause(0); expect(strips()).toBe(2); stroke(m.x, m.y - high, m.y + high, m.y - high); await pause(0); expect(strips()).toBe(4)
+    // Small hands stop halfway: that is a cut too, one.
+    stroke(m.x, m.y - high * .3, m.y + high * .3); await pause(0); expect(strips()).toBe(5)
+  })
+  it('takes only what the recipe says, as often as it says, and asks to stir when all is in', async () => {
+    const { game } = await at('cooking', 9), want = asked(game), other = buttons(game, '.g-take').find(b => !(b.getAttribute('aria-label')! in want))!
+    click(other); await pause(0); expect(knife(game)).toBeNull(); expect(order(game)).toMatch(/g-no/)
+    for (const [f, n] of Object.entries(want)) { for (let i = 0; i < n; i++) { await cut(game, f); click(pieces(game)!); await pause(0) } if (!game.querySelector('.g-stir')) { click(take(game, f)); await pause(0); expect(knife(game), 'enough').toBeNull() } }
+    await waitFor(() => expect(screen.getByRole('heading').textContent).toBe('Stir round and round')); expect(screen.queryByRole('dialog')).toBeNull(); await play('cooking', game); await screen.findByRole('dialog', { name: 'Yum, soup!' }, { timeout: 4000 })
+  }, 20_000)
+  it('is carried to the board and to the pan, and falls back beside it; straight to the pan it lands on the board', async () => {
+    const { game } = await at('cooking', 1), [f, g] = Object.keys(asked(game)), pan = middle(game.querySelector<HTMLElement>('.g-pan')!), board = middle(game.querySelector<HTMLElement>('.g-board')!)
+    await drag(take(game, f!), { x: 5, y: 5 }); expect(knife(game)).toBeNull(); await drag(take(game, f!), board); expect(knife(game)).toBeTruthy(); expect(game.querySelector('.g-copy')).toBeNull(); click(knife(game)!); click(knife(game)!); await waitFor(() => expect(pieces(game)).toBeTruthy())
+    await drag(pieces(game)!, { x: 5, y: 5 }); expect(inPan(game)).toBe(0); expect(pieces(game)).toBeTruthy(); await drag(pieces(game)!, pan); expect(inPan(game)).toBe(3); await drag(take(game, g!), pan); expect(inPan(game)).toBe(3); expect(knife(game)).toBeTruthy()
+  })
+  it('one thing on the board at a time: what is not cut yet can be changed, what is cut waits there', async () => {
+    const { game } = await at('cooking', 1), [f, g] = Object.keys(asked(game)); click(take(game, f!)); await pause(0); click(take(game, g!)); await pause(0); expect(knife(game)!.getAttribute('aria-label')).toBe(`Cut: ${g}`)
+    click(knife(game)!); await pause(0); click(take(game, f!)); await pause(0); expect(knife(game)!.getAttribute('aria-label')).toBe(`Cut: ${g}`); expect(order(game)).not.toMatch(/g-no/)
   })
   it('a recipe that turned over can be looked at again, as often as one likes', async () => {
     const { game } = await at('cooking', 59); expect(Object.keys(asked(game)).length).toBeGreaterThan(2)
     for (let i = 0; i < 2; i++) { const eye = await screen.findByRole('button', { name: 'Look at the recipe again' }, { timeout: 5000 }); expect(asked(game)).toEqual({}); click(eye); await pause(0); expect(Object.keys(asked(game)).length).toBeGreaterThan(2) }
   }, 15_000)
+  it('in Dutch', async () => { const { game } = await at('cooking', 1, true), [f] = Object.keys(asked(game)); expect(screen.getByRole('heading').textContent).toBe('Snij het en doe het in de pan'); click(take(game, f!)); await pause(0); expect(knife(game)!.getAttribute('aria-label')).toBe(`Snijden: ${f}`) })
 })
 describe('pizza', () => {
-  it('first says when it is enough; the oven comes when it is right', async () => {
-    const { game } = await at('cooking', 2), want = asked(game), on = () => game.querySelectorAll('.g-topping').length; expect(screen.queryByRole('button', { name: 'Into the oven' })).toBeNull()
-    for (const [f, n] of Object.entries(want)) for (let i = 0; i < n + 2; i++) { click(take(game, f)); await pause(0) } expect(on()).toBe(Object.values(want).reduce((a, b) => a + b, 0)); expect(game.querySelectorAll('.g-tick').length).toBe(Object.keys(want).length)
-    click(screen.getByRole('button', { name: 'Into the oven' })); await screen.findByRole('dialog', { name: 'The pizza is ready!' }, { timeout: 4000 })
+  const on = (game: HTMLElement) => [...game.querySelectorAll<HTMLElement>('.g-topping')]
+  it('one cuts as many pieces as are asked, and each goes on by itself; the oven comes when it is right', async () => {
+    const { game } = await at('cooking', 2), want = asked(game); expect(screen.queryByRole('button', { name: 'Into the oven' })).toBeNull(); let there = 0
+    for (const [f, n] of Object.entries(want)) { expect(await cut(game, f)).toBe(n); expect(bits(game).map(b => b.getAttribute('aria-label'))).toEqual(Array(n).fill(`${f}, a piece`)); for (let left = n; left; left--) { click(bits(game)[0]!); await pause(0); expect(bits(game).length).toBe(left - 1); expect(on(game).length).toBe(++there) } }
+    expect(game.querySelectorAll('.g-tick').length).toBe(Object.keys(want).length); click(screen.getByRole('button', { name: 'Into the oven' })); await screen.findByRole('dialog', { name: 'The pizza is ready!' }, { timeout: 4000 })
+  })
+  it('a piece is laid where the finger lets go, and not beside the pizza', async () => {
+    const { game } = await at('cooking', 2), [f] = Object.keys(asked(game)), p = middle(game.querySelector<HTMLElement>('.g-pizza')!); await cut(game, f!); const n = bits(game).length; await drag(bits(game)[0]!, { x: 5, y: 5 }); expect([on(game).length, bits(game).length]).toEqual([0, n])
+    await drag(bits(game)[0]!, { x: p.x + 20, y: p.y }); expect([on(game).length, bits(game).length]).toEqual([1, n - 1])
+  })
+  it('what is enough or not asked does not go on the board', async () => {
+    const { game } = await at('cooking', 2), [f] = Object.keys(asked(game)); await cut(game, f!); while (bits(game).length) { click(bits(game)[0]!); await pause(0) } click(take(game, f!)); await pause(0); expect(knife(game)).toBeNull(); expect(order(game)).toMatch(/g-no/)
   })
   it('later the child counts itself: too much can come off again, and the oven only takes what is right', async () => {
-    const { game } = await at('cooking', 20), want = Object.entries(asked(game)), on = () => buttons(game, '.g-topping'); expect(game.querySelector('.g-tick')).toBeNull()
-    for (const [f, n] of want) for (let i = 0; i < n + (f === want[0]![0] ? 1 : 0); i++) { click(take(game, f)); await pause(0) }
-    click(screen.getByRole('button', { name: 'Into the oven' })); await pause(0); expect(game.querySelector('.g-order')!.className).toMatch(/g-no/); await pause(1600); expect(screen.queryByRole('dialog')).toBeNull()
-    click(on().find(b => b.getAttribute('aria-label')!.startsWith(want[0]![0]))!); await pause(0); click(screen.getByRole('button', { name: 'Into the oven' })); await screen.findByRole('dialog', { name: 'The pizza is ready!' }, { timeout: 4000 })
+    const { game } = await at('cooking', 20), want = Object.entries(asked(game)); expect(game.querySelector('.g-tick')).toBeNull()
+    for (const [f, n] of want) for (let left = n + (f === want[0]![0] ? 1 : 0); left;) { expect(await cut(game, f)).toBe(4); for (; left && bits(game).length; left--) { click(bits(game)[0]!); await pause(0) } }
+    click(screen.getByRole('button', { name: 'Into the oven' })); await pause(0); expect(order(game)).toMatch(/g-no/); await pause(1600); expect(screen.queryByRole('dialog')).toBeNull()
+    click(buttons(game, '.g-topping').find(b => b.getAttribute('aria-label')!.startsWith(want[0]![0]))!); await pause(0); click(screen.getByRole('button', { name: 'Into the oven' })); await screen.findByRole('dialog', { name: 'The pizza is ready!' }, { timeout: 4000 })
+  }, 20_000)
+  it('pieces that still have to go on stay on the board until they did', async () => {
+    const { game } = await at('cooking', 2), [f, g] = Object.keys(asked(game)); await cut(game, f!); const n = bits(game).length; click(take(game, g!)); await pause(0); expect(knife(game)).toBeNull(); expect(bits(game).length).toBe(n); expect(game.querySelector('[data-nudge]')).toBeTruthy(); expect(order(game)).not.toMatch(/g-no/)
   })
-  it('in halves: first what, then where; each half has its own order', async () => {
+  it('in halves: first which piece, then where; each half has its own order', async () => {
     const { game } = await at('cooking', 40); expect(screen.getByRole('heading').textContent).toBe('Each half is different'); const sides = ['The left half', 'The right half'], place = (n: number) => buttons(game, '.g-side')[n]!
     expect(place(0).disabled).toBe(true)
-    for (const [i, side] of sides.entries()) for (const e of within(within(game).getByRole('region', { name: side })).getAllByRole('img')) { const [f, n] = e.getAttribute('aria-label')!.split(': '); for (let k = 0; k < Number(n); k++) { click(take(game, f!)); await pause(0); click(place(i)); await pause(0) } }
-    const left = [...game.querySelectorAll<HTMLElement>('.g-topping')].map(e => middle(e).x), half = parseFloat(game.querySelector<HTMLElement>('.g-pizza')!.style.width) / 2; expect(left.some(x => x < half) && left.some(x => x > half)).toBe(true)
+    const all = sides.flatMap((side, i) => within(within(game).getByRole('region', { name: side })).getAllByRole('img').map(e => { const [f, n] = e.getAttribute('aria-label')!.split(': '); return { i, f: f!, n: Number(n) } })).sort((a, b) => a.f.localeCompare(b.f))
+    for (const { i, f, n } of all) { for (let k = 0; k < n; k++) { if (!bits(game).some(b => b.getAttribute('aria-label')!.startsWith(f))) await cut(game, f); click(bits(game)[0]!); await pause(0); expect(bits(game)[0]).toHaveAttribute('aria-pressed', 'true'); click(place(i)); await pause(0) } }
+    const left = on(game).map(e => middle(e).x), half = parseFloat(game.querySelector<HTMLElement>('.g-pizza')!.style.width) / 2; expect(left.some(x => x < half) && left.some(x => x > half)).toBe(true)
     click(screen.getByRole('button', { name: 'Into the oven' })); await screen.findByRole('dialog', {}, { timeout: 4000 })
-  })
+  }, 20_000)
 })
 describe('racing', () => {
   it('waits for the light, with a car of its own choice', async () => {
@@ -83,3 +118,44 @@ describe('building freely', () => {
   it('can be reached from all levels too', async () => { await open(); const game = await start('building'); click(within(game).getByRole('button', { name: /^All levels/ })); click(await screen.findByRole('button', { name: 'Build whatever you like' })); await screen.findByRole('radio', { name: 'Blue' }) })
 })
 it('a finger that moves over a game is no scrolling: otherwise the browser leaves out the next tap', async () => { const { game } = await at('shapes', 1), move = new Event('touchmove', { bubbles: true, cancelable: true }); game.querySelector('.g-field button')!.dispatchEvent(move); expect(move.defaultPrevented).toBe(true) })
+
+describe('washing', () => {
+  const toy = (game: HTMLElement) => game.querySelector<HTMLButtonElement>('.g-dirty')!, tools = (game: HTMLElement) => buttons(game, '.g-washer'), tool = (game: HTMLElement, name: RegExp) => within(game).getByRole('radio', { name }) as HTMLButtonElement
+  const chosen = (game: HTMLElement) => tools(game).find(t => t.getAttribute('aria-checked') === 'true')?.dataset.with, calls = (game: HTMLElement) => tools(game).filter(t => t.dataset.calls !== undefined).map(t => t.dataset.with), off = (game: HTMLElement) => toy(game).querySelectorAll('canvas[data-off]').length, task = () => screen.getByRole('heading').textContent
+  const on = (game: HTMLElement) => { const p = middle(toy(game)), size = parseFloat(toy(game).style.width), field = game.querySelector('.g-wash')!, e = (x: number, y: number) => ({ pointerId: 1, clientX: p.x + x * size, clientY: p.y + y * size, button: 0 }); return { field, e } }
+  /** To and fro over all of the toy, as a finger does; that many times. */
+  const over = (game: HTMLElement, times = 1) => { const { field, e } = on(game); for (let n = 0; n < times; n++) for (let i = 0; i <= 4; i++) for (const side of i % 2 ? [1, -1] : [-1, 1]) fireEvent.pointerMove(field, e(side * .55, i / 4 - .5)) }
+  const rub = (game: HTMLElement, times = 1) => { const { field, e } = on(game); fireEvent.pointerDown(field, e(-.55, -.5)); over(game, times); fireEvent.pointerUp(field, e(0, 0)) }
+  const wash = async (game: HTMLElement, name: RegExp, times = 12) => { click(tool(game, name)); rub(game, times); await pause(20) }
+
+  it('one takes the brush oneself: without anything in the hand nothing comes off, and the brush calls', async () => {
+    const { game } = await at('washing', 1); expect(task()).toBe('Wash it clean'); expect(tools(game).map(t => [t.dataset.with, t.disabled])).toEqual([['brush', false], ['shower', true]]); expect(chosen(game)).toBeUndefined()
+    rub(game, 12); await pause(20); expect(off(game)).toBe(0); expect(calls(game)).toEqual(['brush']); expect(game.querySelector('.g-using')).toBeNull()
+  })
+  it('what one holds stays in the hand when its work is done; the next thing calls, and works once it is taken', async () => {
+    const { s, game } = await at('washing', 1), { field, e } = on(game); fireEvent.pointerDown(tool(game, /^Brush/), e(-.55, -.5)); over(game, 12); await waitFor(() => expect(task()).toBe('Rinse off the foam'))
+    expect(chosen(game)).toBe('brush'); expect(game.querySelector<HTMLElement>('.g-using')!.dataset.with).toBe('brush'); expect(calls(game)).toEqual(['shower']); expect(tool(game, /^Shower/).disabled).toBe(false)
+    over(game, 12); await pause(20); expect(off(game), 'a brush does not rinse').toBe(1); fireEvent.pointerUp(field, e(0, 0)); await pause(0); expect(chosen(game)).toBe('brush'); expect(game.querySelector('.g-hand'), 'the hand shows it').toBeTruthy()
+    await wash(game, /^Shower/); await screen.findByRole('dialog', { name: 'All clean!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'washing')).toEqual([['washing', { level: 1 }]])
+  })
+  it('to go over it once or twice is not enough: not with the brush, the shower or the towel', async () => {
+    const { game } = await at('washing', 4)
+    for (const [i, name] of [/^Brush/, /^Shower/, /^Towel/].entries()) { click(tool(game, name)); rub(game); await pause(20); expect(off(game), `${name}`).toBe(i); rub(game, 12); await pause(20); expect(off(game), `${name}, more often`).toBe(i + 1); if (i < 2) expect(task()).toBe(['Rinse off the foam', 'Rub it dry'][i]) }
+    await screen.findByRole('dialog', {}, { timeout: 4000 })
+  })
+  it('from the twelfth level nothing calls by itself, only when one goes on with what does not help', async () => {
+    const { game } = await at('washing', 14); expect(calls(game)).toEqual([]); await wash(game, /^Brush/); expect(off(game), 'only the mud').toBe(1); fireEvent.pointerUp(on(game).field, on(game).e(0, 0)); expect(chosen(game)).toBe('brush'); expect(game.querySelector('.g-hand')).toBeNull()
+    rub(game, 3); await pause(20); expect(calls(game)).toEqual(['sponge']); expect(off(game)).toBe(1); await wash(game, /^Sponge/); expect(off(game)).toBe(2); expect(tool(game, /^Shower/).disabled).toBe(false)
+  })
+  it('under all that mud one does not see what it is, and it does not say so either', async () => {
+    const { game } = await at('washing', 10); expect(task()).toBe('What is under the mud?'); expect(toy(game).getAttribute('aria-label')).toBe('Something muddy'); click(tool(game, /^Brush/)); expect(toy(game).getAttribute('aria-label')).toBe('Something muddy: Brush, for mud')
+    await play('washing', game); const said = (await screen.findByRole('dialog', {}, { timeout: 4000 })).getAttribute('aria-label')!; expect(said).toMatch(/^\S.*! All clean!$/)
+  }, 30_000)
+  it('three toys, one after the other, all into the box; what one holds stays the same', async () => {
+    const { s, game } = await at('washing', 46), first = toy(game).getAttribute('aria-label'); expect(game.querySelectorAll('.g-in').length).toBe(0)
+    for (const t of tools(game)) if (!t.disabled) { click(t); rub(game, 14); await pause(20) }
+    await wash(game, /^Shower/); await wash(game, /^Towel/); await waitFor(() => expect(game.querySelectorAll('.g-in').length).toBe(1), { timeout: 5000 }); expect(chosen(game)).toBe('towel'); expect(toy(game).getAttribute('aria-label')!.split(':')[0]).not.toBe(first)
+    await play('washing', game); await screen.findByRole('dialog', { name: 'All clean!' }, { timeout: 4000 }); expect(game.querySelectorAll('.g-in').length).toBe(2); expect(s.sent.filter(([w]) => w === 'washing')).toEqual([['washing', { level: 46 }]])
+  }, 60_000)
+  it('every word is Dutch in a Dutch profile', async () => { const { game } = await at('washing', 15, true); expect(task()).toBe('Wat zit er onder de modder?'); expect(tools(game).map(t => t.getAttribute('aria-label')).sort()).toEqual(['Borstel, voor modder', 'Doek, voor krijt', 'Douche', 'Handdoek', 'Spons, voor jam']); expect(toy(game).getAttribute('aria-label')).toBe('Iets vol modder') })
+})

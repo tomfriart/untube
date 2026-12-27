@@ -140,7 +140,7 @@ def ask():
     else:
         kind, new = 'subject', wishes.ask_subject(g.db, child, sent.get('subject'))
     if new:
-        messages.wish(g.db, child, kind)
+        messages.wish(g.db, child, kind, new if kind == 'time' else None)
     asks = wishes.how(g.db, child, now)
     return jsonify({'asks': asks, 'sign': _sign(child, now, asks)})
 
@@ -170,8 +170,8 @@ def playing():
     child, sent, now = _child(), _sent(), kids.now()
     place, seconds = _number(sent, 'time'), _number(sent, 'seconds')
     time = kids.played(g.db, child, sent.get('video'), place, seconds, now, _number(sent, 'duration'))
-    if not time['left'] and wishes.ask_end(g.db, child, now):
-        messages.wish(g.db, child, 'film')
+    if not time['left'] and (new := wishes.ask_end(g.db, child, now)):
+        messages.wish(g.db, child, 'film', new)
     return jsonify(_how_it_is(child, sent.get('video'), now))
 
 
@@ -328,9 +328,9 @@ def _could(child):
 def _channels(child):
     """The channels of who asks, and what the child has besides."""
     n = {p: dict(g.db.execute("SELECT channel, COUNT(*) FROM library WHERE person = ? AND state = 'active' GROUP BY channel", (p,)).fetchall()) for p in (g.person, child)}
-    given, first = {c['id']: c for c in following.channels(g.db, child)}, kids.looks_first(g.db, child)
+    given, first, only = {c['id']: c for c in following.channels(g.db, child)}, kids.looks_first(g.db, child), kids.picks(g.db, child)
     all_ = {**{c['id']: c for c in following.channels(g.db, g.person)}, **given}
-    return [{'id': cid, 'name': c['name'], 'thumbnail': c['thumbnail'], 'how': 'no' if cid not in given else 'first' if cid in first else 'all', 'videos': n[child if cid in given else g.person].get(cid, 0),
+    return [{'id': cid, 'name': c['name'], 'thumbnail': c['thumbnail'], 'how': 'no' if cid not in given else 'only' if cid in only else 'first' if cid in first else 'all', 'videos': n[child if cid in given else g.person].get(cid, 0),
              **({k: c[k] for k in OPTIONS} if cid in given else {})} for cid, c in all_.items() if cid != 'uncategorized']
 
 
@@ -401,7 +401,7 @@ def show_present(child):
 def more(child):
     _mine(child)
     kids.more(g.db, child, _sent().get('minutes'), kids.now())
-    wishes.settled(g.db, child, g.person, 'more')
+    wishes.settled(g.db, child, g.person, 'more', _sent().get('minutes'))
     return _about(child)
 
 
@@ -432,6 +432,7 @@ def leave_pin(child):
     return _about(child)
 
 
+ASKS_FIRST = 'New videos ask an admin first.'
 OWN = ('notify', 'in_feed', 'playback_speed', 'download_mode')  # wishes for a channel that a child does not take over
 OPTIONS = ('keep_last_n', 'max_storage_gb')  # what is set for a channel of a child
 
@@ -440,11 +441,12 @@ OPTIONS = ('keep_last_n', 'max_storage_gb')  # what is set for a channel of a ch
 @level('member')
 def give(child, cid):
     """'all': the child gets what who asks has of this channel, and what comes. What they threw away does not come.
-    'first': only `videos` of it, and what comes waits until somebody looked at it."""
+    'first': only `videos` of it, and what comes waits until somebody looked at it.
+    'only': what somebody picks, and nothing comes by itself. What it had stays."""
     _mine(child)
     sent = _sent()
     how, picked = sent.get('how', 'all'), _picked(sent) if 'videos' in sent else None
-    if how not in ('all', 'first'):
+    if how not in ('all', 'first', 'only'):
         raise ValueError('There is no such way.')
     if not _known_here(child, cid):
         return no(404, 'Not found')
@@ -454,11 +456,13 @@ def give(child, cid):
         if new:
             longest = wish['max_video_duration'] if wish['max_video_duration'] is not None else people.settings(g.db, g.person)['max_video_duration']
             following.change(g.db, child, cid, {**{k: wish[k] for k in following.WISHES if k not in OWN}, 'max_video_duration': longest})
-        kids.look_first(g.db, child, cid, how == 'first')
+        kids.only_picked(g.db, child, cid, how == 'only')
+        if how != 'only':
+            kids.look_first(g.db, child, cid, how == 'first')
         has, mine = library.states(g.db, child), library.states(g.db, g.person, cid)
         if how == 'all':
             library.take(g.db, child, cid, [vid for vid, state in mine.items() if state == 'active' and vid not in has])
-        elif new or picked is not None:
+        elif how == 'first' and (new or picked is not None):
             gone = _exactly(child, cid, picked or ())
         for vid, state in mine.items():
             if state not in ('active', 'wanted'):
@@ -466,6 +470,101 @@ def give(child, cid):
     if gone:
         server.tidy(gone)
     return _about(child)
+
+
+@addresses.post('/api/children/<int:child>/channels')
+@level('member')
+def give_one_of_its_own(child):
+    """A channel of YouTube that only the child has, of which somebody picks the videos. One that it has already stays as it is."""
+    _mine(child)
+    url = _sent().get('url')
+    if not isinstance(url, str) or not url.strip():
+        raise ValueError('Which channel?')
+    if asks():
+        return no(409, ASKS_FIRST)
+    found = server.channel(url.strip()[:300])
+    if not found:
+        return no(400, 'There is no such channel on YouTube.')
+    with schema.step(g.db):
+        if following.follow(g.db, child, found):
+            kids.only_picked(g.db, child, found['id'], True)
+    return jsonify({'channel': found['id'], 'child': _about(child).get_json()})
+
+
+def _their_channel(child, cid):
+    """A channel that the child has. LookupError: it has not."""
+    _mine(child)
+    ch = cid != 'uncategorized' and following.channel(g.db, child, cid)
+    if not ch:
+        raise LookupError(cid)
+    return ch
+
+
+@addresses.get('/api/children/<int:child>/channels/<cid>/browse')
+@level('member')
+def browse(child, cid):
+    """Everything a channel has on YouTube, and what the child has of it."""
+    ch = _their_channel(child, cid)
+    most = request.args.get('max', 100, type=int)
+    found = server.browse(ch, ' '.join(request.args.get('q', '').split())[:100], max(1, min(200, most)))
+    if found is None:
+        return no(502, 'YouTube does not answer. Try again in a moment.')
+    has = {r['video']: r for r in g.db.execute(f"SELECT video, state, channel FROM library WHERE person = ? AND state IN {_HAS[:-1]}, 'wanted')", (child,))}
+
+    def status(vid):
+        line = has.get(vid)
+        return 'available' if not line else 'single' if line['channel'] == 'uncategorized' else {'active': 'downloaded', 'waiting': 'waiting', 'wanted': 'downloading'}[line['state']]
+    return jsonify(_to_watch([{**v, 'status': status(v['id'])} for v in found]))
+
+
+@addresses.post('/api/children/<int:child>/channels/<cid>/picked')
+@level('member')
+def pick_some(child, cid):
+    """More videos of a channel: those that are in the list of who asks at once, the others once they are downloaded."""
+    _their_channel(child, cid)
+    videos, longest = _sent().get('videos'), _longest()
+    if not isinstance(videos, list) or not 0 < len(videos) <= 200 or not all(isinstance(v, dict) and isinstance(v.get('id'), str) for v in videos):
+        raise ValueError('Which videos?')
+    has, mine = library.states(g.db, child), library.states(g.db, g.person)
+    here = {v['id'] for v in videos if mine.get(v['id']) == 'active' or has.get(v['id']) in library.KEEPS}
+    far = [v for v in videos if v['id'] not in here]
+    if not all(searching.IS_AN_ID.fullmatch(v['id']) for v in far):
+        raise ValueError('Which videos?')
+    if far and asks():
+        return no(409, ASKS_FIRST)
+    done = {'given': 0, 'coming': 0, 'too_long': 0}
+    with schema.step(g.db):
+        following.change(g.db, child, cid, {'max_video_duration': longest})
+        for v in videos:
+            vid, line = v['id'], library.line(g.db, child, v['id'])
+            if line and line['state'] in library.KEEPS:
+                done['given'] += library.under(g.db, child, vid, cid)
+            elif vid in here:
+                library.take(g.db, child, cid, [vid], looked=True)
+                library.show(g.db, child, vid)  # whoever picks a video for 18 and over has decided about it
+                done['given'] += 1
+            else:
+                stub = _stub(v)
+                if checking.refusal(stub, {'id': 'uncategorized', 'max_video_duration': longest}, {}):
+                    done['too_long'] += 1
+                    continue
+                now = downloads.want(g.db, child, _wanted(vid, stub), cid, downloads.BY_HAND)
+                done['given' if now == 'active' else 'coming'] += 1
+    if done['coming']:
+        server.wake()
+    return jsonify(done)
+
+
+def _stub(sent):
+    """What is known of a video that is not here: as it was found, or else YouTube is asked."""
+    title, seconds = sent.get('title'), sent.get('duration')
+    if isinstance(title, str) and title.strip() and type(seconds) is int and seconds > 0:
+        return {'title': title.strip()[:300], 'duration': seconds}
+    return server.stub(sent.get('id') or sent.get('video'))
+
+
+def _wanted(vid, stub):
+    return {**stub, 'id': vid, 'url': f'https://www.youtube.com/watch?v={vid}', 'thumbnail': searching.picture(vid)}
 
 
 def _known_here(child, cid):
@@ -513,7 +612,7 @@ def _exactly(child, cid, picked):
 @level('member')
 def to_pick_from(child, cid):
     _mine(child)
-    return jsonify(_to_pick(child, cid)) if _known_here(child, cid) else no(404, 'Not found')
+    return jsonify(_to_watch(_to_pick(child, cid))) if _known_here(child, cid) else no(404, 'Not found')
 
 
 @addresses.put('/api/children/<int:child>/channels/<cid>/videos')
@@ -698,13 +797,36 @@ def questions():
 @level('member')
 def answer(wish):
     """More time, or no. Something to see is answered by sending it."""
-    what = _sent().get('answer')
+    sent = _sent(); what = sent.get('answer')
     if what not in ('more', 'end', 'no'):
         raise ValueError('There is no such answer.')
-    return jsonify({'done': wishes.answer(g.db, wish, g.person, what, kids.now()) == 'done'})
+    return jsonify({'done': wishes.answer(g.db, wish, g.person, what, kids.now(), sent.get('minutes', wishes.MORE)) == 'done'})
+
+
+@addresses.post('/api/answer/try')
+@level('open', anywhere=True)
+def answer_try():
+    """Says that it is UnTube that answers here, and not something in front of it."""
+    return jsonify({'answers': True})
+
+
+@addresses.post('/api/answer/<code>/<what>')
+@level('open', anywhere=True)
+def answer_from_a_message(code, what):
+    """A button in a message. The code says which question it is and who answers: a phone has no cookie, and the page of ntfy in a browser is another website."""
+    done = wishes.answer_with(g.db, code, what, kids.now()) == 'done'
+    r = jsonify({'done': True} if done else {'error': 'This was answered already, or the day is over.'})
+    r.headers['Access-Control-Allow-Origin'] = '*'
+    return r, 200 if done else 409
 
 
 # ── Single videos ──
+
+def _to_watch(videos):
+    """With the file of each, for who looks after the child to watch it; '' when there is none for them."""
+    files = library.files(g.db, g.person, [v['id'] for v in videos])
+    return [{**v, 'file': files.get(v['id'], '')} for v in videos]
+
 
 def _singles(child):
     """What it has besides its channels, also what is on its way, the newest first; and what stands in one that was made for it. `own`: in which of those."""
@@ -713,7 +835,7 @@ def _singles(child):
             COALESCE(v.channel_name, '') AS channel, l.state, l.state = 'active' AND l.wrapped AS wrapped, v.duration > 0 AND COALESCE(p.time, 0) >= v.duration * {kids.WATCHED} AS watched
         FROM library l LEFT JOIN videos v ON v.id = l.video LEFT JOIN downloads d ON d.video_id = l.video LEFT JOIN watch_progress p ON p.person = l.person AND p.video_id = l.video
         WHERE l.person = ? AND l.state IN ('active', 'waiting', 'wanted') AND (l.channel = 'uncategorized' OR l.sent_at != '' OR {library.SHELVED}) ORDER BY l.since DESC, l.rowid DESC""", (child,))
-    return [{**dict(r), 'watched': bool(r['watched']), 'wrapped': bool(r['wrapped']), 'own': own.get(r['id'], [])} for r in rows]
+    return _to_watch([{**dict(r), 'watched': bool(r['watched']), 'wrapped': bool(r['wrapped']), 'own': own.get(r['id'], [])} for r in rows.fetchall()])
 
 
 def _longest():
@@ -731,7 +853,7 @@ def _looks_for(child):
 @level('member')
 def find(child):
     _mine(child)
-    return jsonify(searching.own(g.db, g.person, child, _looks_for(child)))
+    return jsonify(_to_watch(searching.own(g.db, g.person, child, _looks_for(child))))
 
 
 @addresses.get('/api/children/<int:child>/find/youtube')
@@ -740,7 +862,7 @@ def find_on_youtube(child):
     _mine(child)
     looks_for = _looks_for(child)
     if asks():
-        return no(409, 'New videos ask an admin first.')
+        return no(409, ASKS_FIRST)
     if not looks_for['youtube']:
         return jsonify([])
     try:
@@ -749,7 +871,7 @@ def find_on_youtube(child):
         logger.warning(f'YouTube was searched and did not answer: {e}')
         return no(502, 'YouTube did not answer. Try again in a moment.')
     has = library.states(g.db, child)
-    return jsonify([{**v, 'there': has.get(v['id']) in library.KEEPS} for v in found])
+    return jsonify(_to_watch([{**v, 'there': has.get(v['id']) in library.KEEPS} for v in found]))
 
 
 @addresses.get('/api/children/<int:child>/videos')
@@ -791,17 +913,13 @@ def send_one(child):
 
 def _fetch(child, vid, sent, asked):
     """Returns why not, if it is too long for who sends it; that limit is the one of the child's single videos too."""
-    title, seconds, longest = sent.get('title'), sent.get('duration'), _longest()
-    if isinstance(title, str) and title.strip() and type(seconds) is int and seconds > 0:
-        stub = {'title': title.strip()[:300], 'duration': seconds}
-    else:
-        stub = server.stub(vid)
+    stub, longest, of = _stub(sent), _longest(), sent.get('channel')
     if checking.refusal(stub, {'id': 'uncategorized', 'max_video_duration': longest}, {}):
         return f"Video is {int(stub['duration']) // 60} min long; the limit is {longest} min"
     with schema.step(g.db):
-        cid = following.singles(g.db, child)['id']
+        cid = of if isinstance(of, str) and following.channel(g.db, child, of) else following.singles(g.db, child)['id']  # one the child has
         following.change(g.db, child, cid, {'max_video_duration': longest})
-        downloads.want(g.db, child, {**stub, 'id': vid, 'url': f'https://www.youtube.com/watch?v={vid}', 'thumbnail': searching.picture(vid)}, cid, downloads.BY_HAND)
+        downloads.want(g.db, child, _wanted(vid, stub), cid, downloads.BY_HAND)
         library.sent(g.db, g.person, child, vid, asked=asked)
     server.wake()
     return ''
@@ -837,8 +955,8 @@ def watched(child):
     """What it watched in the last seven days, each video at the last time."""
     _mine(child)
     since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
-    videos = [dict(r) for r in g.db.execute('SELECT v.id, v.title, v.thumbnail, p.updated_at AS at, p.time, v.duration FROM watch_progress p JOIN videos v ON v.id = p.video_id'
-                                            ' WHERE p.person = ? AND p.updated_at > ? ORDER BY p.updated_at DESC LIMIT 100', (child, since))]
+    videos = _to_watch([dict(r) for r in g.db.execute('SELECT v.id, v.title, v.thumbnail, p.updated_at AS at, p.time, v.duration FROM watch_progress p JOIN videos v ON v.id = p.video_id'
+                                            ' WHERE p.person = ? AND p.updated_at > ? ORDER BY p.updated_at DESC LIMIT 100', (child, since))])
     return jsonify(sorted(videos + filmkids.watched(g.db, child, since), key=lambda v: datetime.fromisoformat(v['at']).timestamp(), reverse=True)[:100])
 
 

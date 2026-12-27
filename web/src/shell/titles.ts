@@ -1,6 +1,7 @@
 import { channels, playlists, shelfName } from '../data/library'
 import { watching } from '../data/list'
 import { me } from '../data/me'
+import { direct } from '../direct/open'
 import type { Route } from './router'
 import { msg } from '../lib/words'
 
@@ -19,6 +20,7 @@ export function titleOf(r: Route): string {
     case 'admin': return msg`Admin`
     case 'child': return r.videos ? msg`Single videos` : me.value?.children?.find(c => String(c.id) === r.id)?.name ?? msg`Kids profile`
     case 'watch': return watching.value?.id === r.id ? watching.value.title : msg`Video`
+    case 'youtube': return (direct.value?.id === r.id && direct.value.title) || msg`Video`
     case 'playlist': return playlists.value.find(p => p.id === r.id)?.name || msg`Playlist`
     case 'browse': case 'feed': return r.channel ? channels.value.find(c => c.id === r.channel)?.name || msg`Channel` : msg`Feed`
   }

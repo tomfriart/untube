@@ -72,12 +72,17 @@ class Standin:
             hits = [self.short(kind, i, t) for i, t in TITLES[kind].items() if any(word in bare(x) for x in (t['title'], t['original_title'], *t.get('words', ()))) and (not year or t['date'][:4] == year)]
             return 200, {'page': 1, 'results': hits, 'total_results': len(hits)}, {}
         t = TITLES[kind].get(int(rest[0]))
+        if t and rest[1:] == ['images']:
+            return 200, {'posters': [{'file_path': p} for p in (t.get('poster'), '/other.jpg', '/../bad.jpg', '/third.jpg') if p]}, {}
+        if t and q.get('language') == 'nl':  # of the episodes only the first one was put in Dutch
+            whole = self.whole(kind, int(rest[0]), t, q.get('append_to_response', '').split(','))
+            return 200, {k: {'episodes': [{**e, 'name': f"Aflevering {e['episode_number']}", 'overview': f"{e['name']}, in het Nederlands." if e['episode_number'] == 1 else ''} for e in v['episodes']]} if k.startswith('season/') else v for k, v in whole.items()}, {}
         return (200, self.whole(kind, int(rest[0]), t, q.get('append_to_response', '').split(',')), {}) if t else (404, {'status_code': 34}, {})
 
     @staticmethod
     def short(kind, i, t):
         names = ('title', 'original_title', 'release_date') if kind == 'movie' else ('name', 'original_name', 'first_air_date')
-        return {'id': i, 'overview': t['text'], 'popularity': 100 - i, 'original_language': 'en', **dict(zip(names, (t['title'], t['original_title'], t['date'])))}
+        return {'id': i, 'overview': t['text'], 'popularity': 100 - i, 'original_language': 'en', 'poster_path': t.get('poster'), **dict(zip(names, (t['title'], t['original_title'], t['date'])))}
 
     def whole(self, kind, i, t, more):
         got = {**self.short(kind, i, t), 'genres': [{'id': 1, 'name': g} for g in t['genres']], 'poster_path': t.get('poster'), 'backdrop_path': t.get('backdrop')}

@@ -63,6 +63,16 @@ def may_open(conn, person, path):
                         (path, person, person)).fetchone() is not None
 
 
+def files(conn, person, vids):
+    """{video: its file}, of those that may_open lets them open."""
+    vids, found = list(vids), {}
+    for i in range(0, len(vids), 500):
+        some = vids[i:i + 500]
+        found.update(conn.execute(f"""SELECT v.id, v.file_path FROM videos v WHERE v.id IN ({','.join('?' * len(some))}) AND v.file_path != '' AND EXISTS (SELECT 1 FROM library l
+            WHERE l.video = v.id AND (l.person = ? OR l.person IN (SELECT child FROM guardians WHERE person = ?)) AND l.state IN {_THERE})""", (*some, person, person)).fetchall())
+    return found
+
+
 # ── One line ──
 
 def line(conn, person, vid):
@@ -194,6 +204,12 @@ def ready(conn, person, cid, settings):
     wish = following.channel(conn, person, cid)
     return [v['id'] for v in conn.execute("SELECT id, duration FROM videos WHERE channel_id = ? AND file_path != '' AND id NOT IN (SELECT video FROM library WHERE person = ?)"
                                           ' ORDER BY downloaded_at, id', (cid, person)) if not checking.refusal(dict(v), wish, settings)]
+
+
+def under(conn, person, vid, cid):
+    """A single video of somebody stands under its channel from now on. False when it stood under one already."""
+    with schema.step(conn):
+        return conn.execute("UPDATE library SET channel = ? WHERE person = ? AND video = ? AND channel = 'uncategorized'", (cid, person, vid)).rowcount > 0
 
 
 def take(conn, person, cid, vids, looked=False):

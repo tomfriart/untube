@@ -2,7 +2,6 @@
 import { useState } from 'preact/hooks'
 import { useGet } from '../../data/get'
 import { shelves } from '../../data/library'
-import { me } from '../../data/me'
 import { asks, films, series, small, type Found, type Many, type Row, type Shelf as Got, type Title } from '../../films/list'
 import { writeFilter, type Filter } from '../../films/filter'
 import { useSeen } from '../../films/seen'
@@ -18,7 +17,8 @@ import { MORE } from '../../ui/more'
 import { Search } from '../../ui/Search'
 import { Tabs } from '../../ui/Tabs'
 import { toast } from '../../ui/Toast'
-import { New, Pic, Plays, Poster, Shelf } from './Cards'
+import { Arranged, New, Pic, Plays, Poster, Shelf } from './Cards'
+import { Check } from './Check'
 import { genre } from '../../films/genres'
 import { msg } from '../../lib/words'
 
@@ -42,7 +42,7 @@ export function Shelves({ at }: { at: Tab }) {
   const search = <Search label={FIND} value={q} onChange={find} focus={phone.value && !q} />
   // A folder of films has titles, one of series or songs has series.
   const many = manyOf(at, s?.many, !s?.rows.some(r => r.is === 'folder' && r.shows === 'titles'))
-  const acts = at.page !== 'cinema' && !!many && <div class="ci-acts"><Button kind="fill" icon="grid_view" href={href(everything(at))}>{msg`All ${many}`}</Button><Surprise at={at} /></div>
+  const acts = at.page !== 'cinema' && !!many && <div class="ci-acts"><Button kind="fill" icon="grid_view" href={href(everything(at))}>{msg`All ${many}`}</Button><Surprise at={at} /><Check at={at} /></div>
   return (
     <div class="ci">
       {phone.value ? <>
@@ -85,7 +85,7 @@ function headOf(r: Row, at: Tab): { title: string; all?: { to: ReturnType<typeof
 }
 
 function All({ s, at }: { s: Got; at: Tab }) {
-  if (!s.going.length && !s.rows.length) return <p class="mut">{msg`Nothing here yet. The folders with films and series stand under`}{' '}{me.value ? <a href="#admin/films">{msg`Admin, Films`}</a> : <a href="#settings/downloads?at=film_folders">{msg`Settings, Downloads`}</a>}.</p>
+  if (!s.going.length && !s.rows.length) return <p class="mut">{msg`Nothing here yet. The folders with films and series stand under`}{' '}<Arranged />.</p>
   return <>
     {s.going.length > 0 && <Shelf title={msg`Continue watching`} wide items={s.going} id={v => v.id}>{v => <Plays v={v} going />}</Shelf>}
     {s.rows.map(r => { const { title, all } = headOf(r, at), key = r.is + (r.folder ?? '')

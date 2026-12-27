@@ -41,7 +41,7 @@ const change = (v: Video, how: Partial<Video>, kind: Kind = 'leave') => changeCa
 export function setWatched(v: Video, on: boolean): Promise<boolean> {
   const time = on ? v.duration : 0
   void change(v, { time, watched: on, ...(on && { fresh: false }) })
-  return send(on ? msg`Not marked as watched` : msg`Not marked as unwatched`, () => api(`/api/progress/${at(v)}`, { method: 'PUT', json: { time } }))
+  return send(on ? msg`Not marked as watched` : msg`Not marked as unwatched`, () => v.film ? api('/api/films/seen', { method: 'PUT', json: { videos: [v.id], on } }) : api(`/api/progress/${at(v)}`, { method: 'PUT', json: { time } }))
 }
 /** Shows a position that the player saves itself. */
 export const showTime = (id: string, time: number, duration: number) => patch(id, { time, watched: duration > 0 && time / duration >= 0.95 })
@@ -151,9 +151,11 @@ export function opened(v: Video) {
   void background(`/api/sent/${at(v)}`, { method: 'DELETE' }).then(refreshNow) // the feed has it now
 }
 
+/** What goes into a playlist. `parts`: a film in several files, with all of them. */
+export interface ToList { id: string; title: string; parts?: string[] }
 /** The video whose playlists are being chosen. */
-export const choosing = signal<Video | null>(null)
-export const addTo = (v: Video) => { choosing.value = v }
+export const choosing = signal<ToList | null>(null)
+export const addTo = (v: ToList) => { choosing.value = v }
 
 const list = (p: { id: string }) => `/api/playlists/${encodeURIComponent(p.id)}`
 export async function createPlaylist(name: string, description = ''): Promise<Playlist | null> {
@@ -173,6 +175,6 @@ export async function deletePlaylist(p: Playlist, left?: () => void): Promise<bo
   toast(msg`Playlist deleted`)
   return true
 }
-export const putInPlaylist = (p: { id: string }, videoId: string) => send(msg`Not added to the playlist`, () => post(`${list(p)}/videos`, { video_ids: [videoId] }))
-export const takeFromPlaylist = (p: { id: string }, videoId: string) => send(msg`Not removed from the playlist`, () => api(`${list(p)}/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE' }))
+export const putInPlaylist = (p: { id: string }, ...videos: string[]) => send(msg`Not added to the playlist`, () => post(`${list(p)}/videos`, { video_ids: videos }))
+export const takeFromPlaylist = (p: { id: string }, ...videos: string[]) => send(msg`Not removed from the playlist`, async () => { for (const v of videos) await api(`${list(p)}/videos/${encodeURIComponent(v)}`, { method: 'DELETE' }) })
 export const orderPlaylist = (p: { id: string }, order: string[]) => send(msg`Order not saved`, () => api(`${list(p)}/reorder`, { method: 'PUT', json: { order } }))

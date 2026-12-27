@@ -17,17 +17,18 @@ server = SimpleNamespace()  # what other files with addresses need of the server
 LEVELS = {'open': 0, 'child': 1, 'member': 2, 'admin': 3}
 
 
-def level(name, key=None, again=None, passes=None):
+def level(name, key=None, again=None, passes=None, anywhere=False):
     """Who may open an address.
 
     `key`: whether it needs the API key while nobody signs in; what changes something does.
     `again`: whether a PIN is not enough and the password is asked again; for admins it is, unless an admin chose that it never is.
+    `anywhere`: whether the page of another website may ask as well, where a code in the address says who it is and no cookie counts.
     `passes`: says which videos the address is about, and then a pass for one of them opens it as well.
     """
     assert name in LEVELS
 
     def mark(view):
-        view.level, view.needs_key, view.again, view.passes = name, key, name == 'admin' and 'admin' if again is None else again, passes
+        view.level, view.needs_key, view.again, view.passes, view.anywhere = name, key, name == 'admin' and 'admin' if again is None else again, passes, anywhere
         return view
     return mark
 
@@ -179,7 +180,7 @@ def guard(app, conn, key, origins):
         needs = getattr(view, 'level', None)
         db = g.db = conn()
         g.on = on(db)
-        g.elsewhere = request.method not in ('GET', 'HEAD') and from_elsewhere(origins())
+        g.elsewhere = request.method not in ('GET', 'HEAD') and not getattr(view, 'anywhere', False) and from_elsewhere(origins())
         if needs is None:
             return no(403, 'Nobody may open this.')
         if not g.on:

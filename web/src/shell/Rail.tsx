@@ -10,7 +10,7 @@ import { ChannelLinks, Count, PlaylistLinks, videos } from './Entries'
 import { toTop } from './scroll'
 import { Incognito } from './Incognito'
 import { Own } from './Own'
-import { href, inCinema, route, type Route } from './router'
+import { href, inCinema, playsVideo, route, type Route } from './router'
 import { msg } from '../lib/words'
 
 const KEY = 'sb_collapsed'
@@ -27,7 +27,7 @@ const pages = (): [Route, IconName, IconName, string][] => [
 ]
 
 export function Rail() {
-  const r = route.value, video = r.page === 'watch', id = useId()
+  const r = route.value, video = playsVideo(r), id = useId()
   const mini = video ? !openOnVideo.value : collapsed.value
   const toggle = () => { if (video) openOnVideo.value = mini; else { collapsed.value = !mini; write(KEY, !mini) } }
   const counts: Partial<Record<Route['page'], number>> = { later: laterCount.value, rejected: rejectedCount.value }

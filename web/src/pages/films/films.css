@@ -4,6 +4,7 @@
 .ci-top .tabs { min-width: 0 }
 .ci-top .find { flex: 0 1 300px; margin-left: auto }
 .ci-acts { display: flex; align-items: center; gap: 8px; flex: none }
+.ci-check { min-height: 44px; min-width: 92px; padding: 0 14px 0 10px; font-variant-numeric: tabular-nums; cursor: progress }
 .ci-shelf { margin-bottom: 28px }
 .ci-head { display: flex; align-items: center; gap: 14px; min-height: 44px; margin-bottom: 8px }
 .ci-head h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em }
@@ -22,14 +23,17 @@
 
 .ci-go { display: grid; gap: 2px; min-width: 0; border-radius: 14px }
 .ci-go > .th { display: block; margin-bottom: 7px }
-.ci-go strong { font-size: .90625rem; font-weight: 650 }
-.ci-go > .mut { font-size: .8125rem; min-height: 1.4em }
+.ci-go strong, .ci-what strong { font-size: .90625rem; font-weight: 650 }
+.ci-go > .mut, .ci-what .mut { font-size: .8125rem; min-height: 1.4em }
+/* The name under a picture that plays goes somewhere else: to its own page. */
+.ci-what { display: grid; align-content: start; gap: 2px; min-width: 0; min-height: 44px; border-radius: 8px }
+.ci-what:hover strong { text-decoration: underline }
 .ci .ci-go > .th.ci-up, .title .title-head .th.ci-up { aspect-ratio: 2 / 3; border-radius: 14px }
 .ci-go > .th::after, .title-head .th::after, .episodes .th::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); pointer-events: none }
 .ci-go > .th img { object-position: 50% 30% }
 @media (hover: hover) { .ci-go:hover > .th img { transform: scale(1.04) } }
 /* Room for the button with the menu beside the two lines. */
-li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
+li:has(> span > .ci-more) .ci-what { margin-right: 34px }
 .ib.ci-more { position: absolute; right: -8px; bottom: -2px }
 .ci-name { display: grid; place-items: center; height: 100%; padding: 10px; text-align: center; font-size: .875rem; overflow-wrap: anywhere }
 .ci-play { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgb(20 20 28 / .62); color: #fff }
@@ -87,6 +91,7 @@ li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
 .title-head h1 { font-size: clamp(1.6875rem, 4vw, 2.5rem); line-height: 1.12; letter-spacing: -.02em; overflow-wrap: anywhere }
 .title-head .ci-up { display: block; width: clamp(112px, 16vw, 180px); flex: none; box-shadow: 0 12px 30px rgb(0 0 0 / .45) }
 .title-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0 }
+.title-on { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: 10px 2px 0; font-weight: 600; overflow-wrap: anywhere }
 .title-text { max-width: 70ch; margin: 18px 2px 22px; line-height: 1.5; text-wrap: pretty }
 .season { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 18px }
 .season .grp button { min-width: 48px }
@@ -98,6 +103,7 @@ li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
 .episodes .ci-name { font-size: 1.25rem; color: var(--ov) }
 .ep { display: grid; gap: 2px 12px }
 .ep strong { font-weight: 650 }
+.ep-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
 .ep-text { max-width: 80ch; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 @media (hover: hover) { .episodes a:hover, .ci-next a:hover { background: var(--c2) } }
 /* Room for a finger, in the middle of a sentence. */
@@ -118,6 +124,7 @@ li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
   .ci > .tabs { margin-bottom: 16px }
   .ci > .ci-acts { margin-bottom: 14px }
   .ci > .ci-acts .btn { flex: 1 }
+  .ci > .ci-acts .ci-check { flex: none }
   .ci > .find { margin-bottom: 14px }
   .ci-shelf { margin-bottom: 20px }
   .ci-head { margin-bottom: 4px }
@@ -134,7 +141,7 @@ li:has(> span > .ci-more) .ci-go > :not(.th) { margin-right: 34px }
   .ci-with { grid-template-columns: minmax(0, 1fr) 22px; gap: 8px; margin-right: -12px }
   .ci-az { height: min(570px, calc(100dvh - var(--az) - 88px - env(safe-area-inset-bottom))); padding: 4px 0; border-radius: 11px }
   .ci-az button { width: 20px; max-height: 20px; font-size: min(.71875rem, 2.4dvh) }
-  .title-acts .btn { flex: 1 0 auto }
+  .title-acts .btn { flex: 1 1 auto; max-width: 100% }
   .page .title > .th.drop { margin: calc(-16px - env(safe-area-inset-top)) -16px 0; border-radius: 0 }
   .has-drop .drop-back { left: 0; top: 0 }
   .episodes a, .ci-next a { grid-template-columns: 124px minmax(0, 1fr); gap: 12px }

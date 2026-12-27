@@ -51,20 +51,28 @@ def text(name):
     return os.fsencode(name).decode('utf-8', 'replace')
 
 
-def files(media, top):
-    """([File], whether everything could be read). No links: one can point anywhere."""
-    found, whole = [], True
+def files(media, top, told=lambda done, of: None):
+    """([File], whether everything could be read). No links: one can point anywhere. `told` hears how much was looked at of what lies in the folder itself."""
+    found, whole, root, done, of = [], True, os.path.join(media, top), 0, 0
 
     def trouble(_):
         nonlocal whole
         whole = False
-    for at, inside, names in os.walk(os.path.join(media, top), onerror=trouble):
+    for at, inside, names in os.walk(root, onerror=trouble):
         inside[:] = [d for d in inside if not d.startswith('.')]
+        if at == root:
+            of = len(inside) + len(names)
+        elif os.path.dirname(at) == root:
+            told(done, of)
+            done += 1
         for name in names:
+            if at == root:
+                told(done, of)
+                done += 1
             if name.startswith('.') or not name.lower().endswith(filmfile.FILMS):
                 continue
             path = os.path.join(at, name)
-            parts = [text(p) for p in os.path.relpath(path, os.path.join(media, top)).split(os.sep)]
+            parts = [text(p) for p in os.path.relpath(path, root).split(os.sep)]
             if os.path.islink(path) or filmnames.extra(parts):
                 continue
             try:
@@ -178,23 +186,27 @@ def show(conn, name, shown):
             raise ValueError('This folder is not there.')
 
 
-def look(conn, media, now, told=lambda done, of: None):
-    """Compares all folders with what is known. A folder that is suddenly empty is a disk that is away: nothing of it changes."""
-    tops = folders(media)
-    names = {top: text(top) for top in tops}
+def look(conn, media, now, told=lambda done, of: None, only=None):
+    """Compares all folders, or `only` those with these names, with what is known. A folder that is suddenly empty is a disk that is away: nothing of it changes.
+    Returns {folder: (new films, new episodes)}."""
+    names = {top: text(top) for top in folders(media)}
+    tops, new = [top for top in names if only is None or names[top] in only], {}
     for n, top in enumerate(tops):
         told(n, len(tops))
-        found, whole = files(media, top)
-        _compare(conn, names[top], found, whole, now)
+        found, whole = files(media, top, lambda done, of: told(n + done / of, len(tops)))
+        new[names[top]] = _compare(conn, names[top], found, whole, now)
     with schema.step(conn):
         marks = ','.join('?' * len(names))
         conn.execute(f'DELETE FROM film_folders WHERE name NOT IN ({marks})', (*names.values(),))
         conn.execute(f"UPDATE film_videos SET gone = ? WHERE gone = '' AND film IN (SELECT id FROM films WHERE folder NOT IN ({marks}))", (now.isoformat(), *names.values()))
         conn.execute("DELETE FROM film_videos WHERE gone != '' AND gone < ?", ((now - STAYS).isoformat(),))
         conn.execute('DELETE FROM films WHERE NOT EXISTS (SELECT 1 FROM film_videos v WHERE v.film = films.id)')
+    return new
 
 
 def _compare(conn, top, found, whole, now):
+    """(new films, new episodes)"""
+    films = episodes = 0
     known = conn.execute('SELECT kind, chosen FROM film_folders WHERE name = ?', (top,)).fetchone()
     had = {r['id']: r for r in conn.execute('SELECT v.* FROM film_videos v JOIN films f ON f.id = v.film WHERE f.folder = ?', (top,))}
     away = not found and any(not r['gone'] for r in had.values())
@@ -202,7 +214,7 @@ def _compare(conn, top, found, whole, now):
     with schema.step(conn):
         conn.execute('INSERT INTO film_folders (name, kind, away) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, away = excluded.away', (top, kind, away or not whole))
         if away:
-            return
+            return 0, 0
         seen = set()
         for key, t in titles_in(top, kind, found).items():
             came = {i: _came(v.file, now, first=known is None) for i, v in t.videos.items()}
@@ -210,6 +222,8 @@ def _compare(conn, top, found, whole, now):
             film = row['id'] if row else conn.execute('INSERT INTO films (key, folder, kind, name, year, added) VALUES (?, ?, ?, ?, ?, ?)', (key, top, t.kind, t.name, t.year, max(came.values()))).lastrowid
             if row and row['name'] != t.name:
                 conn.execute('UPDATE films SET name = ? WHERE id = ?', (t.name, film))
+            new = sum(i not in had or had[i]['gone'] != '' for i in t.videos)
+            films, episodes = films + (t.kind == 'film' and new > 0), episodes + (new if t.kind == 'series' else 0)
             for i, v in t.videos.items():
                 seen.add(i)
                 _keep(conn, i, film, v, had.get(i), came[i])
@@ -217,6 +231,7 @@ def _compare(conn, top, found, whole, now):
             there = {f.path for f in found}  # what was taken for something else before is not remembered
             conn.executemany('DELETE FROM film_videos WHERE id = ?', [(i,) for i, r in had.items() if i not in seen and r['path'] in there])
             conn.executemany("UPDATE film_videos SET gone = ? WHERE id = ? AND gone = ''", [(now.isoformat(), i) for i in had if i not in seen])
+    return films, episodes
 
 
 def _came(file, now, first):

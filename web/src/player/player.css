@@ -80,6 +80,11 @@
 .idle .skipped { bottom: 28px }
 .skipped button { min-height: 44px; padding: 0 16px; font-weight: 750; color: var(--pc); border-radius: 22px }
 .native .skipped { bottom: 72px }
+.timing { position: absolute; top: 16px; left: 50%; z-index: 1; display: flex; align-items: center; padding: 4px; border-radius: 26px; background: rgb(0 0 0 / .82); font-weight: 600; white-space: nowrap; translate: -50%; animation: grow var(--fast) }
+.timing output { min-width: 108px; text-align: center; font-variant-numeric: tabular-nums }
+.timing .pb { touch-action: none; -webkit-touch-callout: none }
+.timing .pb:disabled { opacity: .4 }
+.pseudo .timing { top: calc(var(--above, 0px) + max(16px, env(safe-area-inset-top))) }
 .over-all { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(0 0 0 / .8); text-align: center; font-weight: 600 }
 .over-all p { max-width: 46ch }
 .over-all .btn.soft { background: rgb(255 255 255 / .18); color: #fff }
@@ -111,6 +116,8 @@
   .skipped, .idle .skipped { left: 12px; top: 12px; bottom: auto }
   .pseudo .skipped { top: calc(var(--above, 0px) + max(12px, env(safe-area-inset-top))) }
   .left { width: 52px; height: 52px; font-size: 1.375rem }
+  .timing { top: 8px }
+  .timing output { min-width: 96px; font-size: .875rem }
   .over-all { gap: 8px }
 }
 /* A small picture: the controls keep clear of the lower edge and of the button in the middle. */
@@ -122,5 +129,5 @@
   .stage .player:not(:fullscreen):not(.pseudo) .middle .pb:not(.main-pb) { width: 48px; height: 48px }
   /* In the middle of the room above the time bar, which starts 68 px from the lower edge, and below a notice when there is one. */
   .stage .player:not(:fullscreen):not(.pseudo) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle) .busy-at { bottom: 68px }
-  .stage .player:not(:fullscreen):not(.pseudo):has(.skipped) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle):has(.skipped) .busy-at { top: 56px }
+  .stage .player:not(:fullscreen):not(.pseudo):has(.skipped, .timing) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle):has(.skipped, .timing) .busy-at { top: 60px }
 }

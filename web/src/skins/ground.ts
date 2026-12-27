@@ -93,7 +93,7 @@ function people(tints: readonly number[]) {
 let ofStage: HTMLImageElement | null = null
 /** The pictures on screen; on the page of a video only its own. */
 function pictures(): { img: HTMLImageElement; box: DOMRect }[] {
-  const page = document.querySelector('.page:not([data-coming])'), stage = page?.querySelector<HTMLElement>('.stage')
+  const page = document.querySelector('.page:not([data-coming])'), stage = page?.querySelector<HTMLElement>('.stage:not([data-in])')
   if (stage) {
     const url = /url\("(.+?)"\)/.exec(stage.style.backgroundImage)?.[1]
     if (url && ofStage?.getAttribute('src') !== url) { ofStage = new Image(); ofStage.src = url; ofStage.onload = soon }

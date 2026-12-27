@@ -15,7 +15,7 @@ const posters = () => [...document.querySelectorAll('.ci-many strong')].map(e =>
 describe('addresses', () => {
   it.each([
     ['#cinema', { page: 'cinema' }], ['#films', { page: 'films' }], ['#films/3', { page: 'films', id: '3' }], ['#series/f2', { page: 'series', id: 'f2' }], ['#films/f2?start', { page: 'films', id: 'f2', start: true }],
-    ['#films/all', { page: 'films', all: '' }], ['#films/all?genre=Drama', { page: 'films', all: 'genre=Drama' }], ['#folder/Old%20%26%20new/f2', { page: 'folder', folder: 'Old & new', id: 'f2' }], ['#folder/children/all?seen=no', { page: 'folder', folder: 'children', all: 'seen=no' }],
+    ['#films/all', { page: 'films', all: '' }], ['#films/all?genre=Drama', { page: 'films', all: 'genre=Drama' }], ['#series/f2?shuffle=41', { page: 'series', id: 'f2', mix: 41 }], ['#folder/Old%20%26%20new/f2', { page: 'folder', folder: 'Old & new', id: 'f2' }], ['#folder/children/all?seen=no', { page: 'folder', folder: 'children', all: 'seen=no' }],
   ] as const)('%s', (hash, route) => { expect(parse(hash)).toEqual(route); expect(href(route)).toBe(hash) })
 })
 
@@ -39,8 +39,11 @@ describe('home', () => {
     expect(tabs().getByRole('link', { current: 'page' })).toHaveTextContent('Home'); expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cinema')
   })
   it('what one is watching goes on with a tap', async () => {
-    await open(); const going = within(await row('Continue watching')); expect(going.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['#series/f2', '#films/f1'])
-    expect(going.getAllByRole('link')[0]).toHaveTextContent('Play Tidewatch Season 1, episode 2, 21 min left'); expect(going.getAllByRole('link')[1]).toHaveTextContent('The night train 2019, 1 h 42 min left'); expect(document.querySelectorAll('.at')).toHaveLength(2)
+    await open(); const going = within(await row('Continue watching')); expect(going.getByRole('link', { name: 'Play Tidewatch, Season 1, episode 2, 21 min left' })).toHaveAttribute('href', '#series/f2'); expect(going.getByRole('link', { name: 'Play The night train, 2019, 1 h 42 min left' })).toHaveAttribute('href', '#films/f1'); expect(document.querySelectorAll('.at')).toHaveLength(2)
+  })
+  it('its name opens the series or the film, where the picture plays', async () => {
+    await open(); const going = within(await row('Continue watching')), names = () => going.getAllByRole('link').filter(a => !a.querySelector('.th')); expect(names().map(a => [a.textContent, a.getAttribute('href')])).toEqual([['Tidewatch Season 1, episode 2, 21 min left', '#series/3'], ['The night train 2019, 1 h 42 min left', '#films/1']])
+    await userEvent.click(names()[0]!); await waitFor(() => expect(location.hash).toBe('#series/3')); await heading('Tidewatch')
   })
   it('from the beginning, seen, or out of the row', async () => {
     const s = await open(); await row('Continue watching'); await pick('More for Tidewatch', 'Mark as seen'); await waitFor(() => expect(s.sent('PUT', '/api/films/seen').map(c => c.body)).toEqual([{ videos: ['f2'], on: true }])); await waitFor(() => expect(s.sent('GET', '/api/films/home')).toHaveLength(2))
@@ -53,7 +56,7 @@ describe('home', () => {
   })
   it('new films and what is new in a folder, each with the way to all of it', async () => {
     await open('#cinema', { shelves: SHELF }); const films = within(await row('New films')); expect(films.getAllByRole('link').map(a => a.getAttribute('href'))).toEqual(['#films/all', '#films/2', '#films/1']); expect(films.getByText('Seen')).toBeInTheDocument()
-    const own = within(await row('New in Kids videos')); expect(own.getByRole('link', { name: 'New in Kids videos: All 3 series' })).toHaveAttribute('href', '#folder/children/all'); expect(own.getByRole('link', { name: 'Play Wind Songs' })).toHaveAttribute('href', '#folder/children/f9')
+    const own = within(await row('New in Kids videos')); expect(own.getByRole('link', { name: 'New in Kids videos: All 3 series' })).toHaveAttribute('href', '#folder/children/all'); expect(own.getByRole('link', { name: 'Play Wind, Songs' })).toHaveAttribute('href', '#folder/children/f9')
   })
   it('another picture where one is missing, and in the end its name', async () => {
     await open(); const one = within(await row('New films')).getByRole('link', { name: /night train/ }); expect(one.querySelector('img')).toHaveAttribute('src', '/api/films/pictures/small/w500-1.jpg'); fireEvent.error(one.querySelector('img')!); expect(one.querySelector('img')).toBeNull(); expect(one.querySelector('.ci-name')).toHaveTextContent('The night train')
@@ -84,7 +87,7 @@ describe('looking for one', () => {
   const FOUND = { titles: [TIDE], videos: [card('f9', 'Songs', { kind: 'series', folder: 'children', title: 'Wind' })] }
   it('films, series and videos', async () => {
     const s = await open('#cinema', { answers: { 'GET /api/films/find': () => FOUND } }); await row('New films'); await userEvent.type(screen.getByRole('textbox', { name: 'Find a film or series' }), 'ti'); const hits = within(await screen.findByRole('list', { name: 'Films and series' }))
-    expect(hits.getByRole('link', { name: /Tidewatch/ })).toHaveAttribute('href', '#series/3'); expect(s.sent('GET', '/api/films/find').at(-1)!.query).toEqual({ q: 'ti' }); expect(within(screen.getByRole('region', { name: 'Videos' })).getByRole('link', { name: /Wind/ })).toHaveAttribute('href', '#films/f9'.replace('films', 'series')); expect(screen.queryByRole('region', { name: 'New films' })).toBeNull()
+    expect(hits.getByRole('link', { name: /Tidewatch/ })).toHaveAttribute('href', '#series/3'); expect(s.sent('GET', '/api/films/find').at(-1)!.query).toEqual({ q: 'ti' }); expect(within(screen.getByRole('region', { name: 'Videos' })).getByRole('link', { name: /^Play Wind/ })).toHaveAttribute('href', '#films/f9'.replace('films', 'series')); expect(screen.queryByRole('region', { name: 'New films' })).toBeNull()
   })
   it('nothing with that name', async () => { await open('#cinema', { answers: { 'GET /api/films/find': () => ({ titles: [], videos: [] }) } }); await row('New films'); await userEvent.type(screen.getByRole('textbox'), 'zz'); await screen.findByText('Nothing with this name.') })
   it('behind a button on a phone', async () => {
@@ -142,9 +145,24 @@ describe('one film or series', () => {
     const s = await open('#series/3'); await heading('Tidewatch'); screen.getByText('2019 to 2022, 2 seasons, 12 and up, Drama'); expect(link('Play season 1, episode 1')).toHaveAttribute('href', '#series/f2'); const list = () => [...document.querySelectorAll('.episodes strong')].map(e => e.textContent); expect(list()).toEqual(['1. Kelp', '2 and 3. Storm']); screen.getByText('Low tide.')
     await userEvent.click(screen.getByRole('radio', { name: 'Specials' })); expect(list()).toEqual(['1. Making of']); await userEvent.click(screen.getByRole('radio', { name: 'More' })); expect(list()).toEqual(['Loose']); await userEvent.click(screen.getByRole('radio', { name: '2' })); expect(list()).toEqual(['Episode 1']); expect(s.sent('GET', '/api/films/title/3')).toHaveLength(1)
   })
+  it('the button stays short, whatever the next one is called', async () => {
+    const long = 'THE ENORMOUS LIGHTHOUSE BAKING CONTEST with everybody who was ever on this channel', only = { ...WATCH, videos: [part('f6', null, 1, long), part('f7', null, 2, 'Short')], go: { id: 'f6', time: 0 } }
+    await open('#series/3', { answers: { 'GET /api/films/title/3': () => only } }); const button = await screen.findByRole('link', { name: `Play ${long}` }); expect(button).toHaveTextContent(/^Play$/); expect(document.querySelector('.title-on')).toHaveTextContent(long)
+  })
+  it('under the button stands which one it is', async () => {
+    await open('#series/3', { answers: { 'GET /api/films/title/3': () => ({ ...WATCH, go: { id: 'f3', time: 1380 }, videos: WATCH.videos.map(v => v.id === 'f3' ? { ...v, time: 1380 } : v) }) } }); expect(await screen.findByRole('link', { name: /^Continue with season 1/ })).toHaveTextContent(/^Continue$/)
+    expect(document.querySelector('.title-on')).toHaveTextContent('Season 1, episode 2 and 3: Storm, 21 min left')
+  })
+  it('a series in a random order', async () => {
+    await open('#series/3'); await userEvent.click(await screen.findByRole('button', { name: 'Shuffle' })); await waitFor(() => expect(location.hash).toMatch(/^#series\/f\d\?shuffle=\d+$/)); expect(location.hash).not.toContain('f5?') // not the special
+  })
+  it('nothing to shuffle in a film', async () => { await open('#films/1'); await heading('The night train'); expect(screen.queryByRole('button', { name: 'Shuffle' })).toBeNull() })
+  it('nor with one episode', async () => {
+    await open('#series/3', { answers: { 'GET /api/films/title/3': () => ({ ...WATCH, videos: WATCH.videos.slice(0, 1) }) } }); await heading('Tidewatch'); expect(screen.queryByRole('button', { name: 'Shuffle' })).toBeNull()
+  })
   it('opens with the season in which one is, and says how far', async () => {
     const at = { ...WATCH, go: { id: 'f4', time: 1380 }, videos: WATCH.videos.map(v => v.season === 1 ? { ...v, seen: true } : v.id === 'f4' ? { ...v, time: 1380 } : v) }; await open('#series/3', { answers: { 'GET /api/films/title/3': () => at } }); expect(await screen.findByRole('link', { name: 'Continue with season 2, episode 1' })).toHaveAttribute('href', '#series/f4')
-    expect(screen.getByRole('radio', { name: '2' })).toBeChecked(); screen.getByText('21 min left'); await userEvent.click(screen.getByRole('radio', { name: '1' })); expect(document.querySelectorAll('.episodes .ci-seen')).toHaveLength(2)
+    expect(screen.getByRole('radio', { name: '2' })).toBeChecked(); within(document.querySelector<HTMLElement>('.episodes')!).getByText('21 min left'); await userEvent.click(screen.getByRole('radio', { name: '1' })); expect(document.querySelectorAll('.episodes .ci-seen')).toHaveLength(2)
   })
   it('one episode, all up to there, or a whole season as seen', async () => {
     const s = await open('#series/3'), told = () => s.sent('PUT', '/api/films/seen').at(-1)?.body; await heading('Tidewatch'); await pick('More for 1. Kelp', 'Mark as seen'); await waitFor(() => expect(told()).toEqual({ videos: ['f2'], on: true })); await pick('More for 2 and 3. Storm', 'Seen up to here'); await waitFor(() => expect(told()).toEqual({ videos: ['f2', 'f3'], on: true }))

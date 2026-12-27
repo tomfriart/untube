@@ -62,7 +62,7 @@ describe('new playlist', () => {
 
 describe('links', () => {
   const v = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
-  it.each([['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', v], ['youtu.be/dQw4w9WgXcQ?si=x', v], ['https://m.youtube.com/shorts/dQw4w9WgXcQ', v], ['https://www.youtube.com/live/dQw4w9WgXcQ', v], ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1', v]])('%s is a video', (t, url) => { expect(readLink(t)).toEqual({ kind: 'video', url }) })
+  it.each([['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', v], ['youtu.be/dQw4w9WgXcQ?si=x', v], ['https://m.youtube.com/shorts/dQw4w9WgXcQ', v], ['https://www.youtube.com/live/dQw4w9WgXcQ', v], ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1', v]])('%s is a video', (t, url) => { expect(readLink(t)).toEqual({ kind: 'video', url, id: 'dQw4w9WgXcQ' }) })
   it.each([['@slowrails', '@slowrails'], [' https://www.youtube.com/@slowrails/videos ', 'https://www.youtube.com/@slowrails/videos'], ['youtube.com/channel/UC123', 'https://youtube.com/channel/UC123'], ['UCabcdefghijklmnopqrstuv', 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv']])('%s is a channel', (t, url) => { expect(readLink(t)).toEqual({ kind: 'channel', url }) })
   it.each([['https://www.youtube.com/playlist?list=PL1', 'playlist'], ['', 'none'], ['https://vimeo.com/1', 'other'], ['https://evil.example/youtube.com/watch?v=dQw4w9WgXcQ', 'other'], ['two words', 'other'], ['https://www.youtube.com/', 'other'], ['javascript:alert(1)', 'other']])('%s is %s', (t, kind) => { expect(readLink(t).kind).toBe(kind) })
 })

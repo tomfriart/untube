@@ -6,6 +6,7 @@ import { Note, useTries } from '../../door/tries'
 import { api } from '../../lib/api'
 import { download } from '../../lib/download'
 import { moment } from '../../lib/format'
+import { href } from '../../shell/router'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -68,7 +69,7 @@ export function You() {
         <Space />
         <Devices />
         <Messages />
-        <Section name="your_data"><Setting is="my_data"><Button icon="download" busy={busy('data')} onClick={() => { void take() }}>{msg`Download`}</Button></Setting></Section>
+        <Section name="your_data"><Setting is="my_data"><Button icon="download" busy={busy('data')} onClick={() => { void take() }}>{msg`Download`}</Button></Setting><Setting is="seen_now"><Button href={href({ page: 'settings', tab: 'appearance', at: 'incognito' })}>{msg`Incognito`}</Button></Setting></Section>
         {who.role !== 'admin' && <p class="mut">{lookAfter(who.others.filter(p => p.role === 'admin').map(p => p.name))}</p>}
       </div>
       {(open === 'pin' || open === 'first') && <ChoosePin first={open === 'first'} onClose={close} />}

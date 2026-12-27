@@ -3,7 +3,7 @@ import { href, parse, type Route } from '../src/shell/router'
 
 const ROUTES: [Route, string][] = [
   [{ page: 'dashboard' }, '#dashboard'], [{ page: 'feed' }, '#feed'], [{ page: 'feed', channel: 'UC-a_1' }, '#feed/UC-a_1'],
-  [{ page: 'watch', id: 'dQw4w9WgXcQ' }, '#watch/dQw4w9WgXcQ'], [{ page: 'browse', channel: 'UC1' }, '#browse/UC1'], [{ page: 'playlist', id: 'p1' }, '#playlist/p1'],
+  [{ page: 'watch', id: 'dQw4w9WgXcQ' }, '#watch/dQw4w9WgXcQ'], [{ page: 'browse', channel: 'UC1' }, '#browse/UC1'], [{ page: 'playlist', id: 'p1' }, '#playlist/p1'], [{ page: 'youtube', id: '-w4w9WgXcQ_' }, '#youtube/-w4w9WgXcQ_'],
   [{ page: 'rejected' }, '#rejected'], [{ page: 'later' }, '#watch-later'], [{ page: 'library' }, '#library'],
   [{ page: 'settings', tab: 'downloads' }, '#settings/downloads'], [{ page: 'settings', tab: 'appearance' }, '#settings/appearance'],
   [{ page: 'settings', tab: 'channels', at: 'UC-a_1' }, '#settings/channels?at=UC-a_1'], [{ page: 'settings', tab: 'you' }, '#settings/you'],
@@ -17,7 +17,7 @@ describe('addresses', () => {
       for (const r of [{ page: 'watch', id }, { page: 'playlist', id }, { page: 'feed', channel: id }] as Route[]) expect(parse(href(r))).toEqual(r)
   })
   it('fall back to the feed when they mean nothing', () => {
-    for (const h of ['', '#', '#nonsense', '#watch', '#watch/', '#playlist/', '#browse/', '#feed/', '#watch/%E0%A4%A', '#constructor', '#__proto__']) expect(parse(h), h).toEqual({ page: 'feed' })
+    for (const h of ['', '#', '#nonsense', '#watch', '#watch/', '#youtube/', '#playlist/', '#browse/', '#feed/', '#watch/%E0%A4%A', '#constructor', '#__proto__']) expect(parse(h), h).toEqual({ page: 'feed' })
   })
   it('lead to the first page for admins', () => { for (const h of ['#admin', '#admin/', '#admin/bogus', '#admin/people?at=']) expect(parse(h), h).toEqual({ page: 'admin', tab: 'people' }) })
   it('accept the settings addresses of version 1', () => {

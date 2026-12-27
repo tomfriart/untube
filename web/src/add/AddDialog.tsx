@@ -3,6 +3,7 @@ import { createPlaylist, toldAsked } from '../data/actions'
 import { refreshNow } from '../data/sync'
 import type { Channel } from '../data/types'
 import { rights } from '../data/me'
+import { watchNow } from '../direct/open'
 import { api, ApiError } from '../lib/api'
 import { count } from '../lib/format'
 import { go } from '../shell/router'
@@ -25,7 +26,7 @@ export const AddDialog = () => adding.value === 'playlist' ? <NewPlaylist /> : <
 const NOT_YET = { channel: msg`An admin says whether it comes, and whether with all its videos or only new ones.`, video: msg`An admin looks at it first, unless it is on the server already.` }
 const HINTS = {
   channel: { none: msg`Paste the link of a channel, or a name such as @slowrails.`, other: msg`This is not a YouTube link to a channel.`, playlist: msg`This is a link to a playlist, not to a channel.`, video: msg`This is a link to a single video.`, channel: msg`Its new videos are downloaded by themselves from now on.` },
-  video: { none: msg`Paste the link of a video on YouTube.`, other: msg`This is not a YouTube link to a video.`, playlist: msg`This is a link to a playlist, not to a video.`, video: msg`It is downloaded right away.`, channel: msg`This is a link to a channel.` },
+  video: { none: msg`Paste the link of a video on YouTube.`, other: msg`This is not a YouTube link to a video.`, playlist: msg`This is a link to a playlist, not to a video.`, video: msg`Download it, or watch it directly from YouTube.`, channel: msg`This is a link to a channel.` },
 }
 /** A channel that is on this server: how many of its videos one can have at once, or that one follows it already. */
 interface Here extends Pick<Channel, 'id' | 'name' | 'thumbnail'> { url: string; there: number; mine?: boolean }
@@ -88,7 +89,9 @@ function AddLink() {
           {asks ? choice && old && <p class="mut">{msg`An admin looks at the older ones first.`}</p> : old && <div class="stack"><span class="lbl">{msg`Not older than`}</span><Amount label={msg`Not older than`} value={days} max={9999} step={10} unit={[msg`day`, msg`days`]} none={msg`No limit`} onChange={setDays} /></div>}
           {kids && <div class="with"><div class="opt-text"><strong>{msg`In my feed`}</strong><p class="mut">{msg`Turn it off when it is only for a child.`}</p></div><Switch label={msg`In my feed`} checked={inFeed} onChange={setInFeed} /></div>}
         </>}
-        <div class="dlg-acts"><Button kind="text" onClick={close}>{msg`Cancel`}</Button><Button kind="fill" type="submit" busy={busy} disabled={!right || !!here?.mine}>{busy ? msg`One moment` : asks && !here ? msg`Ask` : what === 'video' ? msg`Download` : msg`Add`}</Button></div>
+        <div class="dlg-acts"><Button kind="text" onClick={close}>{msg`Cancel`}</Button>
+          {what === 'video' && !asks && <Button kind="tonal" disabled={link.kind !== 'video' || busy} onClick={() => { if (link.kind === 'video') { close(); watchNow({ id: link.id, title: '' }) } }}>{msg`Watch now`}</Button>}
+          <Button kind="fill" type="submit" busy={busy} disabled={!right || !!here?.mine}>{busy ? msg`One moment` : asks && !here ? msg`Ask` : what === 'video' ? msg`Download` : msg`Add`}</Button></div>
       </form>
     </Dialog>
   )

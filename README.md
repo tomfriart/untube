@@ -40,8 +40,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   notifications. Older videos you pick from its list, with a search through the titles
   of the whole channel.
 - **Cinema**: films and series from folders of your own server, with posters and
-  descriptions, what you were watching first, and the next episode after this one. What a
-  browser can not play is converted while you watch. See [Cinema](#cinema).
+  descriptions, what you were watching first, and the next episode after this one. They go into your
+  playlists and searches too. What a browser can not play is converted while you watch. See [Cinema](#cinema).
 - **Several people**: everybody signs in with a feed, channels, playlists and
   settings of their own, while each video is stored only once. Admins look after
   people and the server. They can sign in with [authentik](https://goauthentik.io) or
@@ -49,8 +49,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels, films and series, and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. Seventeen games with
-  sixty levels each, from puzzles and racing to writing one's own name. See [Kids](#kids).
+  your own for it, and a sun shows how much time is left. Eighteen games with
+  sixty levels each, from puzzles and cooking to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
   with figures and progress in dots). Each in light and dark and in any colour you
@@ -60,12 +60,15 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   at once because the server does the filtering, sorting and searching.
 - **Feed and dashboard**: Continue Watching, filters (New, Today, This week,
   Unwatched, In progress), grid or list and three thumbnail sizes. The dashboard
-  shows what needs attention first, with the way to solve it.
+  shows what needs attention first, with the way to solve it, and shows admins what is
+  playing at this moment.
 - **Player**: UnTube's own, or that of your browser. UnTube's has chapters and
   SponsorBlock segments on the seek bar, storyboard previews, subtitles with a
   language menu, playback speed, picture-in-picture, keyboard shortcuts and
   touch controls. For slow connections it can make a smaller version while you
   watch.
+- **Watching without downloading**: play a video directly from YouTube, and keep it if
+  you like it. See [Watching Without Downloading](#watching-without-downloading).
 - **SponsorBlock and DeArrow**: skip sponsors, self-promotion, intros, outros and
   more, with a notice that lets you undo a skip, and replace clickbait titles and
   thumbnails with what the users of DeArrow suggest. Both are optional.
@@ -92,32 +95,59 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 
 ## Screenshots
 
-| Who's watching? | Kids |
+### Watching
+
+| Dashboard | Player |
 | --- | --- |
-| ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) | ![What a child sees on a tablet: videos on a hill, and a sun for the time that is left](screenshots/kids.webp) |
-| **Looking after a child** | **People, for admins** |
-| ![The page of a child, with its watching time and channels](screenshots/child.webp) | ![The admin page with everybody's role and space](screenshots/people.webp) |
-| **Cinema** | **A present to open** |
-| ![All films with their posters, filters, and the alphabet at the side](screenshots/cinema.webp) | ![A present on the screen of a child, and the new videos that came out of it](screenshots/present.webp) |
-| **Games** | **Writing one's own name** |
-| ![Large cards to choose a game from](screenshots/games.webp) | ![A name to write, with numbers and arrows for the first letter](screenshots/game-name.webp) |
-| **Racing** | **Cooking** |
-| ![A car on a road with three lanes, stars to catch and gates in a colour](screenshots/game-racing.webp) | ![A pizza that gets just as much of everything as the customer wants](screenshots/game-cooking.webp) |
-| **Building** | **First letters** |
-| ![A castle of blocks, built after an example](screenshots/game-building.webp) | ![A letter, and four pictures to choose from](screenshots/game-first.webp) |
-| **A child's player** | **Player** |
-| ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) | ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) |
-| **Dashboard** | **Theme and colour** |
-| ![The dashboard, with what needs attention first](screenshots/dashboard.webp) | ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) |
-| **Glass** | **Dot** |
+| ![The dashboard, with what needs attention first](screenshots/dashboard.webp) | ![UnTube's player with chapters, next to more videos of the channel](screenshots/player.webp) |
+| **Films** | **A series** |
+| ![All films with their posters, filters, and the alphabet at the side](screenshots/cinema.webp) | ![The page of a series, with its seasons and episodes, and buttons to play, shuffle and correct it](screenshots/series.webp) |
+| **Finding anything** | **Light** |
+| ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) | ![The feed in the light theme](screenshots/feed-light.webp) |
+
+### Setting up
+
+| 1. Add a channel | 2. Let others in |
+| --- | --- |
+| ![A window to paste the link to a channel, with a choice between the latest and all videos](screenshots/add-channel.webp) | ![A window that asks for a name and a password, to become the first admin](screenshots/several.webp) |
+| **3. Add people** | **4. Who's watching?** |
+| ![The admin page with everybody's role and space](screenshots/people.webp) | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) |
+| **Folders with films and series** | **Signing in with authentik** |
+| ![The admin page with the folders for Cinema, and the key for posters and descriptions](screenshots/folders.webp) | ![The admin page for signing in, with the addresses to copy into authentik](screenshots/authentik.webp) |
+
+### Settings
+
+| Theme and colour | Playback |
+| --- | --- |
+| ![The appearance settings with three themes and a choice of colours](screenshots/settings.webp) | ![The settings of the player and of how subtitles look](screenshots/playback.webp) |
+| **Channels** | **Downloads** |
+| ![The settings with all channels, each with settings of its own](screenshots/channels.webp) | ![The admin page for downloads: quality, file type, Shorts and the longest video](screenshots/server.webp) |
+| **Your own page** | **Storage** |
+| ![The page of somebody, with a PIN, a password, Kids profiles and space](screenshots/you.webp) | ![The admin page with who uses how much space, and what is cleaned up](screenshots/storage.webp) |
+
+### Kids
+
+| What a child sees | Looking after a child |
+| --- | --- |
+| ![What a child sees on a tablet: videos on a hill, and a sun for the time that is left](screenshots/kids.webp) | ![The page of a child, with its watching time and channels](screenshots/child.webp) |
+| **A child's player** | **A present to open** |
+| ![A child's player: a figure walks along the time bar, with a star for favourites](screenshots/kids-player.webp) | ![A present on the screen of a child, with new videos in it](screenshots/present.webp) |
+| **Games** | **Cooking** |
+| ![Large cards to choose a game from](screenshots/games.webp) | ![A pizza, and a cutting board with an olive that is being cut](screenshots/game-cooking.webp) |
+
+### Themes
+
+| Glass | Dot |
+| --- | --- |
 | ![The feed in the theme Glass, in the colours of the videos](screenshots/glass.webp) | ![The feed in the theme Dot](screenshots/dot.webp) |
-| **Expressive, light** | **Command palette** |
-| ![The feed in the light theme](screenshots/feed-light.webp) | ![The command palette finds channels, settings and videos](screenshots/command-palette.webp) |
+
+### On a phone
 
 <p>
-  <img src="screenshots/glass-mobile.webp" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="31%">
-  <img src="screenshots/dot-mobile.webp" alt="The feed on a phone in the theme Dot" width="31%">
-  <img src="screenshots/kids-mobile.webp" alt="What a child sees on a phone, in Dutch" width="31%">
+  <img src="screenshots/glass-mobile.webp" alt="The feed on a phone in the theme Glass, in the colours of the video in view" width="24%">
+  <img src="screenshots/dot-mobile.webp" alt="The feed on a phone in the theme Dot" width="24%">
+  <img src="screenshots/settings-mobile.webp" alt="The settings on a phone" width="24%">
+  <img src="screenshots/kids-mobile.webp" alt="What a child sees on a phone, in Dutch" width="24%">
 </p>
 
 The screenshots show a demo library with made-up channels and people.
@@ -171,14 +201,14 @@ docker compose up -d
 ```
 
 Images are published for releases only. Each release has its version tag
-(for example `4.0.0`), a tag for its minor version (`4.0`) that moves to the
+(for example `4.1.0`), a tag for its minor version (`4.1`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5, 2.x or an earlier 3?** Your videos, settings, ports and folders stay the
+**Coming from 1.5, 2.x, 3.x or 4.0?** Your videos, settings, ports and folders stay the
 same, and nobody has to sign in who did not before. The first
 start moves the library to a new form, which takes a few
 seconds. Before that it writes a backup,
-`data/backups/db-…-before-v24.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v26.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -186,9 +216,9 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v24.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v26.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
-3. Start the image of that version, for example `ghcr.io/tomfriart/untube:3.10.0`
+3. Start the image of that version, for example `ghcr.io/tomfriart/untube:4.0.2`
    or `ghcr.io/tomfriart/untube:1.5`.
 
 The library is then as it was before the move, without what you changed since.
@@ -252,6 +282,10 @@ If that proxy asks for a sign-in of its own, let the paths `/apple-touch-icon.pn
 otherwise the home screen shows no icon. They hold only the name and the picture of the
 app.
 
+Let `/api/answer/` through as well, if you want to answer a child from a message on your
+phone (see [Kids](#kids)). Such an answer carries a code that is worth something once, and only
+for that question.
+
 ### Signing in with authentik
 
 Grown-ups can sign in with [authentik](https://goauthentik.io), or another service with
@@ -301,10 +335,13 @@ sun that sinks while the watching time runs out. An admin adds it under Admin �
 People and finds it in their own menu. It has no password and opens with a tap
 where they signed in. Leaving it asks for a grown-up's PIN or password.
 
-- **What**: choose the channels from your own, for each one all at once or "I look
-  first". Whatever is for 18 and over always waits for a yes. You can send single
+- **What**: choose the channels from your own, for each one all at once, "I look
+  first" or "Only what I pick": then a page shows everything the channel has on YouTube, and
+  you tick what the child may have. Whatever is for 18 and over always waits for a yes. You can send single
   videos too, from your library or from YouTube. The child itself never searches
   YouTube and gets no advice for more.
+- **Seeing it first**: a tap on a video on the child's page plays it in a window, also one
+  you are still choosing. It counts as watched for nobody.
 - **Films and series**: choose them on the child's page or on the page of a film. They stand
   under Films and TV on its screen and count for its time. When the time is up in the middle
   of a film, it goes on tomorrow, or to the end when you say so.
@@ -320,8 +357,11 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   more, give the whole day again or stop for today from your own phone.
 - **Asking**: a child can ask for something to see, such as trains or the sea, and for
   more time when the day is over. You get a message and answer with a tap.
-- **Games**: seventeen for ages three and up, with sixty levels each: puzzles, drawing,
-  racing, building with blocks (also whatever one likes), cooking soup and pizza, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
+  A question for more time has buttons in the message itself: 15 minutes, 30 minutes or No. For
+  that, fill in **Address of UnTube** under Admin → Downloads → Messages about the server.
+- **Games**: eighteen for ages three and up, with sixty levels each: puzzles, drawing,
+  racing, building with blocks (also whatever one likes), cooking soup and pizza with a
+  cutting board, washing toys, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
   and one's own name, first letters, patterns, music, and hide and seek. On the child's page you choose which ones
   there are, whether playing counts as watching time, and whether the levels grow by
   themselves. A human voice names the letters and numbers, in English or Dutch; you and the child
@@ -362,8 +402,17 @@ reads those folders: it never changes, moves or deletes a file in them.
 - **Folder for converting**: the pieces are kept for minutes, in `data` or in the folder you
   give the container as `/transcode`. Admin → Storage can choose another one.
 - **Subtitles**: those beside the film and the written ones in the file. UnTube moves
-  loose ones that run early or late until they fit. Subtitles that are pictures, as on a
+  loose ones that run early or late until they fit. When they still do not, move them while the
+  film plays: Subtitles, **Timing**, or the keys `[` and `]`. UnTube remembers it for that film.
+  Subtitles that are pictures, as on a
   disc, do not show.
+- **The wrong film?** **Correct** on its page lets you choose which one it is, pick another
+  poster, or write a title, year and description of your own.
+- **Something new**: a button on Films, on Series and on each folder with a place of its own
+  looks there at once, and shows how far it is.
+- **Shuffle** plays every episode of a series once, in a random order.
+- **Playlists and search**: films and episodes stand in your playlists among the videos, and
+  the search of the feed finds them.
 - **For whom**: admins, for now, and the children for whom you choose a film or series.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -394,6 +443,8 @@ is deliberately exempt so container health checks keep working.
 - The dashboard starts with what needs attention, followed by the downloads,
   storage, channels, library, yt-dlp and the last check, Continue Watching and
   videos you have not opened yet.
+- Admins see there what is playing at this moment, for whom and on which device. It is not
+  written down, and in Incognito nothing is shown.
 - Press `Ctrl/Cmd+K` anywhere for the command palette.
 - Settings has a "Find a setting" search box that opens the result and marks it.
 - On a phone, pull the feed down to load it again. The pull is long on purpose,
@@ -437,6 +488,20 @@ is deliberately exempt so container health checks keep working.
   with a safety backup created first and an automatic restart.
 - SIGTERM/SIGINT cancels active jobs cleanly, preserves `.part` files, and
   returns interrupted downloads to the queue.
+
+## Watching Without Downloading
+
+- **Watch now** plays a video directly from YouTube, in the player of UnTube. It stands
+  at Video by URL, beside every video in the list of a channel, and on the page of a
+  video that is not here any more. It starts after about five seconds.
+- Nothing is stored or converted: the server asks YouTube for picture and sound and
+  joins them while they play, in up to 1080p. Live videos can not be watched this way.
+- **Keep it** downloads the video, also while it plays.
+- Where you were stays in that browser. In Incognito it is not kept.
+- Who looks after a child can see a video this way before the child gets it. A Kids
+  profile never can, and neither can somebody who asks an admin before downloading.
+- YouTube may refuse a server that asks for a lot. UnTube asks one thing at a time and
+  remembers the answer for up to six hours.
 
 ## Library and Storage
 

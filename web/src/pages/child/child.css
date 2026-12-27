@@ -12,6 +12,8 @@
 /* Stronger than what a theme says about buttons. */
 .today .today-acts .btn.btn.on-hill { background: #0e2350; color: #fff; box-shadow: none; border-color: transparent; backdrop-filter: none }
 .today .today-acts .btn.btn.light, .spent .today-acts .btn.btn.on-hill { background: #fff; color: #0e2350 }
+/* Under the switch, which stays where all switches are. */
+.from-to { display: flex; flex: 1 0 100%; gap: 8px }
 .hours { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px }
 /* A channel: its name, how the child has it, and its options. The name keeps enough room, else the choice goes below. */
 .channel-way { gap: 6px 10px; padding: 12px 14px }
@@ -43,8 +45,10 @@ p.look-film { display: grid; place-items: center; background: var(--c4) }
 .own-picks button { display: grid; place-items: center; min-height: 60px; border-radius: 18px }
 .own-picks i { width: 36px; height: 36px; border-radius: 50% }
 .own-picks [aria-checked=true] { background: var(--sc) }
-.still-pic { display: block; flex: none; width: 92px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--c4) }
+.still-pic { position: relative; display: block; flex: none; width: 92px; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--c4) }
 .still-pic img { display: block; width: 100%; height: 100%; object-fit: cover }
+.still-plays { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff }
+button.choice, button.opt.led { width: 100%; text-align: left; cursor: pointer }
 .finder { display: flex; flex-direction: column; gap: 10px }
 .finder .find { width: 100%; max-width: none }
 /* What was found and what it has: the button stays beside the title, on a phone too. */

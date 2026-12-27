@@ -11,5 +11,5 @@ export const Films: Page = ({ route: r }) => {
   if (!isPlace(r)) return <Shelves at={{ page: 'cinema' }} />
   const at = r.page === 'folder' ? { page: r.page, folder: r.folder } : { page: r.page }
   if (r.all !== undefined) return <Everything at={at} query={r.all} />
-  return !r.id ? <Shelves at={at} /> : /^\d+$/.test(r.id) ? <TitlePage key={r.id} id={r.id} at={at} /> : <One id={r.id} at={at} start={!!r.start} />
+  return !r.id ? <Shelves at={at} /> : /^\d+$/.test(r.id) ? <TitlePage key={r.id} id={r.id} at={at} /> : <One id={r.id} at={at} start={!!r.start} mix={r.mix} />
 }

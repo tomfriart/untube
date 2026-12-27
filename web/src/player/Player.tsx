@@ -15,6 +15,8 @@ import { clock, isForPlayer, languageName, nextSpeed, QUALITIES, qualitiesFor, s
 import type { Playback } from './playback'
 import { SeekBar } from './SeekBar'
 import { mediaSession } from './session'
+import { TAP } from './shift'
+import { Timing } from './Timing'
 import './player.css'
 import { msg } from '../lib/words'
 
@@ -34,7 +36,7 @@ export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
   useEffect(() => p.followSubtitles(own), [own, tracks, track])
   const s = settings.value
   const video_ = (
-    <video ref={el} playsInline controls={!own} loop={s.loop_video === true} poster={video.source ? undefined : thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
+    <video ref={el} playsInline controls={!own} loop={s.loop_video === true} poster={video.source ? video.source.poster : thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
       {tracks.filter(t => !t.later).map(t => <track key={`${video.id} ${t.lang}`} kind="subtitles" src={t.url} srcLang={t.lang} label={languageName(t.lang)} />)}
     </video>
   )
@@ -66,6 +68,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
         ArrowLeft: () => p.skip(-5), ArrowRight: e.shiftKey && onNext ? onNext : () => p.skip(5),
         ArrowUp: canSetVolume && (() => p.setVolume(p.volume.peek() + 0.05)), ArrowDown: canSetVolume && (() => p.setVolume(p.volume.peek() - 0.05)),
         c: p.tracks.peek().length > 0 && (() => toggleSubtitles(p)), '<': () => p.setRate(nextSpeed(p.rate.peek(), -1)), '>': () => p.setRate(nextSpeed(p.rate.peek(), 1)),
+        '[': p.track.peek()?.fit && (() => p.nudge(-TAP)), ']': p.track.peek()?.fit && (() => p.nudge(TAP)),
       }
       const act = /^\d$/.test(e.key) ? () => p.seek(Number(e.key) / 10 * p.duration.peek()) : does[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (!act) return
@@ -90,7 +93,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
     taps.current = { at: Date.now(), x, sum }
     if (again) { p.skip(way); setTapped(sum); wake() } else if (idle || !p.playing.peek()) wake(); else { clearTimeout(hide.current); setIdle(true) }
   }
-  const mine = own ? { onPointerDownCapture: () => { menuWasOpen.current = menuOpen() }, onPointerMove: (e: PointerEvent) => { if (e.pointerType === 'mouse') wake() }, onFocusIn: wake, onClick: click, onDblClick: (e: MouseEvent) => { if (!onControls(e)) full.toggle() }, onTouchEnd: touch } : {}
+  const mine = own ? { onPointerDownCapture: () => { menuWasOpen.current = menuOpen() }, onPointerMove: (e: PointerEvent) => { if (e.pointerType === 'mouse') wake() }, onFocusIn: (e: FocusEvent) => { if (!(e.target as Element).closest('.timing')) wake() }, onClick: click, onDblClick: (e: MouseEvent) => { if (!onControls(e)) full.toggle() }, onTouchEnd: touch } : {}
   return (
     <div ref={root} class={`player ${own ? '' : 'native'} ${idle && playing ? 'idle' : ''} ${full.pseudo.value ? 'pseudo' : ''} sub-${s.subtitle_size ?? 'medium'} sub-bg-${s.subtitle_bg ?? 'semi'}`} style={{ '--above': `${full.above.value}px` }} {...mine}>
       {picture}
@@ -100,6 +103,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
       {own && <div class="edge" />}
       {own && <Middle p={p} />}
       {own && <Controls p={p} full={full} scrub={scrub} wake={wake} onNext={onNext} onPrev={onPrev} />}
+      {own && <Timing p={p} />}
       <Skipped p={p} />
       {p.broken.value && <Broken p={p} />}
       {p.ended.value && onNext && <Countdown key={p.id.value} next={next} go={onNext} onCancel={() => { p.ended.value = false }} />}
@@ -143,7 +147,7 @@ function Controls({ p, full, scrub, wake, onNext, onPrev }: Neighbours & { p: Pl
         </span>}
         <Clock p={p} scrub={scrub} />
         <span class="gap" />
-        {subs && (p.tracks.value.length > 1
+        {subs && (p.tracks.value.length > 1 || p.tracks.value[0]!.fit
           ? <Menu label={msg`Subtitles`} items={languages(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} />} />
           : <Control class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} onClick={() => toggleSubtitles(p)} />)}
         {sounds(p).length > 0 && <Menu label={msg`Sound`} items={sounds(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.graphic_eq} label={msg`Sound: ${soundLabel(p)}`} />} />}
@@ -186,7 +190,8 @@ function Skipped({ p }: { p: Playback }) {
 
 /** The browser cannot play the file: the server can convert it. */
 function Broken({ p }: { p: Playback }) {
-  if (p.video.value?.source) return <div class="pc over-all" role="alert"><p>{p.trouble.value || msg`This film could not be played.`}</p><div class="dlg-acts"><Button kind="fill" onClick={p.retry}>{msg`Try again`}</Button></div></div>
+  const { source } = p.video.value ?? {}
+  if (source) return <div class="pc over-all" role="alert"><p>{p.trouble.value || (source.counts === undefined ? msg`This film could not be played.` : msg`This video could not be played.`)}</p><div class="dlg-acts"><Button kind="fill" onClick={p.retry}>{msg`Try again`}</Button></div></div>
   const smaller = qualitiesFor(p.height.value)[1] ?? QUALITIES[2]!
   return (
     <div class="pc over-all" role="alert"><p>{msg`This video could not be played. The browser may not support this file, or it is missing.`}</p>

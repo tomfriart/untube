@@ -1,0 +1,2 @@
+/* Two lines always have room, so that nothing moves when a message comes. */
+.door-note { max-width: 320px; font-size: .9375rem; text-wrap: balance }

@@ -72,6 +72,7 @@ class GivenTests(Given):
 
 
     def test_a_file_that_came_since_is_read_with_the_others(self):
+        p = mock.patch.dict(filmcare.state); p.start(); self.addCleanup(p.stop)  # looking directly leaves how far it was
         self.give('Tidewatch'); filmcare.look(self.conn, self.media, films.pictures()); self.assertEqual({r[0] for r in self.conn.execute("SELECT v.seconds FROM film_videos v JOIN films f ON f.id = v.film WHERE f.name = 'Tidewatch'")}, {-1})
         kelp = next(self.media.glob('series/Tidewatch/*/*Kelp.mkv')); shutil.copyfile(clips.plain(), kelp); filmcare.look(self.conn, self.media, films.pictures()); self.assertGreater(self.conn.execute('SELECT seconds FROM film_videos WHERE id = ?', (self.id('Kelp'),)).fetchone()[0], 0)
 
@@ -273,7 +274,7 @@ class AddressTests(Given):
     def test_the_question_comes_by_itself(self):
         self.give('The night train'); kids.change(self.conn, self.finn, films_over='ask'); self.conn.execute('DELETE FROM requests'); self.used(59)
         said, play = [], lambda time: self.ask('/api/kids/playing', who=self.child, method='POST', json={'video': self.id('night train'), 'time': time, 'seconds': 30, 'duration': 5400}).get_json()
-        with mock.patch('messages.wish', lambda conn, child, kind: said.append(kind)):
+        with mock.patch('messages.wish', lambda conn, child, kind, request: said.append(kind)):
             self.assertTrue(play(1200)['goes_on']); self.assertEqual(said, []); self.assertFalse(play(1230)['goes_on']); self.assertEqual(said, ['film']); play(1231); self.assertEqual(said, ['film'])
         w, = self.ask('/api/children/wishes').get_json()['waiting']; self.assertEqual((w['film'], w['left']), ('The night train', 70)); self.assertEqual(self.ask('/api/kids', who=self.child).get_json()['asks']['time'], 'asked')
         self.assertTrue(self.ask(f"/api/children/wishes/{w['id']}", method='POST', json={'answer': 'end'}).get_json()['done']); self.assertEqual(self.ask('/api/kids', who=self.child).get_json()['videos'][0]['title'], 'The night train')

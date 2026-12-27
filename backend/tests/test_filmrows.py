@@ -101,6 +101,10 @@ class FindTests(Home):
     def test_a_song(self):
         self.assertEqual((self.find('wind'), self.find('kelp')), (([], ['02 Wind']), ([], [])))
 
+    def test_what_a_film_consists_of(self):
+        got = {t['title']: t.get('plays') for q in ('two halves', 'night train', 'tide') for t in self.get('find', query_string={'q': q}).get_json()['titles']}
+        self.assertEqual(got, {'Two halves': [self.id('halves cd1'), self.id('halves cd2')], 'The night train': [self.id('night train')], 'Tidewatch': None})
+
     def test_what_begins_with_it_first(self):
         self.assertEqual(self.find('o')[0][0], 'Orbit')
 

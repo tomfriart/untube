@@ -6,7 +6,7 @@ import { time } from './kids'
 describe('the way there', () => {
   it('a child without games does not see them', async () => { await open(null); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
   it('nor when the time for them is up, or every game is off', async () => { await open(games({ left: 0 })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull(); document.body.innerHTML = ''; await open(games({ open: {} })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
-  it('the hill leads to all seventeen, with the time that is left', async () => {
+  it('the hill leads to all eighteen, with the time that is left', async () => {
     await open(games({}, { train: 12 })); await hub()
     expect([...screen.getByRole('group', { name: 'What shall we play?' }).children].map(b => b.textContent)).toEqual(IDS.map(id => NAMES[id][0]))
     expect(screen.getByRole('status').textContent).toBe('30 minutes')

@@ -13,11 +13,11 @@ import { Select } from '../../ui/Select'
 import { TextField } from '../../ui/TextField'
 import { ITEMS } from '../settings/catalog'
 import { Row, Section, Setting } from '../settings/Row'
-import { msg, NUMBERS } from '../../lib/words'
+import { msg, NUMBERS, said } from '../../lib/words'
 
 type Kind = 'films' | 'series' | 'each'
 interface Folder { name: string; kind: Kind; /** By an admin, not by UnTube itself. */ chosen: boolean; /** What its own place in the menu is called; '' when it has none. */ shown: string; /** It could not be read, or was suddenly empty. */ away: boolean; films: number; series: number; episodes: number }
-interface Overview { folders: Folder[]; /** The container was given a folder. */ given: boolean; looked: string; /** There is one; which one the server keeps to itself. */ key: boolean; wrong: string; unknown: number; now: { step: '' | 'folders' | 'details' | 'pictures'; done: number; of: number } }
+interface Overview { folders: Folder[]; /** The container was given a folder. */ given: boolean; looked: string; /** There is one; which one the server keeps to itself. */ key: boolean; wrong: string; unknown: number; now: { step: '' | 'folders' | 'details' | 'pictures'; done: number; of: number; /** Of all of it together. */ percent: number } }
 const PATH = '/api/admin/films', KINDS: Record<Kind, string> = { films: msg`Films`, series: msg`Series`, each: msg`A series in each folder` }
 
 /** The menu follows. */
@@ -33,7 +33,7 @@ export function Films() {
   const key = async (text: string) => { setWhy(''); try { await put({ key: text }) } catch (e) { setWhy((e as Error).message) } }
   return (
     <Loaded got={got} what={msg`The folders`}>{o => <>
-      <Section name="film_folders" {...(o.given && { acts: <Button icon="refresh" busy={busy} onClick={() => { void look() }}>{busy ? msg`Looking` : msg`Look now`}</Button> })}>
+      <Section name="film_folders" {...(o.given && { acts: <Button icon="refresh" busy={busy} onClick={() => { void look() }}>{busy ? msg`Looking, ${o.now.percent}%` : msg`Look now`}</Button> })}>
         {o.folders.map(f => (
           <Row key={f.name} title={f.name} text={msg`/media/${f.name}, ${inIt(f)}`} warn={f.away ? msg`This folder was empty or could not be read completely. What UnTube knows of it stays.` : undefined}>
             <div class="opt-acts">
@@ -48,7 +48,7 @@ export function Films() {
         <Row title="" text={msg`UnTube only reads these folders. It never changes, moves or deletes a file.`} />
       </Section>
       <Section name="film_details">
-        <Setting is="films_key" wide warn={why || o.wrong || undefined}>
+        <Setting is="films_key" wide warn={why || o.wrong && said(o.wrong) || undefined}>
           <TextField type="password" label={ITEMS.films_key.title} placeholder={o.key ? msg`Saved. Type a new one to change it` : undefined} value="" onChange={text => { if (text) void key(text) }} />
         </Setting>
         {o.key && <Row title={msg`There is a key`} text={msg`UnTube asks for what is new after it has looked through the folders, and again before six months are over.`}><Button onClick={() => { void key('') }}>{msg`Remove`}</Button></Row>}

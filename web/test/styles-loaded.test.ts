@@ -7,7 +7,8 @@ const all = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
 const text = new Map(all('src').filter(f => /\.(tsx?|css)$/.test(f)).map(f => [f, readFileSync(f, 'utf8')])), files = [...text.keys()]
 const found = (from: string, to: string) => ['', '.tsx', '.ts'].map(end => join(dirname(from), to) + end).find(f => existsSync(f) && statSync(f).isFile())
 const links = (how: RegExp) => new Map(files.map(f => [f, [...text.get(f)!.matchAll(how)].map(m => found(f, m[1]!)).filter(x => x !== undefined)]))
-const needs = links(/^(?:import|export|@import)\s(?!type\b)[^'"]*['"](\.[^'"]+)['"]/gm), opens = links(/import\(\s*['"](\.[^'"]+)['"]\s*\)/g)
+// Not "export const loadDoor = () => import('../door/Door')": that one comes later, or never.
+const needs = links(/^(?:import|export|@import)\s(?!type\b|const\b)[^'"]*['"](\.[^'"]+)['"]/gm), opens = links(/import\(\s*['"](\.[^'"]+)['"]\s*\)/g)
 /** Everything that comes with it. */
 const along = (f: string, had = new Set<string>()) => { if (!had.has(f)) { had.add(f); for (const next of needs.get(f) ?? []) along(next, had) } return had }
 

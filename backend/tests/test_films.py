@@ -113,7 +113,7 @@ class AdminTests(Case):
     def test_before_and_after_looking(self):
         got = self.overview()
         self.assertEqual((got['folders'], got['given'], got['looked'], got['key'], got['now']['step']), ([], True, '', False, ''))
-        with mock.patch.object(filmlist, 'look', side_effect=lambda *a: time.sleep(.5)):
+        with mock.patch.object(filmlist, 'look', side_effect=lambda *a: time.sleep(.5) or {}):
             began = time.time()
             self.assertEqual(self.robin.post('/api/admin/films/look').get_json()['now']['step'], 'folders')
             self.robin.post('/api/admin/films/look')  # once is enough
@@ -175,11 +175,11 @@ class AdminTests(Case):
         (self.media / 'films/Kite (2005)').mkdir(); shutil.copyfile(clips.simple(), self.media / 'films/Kite (2005)/film.mp4')
         here, on, real = threading.Event(), threading.Event(), filmdb.fill
 
-        def slow(conn, service, pictures, media, now, told):
+        def slow(conn, service, pictures, media, now, told, only=None):
             if not service:
                 here.set(); on.wait(5); told(1, 9)
                 self.fail('it went on without the key')
-            return real(conn, service, pictures, media, now, told)
+            return real(conn, service, pictures, media, now, told, only)
         with mock.patch.object(filmdb, 'fill', slow):
             self.robin.post('/api/admin/films/look'); self.assertTrue(here.wait(5))
             self.robin.put('/api/admin/films', json={'key': tmdb.KEY}); on.set(); self.done()

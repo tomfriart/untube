@@ -29,8 +29,6 @@
 .pin-dots.bad i { background: var(--e); box-shadow: none }
 @media (prefers-reduced-motion: no-preference) { .pin-dots.bad { animation: no .4s } }
 @keyframes no { 20%, 60% { transform: translateX(-9px) } 40%, 80% { transform: translateX(9px) } }
-/* Two lines always have room, so that nothing moves when a message comes. */
-.door-note { max-width: 320px; font-size: .9375rem; text-wrap: balance }
 .pin .door-note { min-height: 2.86em }
 
 .keys { display: grid; grid-template-columns: repeat(3, 80px); gap: 16px 24px }

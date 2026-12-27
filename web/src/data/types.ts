@@ -1,5 +1,6 @@
 /** What the server sends. Only fields the interface reads are listed. */
 import type { Source } from '../player/playback'
+import type { Card as OfCinema } from '../films/list'
 import type { Card } from './me'
 
 export interface Channel {
@@ -21,6 +22,8 @@ export interface Video {
   time: number; watched: boolean; fresh: boolean; later: boolean
   /** Only in the list of what others sent; nobody when they are gone. */
   from?: Card | null; note?: string
+  /** It is a film or an episode of Cinema, in a playlist. */
+  film?: OfCinema
 }
 export interface VideoDetails extends Video { description: string; like_count: number; file_path: string; status: string; playlists: string[]
   /** Somebody sent it, and this is the first time it is opened. */

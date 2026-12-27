@@ -9,11 +9,11 @@ import { ANSWERS, DEFAULTS, openSettings, row, settle } from './settingsServer'
 import type { Settings } from '../src/data/types'
 
 const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [], films: true }, PATH = '/api/admin/films'
-const IDLE = { step: '', done: 0, of: 0 }, folder = (name: string, kind: string, more = {}) => ({ name, kind, chosen: false, shown: kind === 'each' ? 'Children' : '', away: false, films: 0, series: 0, episodes: 0, ...more })
+const IDLE = { step: '', done: 0, of: 0, percent: 0 }, folder = (name: string, kind: string, more = {}) => ({ name, kind, chosen: false, shown: kind === 'each' ? 'Children' : '', away: false, films: 0, series: 0, episodes: 0, ...more })
 const FULL = { folders: [folder('children', 'each', { series: 11, episodes: 890 }), folder('films', 'films', { films: 1048 }), folder('series', 'series', { series: 264, episodes: 14268 })], given: true, looked: new Date(Date.now() - 5 * 60000).toISOString(), key: true, wrong: '', unknown: 21, now: IDLE }
 const open = async (is: object = FULL, answers: Record<string, Answer> = {}) => {
   let now = is; localStorage.setItem('untube_me', JSON.stringify(ROBIN))
-  const s = await openApp([video('x')], '#admin/films', { settings: DEFAULTS as Partial<Settings>, answers: { ...ANSWERS, 'GET /api/me': () => ROBIN, [`GET ${PATH}`]: () => now, [`PUT ${PATH}`]: () => now, [`POST ${PATH}/look`]: () => ({ ...now, now: { step: 'folders', done: 0, of: 0 } }), ...answers } })
+  const s = await openApp([video('x')], '#admin/films', { settings: DEFAULTS as Partial<Settings>, answers: { ...ANSWERS, 'GET /api/me': () => ROBIN, [`GET ${PATH}`]: () => now, [`PUT ${PATH}`]: () => now, [`POST ${PATH}/look`]: () => ({ ...now, now: { step: 'folders', done: 0, of: 0, percent: 0 } }), ...answers } })
   await settle(); return { ...s, set: (to: object) => { now = to }, saved: () => s.sent('PUT', PATH).map(c => c.body) }
 }
 const pick = (list: string, name: string) => choose(screen.getByRole('combobox', { name: list }), name)
@@ -39,8 +39,8 @@ describe('Admin, Films', () => {
     await userEvent.clear(field); await userEvent.type(field, 'Kids videos{Enter}'); await waitFor(() => expect(s.sent('GET', '/api/settings').length).toBe(before + 1)); await waitFor(() => expect(s.lib.shelfName('children')).toBe('Kids videos'))
   })
   it('looks now, and says how far it is', async () => {
-    const s = await open(); s.set({ ...FULL, now: { step: 'details', done: 312, of: 1311 } }); await userEvent.click(screen.getByRole('button', { name: 'Look now' })); expect(s.sent('POST', PATH + '/look')).toHaveLength(1)
-    await screen.findByText('Looking through the folders'); expect(screen.getByRole('button', { name: 'Looking' })).toBeDisabled(); await screen.findByText('Getting titles and posters, 312 of 1,311', {}, { timeout: 4000 }); s.set(FULL); await screen.findByRole('button', { name: 'Look now' }, { timeout: 4000 })
+    const s = await open(); s.set({ ...FULL, now: { step: 'details', done: 312, of: 1311, percent: 74 } }); await userEvent.click(screen.getByRole('button', { name: 'Look now' })); expect(s.sent('POST', PATH + '/look')).toHaveLength(1)
+    await screen.findByText('Looking through the folders'); expect(screen.getByRole('button', { name: 'Looking, 0%' })).toBeDisabled(); await screen.findByText('Getting titles and posters, 312 of 1,311', {}, { timeout: 4000 }); expect(screen.getByRole('button', { name: 'Looking, 74%' })).toBeDisabled(); s.set(FULL); await screen.findByRole('button', { name: 'Look now' }, { timeout: 4000 })
   })
   it('a disk that is away', async () => { await open({ ...FULL, folders: [folder('films', 'films', { films: 3, away: true })] }); screen.getByText(/could not be read completely/) })
   it('says how to give it a folder', async () => { await open({ ...FULL, folders: [], given: false, looked: '', key: false }); screen.getByText(/as \/media\/films/); expect(screen.queryByRole('button', { name: 'Look now' })).toBeNull() })

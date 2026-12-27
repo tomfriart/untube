@@ -35,10 +35,10 @@ def titles(conn, person, where='1', args=(), end=''):
     return conn.execute(f'{LIST} WHERE {where} GROUP BY f.id {end}', (person, *args)).fetchall()
 
 
-def video(v):
-    """An episode, a part or a song."""
+def video(v, language='en'):
+    """An episode, a part or a song. Its text is in `language` when somebody wrote it."""
     says = json.loads(v['says'])
-    return {'id': v['id'], 'season': v['season'], 'part': v['part'], 'episode': v['episode'], 'until': v['until'], 'title': says.get('title') or v['name'], 'text': says.get('text', ''), 'date': says.get('date', ''), 'minutes': says.get('minutes'),
+    return {'id': v['id'], 'season': v['season'], 'part': v['part'], 'episode': v['episode'], 'until': v['until'], 'title': says.get('title') or v['name'], 'text': says.get(language) or says.get('text', ''), 'date': says.get('date', ''), 'minutes': says.get('minutes'),
             'still': f"{v['id']}.{v['changed']}"}
 
 
@@ -57,6 +57,24 @@ def _cards(conn, found):
                       'poster': f['poster'], 'backdrop': f['backdrop'], 'time': time, 'duration': duration or (card['minutes'] or (says.get('minutes') if f['kind'] == 'film' else 0) or 0) * 60,
                       **({'title': card['title'] or f['title'] or f['name']} if f['kind'] == 'film' and not v['episode'] else {})})
     return cards
+
+
+def one(conn, video):
+    """A film or episode, whoever watches it; None when it is not there."""
+    found = conn.execute(f'SELECT v.* FROM film_videos v WHERE v.id = ? AND {HERE}', (video,)).fetchone()
+    return _cards(conn, [(found, 0, 0)])[0] if found else None
+
+
+def in_list(conn, person, playlist):
+    """The films and episodes of a playlist, as the lists of videos show one: [(position, when it was put there, video)]"""
+    found = conn.execute(f"""SELECT v.*, x.position, x.added_at, coalesce(p.time, 0) AS time, coalesce(p.duration, 0) AS duration, coalesce(p.seen, '') != '' AS saw FROM playlist_films x JOIN playlists l ON l.id = x.playlist AND l.person = ?
+        JOIN film_videos v ON v.id = x.film AND {HERE} LEFT JOIN film_progress p ON p.video = v.id AND p.person = l.person WHERE x.playlist = ?""", (person, playlist)).fetchall()
+    rows = []
+    for v, card in zip(found, _cards(conn, [(v, v['time'], v['duration']) for v in found])):
+        series = card['kind'] == 'series'
+        rows.append((v['position'], v['added_at'], {'id': v['id'], 'title': ': '.join(filter(None, (card['name'], card['title']))) if series else card['name'], 'channel_id': '', 'channel_name': card['name'] if series else '', 'duration': card['duration'], 'view_count': 0, 'upload_date': '', 'downloaded_at': '', 'height': 0,
+                                                     'ghost': False, 'there': False, 'time': card['time'], 'watched': bool(v['saw']) and not card['time'], 'fresh': False, 'later': False, 'film': card}))
+    return rows
 
 
 def _fresh(conn, person, now, where, args):
@@ -157,12 +175,15 @@ def any_one(conn, person, kind, name=None):
 
 
 def find(conn, person, q):
-    """What has these words in one of its names. Of a folder without seasons also the videos in it."""
+    """What has these words in one of its names. Of a folder without seasons also the videos in it. `plays`: what a film consists of."""
     q = filmnames.bare(q).strip()
     if not q:
         return {'titles': [], 'videos': []}
     hits = [(min(0 if n.startswith(q) else 1 if f' {q}' in n else 2 for n in fit), filmnames.by_name(r['title'] or r['name']), r['id']) for r in conn.execute('SELECT id, title, name, says FROM films').fetchall() if (fit := [n for n in map(filmnames.bare, names(r)) if q in n])]
     ids = [n for *_, n in sorted(hits)[:FOUND]]
-    got = {r['id']: title(r) for r in titles(conn, person, f"f.id IN ({','.join('?' * len(ids))})", ids)}
+    marks = ','.join('?' * len(ids))
+    got = {r['id']: title(r) for r in titles(conn, person, f'f.id IN ({marks})', ids)}
+    for v in conn.execute(f"SELECT v.film, v.id FROM film_videos v JOIN films f ON f.id = v.film AND f.kind = 'film' WHERE {HERE} AND v.film IN ({marks}) ORDER BY {filmseen.ORDER}", ids):
+        got[v['film']].setdefault('plays', []).append(v['id'])
     videos = [v for v in conn.execute(f"SELECT v.* FROM film_videos v JOIN films f ON f.id = v.film JOIN film_folders d ON d.name = f.folder WHERE d.kind = 'each' AND {HERE} ORDER BY v.name").fetchall() if q in filmnames.bare(v['name'])]
     return {'titles': [got[n] for n in ids if n in got], 'videos': _cards(conn, [(v, 0, 0) for v in videos[:ROW]])}

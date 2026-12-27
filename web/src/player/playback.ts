@@ -9,8 +9,10 @@ import { api, background } from '../lib/api'
 import { toast } from '../ui/Toast'
 import { canSetVolume } from './device'
 import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, pickTrack, qualityFor, resumeAt, type Track } from './logic'
+import { FAR, fitCues, type Fit } from './shift'
 import { Sponsor } from './sponsor'
 import { openStream } from './stream'
+import { Telling, type Told } from './telling'
 import { msg } from '../lib/words'
 
 /** Where a film comes from, that is not a video UnTube downloaded. */
@@ -20,19 +22,30 @@ export interface Source {
   sounds: string[]; tracks: Track[]; chapters: Chapter[]
   /** `stream`: it comes in pieces. */
   at: (quality: string, sound: number, from: number) => { url: string; stream: boolean }
+  /** The height it is converted to in this quality; 0 when it comes as it is. */
+  made?: (quality: string, sound: number) => number
   /** What to try when this quality does not play; the same one may come another way. */
   worse: (quality: string) => string | null
+  /** Remembers how far its subtitles were moved. */
+  moved?: (key: string, fit: Fit) => Promise<boolean>
   /** Remembers how far one is, in seconds. */
   keep: (time: number, duration: number) => void
   /** Nobody watches any more. */
   stop: () => void
+  /** The time counts, and what others marked in it can be skipped: as with a video that is here. */
+  counts?: boolean
+  /** What it shows before it begins. */
+  poster?: string
+  /** What to say when a piece of it does not come, where another quality would not help. */
+  lost?: string
 }
 
-const SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
+const KEEP_AFTER = 500, SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
 export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number }
 const at = encodeURIComponent
 /** The pass opens it for a TV, which plays by itself and is not signed in. */
 const withPass = (url: string, v: VideoDetails) => v.pass ? `${url}?pass=${at(v.pass)}` : url
+const counts = ({ source }: VideoDetails) => !source || !!source.counts
 const fileUrl = (v: VideoDetails) => withPass(`/media/${v.file_path.split('/').map(at).join('/')}`, v)
 
 export class Playback {
@@ -61,6 +74,8 @@ export class Playback {
 
   /** Which of its sounds, of a film that has several. */
   readonly sound = signal(0)
+  /** The panel that moves the subtitles is open. */
+  readonly timing = signal(false)
   /** Why it does not play, when the server said so. */
   readonly trouble = signal('')
 
@@ -94,12 +109,25 @@ export class Playback {
   #hold = false
   #volumeTimer: ReturnType<typeof setTimeout> | undefined
   #board: ReturnType<typeof setTimeout> | undefined
+  /** It played since it was opened. */
+  #began = false
+  readonly #telling: Telling | undefined
+  readonly #rests = computed(() => !this.playing.value && !this.waiting.value)
+  readonly #unseen = computed(() => !!settings.value.incognito)
+
+  /** `tells`: the admins see that this plays. Not what somebody only looks at for a child. */
+  constructor(tells = false) { this.#telling = tells ? new Telling(this.#now) : undefined }
+  #now = (): Told | null => {
+    const v = this.video.peek(), quality = this.quality.peek()
+    if (!v || !this.#began || this.ended.peek() || this.broken.peek() || this.#unseen.peek()) return null
+    return { video: v.id, time: this.time.peek(), duration: this.duration.peek(), paused: this.#rests.peek(), made: v.source ? v.source.made?.(quality, this.sound.peek()) ?? 0 : Number(quality) || 0 }
+  }
 
   attach(el: HTMLVideoElement): () => void {
     this.el = el
     const on: Partial<Record<keyof HTMLMediaElementEventMap | 'leavepictureinpicture', () => void>> = {
       loadedmetadata: this.#loaded, timeupdate: this.#tick, ended: this.#end, volumechange: this.#sound,
-      play: () => batch(() => { this.playing.value = true; this.ended.value = false }),
+      play: () => { this.#began = true; batch(() => { this.playing.value = true; this.ended.value = false }) },
       pause: () => { this.playing.value = false; if (this.#ready && !el.ended) { this.save(); this.#count() } },
       playing: () => { this.waiting.value = false }, canplay: () => { this.waiting.value = false }, waiting: () => { this.waiting.value = true },
       progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => this.sponsor.jumped(),
@@ -110,7 +138,7 @@ export class Playback {
     const names = Object.entries(on)
     names.forEach(([n, f]) => el.addEventListener(n, f))
     const hidden = () => { if (document.visibilityState === 'hidden') { this.save(); this.#count() } }
-    const closing = () => { this.save(); this.#count(); this.#stopStream() }
+    const closing = () => { this.save(); this.#count(); this.#stopStream(); this.#telling?.over() }
     document.addEventListener('visibilitychange', hidden)
     addEventListener('pagehide', closing)
     this.canPip.value = (navigator as { standalone?: boolean }).standalone !== true
@@ -119,12 +147,14 @@ export class Playback {
       effect(() => { const v = settings.value.volume; if (canSetVolume && typeof v === 'number' && v >= 0 && v <= 1 && !this.#volumeTimer) el.volume = v }),
       effect(() => { this.id.value; const r = this.#chosen.value ?? this.#ownSpeed.value ?? (Number(settings.value.playback_rate) || 1); el.defaultPlaybackRate = r; el.playbackRate = r; this.rate.value = r }),
       effect(() => { const t = this.track.value; if (t?.later) void this.#fetchText(t) }),
-      effect(() => { const id = this.id.value; if (id && !this.video.peek()!.source && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
+      effect(() => { const id = this.id.value; if (id && counts(this.video.peek()!) && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
+      effect(() => { for (const s of [this.id, this.playing, this.#rests, this.ended, this.broken, this.quality, this.sound, this.jumps, this.#unseen]) void s.value; this.#telling?.changed() }),
     ]
     return () => {
       this.#leave()
       this.#turn++
       stops.forEach(stop => stop())
+      this.#telling?.over()
       names.forEach(([n, f]) => el.removeEventListener(n, f))
       document.removeEventListener('visibilitychange', hidden)
       removeEventListener('pagehide', closing)
@@ -141,6 +171,7 @@ export class Playback {
     const before = this.video.peek()
     if (before?.id === v.id && before.file_path === v.file_path) { this.video.value = v; return }
     this.#leave()
+    this.#began = false
     this.#saved = v.time
     this.#savedAt = Date.now()
     this.#hold = false
@@ -179,12 +210,15 @@ export class Playback {
 
   #openStream(el: HTMLVideoElement, url: string, turn: number, film = false) {
     return openStream(el, url, {
-      from: this.#goal, film, wanted: () => turn === this.#turn, opened: hls => { this.#hls = hls }, ready: () => { if (this.#play) this.play() }, fails: () => this.#giveUp(),
+      from: this.#goal, film, wanted: () => turn === this.#turn, opened: hls => { this.#hls = hls }, ready: () => { if (this.#play) this.play() }, fails: code => this.#giveUp(code),
       ...(film && { busy: () => this.#break(msg`The server is converting as many films as it can at this moment.`) }),
     })
   }
-  #giveUp() {
-    if (this.video.peek()?.source) { this.#worse(); return }
+  /** `code`: what the server answered instead of a piece, or 0 when nothing came at all. */
+  #giveUp(code?: number) {
+    const { source } = this.video.peek() ?? {}
+    if (source?.lost && code !== undefined) { this.#break(code ? source.lost : ''); return }
+    if (source) { this.#worse(); return }
     toast(msg`This quality could not be played. Playing the original file.`, { kind: 'error' })
     const from = this.#ready ? this.time.peek() : this.#goal
     this.quality.value = 'original'
@@ -250,9 +284,10 @@ export class Playback {
     const time = Math.round(t * 10) / 10
     this.#saved = time
     this.#savedAt = Date.now()
-    if (v.source) { v.source.keep(time, this.duration.peek()); return }
-    showTime(v.id, time, v.duration)
-    void background(`/api/progress/${at(v.id)}`, { method: 'PUT', json: { time }, keepalive: true })
+    const length = v.source ? this.duration.peek() : v.duration
+    showTime(v.id, time, length)
+    if (v.source) v.source.keep(time, length)
+    else void background(`/api/progress/${at(v.id)}`, { method: 'PUT', json: { time }, keepalive: true })
   }
   /** Stops or restarts saving the position of this video. */
   hold(on: boolean) { this.#hold = on; this.#saved = 0 }
@@ -260,10 +295,12 @@ export class Playback {
     const seconds = Math.round(this.#watched)
     if (seconds <= 0) return
     this.#watched = 0
-    if (!settings.peek().incognito && !this.video.peek()?.source) void background('/api/watch-stats', { method: 'POST', json: { seconds }, keepalive: true })
+    if (!settings.peek().incognito && counts(this.video.peek()!)) void background('/api/watch-stats', { method: 'POST', json: { seconds }, keepalive: true })
   }
   #leave() {
     this.save()
+    this.timing.value = false
+    for (const keep of [...this.#moves.values()]) keep()
     this.#count()
     this.#stopStream()
     this.#ready = false
@@ -351,11 +388,24 @@ export class Playback {
     this.#start(this.time.peek(), this.playing.peek() || this.waiting.peek())
   }
   retry = () => this.#start(this.time.peek(), true)
-  setSubtitles = (lang: string | false) => { void saveSettings(lang === false ? { show_subtitles: false } : { show_subtitles: true, subtitle_lang: lang }, true) }
+  setSubtitles = (lang: string | false) => { if (lang === false) this.timing.value = false; void saveSettings(lang === false ? { show_subtitles: false } : { show_subtitles: true, subtitle_lang: lang }, true) }
+  /** What still has to be kept, by the key of the subtitles. */
+  #moves = new Map<string, (another?: boolean) => void>()
+  /** Moves the subtitles that are on. They follow at once, and it is kept a moment after the last time. */
+  moveSubtitles = ({ by, speed }: Fit) => {
+    const { key, lang, fit: was } = this.track.peek() ?? {}, moved = this.video.peek()?.source?.moved
+    if (!key || !was || !moved) return
+    const fit = { by: Math.min(FAR, Math.max(-FAR, Math.round(by * 100) / 100)), speed }
+    this.tracks.value = this.tracks.peek().map(t => t.lang === lang ? { ...t, fit } : t)
+    this.#moves.get(key)?.(true)
+    const t = setTimeout(() => keep(), KEEP_AFTER), keep = (another = false) => { clearTimeout(t); this.#moves.delete(key); if (!another) void moved(key, fit).then(ok => { if (!ok) toast(msg`The times of the subtitles could not be kept.`, { kind: 'error' }) }) }
+    this.#moves.set(key, keep)
+  }
+  nudge = (seconds: number) => { const fit = this.track.peek()?.fit; if (fit) { this.timing.value = true; this.moveSubtitles({ ...fit, by: fit.by + seconds }) } }
   /** Follows the chosen subtitles. Our own player draws the lines itself, the
       browser's player gets them switched on. Returns how to stop. */
   followSubtitles(own: boolean): () => void {
-    const el = this.el, lang = this.track.value?.lang
+    const el = this.el, { lang, fit } = this.track.value ?? {}
     if (!el?.textTracks) return () => {}
     let active: TextTrack | undefined
     const show = () => { this.lines.value = active && own ? cueLines(active.activeCues as unknown as VTTCue[] | null) : [] }
@@ -365,9 +415,11 @@ export class Playback {
       t.mode = !mine ? 'disabled' : own ? 'hidden' : 'showing'
       if (mine) active = t
     }
+    const from = fit && Array.from(el.querySelectorAll('track')).find(t => t.track === active), move = () => { if (fit) fitCues(active?.cues as unknown as VTTCue[] | null, fit); show() }
     active?.addEventListener('cuechange', show)
-    show()
-    return () => active?.removeEventListener('cuechange', show)
+    from?.addEventListener('load', move) // they are read when they are turned on
+    move()
+    return () => { active?.removeEventListener('cuechange', show); from?.removeEventListener('load', move) }
   }
   pictureInPicture = () => {
     const el = this.el as (HTMLVideoElement & { webkitSetPresentationMode?: (m: string) => void; webkitPresentationMode?: string }) | null

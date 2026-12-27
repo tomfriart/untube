@@ -13,7 +13,7 @@ export interface Time extends About { kind: 'time'; subject: string; watched: nu
 /** A new video that somebody looks at before the child gets it. Its number is that of the video. */
 export interface New { id: string; kind: 'new'; who: Card; made: string; title: string; channel: string; duration: number; file: string; /** For 18 and over. */ adult: boolean }
 export type Wish = Thing | Time | New
-export type Granted = (Thing | Omit<Time, 'watched' | 'most' | 'closes'> | (About & { kind: 'new'; title: string; channel: string })) & { answer: 'more' | 'end' | 'no' | 'sent' | 'show' | 'skip' | 'late'; answered: string; by: Card | null }
+export type Granted = (Thing | Omit<Time, 'watched' | 'most' | 'closes'> | (About & { kind: 'new'; title: string; channel: string })) & { answer: 'more' | 'end' | 'no' | 'sent' | 'show' | 'skip' | 'late'; answered: string; by: Card | null; /** How many were given; older answers do not say. */ minutes?: number }
 
 /** Tells them from what members ask, where both stand in one list. */
 export const isWish = <T extends { kind: string }>(q: T | Granted): q is Granted => ['time', 'subject', 'words', 'new'].includes(q.kind)
@@ -21,6 +21,6 @@ export const thing = (w: Wish | Granted) => w.kind === 'subject' ? WORDS[languag
 /** Who said what, and when. */
 export function answerOf(w: Granted): string {
   if (w.answer === 'late') return w.kind === 'new' ? msg`Nobody looked at it in time` : msg`Nobody answered`
-  const said = w.answer === 'show' ? msg`showed it` : w.answer === 'skip' ? msg`skipped it` : w.answer === 'sent' ? msg`sent something` : w.answer === 'more' ? msg`gave 15 minutes` : w.answer === 'end' ? msg`let the film finish` : w.kind === 'time' ? msg`said no` : msg`said not now`
+  const said = w.answer === 'show' ? msg`showed it` : w.answer === 'skip' ? msg`skipped it` : w.answer === 'sent' ? msg`sent something` : w.answer === 'more' ? w.minutes ? msg`gave ${w.minutes} minutes` : msg`gave more time` : w.answer === 'end' ? msg`let the film finish` : w.kind === 'time' ? msg`said no` : msg`said not now`
   return `${!w.by ? msg`Somebody` : w.by.id === me.value?.id ? msg`You` : w.by.name} ${said}, ${onDay(w.answered)}`
 }

@@ -126,7 +126,7 @@ class AboutTests(WithService):
         """It answers at most twenty things at once."""
         self.service().about('series', 21, range(45))
         asked = [q['append_to_response'].split(',') for _, q in self.there.asked]
-        self.assertEqual(len(asked), 3)
+        self.assertEqual((len(asked), [q.get('language') for _, q in self.there.asked]), (6, [None] * 3 + ['nl'] * 3))
         self.assertLessEqual(max(map(len, asked)), 20)
         self.assertEqual(len({x for a in asked for x in a if x.startswith('season/')}), 45)
 
@@ -155,12 +155,12 @@ class FillTests(WithService):
     def test_a_new_episode(self):
         self.put('series/Harbour/Harbour - S00E01.mkv'); self.fill(); self.there.asked.clear()
         self.put('series/Harbour/Harbour - S02E09.mkv'); self.look(days=5); self.fill(days=5)
-        self.assertEqual([p for p, _ in self.there.asked], ['/3/tv/21'])
+        self.assertEqual([p for p, _ in self.there.asked], ['/3/tv/21'] * 2)  # in English and in Dutch
         self.there.asked.clear()
         self.fill(days=6)
         self.assertEqual(self.there.asked, [])  # it does not know that one yet, and is not asked every day
         self.fill(days=13)
-        self.assertEqual([p for p, _ in self.there.asked], ['/3/tv/21'])
+        self.assertEqual([p for p, _ in self.there.asked], ['/3/tv/21'] * 2)
 
     def test_asking_again_in_time(self):
         """Nothing of it may be kept for longer than six months."""

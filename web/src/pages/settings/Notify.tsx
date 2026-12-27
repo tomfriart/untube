@@ -30,8 +30,15 @@ function Token({ address }: { address: unknown }) {
   )
 }
 
+/** A page to sign in before UnTube tells a phone that all is well, while no answer came in. */
+function useKeptOut(address: unknown) {
+  const got = useGet<{ answers: 'fine' | 'kept out' | 'unknown' | 'no address' }>(rights().several ? '/api/admin/answers' : null)
+  useEffect(() => { void got.reload() }, [address, got])
+  return got.data.value?.answers === 'kept out' ? msg`A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets ${'/api/answer/'} through.` : undefined
+}
+
 export function Notify() {
-  const { several } = rights(), { values, save } = useContext(Book), s = values.value, own = settings.value, here = location.origin, { act, busy } = useAct(), [result, setResult] = useState<Record<string, string> | null>(null)
+  const { several } = rights(), { values, save } = useContext(Book), s = values.value, own = settings.value, here = location.origin, keptOut = useKeptOut(s.app_url), { act, busy } = useAct(), [result, setResult] = useState<Record<string, string> | null>(null)
   const test = () => act('test', msg`Not sent`, async () => { setResult(null); setResult(await api<Record<string, string>>('/api/notifications/test', { method: 'POST' })) })
   return (
     <Section name="notifications">
@@ -39,7 +46,7 @@ export function Notify() {
       {several ? <Text is="ntfy_server" type="url" placeholder="https://ntfy.sh" /> : <Secret is="ntfy_url" placeholder="https://ntfy.sh/your-topic" />}
       {own.secrets_hidden ? <Hidden is="ntfy_token" /> : <Token address={several ? s.ntfy_server : s.ntfy_url} />}
       <Secret is="webhook_url" placeholder="https://" />
-      <Setting is="app_url" wide>
+      <Setting is="app_url" wide warn={keptOut}>
         <TextField type="url" label={ITEMS.app_url.title} placeholder={here} value={String(s.app_url ?? '')} onChange={v => { void save({ app_url: v }) }} />
         {s.app_url !== here && <Button icon="link" onClick={() => { void save({ app_url: here }) }}>{msg`Use this one`}</Button>}
       </Setting>

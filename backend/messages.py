@@ -13,6 +13,7 @@ from urllib.parse import urlparse, urlsplit
 import kids
 import people
 import schema
+import wishes
 from speaking import of, say
 from helpers import header_value
 
@@ -136,7 +137,23 @@ def _refused(code, token):
             403: 'The access token may not send to this topic (403). Its user needs the right to write there. The topics that UnTube makes begin with untube-.'}.get(code)
 
 
-def _phone(url, title, text, picture='', link='', token=''):
+def kept_out(base):
+    """Whether something in front of UnTube, such as a page to sign in, takes what a phone sends to it. It says all is well to that phone, while nothing was answered. None: it can not be seen from here."""
+    try:
+        with _direct.open(urllib.request.Request(f'{base}api/answer/try', data=b'', headers={'User-Agent': AGENT}), timeout=WAIT) as r:
+            return r.read(1000).strip().replace(b' ', b'') != b'{"answers":true}'
+    except urllib.error.HTTPError as e:
+        return True if 300 <= e.code < 400 or e.code in (401, 403, 407) else None
+    except Exception:
+        return None
+
+
+def _actions(base, buttons):
+    """Buttons as ntfy has them. The message goes away once the answer came in."""
+    return json.dumps([{'action': 'http', 'label': label, 'url': base + path, 'method': 'POST', 'clear': True} for label, path in buttons])
+
+
+def _phone(url, title, text, picture='', link='', token='', base='', buttons=()):
     headers = {'User-Agent': AGENT, 'Title': header_value(title)}
     if token:
         headers['Authorization'] = f'Bearer {token}'
@@ -144,6 +161,8 @@ def _phone(url, title, text, picture='', link='', token=''):
         headers['Attach'] = picture
     if link:
         headers['Click'] = link
+    if buttons and not kept_out(base):
+        headers['Actions'] = _actions(base, buttons)
     try:
         _direct.open(urllib.request.Request(url, data=text.encode('utf-8'), headers=headers), timeout=WAIT).close()
     except urllib.error.HTTPError as e:
@@ -198,15 +217,15 @@ def _webhook(conn):
     return (people.server_settings(conn).get('webhook_url') or '').strip()
 
 
-def _to_each(conn, persons, words, picture='', link=''):
-    """To everybody of these who gets messages, in their own language, and once when two share an address. `words` makes the title and the text."""
+def _to_each(conn, persons, words, picture='', link='', buttons=None):
+    """To everybody of these who gets messages, in their own language, and once when two share an address. `words` makes the title and the text, `buttons` what one person can answer."""
     done = set()
     for person in persons:
         to = address(conn, person)
         if to and to not in done:
             done.add(to)
             language = of(conn, person)
-            _soon(_phone, to, *words(lambda text: say(language, text)), picture, link, _token(conn, to))
+            _soon(_phone, to, *words(lambda text: say(language, text)), picture, link, _token(conn, to), app_link(conn), [(say(language, label), path) for label, path in buttons(person)] if buttons else ())
 
 
 def to_admins(conn, words, video=None, link=''):
@@ -230,13 +249,16 @@ def question(conn, person, kind, facts):
     to_admins(conn, lambda own: (own(asks), facts.get('name') or ''), link=app_link(conn, '#admin/requests'))
 
 
-def wish(conn, child, kind):
-    """A child asks something: everybody who looks after it hears that, without a name, because the server for messages may be a public one."""
-    _to_guardians(conn, child, {'time': 'One of your children asks for more time', 'film': 'One of your children would like to see the end of a film'}.get(kind, 'One of your children would like to see something'))
+def wish(conn, child, kind, request=None):
+    """A child asks something: everybody who looks after it hears that, without a name, because the server for messages may be a public one. One for more time (`request`) can be answered from there."""
+    def buttons(person):
+        code = wishes.code(conn, request, person)
+        return [(label, f'api/answer/{code}/{does}') for label, does in wishes.buttons(conn, request)]
+    _to_guardians(conn, child, {'time': 'One of your children asks for more time', 'film': 'One of your children would like to see the end of a film'}.get(kind, 'One of your children would like to see something'), buttons if request and app_link(conn) else None)
 
 
-def _to_guardians(conn, child, text):
-    _to_each(conn, kids.guardians(conn, child), lambda own: ('UnTube', own(text)), '', app_link(conn, f'#child/{child}'))
+def _to_guardians(conn, child, text, buttons=None):
+    _to_each(conn, kids.guardians(conn, child), lambda own: ('UnTube', own(text)), '', app_link(conn, f'#child/{child}'), buttons)
 
 
 def new_ones(conn):

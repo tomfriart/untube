@@ -11,6 +11,9 @@ const kept = new Map<string, unknown>()
 export const forgetGets = () => kept.clear()
 const visible = () => document.visibilityState !== 'hidden'
 
+/** So many ms after each answer, or what follows from it: 0 is not again. */
+type Every<T> = number | ((now: T) => number)
+
 export class Got<T> {
   data = signal<T | undefined>(undefined)
   state = signal<'loading' | 'ready' | 'failed'>('loading')
@@ -18,8 +21,27 @@ export class Got<T> {
   #stop: AbortController | undefined
   #timer: ReturnType<typeof setTimeout> | undefined
   #open = false
-  constructor(readonly path: string | null, readonly every: number) {
+  #polls: boolean
+  #often: (now: unknown) => number
+  constructor(readonly path: string | null, every: Every<T>) {
+    this.#polls = every !== 0
+    this.#often = typeof every === 'number' ? () => every : now => now === undefined ? 0 : every(now as T)
     if (path !== null && kept.has(path)) { this.data.value = kept.get(path) as T; this.state.value = 'ready' }
+  }
+
+  #later(wait = this.#often(this.data.peek())) { if (wait && this.#open && visible()) this.#timer = setTimeout(this.reload, wait) }
+  #keep(got: T) {
+    kept.delete(this.path!); kept.set(this.path!, got)
+    if (kept.size > REMEMBERED) kept.delete(kept.keys().next().value!)
+    if (JSON.stringify(got) !== JSON.stringify(this.data.peek())) this.data.value = got
+    this.state.value = 'ready'
+  }
+
+  /** An answer that came with something else, such as a change. */
+  take(got: T): void {
+    if (this.path === null) return
+    clearTimeout(this.#timer); this.#stop?.abort(); this.#stop = undefined; this.#turn++
+    this.#keep(got); this.#later()
   }
 
   /** Asks again now; an answer still on its way no longer counts. */
@@ -28,24 +50,21 @@ export class Got<T> {
     clearTimeout(this.#timer)
     this.#stop?.abort()
     const turn = ++this.#turn, stop = this.#stop = new AbortController()
-    let wait = this.every
+    let retry = 0
     try {
       const got = await api<T>(this.path, { signal: stop.signal })
       if (turn !== this.#turn) return
-      kept.delete(this.path); kept.set(this.path, got)
-      if (kept.size > REMEMBERED) kept.delete(kept.keys().next().value!)
-      if (JSON.stringify(got) !== JSON.stringify(this.data.peek())) this.data.value = got
-      this.state.value = 'ready'
+      this.#keep(got)
     } catch {
       if (turn !== this.#turn) return
-      if (this.state.peek() !== 'ready') { this.state.value = 'failed'; wait ||= RETRY }
+      if (this.state.peek() !== 'ready') { this.state.value = 'failed'; retry = RETRY }
     }
     this.#stop = undefined
-    if (wait && this.#open && visible()) this.#timer = setTimeout(this.reload, wait)
+    this.#later(this.#often(this.data.peek()) || retry)
   }
   follow() {
     this.#open = true
-    const seen = () => { clearTimeout(this.#timer); if (visible() && !this.#stop && (this.every || this.state.peek() !== 'ready')) void this.reload() }
+    const seen = () => { clearTimeout(this.#timer); if (visible() && !this.#stop && (this.#polls || this.state.peek() !== 'ready')) void this.reload() }
     document.addEventListener('visibilitychange', seen)
     void this.reload()
     return () => { this.#open = false; this.#turn++; clearTimeout(this.#timer); this.#stop?.abort(); this.#stop = undefined; document.removeEventListener('visibilitychange', seen) }
@@ -53,7 +72,7 @@ export class Got<T> {
 }
 
 /** Loads an answer while a component is shown, and again every so many ms. `null` asks for nothing. */
-export function useGet<T>(path: string | null, { every = 0 }: { every?: number } = {}): Got<T> {
+export function useGet<T>(path: string | null, { every = 0 }: { every?: Every<T> } = {}): Got<T> {
   const got = useMemo(() => new Got<T>(path, every), [path, every])
   useEffect(() => got.follow(), [got])
   return got

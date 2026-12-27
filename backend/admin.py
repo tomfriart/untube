@@ -352,6 +352,14 @@ def ntfy_token():
     return ntfy()
 
 
+@addresses.get('/api/admin/answers')
+@level('admin')
+def answers():
+    """Whether the buttons in a message come through to UnTube, as far as that can be seen from here."""
+    base = messages.app_link(g.db)
+    return jsonify({'answers': 'no address' if not base else {True: 'kept out', False: 'fine', None: 'unknown'}[messages.kept_out(base)]})
+
+
 # ── Without use ──
 
 @addresses.get('/api/admin/idle')

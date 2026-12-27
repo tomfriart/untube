@@ -1,8 +1,9 @@
 /** What stands in the rows and lists of Cinema. */
 import type { ComponentChildren } from 'preact'
 import { useId, useRef, useState } from 'preact/hooks'
+import { addTo } from '../../data/actions'
 import { href } from '../../shell/router'
-import { inShort, linesOf, placeFor, small, stillOf, whichNew, within, type Card, type Fresh, type Title } from '../../films/list'
+import { fullName, inShort, linesOf, placeFor, small, stillOf, whichNew, within, type Card, type Fresh, type Title } from '../../films/list'
 import { leaveOut, mark } from '../../films/seen'
 import { go, type Route } from '../../shell/router'
 import { IconButton } from '../../ui/Button'
@@ -11,7 +12,11 @@ import { Menu, type MenuItem } from '../../ui/Menu'
 import { MORE } from '../../ui/more'
 import { Wave } from '../../ui/Progress'
 import { Sideways } from '../../video/Sideways'
+import { me } from '../../data/me'
 import { msg } from '../../lib/words'
+
+/** Where the folders and the key stand: under Settings while nobody signs in. */
+export const Arranged = () => me.value ? <a href="#admin/films">{msg`Admin, Films`}</a> : <a href="#settings/downloads?at=film_folders">{msg`Settings, Downloads`}</a>
 import '../../video/video.css'
 
 /** The first picture that is there; without any, the name. */
@@ -40,20 +45,21 @@ export const New = ({ f }: { f: Fresh }) => (
   </a>
 )
 
-/** Plays at once, from where one was. `going`: it stands among what one is watching. */
+/** The picture plays it, from where one was; the name under it opens the page of the series or the film. `going`: it stands among what one is watching. */
 export function Plays({ v, going }: { v: Card; going?: boolean }) {
   const [name, about] = linesOf(v, going), at = placeFor(v), film = v.kind === 'film'
   const items: MenuItem[] = [
     ...(v.time ? [{ label: msg`From the beginning`, icon: MORE.restart_alt, onSelect: () => go({ ...at, id: v.id, start: true }) }] : []),
     { label: msg`Mark as seen`, icon: 'check', onSelect: () => { void mark([v.id], true) } },
     { label: film ? msg`About this film` : msg`All episodes`, icon: film ? MORE.info : 'view_list', onSelect: () => go({ ...at, id: String(v.of) }) },
+    { label: msg`Add to playlist`, icon: 'playlist_add', onSelect: () => addTo({ id: v.id, title: fullName(v) }) },
     ...(going ? [{ label: msg`Remove from this row`, icon: 'close' as const, onSelect: () => { void leaveOut(v.of) } }] : []),
   ]
   return <>
-    <a class="ci-go" href={within(at, v.id)}>
+    <a class="ci-go" href={within(at, v.id)} aria-label={[msg`Play ${name}`, about].filter(Boolean).join(', ')}>
       <span class="th"><Pic of={film ? [small(v.backdrop), stillOf(v), small(v.poster)] : [stillOf(v), small(v.backdrop), small(v.poster)]} name={name} /><span class="ci-play"><Icon name="play_arrow" size={28} /></span><Reach {...v} /></span>
-      <span class="sr">{msg`Play`}</span> <strong class="t1">{name}</strong> <span class="mut t1">{about}</span>
     </a>
+    <a class="ci-what" href={within(at, v.of)}><strong class="t1">{name}</strong> <span class="mut t1">{about}</span></a>
     <Menu label={msg`More for ${name}`} items={items} trigger={p => <IconButton {...p} class="ci-more" icon="more_vert" label={msg`More for ${name}`} />} />
   </>
 }

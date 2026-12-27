@@ -8,7 +8,8 @@ const FILM = { backBufferLength: 60, fragLoadPolicy: PATIENT, playlistLoadPolicy
 interface Opens {
   from: number; film?: boolean; /** Whether it is still what one waits for. */ wanted: () => boolean
   /** Not where the browser plays the pieces by itself. */ opened: (hls: Hls) => void; ready: () => void
-  /** The server converts as many as it can. */ busy?: () => void; fails: () => void
+  /** The server converts as many as it can. */ busy?: () => void
+  /** With what was answered instead of a piece, 0 when nothing came, and nothing when the browser can not play it. */ fails: (code?: number) => void
 }
 export async function openStream(el: HTMLVideoElement, url: string, { from, film = false, wanted, opened, ready, busy, fails }: Opens) {
   const Hls = (await import('hls.js/light').catch(() => null))?.default
@@ -21,7 +22,7 @@ export async function openStream(el: HTMLVideoElement, url: string, { from, film
     hls.on(Hls.Events.ERROR, (_, e) => {
       if (!e.fatal || !wanted()) return
       if (busy && e.response?.code === 503) { hls.destroy(); busy(); return }
-      if (++failures > 3 || e.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR) fails()
+      if (++failures > 3 || e.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR) { if (e.type === Hls.ErrorTypes.NETWORK_ERROR) fails(e.response?.code ?? 0); else fails() }
       else if (e.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
       else hls.startLoad()
     })

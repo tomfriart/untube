@@ -64,7 +64,7 @@ describe('a film that takes longer than the day has', () => {
 describe('the question about the end', () => {
   const w = { id: 9, kind: 'time', who: FINN, made: new Date().toISOString(), subject: '2026-12-26', watched: 3600, most: 3600, closes: '', film: 'The night train', left: 24 }
   it('names the film, and lets it finish', async () => {
-    const s = await openFinn({ child: { wishes: [w] }, answers: { 'POST /api/children/wishes/9': () => ({ done: true }) } }); const r = await region('Finn is in the middle of a film'); expect(r.getByText('The night train, 24 minutes to go')).toBeInTheDocument(); expect(r.getAllByRole('button').map(b => b.textContent)).toEqual(['No', '15 minutes', 'To the end'])
+    const s = await openFinn({ child: { wishes: [w] }, answers: { 'POST /api/children/wishes/9': () => ({ done: true }) } }); const r = await region('Finn is in the middle of a film'); expect(r.getByText('The night train, 24 minutes to go')).toBeInTheDocument(); expect(r.getAllByRole('button').map(b => b.textContent)).toEqual(['No', '15 min', 'To the end'])
     await userEvent.click(r.getByRole('button', { name: 'To the end' })); await toast('Finn may see the end'); expect(s.sent('POST', '/api/children/wishes/9')[0]!.body).toEqual({ answer: 'end' })
   })
 })

@@ -1,5 +1,6 @@
 /** Short messages at the bottom of the screen. */
 import { signal } from '@preact/signals'
+import type { ComponentChildren } from 'preact'
 
 export interface Message { id: number; text: string; kind: 'info' | 'error'; action?: [label: string, run: () => void] }
 export const messages = signal<Message[]>([])
@@ -14,9 +15,11 @@ export function toast(text: string, { kind = 'info', action }: Partial<Pick<Mess
   setTimeout(() => dismiss(id), kind === 'error' ? 10000 : action ? 8000 : 4000)
 }
 
-export function Toasts() {
+/** `children`: what stands above them. */
+export function Toasts({ children }: { children?: ComponentChildren }) {
   return (
     <div class="toasts">
+      {children}
       {messages.value.map(m => (
         <div key={m.id} class={`toast ${m.kind}`} role={m.kind === 'error' ? 'alert' : 'status'}>
           <span>{m.text}</span>

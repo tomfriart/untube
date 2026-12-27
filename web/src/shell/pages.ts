@@ -8,6 +8,7 @@ export const PAGES: Record<Route['page'], () => Promise<Page>> = {
   browse: async () => (await import('../pages/Browse')).Browse,
   dashboard: async () => (await import('../pages/dashboard/Dashboard')).Dashboard,
   watch: async () => (await import('../pages/Watch')).Watch,
+  youtube: async () => (await import('../pages/Direct')).Direct,
   cinema: async () => (await import('../pages/Films')).Films,
   films: async () => (await import('../pages/Films')).Films,
   series: async () => (await import('../pages/Films')).Films,

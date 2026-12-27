@@ -6,6 +6,7 @@ here is what was said about it.
 """
 import hashlib
 import json
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import kids
@@ -14,7 +15,7 @@ import people
 import schema
 
 DAYS = 30  # so long a subject waits, and an answer stays
-MORE = 15  # minutes
+MORE, CHOICES = 15, (15, 30, 60)  # minutes
 SUBJECTS = ('trains', 'sea', 'space', 'boats', 'bikes', 'plants', 'music', 'cooking', 'surprise')
 LETTERS, AT_ONCE = 80, 5  # of own words, and how many questions like that may wait
 ANSWERS = {'time': ('no', 'more', 'end'), 'subject': ('no', 'sent'), 'words': ('no', 'sent')}
@@ -131,20 +132,20 @@ def signature(conn, person, now):
     return hashlib.blake2b(repr([_day(now), *map(tuple, rows), *map(tuple, new)]).encode(), digest_size=8).hexdigest()
 
 
-def answer(conn, request, person, what, now):
+def answer(conn, request, person, what, now, minutes=MORE):
     """'done', or 'late' when somebody was first or the day is over. LookupError: not a question for them."""
     with schema.step(conn):
         row = conn.execute(f"SELECT * FROM requests WHERE id = ? AND kind IN {_KINDS} AND kind != 'new'", (request,)).fetchone()
         if not row or not kids.looks_after(conn, person, row['person']):
             raise LookupError(request)
         left = json.loads(row['facts']).get('left')
-        if what not in ANSWERS[row['kind']] or what == 'end' and not left:
+        if what not in ANSWERS[row['kind']] or what == 'end' and not left or what == 'more' and (type(minutes) is not int or minutes not in CHOICES):
             raise ValueError('There is no such answer.')
         if row['answer'] or row['kind'] == 'time' and row['subject'] != _day(now):
             return 'late'
-        _close(conn, 'id = ?', (request,), what, person)
+        _close(conn, 'id = ?', (request,), what, person, minutes if what == 'more' else None)
         if what == 'more':
-            kids.more(conn, row['person'], MORE, now)
+            kids.more(conn, row['person'], minutes, now)
         elif what == 'end':
             kids.more(conn, row['person'], left + 2, now)  # standing still for a moment is no end
         return 'done'
@@ -170,14 +171,43 @@ def _judged(conn, child, vid, since, what, person):
     return True
 
 
-def _close(conn, which, values, what, person):
+def _close(conn, which, values, what, person, minutes=None):
+    if minutes:
+        conn.execute(f"UPDATE requests SET facts = json_set(facts, '$.minutes', ?) WHERE answer = '' AND {which}", (minutes, *values))
     conn.execute(f"UPDATE requests SET answer = ?, answered = ?, answered_by = ? WHERE answer = '' AND {which}", (what, schema.now(), person, *values))
 
 
-def settled(conn, child, person, what):
+def settled(conn, child, person, what, minutes=None):
     """Somebody gave time or stopped it on their own: nobody has to answer any more."""
     with schema.step(conn):
-        _close(conn, "kind = 'time' AND person = ?", (child,), what, person)
+        _close(conn, "kind = 'time' AND person = ?", (child,), what, person, minutes)
+
+
+# ── From a message on a phone ──
+
+def _hash(code):
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+def code(conn, request, person):
+    """Whoever has this answers that question as that person, once. It is only told to that person."""
+    new = secrets.token_urlsafe(32)
+    conn.execute('INSERT INTO answer_codes (code, request, person) VALUES (?,?,?)', (_hash(new), request, person))
+    return new
+
+
+def buttons(conn, request):
+    """What fits on a phone, which shows three: (what it says, what it does)."""
+    film = 'left' in json.loads(conn.execute('SELECT facts FROM requests WHERE id = ?', (request,)).fetchone()[0])
+    return (('To the end', 'end'), ('15 minutes', '15'), ('No', 'no')) if film else (('15 minutes', '15'), ('30 minutes', '30'), ('No', 'no'))
+
+
+def answer_with(conn, given, what, now):
+    """As answer(). LookupError: there is no such code or button."""
+    row = conn.execute('SELECT request, person FROM answer_codes WHERE code = ?', (_hash(given),)).fetchone()
+    if not row or what not in [does for _, does in buttons(conn, row['request'])]:
+        raise LookupError(what)
+    return answer(conn, row['request'], row['person'], *(('more', now, int(what)) if what.isdigit() else (what, now)))
 
 
 def expire(conn, now):
@@ -185,5 +215,6 @@ def expire(conn, now):
     with schema.step(conn):
         long_ago = (now - timedelta(days=DAYS)).astimezone(timezone.utc).isoformat()
         _close(conn, "(kind = 'time' AND subject != ? OR kind IN ('subject', 'words') AND made < ?)", (_day(now), long_ago), LATE, None)
+        conn.execute("DELETE FROM answer_codes WHERE request IN (SELECT id FROM requests WHERE answer != '')")
         old = conn.execute("SELECT person, video, since FROM library WHERE state = 'waiting' AND since < ?", (long_ago,)).fetchall()
         return [vid for child, vid, since in old if _judged(conn, child, vid, since, LATE, None)]

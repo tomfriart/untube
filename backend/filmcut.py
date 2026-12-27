@@ -6,6 +6,8 @@ its time stamps are those of the film, so pieces of one run go together with tho
 import math
 from bisect import bisect_right
 
+from boxes import box, find, number
+
 LEAST = 4  # seconds of one piece
 SHIFT = 10  # seconds added to every time stamp: the first ones of a film can be below zero, and an MP4 can not say that
 NEAR = .05  # how far a keyframe may be off from the list
@@ -50,62 +52,28 @@ def playlist(starts, duration, tail=''):
     return f'#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:{math.ceil(max(long))}\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-MAP:URI="begin.mp4{tail}"\n{pieces}#EXT-X-ENDLIST\n'
 
 
-# ── The boxes of an MP4 ──
-
-def _box(data, at):
-    """Kind, where its content begins and where it ends; None while not all of its head is there."""
-    if at + 8 > len(data):
-        return None
-    size, kind, head = int.from_bytes(data[at:at + 4], 'big'), bytes(data[at + 4:at + 8]), 8
-    if size == 1:
-        if at + 16 > len(data):
-            return None
-        size, head = int.from_bytes(data[at + 8:at + 16], 'big'), 16
-    if size < head or not kind.isalnum():
-        raise ValueError('This is no MP4')
-    return kind, at + head, at + size
-
-
-def _inside(data, a, z):
-    while a < z and (box := _box(data, a)):
-        yield box
-        a = box[2]
-
-
-def _find(data, a, z, *way):
-    """Every box at the end of this way, such as moof, traf."""
-    for kind, b, e in _inside(data, a, z):
-        if kind == way[0]:
-            if len(way) == 1:
-                yield b, e
-            else:
-                yield from _find(data, b, e, *way[1:])
-
-
-def _int(data, at, n):
-    return int.from_bytes(data[at:at + n], 'big')
-
+# ── What stands in a fragment ──
 
 def _picture(init):
     """The number of the picture in the beginning of a film, and how many parts it has in a second."""
-    for a, z in _find(init, 0, len(init), b'moov', b'trak'):
-        if any(init[b + 8:b + 12] == b'vide' for b, _ in _find(init, a, z, b'mdia', b'hdlr')):
-            head, media = next(_find(init, a, z, b'tkhd'))[0], next(_find(init, a, z, b'mdia', b'mdhd'))[0]
-            return _int(init, head + (20 if init[head] else 12), 4), _int(init, media + (20 if init[media] else 12), 4)
+    for a, z in find(init, 0, len(init), b'moov', b'trak'):
+        if any(init[b + 8:b + 12] == b'vide' for b, _ in find(init, a, z, b'mdia', b'hdlr')):
+            head, media = next(find(init, a, z, b'tkhd'))[0], next(find(init, a, z, b'mdia', b'mdhd'))[0]
+            return number(init, head + (20 if init[head] else 12), 4), number(init, media + (20 if init[media] else 12), 4)
     raise ValueError('There is no picture in it')
 
 
 def _begins(data, a, z, picture):
     """The moment of the first picture in the moof from `a` to `z`; None without a picture."""
     track, scale = picture
-    for b, e in _find(data, a, z, b'traf'):
-        head = next(_find(data, b, e, b'tfhd'))[0]
-        if _int(data, head + 4, 4) != track:
+    for b, e in find(data, a, z, b'traf'):
+        head = next(find(data, b, e, b'tfhd'))[0]
+        if number(data, head + 4, 4) != track:
             continue
-        time, run = next(_find(data, b, e, b'tfdt'))[0], next(_find(data, b, e, b'trun'), (None,))[0]
-        decoded, later = _int(data, time + 4, 8 if data[time] else 4), 0
+        time, run = next(find(data, b, e, b'tfdt'))[0], next(find(data, b, e, b'trun'), (None,))[0]
+        decoded, later = number(data, time + 4, 8 if data[time] else 4), 0
         if run is not None:
-            flags = _int(data, run + 1, 3)
+            flags = number(data, run + 1, 3)
             if flags & 0x800:  # shown later than it is decoded, as there are B-frames
                 first = run + 8 + (4 if flags & 1 else 0) + (4 if flags & 4 else 0) + 4 * sum(bool(flags & f) for f in (0x100, 0x200, 0x400))
                 later = int.from_bytes(data[first:first + 4], 'big', signed=True)
@@ -115,7 +83,7 @@ def _begins(data, a, z, picture):
 
 def moment(init, piece):
     """When a piece begins."""
-    kind, a, z = _box(piece, 0)
+    kind, a, z = box(piece, 0)
     return _begins(piece, a, z, _picture(init))
 
 
@@ -134,10 +102,10 @@ class Cutter:
     def feed(self, data):
         self.data += data
         used = 0
-        while box := _box(self.data, used):
-            kind, a, z = box
+        while one := box(self.data, used):
+            kind, a, z = one
             if kind == b'moof':
-                after = _box(self.data, z) if z <= len(self.data) else None
+                after = box(self.data, z) if z <= len(self.data) else None
                 if after is None or after[2] > len(self.data):
                     break
                 self._part(used, a, z, after[2])

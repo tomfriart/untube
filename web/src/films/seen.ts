@@ -8,6 +8,8 @@ import { msg } from '../lib/words'
 
 /** Goes up with everything the server heard, so that what is on screen can ask again. */
 const heard = signal(0)
+/** Something else about a film is not as it was: its title, or its poster. */
+export const changed = () => { heard.value++ }
 /** Asks again after something was seen, here or in the player that one just left. */
 export function useSeen(got: Got<unknown>) {
   const was = useRef(heard.peek())

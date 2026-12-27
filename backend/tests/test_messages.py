@@ -35,7 +35,8 @@ class Post(unittest.TestCase):
                 known, locked = self.headers.get('Authorization') == 'Bearer ' + TOKEN, 'locked' in self.path
                 self.send_response(404 if 'nowhere' in self.path else 302 if 'elsewhere' in self.path else 403 if 'forbidden' in self.path or locked and 'Authorization' not in self.headers else 401 if locked and not known else 200)
                 if 'elsewhere' in self.path: self.send_header('Location', '/a-login-page')
-                self.send_header('Content-Length', '0'); self.end_headers()
+                said = b'{"answers": true}' if '/untube/' in self.path else b''
+                self.send_header('Content-Length', str(len(said))); self.end_headers(); self.wfile.write(said)
 
             def do_GET(self):
                 got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, 'GET')); self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
@@ -45,6 +46,7 @@ class Post(unittest.TestCase):
         threading.Thread(target=office.serve_forever, args=(.01,), daemon=True).start()
         self.addCleanup(office.server_close); self.addCleanup(office.shutdown)
         at_once = mock.patch.object(messages, '_soon', lambda send, *a: send(*a)); at_once.start(); self.addCleanup(at_once.stop)
+        self.not_asked = mock.patch.object(messages, 'kept_out', lambda base: False); self.not_asked.start(); self.addCleanup(mock.patch.stopall)  # nobody asks the outside world here
         return f'http://127.0.0.1:{office.server_port}'
 
     def paths(self):
@@ -237,7 +239,7 @@ class LanguageTests(MessagesCase):
         """What the code says and the list of Dutch texts belong together, in both directions."""
         import speaking
         said = set()
-        for name in ('messages.py', 'app.py'):
+        for name in ('messages.py', 'app.py', 'wishes.py'):
             code = (Path(speaking.__file__).parent / name).read_text()
             said |= {k for k in speaking.NL if all(part in code for part in k.split('{}'))}
         self.assertEqual(said, set(speaking.NL))

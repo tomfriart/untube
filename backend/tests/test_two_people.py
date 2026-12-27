@@ -33,6 +33,7 @@ NOT_HERE = {
     '/media/<path:fp>': 'hands out a file; see test_playing',
     '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/children/<int:child>/drawings/<int:n>/picture': 'a picture; see test_games', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
+    **{f'/api/direct/<vid>/{rest}': 'comes from YouTube, the same for everybody; see test_direct' for rest in ('subtitles/<lang>', *('<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
     '/api/thumb': 'a picture from YouTube', '/api/channels/<cid>/browse': 'asks YouTube', '/api/channels/<cid>/health': 'asks YouTube',
     **{f'/api/films/<i>{rest}': 'a film, for admins only; see test_films' for rest in ('', '/file', '/subtitles/<key>.vtt', *('/<tab>/<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
     **{path: 'a picture; see test_filmkids' for path in ('/api/kids/films/<int:n>/picture', '/api/kids/episodes/<i>/picture', '/api/children/<int:child>/films/<i>/picture')},
@@ -42,7 +43,7 @@ NOT_HERE = {
     '/api/backups/<name>': 'the whole library as a file; for admins from stage 2 on',
 }
 # Functions that are about everybody or about nobody.
-FOR_ALL = {feed: set(), messages: {'origin', 'about_token', 'set_token', 'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
+FOR_ALL = {feed: set(), messages: {'origin', 'about_token', 'set_token', 'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link', 'kept_out'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names', 'one'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
            downloads: {'rows', 'due', 'take', 'takers', 'put_off', 'give_up', 'skip', 'recover', 'revive', 'arrive', 'stop'},
            library: {'at', 'wanted_by', 'remove_for_all', 'store', 'facts', 'owners', 'settle', 'space', 'only', 'full', 'stored', 'several', 'on_storage'}}
 
@@ -97,6 +98,7 @@ class ThreePeopleTests(unittest.TestCase):
         kit.fill(conn, 'kids', {'person': self.children[x], 'last_video': word, 'school': number})
         kit.fill(conn, 'guardians', {'child': self.children[x], 'person': who})
         self.wishes[x] = conn.execute('INSERT INTO requests (person, kind, subject, made) VALUES (?,?,?,?)', (self.children[x], 'subject', f'{word} JUNIOR', kit.ago(days=1))).lastrowid
+        kit.fill(conn, 'answer_codes', {'code': f'code of {x}', 'request': self.wishes[x], 'person': who})
         kit.fill(conn, 'requests', {'person': self.children[x], 'kind': 'subject', 'subject': f'{word} JUNIOR before', 'made': kit.ago(days=2), 'answer': 'no', 'answered': kit.ago(days=1), 'answered_by': who})
         kit.video(conn, x + '-kid', self.children[x], channel_id='uncategorized', title=f'{word} JUNIOR'); watching.set_time(conn, self.children[x], x + '-kid', 50)
         self.own[x] = shelves.make(conn, self.children[x], {'name': f'{word} trains', 'drawing': 'trains'}); shelves.put(conn, self.children[x], self.own[x], x + '-kid')
@@ -124,7 +126,7 @@ class ThreePeopleTests(unittest.TestCase):
         return paths
 
     def test_no_answer_shows_another_person(self):
-        ids = {'vid': ['shared', 'coming', *self.theirs('a'), *self.theirs('b'), *self.theirs('c')], 'cid': ['UCall', 'UCa', 'UCb', 'UCc'], 'video_id': ['shared'], 'child': list(self.children.values()), 'n': list(self.own.values())}
+        ids = {'name': ['fox.jpg'], 'vid': ['shared', 'coming', *self.theirs('a'), *self.theirs('b'), *self.theirs('c')], 'cid': ['UCall', 'UCa', 'UCb', 'UCc'], 'video_id': ['shared'], 'child': list(self.children.values()), 'n': list(self.own.values())}
         addresses = [p for rule in backend.app.url_map.iter_rules() if 'GET' in rule.methods and rule.rule not in NOT_HERE for p in self.paths(rule.rule, ids)]
         addresses += ['/api/feed' + q for q in ('?list=later', '?list=rejected', '?list=continue', '?filter=New', '?q=zz', *[f'?list=playlist:{pl}' for pl in self.lists.values()], *[f'?channel_id=UC{x}' for x in self.MARKS])]
         for x, client, headers in self.ways():
@@ -182,7 +184,7 @@ class ThreePeopleTests(unittest.TestCase):
                 'pattern': 'all', 'action': 'reject', 'enabled': True, 'priority': 1, 'speed': 2, 'seconds': 9, 'quality': '480', 'max_days_old': 1, 'days': 1, 'url': f'https://youtu.be/{y}-own',
                 'feed_filter': 'New', 'channels': [{'id': 'UC' + y, 'name': 'x', 'url': 'https://www.youtube.com/@x'}], 'auto_delete_days': 1, 'keep_last_n': 1, 'person': self.who[y], 'video': y + '-kid', 'answer': 'no', 'to': self.children[y], 'videos': ['f1', 'f2'], 'on': True, 'duration': 5000}
         numbers = lambda table: [str(r[0]) for r in self.conn.execute(f'SELECT id FROM {table} WHERE person != ?', (self.who[x],))]  # noqa: E731
-        ids = {'game': ['pairs'], 'i': ['f1', 'f2'], 'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
+        ids = {'name': ['fox.jpg'], 'code': [f'code of {y}' for y in others], 'what': ['no', '15'], 'game': ['pairs'], 'key': ['s1'], 'i': ['f1', 'f2'], 'vid': ['shared', 'coming', *(v for y in others for v in self.theirs(y))], 'video_id': ['shared', y + '-own'], 'cid': ['UCall', *('UC' + y for y in others)], 'pl_id': [self.lists[y] for y in others],
                'child': [str(self.children[y]) for y in others], 'wish': [self.wishes[y] for y in others], 'n': [self.own[y] for y in others], 'tag_id': numbers('tags'), 'request_id': numbers('requests'), 'rule_id': numbers('rules'), 'name': ['db-none.sqlite'], 'q': ['720'], 'tab': ['tabtab12'], 'person': [str(self.who[y]) for y in others], 'device': [str(r[0]) for r in self.conn.execute('SELECT device FROM signins WHERE person != ?', (self.who[x],))]}
         asked = 0
         self.addCleanup(kit.forget, *ids['vid'], *self.theirs(x))

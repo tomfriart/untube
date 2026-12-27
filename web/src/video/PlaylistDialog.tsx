@@ -1,8 +1,8 @@
 /** Puts a video in playlists, takes it out, or starts a new playlist with it. */
 import { useEffect, useState } from 'preact/hooks'
-import { choosing, createPlaylist, putInPlaylist, takeFromPlaylist } from '../data/actions'
+import { choosing, createPlaylist, putInPlaylist, takeFromPlaylist, type ToList } from '../data/actions'
 import { playlists } from '../data/library'
-import type { Playlist, Video } from '../data/types'
+import type { Playlist } from '../data/types'
 import { api } from '../lib/api'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -13,14 +13,14 @@ export function PlaylistDialog() {
   const v = choosing.value
   return v && <Choose key={v.id} v={v} />
 }
-function Choose({ v }: { v: Video }) {
+function Choose({ v }: { v: ToList }) {
   const [within, setWithin] = useState<string[] | null>(null), [name, setName] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false)
   const close = () => { choosing.value = null }
   useEffect(() => { api<Playlist[]>(`/api/playlists/for-video/${encodeURIComponent(v.id)}`).then(p => setWithin(p.map(x => x.id)), () => setWithin([])) }, [])
   const flip = async (p: { id: string }) => {
     const on = !within!.includes(p.id), mark = (yes: boolean) => setWithin(w => yes ? [...w!, p.id] : w!.filter(id => id !== p.id))
     mark(on)
-    if (!await (on ? putInPlaylist : takeFromPlaylist)(p, v.id)) mark(!on)
+    if (!await (on ? putInPlaylist : takeFromPlaylist)(p, ...v.parts ?? [v.id])) mark(!on)
   }
   const create = async (e: Event) => {
     e.preventDefault()

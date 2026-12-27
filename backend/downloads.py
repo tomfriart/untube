@@ -151,7 +151,7 @@ def pass_on(conn, person, vid, cid, by_hand, *, added='', placed=''):
     Not what the child had before, or was not to have. What was not chosen by hand has to be within its limits. Returns who got it.
     """
     got = []
-    for child, in conn.execute("SELECT g.child FROM guardians g JOIN subscriptions s ON s.person = g.child AND s.channel = ? WHERE g.person = ? AND s.channel != 'uncategorized' ORDER BY g.child", (cid, person)).fetchall():
+    for child, in conn.execute("SELECT g.child FROM guardians g JOIN subscriptions s ON s.person = g.child AND s.channel = ? WHERE g.person = ? AND s.channel != 'uncategorized' AND NOT s.picked ORDER BY g.child", (cid, person)).fetchall():
         if library.line(conn, child, vid) or not by_hand and checking.refusal(library.facts(conn, vid), following.channel(conn, child, cid), people.settings(conn, child)):
             continue
         library.give(conn, child, vid, cid, added=added, placed=placed)

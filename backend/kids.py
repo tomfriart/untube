@@ -90,7 +90,7 @@ def grown(conn, child):
     with schema.step(conn):
         _row(conn, child)
         conn.execute("UPDATE library SET state = 'active', since = ? WHERE person = ? AND state = 'waiting'", (schema.now(), child))
-        conn.execute('UPDATE subscriptions SET look_first = 0 WHERE person = ?', (child,))
+        conn.execute('UPDATE subscriptions SET look_first = 0, picked = 0 WHERE person = ?', (child,))
         shelves.grown(conn, child)
         filmkids.grown(conn, child)
         library.unwrap(conn, child)
@@ -191,6 +191,18 @@ def look_first(conn, child, cid, on):
         if not on:
             for vid, in conn.execute("SELECT l.video FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND l.channel = ? AND l.state = 'waiting' AND NOT v.adult ORDER BY l.placed, l.rowid", (child, cid)).fetchall():
                 library.show(conn, child, vid)
+
+
+def picks(conn, child):
+    """The channels of which it only has what somebody picked."""
+    return {r[0] for r in conn.execute('SELECT channel FROM subscriptions WHERE person = ? AND picked', (child,))}
+
+
+def only_picked(conn, child, cid, on):
+    """From now on, or not any more. What it has stays, and what waits for an answer still does."""
+    with schema.step(conn):
+        if not conn.execute('UPDATE subscriptions SET picked = ?, look_first = look_first AND NOT ? WHERE person = ? AND channel = ?', (_flag(on), on, child, cid)).rowcount:
+            raise LookupError(cid)
 
 
 # ── The time ──

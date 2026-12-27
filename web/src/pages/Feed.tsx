@@ -3,7 +3,7 @@ import { signal, useComputed, useSignalEffect } from '@preact/signals'
 import { useRef, useState } from 'preact/hooks'
 import { adding, AddButton } from '../add/AddButton'
 import { cancelAll, checking, checkNow, markAllWatched, removeChannel, toSent } from '../data/actions'
-import { channelById, channels, downloads, loaded, newCounts, saveSettings, sentCount, settings, sortedChannels } from '../data/library'
+import { channelById, channels, downloads, loaded, newCounts, saveSettings, sentCount, settings, shelves, sortedChannels } from '../data/library'
 import { feedAct, inFeed, turnInFeed } from '../data/channels'
 import { useVideos, type Query, type VideoList } from '../data/list'
 import { arrived } from '../data/motion'
@@ -18,7 +18,7 @@ import type { Page } from '../shell/pages'
 import { Incognito } from '../shell/Incognito'
 import { Later } from '../shell/Later'
 import { Own } from '../shell/Own'
-import { loadSent } from '../shell/rest'
+import { loadInSearch, loadSent } from '../shell/rest'
 import { go, href, keep, recall } from '../shell/router'
 import { Avatar } from '../ui/Avatar'
 import { Button, IconButton } from '../ui/Button'
@@ -131,6 +131,7 @@ export const Feed: Page = ({ route }) => {
         </div>}
       </div>
       {plain && !id && <Continue />}
+      {!id && filter === 'All' && q.trim() && shelves.value && <Later from={loadInSearch} or={None} q={q.trim()} />}
       {state === 'loading' ? <Waiting /> : state === 'failed' ? <NotLoaded list={list} what={msg`Your videos`} />
         : !videos.length && !loading.value.length ? <Nothing plain={plain} channel={!!id} all={() => { search(''); setSearching(false); pick({ filter: 'All' }) }} /> : <>
           <Grid label={msg`Videos`}>{loading.value.map(d => <DownloadCard key={`d${d.id}`} d={d} />)}{videos.map(v => <Card key={v.id} v={v} />)}</Grid>

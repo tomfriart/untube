@@ -19,6 +19,7 @@ import { Queue } from '../settings/Queue'
 import { Activity } from './Activity'
 import { Attention } from './Attention'
 import { Figures, type Status } from './Figures'
+import { Now } from './Now'
 import './dashboard.css'
 import { msg, NUMBERS } from '../../lib/words'
 
@@ -50,6 +51,7 @@ export const Dashboard: Page = () => {
         <Button icon="add" onClick={() => { adding.value = 'channel' }}>{msg`Add channel`}</Button><Button icon="link" onClick={() => { adding.value = 'video' }}>{msg`Download a video`}</Button>
         <Button icon="schedule" href={href({ page: 'later' })}>{msg`Watch Later`}</Button><Button icon="settings" href={href({ page: 'settings', tab: firstTab() })}>{msg`Settings`}</Button>
       </div></nav>
+      <Now />
       {s && <Attention s={s} />}
       {s ? <Figures s={s} /> : status.state.value === 'failed' ? <div class="opts"><div class="opt"><p class="opt-text">{msg`The figures could not be loaded`}</p><Button onClick={() => { void status.reload() }}>{msg`Try again`}</Button></div></div> : <div class="tiles wait" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map(i => <span key={i} class={`tile ${i < 2 ? 'big' : ''}`} />)}</div>}
       {rights().several && <Queue of="own" />}

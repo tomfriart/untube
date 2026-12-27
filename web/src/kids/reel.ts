@@ -7,6 +7,7 @@ import { resumeAt } from '../player/logic'
 import type { Source } from '../player/playback'
 import { Sponsor } from '../player/sponsor'
 import { openStream } from '../player/stream'
+import { Telling } from '../player/telling'
 import { ask, heard, hill, home, saying, type Film, type Now } from './state'
 
 /** Every so many seconds the server hears of it, and that is the most it takes at once. */
@@ -30,6 +31,10 @@ export class Reel {
   #hls: Hls | undefined
   #turn = 0
 
+  /** What the admins see while it plays. */
+  readonly #telling = new Telling(() => this.#began && !this.el.ended && !this.broken.peek() ? { video: this.film.id, time: this.time.peek(), duration: this.length.peek(), paused: this.el.paused, made: this.#source?.made?.(this.#quality, this.#sound) ?? 0 } : null)
+  #began = false
+
   constructor(readonly film: Film, readonly el: HTMLVideoElement) {}
 
   start(): () => void {
@@ -42,12 +47,12 @@ export class Reel {
         this.#last = el.currentTime; this.#ready = true; this.play(); this.tell()
       },
       timeupdate: this.#tick, seeking: () => this.#sponsor.jumped(),
-      play: () => { this.playing.value = true }, pause: () => { this.playing.value = false; if (this.#ready && !el.ended) this.tell() },
-      ended: () => { this.tell(); setTimeout(home, AFTER) },
+      play: () => { this.playing.value = this.#began = true; this.#telling.changed() }, pause: () => { this.playing.value = false; this.#telling.changed(); if (this.#ready && !el.ended) this.tell() },
+      seeked: () => this.#telling.changed(), ended: () => { this.#telling.over(); this.tell(); setTimeout(home, AFTER) },
       // Perhaps because the time is over: then the answer leads away from here.
       error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.#source) this.#worse(); else this.#fails() } },
     }
-    const names = Object.entries(on), hidden = () => { if (document.visibilityState === 'hidden') this.tell() }, closing = () => this.tell()
+    const names = Object.entries(on), hidden = () => { if (document.visibilityState === 'hidden') this.tell() }, closing = () => { this.tell(); this.#telling.over() }
     names.forEach(([n, f]) => el.addEventListener(n, f))
     document.addEventListener('visibilitychange', hidden)
     addEventListener('pagehide', closing)
@@ -60,6 +65,7 @@ export class Reel {
       document.removeEventListener('visibilitychange', hidden)
       removeEventListener('pagehide', closing)
       this.#turn++; this.#close(); this.#source?.stop()
+      this.#telling.over()
       el.pause(); el.removeAttribute('src'); el.load() // lets go of the file
     }
   }

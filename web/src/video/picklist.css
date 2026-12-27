@@ -11,4 +11,13 @@
 .picklist .t2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600 }
 .picklist .what .mut { display: block; font-size: .8125rem }
 .picklist .still .choice { opacity: .7 }
-@media (max-width: 760px) { .picklist .pic { width: 84px } .picklist li { flex-wrap: wrap; gap: 0 } .picklist .choice { flex: 1 0 100% } }
+@media (max-width: 760px) {
+  .picklist .pic { width: 84px }
+  .picklist li { flex-wrap: wrap; gap: 0 }
+  .picklist .choice { flex: 1 0 100% }
+  /* Buttons at the end of the row, and what is said of the video below its title. */
+  .picklist:not(.finds, .biggest) li:has(> .ib) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-right: 4px }
+  .picklist:not(.finds, .biggest) li:has(> .ib) > :is(.choice, .ib) { grid-row: 1 }
+  .picklist:not(.finds, .biggest) li:has(> .ib) > .choice { gap: 10px; padding-left: 12px }
+  .picklist:not(.finds, .biggest) li:has(> .ib) > :not(.choice, .ib) { grid-area: 2 / 1 / 3 / -1; justify-self: start; margin: -4px 0 10px 138px }
+}
