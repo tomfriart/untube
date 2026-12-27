@@ -19,6 +19,9 @@ _KEEPS = _in(KEEPS)
 # What a child has on its screen: of a line `l` and its video `v`. HAS counts what is still in a present too.
 HAS = "l.state = 'active' AND v.file_path != ''"
 SEES = f'{HAS} AND NOT l.wrapped'
+# A single video that a grown-up put under a YouTube channel of a child, where it did not come from.
+ATTACHED = """(l.channel NOT IN ('', 'uncategorized') AND (SELECT role FROM people WHERE id = l.person) = 'child'
+    AND (l.was = 'kept' OR l.channel != COALESCE((SELECT o.channel_id FROM videos o WHERE o.id = l.video), (SELECT d.channel_id FROM downloads d WHERE d.video_id = l.video), l.channel)))"""
 SHELVED = 'EXISTS (SELECT 1 FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE i.video = l.video AND s.person = l.person)'
 KEPT = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_KEEPS})'
 _NEEDED = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {_in((*KEEPS, "removed"))})'
@@ -28,7 +31,7 @@ _NEEDED = f'EXISTS (SELECT 1 FROM library WHERE video = videos.id AND state IN {
 # video, or one on its way back; its file is not theirs. `there`: it still is there, so they can take it back at once. Not in here: gone, skipped, and what is only wanted.
 MINE = f"""(
     SELECT v.id, v.title, v.description, l.channel AS channel_id, v.channel_name, v.duration, v.upload_date, v.view_count, v.like_count, v.thumbnail,
-        CASE WHEN l.state IN {_THERE} THEN v.file_path ELSE '' END AS file_path, l.placed AS downloaded_at, v.is_short, v.height,
+        CASE WHEN l.state IN {_THERE} THEN v.file_path ELSE '' END AS file_path, l.placed AS downloaded_at, v.is_short, v.height, v.codec,
         l.state NOT IN {_THERE} AS ghost, l.state NOT IN {_THERE} AND v.file_path != '' AS there, CASE WHEN l.state IN {_THERE} THEN '' ELSE l.since END AS ghost_at,
         v.metadata_updates, v.metadata_updated_at, v.subtitle_path, v.subtitle_checked,
         CASE WHEN l.state = 'rejected' OR l.was = 'rejected' THEN 'rejected' ELSE 'active' END AS status, l.state, l.since, l.sent_at
@@ -209,7 +212,19 @@ def ready(conn, person, cid, settings):
 def under(conn, person, vid, cid):
     """A single video of somebody stands under its channel from now on. False when it stood under one already."""
     with schema.step(conn):
-        return conn.execute("UPDATE library SET channel = ? WHERE person = ? AND video = ? AND channel = 'uncategorized'", (cid, person, vid)).rowcount > 0
+        return conn.execute("UPDATE library SET channel = ?, was = CASE was WHEN 'kept' THEN '' ELSE was END WHERE person = ? AND video = ? AND channel = 'uncategorized'", (cid, person, vid)).rowcount > 0
+
+
+def attach(conn, person, vid, cid, new=False):
+    """A single video of a child stands under this channel from now on; 'uncategorized' takes it out again. False when it is not a single one: it came with its channel, and not just now (`new`). `kept`: one of that channel itself stays as well, whatever its limits say."""
+    with schema.step(conn):
+        return conn.execute(f"UPDATE library AS l SET channel = ?, was = 'kept' WHERE person = ? AND video = ? AND state IN {_KEEPS} AND (channel = 'uncategorized' OR ? OR {ATTACHED})", (cid, person, vid, new)).rowcount > 0
+
+
+def hold(conn, person, vid):
+    """No rule takes this one away."""
+    with schema.step(conn):
+        _change(conn, person, vid, was='kept')
 
 
 def take(conn, person, cid, vids, looked=False):
@@ -295,7 +310,7 @@ def leave(conn, person, cid, *, keep):
     still is then. Returns the downloads that run for nobody now.
     """
     with schema.step(conn):
-        for vid, state in conn.execute(f'SELECT l.video, l.state FROM library l WHERE l.person = ? AND l.channel = ? AND {SHELVED}', (person, cid)).fetchall():
+        for vid, state in conn.execute(f'SELECT l.video, l.state FROM library l WHERE l.person = ? AND l.channel = ? AND ({SHELVED} OR {ATTACHED})', (person, cid)).fetchall():
             if state in KEEPS:
                 _change(conn, person, vid, channel=following.singles(conn, person)['id'], **({'was': 'kept'} if state in THERE else {}))
         found = conn.execute('SELECT video, state FROM library WHERE person = ? AND channel = ?', (person, cid)).fetchall()
@@ -379,7 +394,7 @@ def owners(conn, vid):
 
 
 _FACTS = {'title': '', 'description': '', 'channel_id': '', 'channel_name': '', 'duration': 0, 'upload_date': '', 'view_count': 0, 'like_count': 0, 'thumbnail': '',
-          'file_path': '', 'downloaded_at': '', 'is_short': 0, 'height': 0, 'subtitle_path': None, 'size': 0, 'adult': 0}
+          'file_path': '', 'downloaded_at': '', 'is_short': 0, 'height': 0, 'subtitle_path': None, 'size': 0, 'adult': 0, 'codec': ''}
 
 
 def store(conn, new):

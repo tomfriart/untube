@@ -26,14 +26,14 @@ function Send({ v }: { v: Video }) {
   const people = others(), [to, setTo] = useState(people[0]?.id), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
   // A child gets no letters: it finds the video itself.
   const who = people.find(p => p.id === to), child = who?.role === 'child', radio = radioKeys(people.map(p => p.id), to, setTo)
-  // A child can have channels that were made for it.
-  const own = useGet<Child>(child ? `/api/children/${who.id}` : null).data.value?.own ?? [], [put, setPut] = useState(''), into = own.find(o => String(o.id) === put)
+  // It can go in one of the channels of the child: made for it, or of YouTube.
+  const its = useGet<Child>(child ? `/api/children/${who.id}` : null).data.value, own = [...its?.own ?? [], ...(its?.channels ?? []).filter(c => c.how !== 'no')], [put, setPut] = useState(''), into = own.find(o => String(o.id) === put)
   const send = async (e: Event) => {
     e.preventDefault()
     if (busy || !who) return
     setBusy(true); setError('')
     try {
-      if (into) await api(`/api/children/${who.id}/videos`, { method: 'POST', json: { video: v.id, own: into.id } })
+      if (into) await api(`/api/children/${who.id}/videos`, { method: 'POST', json: { video: v.id, [typeof into.id === 'string' ? 'under' : 'own']: into.id } })
       else await api(`/api/videos/${encodeURIComponent(v.id)}/send`, { method: 'POST', json: { to, note: child ? '' : note.trim() } })
       toast(into ? msg`Now in ${into.name} of ${who.name}` : msg`Sent to ${who.name}`)
       close()

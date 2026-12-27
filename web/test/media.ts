@@ -13,6 +13,8 @@ export function fakeMedia(length = 600) {
   prop('muted', e => of(e).muted, (e, v: boolean) => { of(e).muted = v; fire(e, 'volumechange') })
   prop('volume', e => of(e).volume, (e, v: number) => { if (of(e).volume !== v) { of(e).volume = v; fire(e, 'volumechange') } })
   prop('playbackRate', e => of(e).rate, (e, v: number) => { if (of(e).rate !== v) { of(e).rate = v; fire(e, 'ratechange') } })
+  let blind = false
+  Object.defineProperty(HTMLVideoElement.prototype, 'videoWidth', { configurable: true, get: () => blind ? 0 : 1280 })
   prop('buffered', e => ({ length: 1, start: () => 0, end: () => of(e).t + 30 }))
   P.load = vi.fn(function (this: HTMLMediaElement) { Object.assign(of(this), { t: 0, paused: true, ended: false }) })
   P.play = vi.fn(async function (this: HTMLMediaElement) { if (of(this).paused) { of(this).paused = false; fire(this, 'play', 'playing') } })
@@ -25,6 +27,9 @@ export function fakeMedia(length = 600) {
     /** Plays on for a while, a quarter of a second at a time. */
     run: (seconds: number) => { for (let i = 0; i < seconds * 4; i++) { of(el()).t += 0.25; fire(el(), 'timeupdate') } },
     end: () => { Object.assign(of(el()), { t: length, ended: true, paused: true }); fire(el(), 'timeupdate', 'pause', 'ended') },
-    fail: () => fire(el(), 'error'),
+    /** 2 is the network, 4 a file that does not play. */
+    fail: (code = 4) => { Object.defineProperty(el(), 'error', { configurable: true, value: { code } }); fire(el(), 'error') },
+    /** Only its sound comes. */
+    blind: (on: boolean) => { blind = on },
   }
 }

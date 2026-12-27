@@ -195,7 +195,7 @@ function Broken({ p }: { p: Playback }) {
   const smaller = qualitiesFor(p.height.value)[1] ?? QUALITIES[2]!
   return (
     <div class="pc over-all" role="alert"><p>{msg`This video could not be played. The browser may not support this file, or it is missing.`}</p>
-      <div class="dlg-acts"><Button onClick={p.retry}>{msg`Try again`}</Button><Button kind="fill" onClick={() => p.setQuality(smaller[0])}>{msg`Convert to ${smaller[1]}`}</Button></div></div>
+      <div class="dlg-acts"><Button onClick={p.retry}>{msg`Try again`}</Button>{!p.made.value && <Button kind="fill" onClick={() => p.setQuality(smaller[0])}>{msg`Convert to ${smaller[1]}`}</Button>}</div></div>
   )
 }
 

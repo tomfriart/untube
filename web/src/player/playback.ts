@@ -8,7 +8,7 @@ import type { VideoDetails } from '../data/types'
 import { api, background } from '../lib/api'
 import { toast } from '../ui/Toast'
 import { canSetVolume } from './device'
-import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, pickTrack, qualityFor, resumeAt, type Track } from './logic'
+import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, mayDo, pickTrack, qualityFor, resumeAt, shows, type Track, unseen } from './logic'
 import { FAR, fitCues, type Fit } from './shift'
 import { Sponsor } from './sponsor'
 import { openStream } from './stream'
@@ -61,6 +61,8 @@ export class Playback {
   readonly muted = signal(false)
   readonly rate = signal(1)
   readonly quality = signal('original')
+  /** This device does not show the file itself: the server converts it while it plays. */
+  readonly made = signal(false)
   /** The height of the file, 0 while it is not known. */
   readonly height = signal(0)
   readonly storyboard = signal<Storyboard | null>(null)
@@ -133,7 +135,7 @@ export class Playback {
       progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => this.sponsor.jumped(),
       durationchange: () => { if (el.duration > 0 && Number.isFinite(el.duration)) this.duration.value = el.duration },
       ratechange: () => { if (el.playbackRate > 0) this.rate.value = el.playbackRate },
-      error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.video.peek()?.source) this.#worse(); else this.#break() } },
+      error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.video.peek()?.source) this.#worse(); else if (this.quality.peek() === 'original' && mayDo(el)) this.#convert(); else this.#break() } },
     }
     const names = Object.entries(on)
     names.forEach(([n, f]) => el.addEventListener(n, f))
@@ -179,12 +181,22 @@ export class Playback {
     const from = resumeAt(v.time, v.duration)
     batch(() => {
       this.video.value = v; this.time.value = from; this.duration.value = v.duration; this.buffered.value = 0; this.ended.value = false; this.#chosen.value = undefined
-      this.height.value = v.height; this.quality.value = v.source ? v.source.first() : qualityFor(settings.peek().playback_quality, v.height); this.sound.value = 0
+      this.height.value = v.height; this.made.value = !v.source && !shows(v.codec); this.quality.value = v.source ? v.source.first() : this.#wanted(); this.sound.value = 0
       this.storyboard.value = null; this.tracks.value = []; this.lines.value = []
     })
     if (this.el && this.quality.peek() !== 'original') { this.el.removeAttribute('src'); this.el.load() } // takes the last video off the screen
     this.#start(from, settings.peek().autoplay !== false)
     this.#extras(v)
+  }
+
+  /** The quality one always wants, as far as this video has it. */
+  #wanted = () => qualityFor(settings.peek().playback_quality, this.height.peek(), this.made.peek())
+  /** The file does not play here: it goes on at the same moment, converted. */
+  #convert() {
+    const from = this.#ready ? this.time.peek() : this.#goal
+    this.made.value = true
+    this.quality.value = this.#wanted()
+    this.#start(from, this.#play)
   }
 
   #start(from: number, play: boolean) {
@@ -219,6 +231,7 @@ export class Playback {
     const { source } = this.video.peek() ?? {}
     if (source?.lost && code !== undefined) { this.#break(code ? source.lost : ''); return }
     if (source) { this.#worse(); return }
+    if (this.made.peek()) { this.#break(); return }
     toast(msg`This quality could not be played. Playing the original file.`, { kind: 'error' })
     const from = this.#ready ? this.time.peek() : this.#goal
     this.quality.value = 'original'
@@ -244,6 +257,7 @@ export class Playback {
 
   #loaded = () => {
     const el = this.el!, v = this.video.peek()!
+    if (!v.source && this.quality.peek() === 'original' && unseen(el, v.codec)) { this.#convert(); return }
     // Without a known length only now is it clear whether to continue.
     if (!v.duration && !this.#goal) this.#goal = resumeAt(v.time, el.duration)
     if (this.#goal && !(this.#hls && this.#goal === this.#from)) el.currentTime = this.#goal
@@ -378,7 +392,7 @@ export class Playback {
     if (quality === this.quality.peek() && !this.broken.peek()) return
     const from = this.time.peek(), play = this.playing.peek() || this.waiting.peek() || this.broken.peek()
     this.quality.value = quality
-    if (!this.video.peek()?.source) void saveSettings({ playback_quality: quality }, true)
+    if (!this.video.peek()?.source && !this.made.peek()) void saveSettings({ playback_quality: quality }, true)
     this.#start(from, play)
   }
   /** Goes on at the same moment with another sound. */
@@ -387,7 +401,11 @@ export class Playback {
     this.sound.value = n
     this.#start(this.time.peek(), this.playing.peek() || this.waiting.peek())
   }
-  retry = () => this.#start(this.time.peek(), true)
+  retry = () => {
+    const v = this.video.peek()
+    if (v && this.made.peek() && shows(v.codec)) { this.made.value = false; this.quality.value = this.#wanted() } // perhaps it was not the file
+    this.#start(this.time.peek(), true)
+  }
   setSubtitles = (lang: string | false) => { if (lang === false) this.timing.value = false; void saveSettings(lang === false ? { show_subtitles: false } : { show_subtitles: true, subtitle_lang: lang }, true) }
   /** What still has to be kept, by the key of the subtitles. */
   #moves = new Map<string, (another?: boolean) => void>()

@@ -15,7 +15,7 @@ export function Pick({ child, channel, videos, onDone, onClose }: { child: Child
   const flip = (id: string) => setPicked(was => { const now = new Set(was); if (!now.delete(id)) now.add(id); return now })
   // A picture of one's own, or of what only the child has.
   const shown = videos.map(v => ({ ...v, thumbnail: v.there || v.waits ? `/api/children/${child.id}/videos/${encodeURIComponent(v.id)}/thumb` : `/api/videos/${encodeURIComponent(v.id)}/thumb` }))
-  const { look, box } = useLook((v: (typeof shown)[number]) => ({ title: v.title, file: v.file!, picture: v.thumbnail }))
+  const { look, box } = useLook((v: (typeof shown)[number]) => ({ id: v.id, title: v.title, file: v.file!, picture: v.thumbnail }))
   return (<>
     <Dialog open broad title={msg`Choose from ${channel}`} onClose={onClose}>
       <p class="mut">{msg`What comes from now on waits until you looked at it.`}</p>

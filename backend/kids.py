@@ -412,7 +412,7 @@ def cards(conn, child, now, channel=None, stars=False, *, q='', only='', start=0
         return [c for _, _, c in _for_now(filmkids.under(conn, child, channel, language), part)][start:start + CARDS]
     found, turn, holds = [], {}, shelves.holding(conn, child)
     real, own = {c['id'] for c in following.channels(conn, child)} - {'uncategorized'}, channel[len(shelves.OWN):] if channel and channel.startswith(shelves.OWN) else ''
-    for r in conn.execute(f"""SELECT v.id, v.title, v.channel_name, l.channel, v.duration, v.file_path, COALESCE(p.time, 0) AS time, COALESCE(p.updated_at, '') AS seen, l.placed, l.sent_by, l.sent_at,
+    for r in conn.execute(f"""SELECT v.id, v.title, v.channel_name, l.channel, v.duration, v.file_path, v.codec, COALESCE(p.time, 0) AS time, COALESCE(p.updated_at, '') AS seen, l.placed, l.sent_by, l.sent_at,
                    EXISTS (SELECT 1 FROM watch_later w WHERE w.person = l.person AND w.video_id = v.id) AS star
             FROM library l JOIN videos v ON v.id = l.video LEFT JOIN watch_progress p ON p.video_id = v.id AND p.person = l.person
             WHERE l.person = ? AND {library.SEES} AND (? IS NULL OR l.channel = ? OR l.video IN (SELECT i.video FROM shelf_videos i JOIN shelves s ON s.id = i.shelf WHERE s.person = l.person AND CAST(s.id AS TEXT) = ?))
@@ -432,7 +432,7 @@ def cards(conn, child, now, channel=None, stars=False, *, q='', only='', start=0
         else:
             place = (2, r['seen'])
         what = '' if done else 'unfinished' if r['time'] else 'new'
-        found.append((place, to_go if r['duration'] else float('inf'), {**{k: r[k] for k in ('id', 'title', 'duration', 'file_path')}, 'channel': under, 'time': 0 if done else r['time'], 'star': bool(r['star']), 'picture': f"/api/kids/videos/{quote(r['id'])}/picture",
+        found.append((place, to_go if r['duration'] else float('inf'), {**{k: r[k] for k in ('id', 'title', 'duration', 'file_path', 'codec')}, 'channel': under, 'time': 0 if done else r['time'], 'star': bool(r['star']), 'picture': f"/api/kids/videos/{quote(r['id'])}/picture",
                                       **({'sent': {k: people.card(conn, r['sent_by'])[k] for k in ('name', 'shape', 'tint')}} if sent else {})},
                       only not in ('new', 'unfinished') or only == what, r['channel_name'] or ''))
     if stars or q:
@@ -462,7 +462,8 @@ def sign(conn, child, now):
     names = conn.execute("SELECT GROUP_CONCAT(c.id || c.name || COALESCE(c.thumbnail, ''), '|') FROM subscriptions s JOIN channels c ON c.id = s.channel WHERE s.person = ?", (child,)).fetchone()
     stars = conn.execute('SELECT COUNT(*), MAX(scheduled_at) FROM watch_later WHERE person = ?', (child,)).fetchone()
     own = conn.execute("SELECT GROUP_CONCAT(id || name || drawing || tint || '.' || photo, '|') FROM shelves WHERE person = ?", (child,)).fetchone()
-    about = [*lists, *names, *stars, *own, shelves.holding(conn, child), filmkids.mark(conn, child), guardians(conn, child), called(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
+    put = conn.execute(f"SELECT GROUP_CONCAT(l.video || l.channel, '|') FROM library l WHERE l.person = ? AND l.state = 'active' AND {library.ATTACHED}", (child,)).fetchone()
+    about = [*lists, *names, *stars, *own, *put, shelves.holding(conn, child), filmkids.mark(conn, child), guardians(conn, child), called(conn, child), *of(conn, child).values(), time(conn, child, now)['part'], now.date().isoformat(), *people.card(conn, child).values()]
     return hashlib.blake2b(json.dumps(about).encode(), digest_size=8).hexdigest()
 
 

@@ -199,6 +199,8 @@ def arrive(conn, new):
         for person in who:
             was = library.line(conn, person, vid)
             library.give(conn, person, vid, was['channel'], **when, looked=bool(was['sent_at']))
+            if was['was'] == 'kept':  # put under a channel by hand, while it was on its way
+                library.hold(conn, person, vid)
             if was['sent_at']:
                 library.sent(conn, was['sent_by'], person, vid, was['note'], asked=was['wrapped'] == 2)
         for person, cid in channel_of.items():  # after everybody who asked for it

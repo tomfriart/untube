@@ -23,8 +23,8 @@ def _age(moment):
 # What waits for a grown-up is not there yet for the child; its days begin when it is.
 _THERE = "('active', 'rejected')"
 
-# A favourite of a child stays until it takes the star away, whatever else is cleaned; so does what a grown-up put in a channel for it.
-_NO_FAVOURITE = f" AND NOT (l.video IN (SELECT video_id FROM watch_later WHERE person = l.person) AND (SELECT role FROM people WHERE id = l.person) = 'child') AND NOT {library.SHELVED}"
+# A favourite of a child stays until it takes the star away, whatever else is cleaned; so does what a grown-up put in a channel.
+_NO_FAVOURITE = f" AND NOT (l.video IN (SELECT video_id FROM watch_later WHERE person = l.person) AND (SELECT role FROM people WHERE id = l.person) = 'child') AND NOT {library.SHELVED} AND NOT {library.ATTACHED}"
 
 
 def old(conn, person, settings):

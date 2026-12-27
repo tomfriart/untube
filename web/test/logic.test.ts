@@ -41,6 +41,10 @@ describe('subtitles', () => {
 })
 
 describe('quality and loading', () => {
+  it('offers every size it has where the file itself does not play', () => {
+    const of = (height: number) => l.qualitiesFor(height, true).map(q => q[0]); expect([of(720), of(2160), of(0), of(300), of(800)]).toEqual([['720', '480', '360'], ['1080', '720', '480', '360'], ['1080', '720', '480', '360'], ['360'], ['1080', '720', '480', '360']])
+    expect([l.qualityFor('original', 720, true), l.qualityFor(undefined, 720, true), l.qualityFor('480', 720, true), l.qualityFor('1080', 720, true)]).toEqual(['720', '720', '480', '720'])
+  })
   it('offers only what is smaller than the file', () => { expect(l.qualitiesFor(720).map(q => q[0])).toEqual(['original', '480', '360']); expect(l.qualitiesFor(0)).toHaveLength(5); expect(l.qualityFor('1080', 720)).toBe('original'); expect(l.qualityFor('480', 720)).toBe('480'); expect(l.qualityFor(undefined, 0)).toBe('original') })
   it('reports the loaded part around the playhead', () => { const r = { length: 2, start: (i: number) => [0, 100][i]!, end: (i: number) => [30, 140][i]! }; expect([l.bufferedEnd(r, 10), l.bufferedEnd(r, 99.7), l.bufferedEnd(r, 60), l.bufferedEnd(undefined, 5)]).toEqual([30, 140, 60, 5]) })
 })

@@ -16,7 +16,7 @@ const REST = 30 * 60_000
 
 export interface Back { days: number; /** 0 is Monday. */ weekday: number; /** '' when there are no hours. */ at: string }
 export interface Time { left: number; most: number; watched: number; part: 'day' | 'evening' | 'night'; why: '' | 'minutes' | 'hours' | 'stopped' | 'early'; back: Back | null }
-export interface Film { id: string; title: string; channel: string; duration: number; time: number; star: boolean; /** Not of a film. */ file_path?: string; picture: string; /** From Cinema. */ film?: true; /** Not one to play: it opens, and has so many episodes. */ series?: true; many?: number; /** The series that this episode is of. */ of?: string; /** Who gave it, until it is watched. */ sent?: { name: string } }
+export interface Film { id: string; title: string; channel: string; duration: number; time: number; star: boolean; /** Not of a film. */ file_path?: string; /** What kind of picture it has. */ codec?: string; picture: string; /** From Cinema. */ film?: true; /** Not one to play: it opens, and has so many episodes. */ series?: true; many?: number; /** The series that this episode is of. */ of?: string; /** Who gave it, until it is watched. */ sent?: { name: string } }
 export interface KidsChannel { id: string; name: string; picture: string; videos: number; /** Only of one that a grown-up made. */ drawing?: Drawn | ''; tint?: number }
 /** What somebody sent and is still on its way: how many, how far, and from whom. */
 interface Coming { videos: number; progress: number; from: string[] }

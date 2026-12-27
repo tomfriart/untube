@@ -493,7 +493,7 @@ class VideoPageTests(FeedTestBase):
             self.conn.execute("INSERT INTO playlists VALUES ('p1',1,'Evenings','','','')")
             self.conn.execute("INSERT INTO playlist_videos VALUES ('p1','a',0,'')")
         v = backend.app.test_client().get('/api/watch/a').get_json()
-        self.assertEqual(set(v), CARD_FIELDS | {'description', 'like_count', 'file_path', 'status', 'playlists', 'sent'})
+        self.assertEqual(set(v), CARD_FIELDS | {'description', 'like_count', 'file_path', 'codec', 'status', 'playlists', 'sent'})
         self.assertEqual((v['description'], v['playlists'], v['watched'], v['ghost']), ('long text', ['p1'], True, False))
 
     def test_video_page_of_unknown_video(self):

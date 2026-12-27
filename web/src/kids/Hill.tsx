@@ -18,8 +18,8 @@ export function Hill({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void;
       <h1 class="sr">{w.home}</h1>
       <Sun />
       <button type="button" class="myself" aria-label={who.name} onClick={onMe}><Figure look={ofChild(who)} glad={!tired} /></button>
+      {plays && <div class="signs mine"><button type="button" class="round games" aria-label={w.games} onClick={() => { hush(); onGames() }}><Pic name="puzzle" size={48} /></button></div>}
       <div class="signs">
-        {plays && <button type="button" class="round games" aria-label={w.games} onClick={() => { hush(); onGames() }}><Pic name="puzzle" size={48} /></button>}
         <button type="button" class="round fond" aria-label={w.stars} aria-pressed={only.value === STARS} onClick={() => pick(STARS)}><Pic name="star" size={48} /></button>
         <button type="button" class="round hand" aria-label={w.askFor} onClick={onAsk}><Pic name="hand" size={48} /></button>
       </div>

@@ -163,7 +163,7 @@ def mark_watched(conn, person, **which):
 def video_page(conn, person, vid, new_days=2):
     """Everything the video page shows about one video, or None."""
     fresh_after = (datetime.now(timezone.utc) - timedelta(days=new_days)).isoformat()
-    row = conn.execute(f"SELECT {_CARD}, v.description, v.like_count, v.file_path, v.status, v.sent_at != '' AS sent{_FROM} WHERE v.id = :id",
+    row = conn.execute(f"SELECT {_CARD}, v.description, v.like_count, v.file_path, v.codec, v.status, v.sent_at != '' AS sent{_FROM} WHERE v.id = :id",
                        {'person': person, 'id': vid, 'fresh_after': fresh_after}).fetchone()
     if not row:
         return None

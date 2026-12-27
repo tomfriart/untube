@@ -90,4 +90,8 @@ describe('channels of one’s own', () => {
     const s = await openFinn({ child: { own: [own(7, 'Trains')] }, answers: { 'POST /api/children/4/videos': () => ({ ok: true }) } }), { sending } = await import('../src/data/actions'); act(() => { sending.value = video('x') as never }); const d = await dialog('Send to')
     await userEvent.click(await d.findByRole('combobox', { name: 'In a channel' })); await userEvent.click(await screen.findByRole('option', { name: 'Trains' })); await userEvent.click(d.getByRole('button', { name: 'Send' })); await waitFor(() => expect(s.sent('POST', '/api/children/4/videos').map(c => c.body)).toEqual([{ video: 'x', own: 7 }]))
   })
+  it('and also in one of YouTube that the child has', async () => {
+    const s = await openFinn({ child: { own: [own(7, 'Trains')] }, answers: { 'POST /api/children/4/videos': () => ({ ok: true }) } }), { sending } = await import('../src/data/actions'); act(() => { sending.value = video('x') as never }); const d = await dialog('Send to')
+    await userEvent.click(await d.findByRole('combobox', { name: 'In a channel' })); expect((await screen.findAllByRole('option')).map(o => o.textContent)).toEqual(['None', 'Trains', 'Slow Rails', 'Low Orbit']); await userEvent.click(screen.getByRole('option', { name: 'Low Orbit' })); await userEvent.click(d.getByRole('button', { name: 'Send' })); await toast('Now in Low Orbit of Finn'); expect(s.sent('POST', '/api/children/4/videos').map(c => c.body)).toEqual([{ video: 'x', under: 'UCc' }])
+  })
 })

@@ -27,8 +27,8 @@
 .kids[data-part=night] .meadow { opacity: .25 }
 .star { position: absolute; aspect-ratio: 1; background: #ffe9a8; clip-path: var(--x-clover) }
 
-/* The way of the sun: a flat arch, and everything on it hangs from where it is, 0 to 1. It ends before the three buttons. */
-.sky { position: absolute; left: 17.1%; right: max(24.7%, calc(452 * var(--u))); top: calc(64 * var(--u)); height: calc(42 * var(--u)) }
+/* The way of the sun: a flat arch, and everything on it hangs from where it is, 0 to 1. Its top is the middle of the screen, and at its ends the sun stays clear of the buttons and of the video. */
+.sky { position: absolute; left: max(24.7%, calc(322 * var(--u))); right: max(24.7%, calc(322 * var(--u))); top: calc(62 * var(--u)); height: calc(24 * var(--u)) }
 .sky > * { position: absolute; left: calc(var(--at) * 100%); top: calc(4 * (var(--at) - .5) * (var(--at) - .5) * 100%); transition: left 1.5s, top 1.5s }
 .sky > i { width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin: calc(-4.5 * var(--u)); border-radius: 50%; background: #fff }
 .sky > .past { opacity: .4 }
@@ -92,8 +92,9 @@
 .fond svg { fill: none; transition: scale .5s cubic-bezier(.3, 1.9, .5, 1), rotate .5s cubic-bezier(.3, 1.35, .5, 1) }
 .kids .fond[aria-pressed=true] { background: #ffcb2e; color: #453200 }
 .fond[aria-pressed=true] svg { fill: currentColor; scale: 1.12; rotate: 72deg }
-/* On the hill, across from the child. */
+/* On the hill: Games beside the child, the others across from it. */
 .signs { position: absolute; right: max(calc(26 * var(--u)), env(safe-area-inset-right)); top: calc(24 * var(--u)); z-index: 2; display: flex; gap: calc(16 * var(--u)); --tool: 106 }
+.signs.mine { left: calc(150 * var(--u)); right: auto }
 .kids .signs .round.round { width: max(44px, calc(var(--tool) * var(--u))); height: max(44px, calc(var(--tool) * var(--u))) }
 .kids .signs .fond { background: #ffcb2e; color: #453200 }
 .signs .fond svg { fill: currentColor; rotate: none; scale: none }
@@ -190,7 +191,7 @@
 /* A tablet or phone upright. */
 @media (max-aspect-ratio: 1/1) {
   .kids { --u: min(1px, 100vw / 820, 100dvh / 1180); --top: calc(268 * var(--u)); --foot: calc(224 * var(--u)); --beside: calc(76 * var(--u)) }
-  .sky { left: 11%; width: 78%; top: calc(154 * var(--u)); height: calc(50 * var(--u)) }
+  .sky { left: 11%; right: 11%; top: calc(154 * var(--u)); height: calc(50 * var(--u)) }
   .signs { top: calc(18 * var(--u)); --tool: 92 }
   .knobs { height: calc(230 * var(--u)); align-items: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 24 * var(--u)); background: none }
   .making { grid-template-columns: auto; gap: calc(30 * var(--u)); --each: max(44px, calc(112 * var(--u))) }
@@ -214,9 +215,10 @@
   .film { height: calc((100vw - 2 * var(--beside)) * 1.06) }
   .myself { left: calc(16 * var(--u)); top: max(env(safe-area-inset-top), calc(20 * var(--u))); --figure: calc(78 * var(--u)) }
   .signs { right: calc(16 * var(--u)); top: max(env(safe-area-inset-top), calc(20 * var(--u))); gap: calc(8 * var(--u)); --tool: 74 }
+  .signs.mine { left: calc(104 * var(--u)) }
   .gift { left: calc(24 * var(--u)); top: calc(24 * var(--u)); font-size: clamp(.875rem, calc(18 * var(--u)), 1.125rem) }
   .gift b { width: max(28px, calc(38 * var(--u))); height: max(28px, calc(38 * var(--u))) }
-  .sky { left: 13%; width: 74%; top: calc(max(env(safe-area-inset-top), calc(20 * var(--u))) + 122 * var(--u)); height: calc(50 * var(--u)) }
+  .sky { left: 13%; right: 13%; top: calc(max(env(safe-area-inset-top), calc(20 * var(--u))) + 122 * var(--u)); height: calc(50 * var(--u)) }
   .sky > i:nth-child(2n) { display: none }
   .disc { width: calc(86 * var(--u)); height: calc(86 * var(--u)) }
   .sun { gap: calc(8 * var(--u)); transform: translateX(calc(-43 * var(--u))) }
@@ -243,7 +245,7 @@
 /* A phone on its side: the sun is only a sign, and while watching the buttons come with a tap. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .kids { --u: min(1px, 100vw / 844, 100dvh / 390); --top: calc(58 * var(--u)); --foot: calc(106 * var(--u) + env(safe-area-inset-bottom)); --rest: calc(62 * var(--u)); --beside: calc(90 * var(--u)); --round: calc(28 * var(--u)) }
-  /* So wide that the three buttons stand beside it. */
+  /* So wide that the buttons stand beside it. */
   .film { padding: calc(8 * var(--u)); width: min(100vw - 450 * var(--u), (100dvh - var(--top) - var(--foot) - var(--rest)) * 1.7778 + 16 * var(--u)) }
   .name { min-height: calc(54 * var(--u)); padding: calc(4 * var(--u)) calc(2 * var(--u)) 0; gap: calc(8 * var(--u)) }
   .kids .begin { --edge-of: calc(8 * var(--u)); --name: calc(54 * var(--u)) }
@@ -254,13 +256,14 @@
   .loud { width: max(44px, calc(44 * var(--u))); height: max(44px, calc(44 * var(--u))) }
   .begin span { width: calc(74 * var(--u)); height: calc(74 * var(--u)) }
   .begin span svg { width: calc(26 * var(--u)) }
-  .sky { left: 0; right: 0; width: auto; top: calc(30 * var(--u)); height: 0 }
+  .sky { left: 0; right: 0; top: calc(30 * var(--u)); height: 0 }
   .sky > i { display: none }
   .sun, .sun.late { left: 50%; top: 0; flex-direction: row; transform: translateX(-50%); gap: calc(6 * var(--u)) }
   .disc { width: calc(50 * var(--u)); height: calc(50 * var(--u)) }
   .sun-says { font-size: clamp(.9375rem, calc(17 * var(--u)), 1.0625rem); line-height: calc(34 * var(--u)); padding: 0 calc(14 * var(--u)) }
   .myself { left: max(calc(16 * var(--u)), env(safe-area-inset-left)); top: calc(8 * var(--u)); --figure: max(46px, calc(58 * var(--u))) }
   .signs { right: max(calc(16 * var(--u)), env(safe-area-inset-right)); top: calc(6 * var(--u)); gap: calc(8 * var(--u)); --tool: 60 }
+  .signs.mine { left: calc(max(16 * var(--u), env(safe-area-inset-left)) + max(46px, 58 * var(--u)) + 8 * var(--u)) }
   .gift { left: calc(16 * var(--u)); top: calc(16 * var(--u)); font-size: .875rem; padding: 3px 12px 3px 3px; gap: 6px }
   .gift b { width: 26px; height: 26px }
   .kids .makers button { width: max(116px, calc(140 * var(--u))); --figure: calc(58 * var(--u)); gap: calc(2 * var(--u)); padding-top: calc(12 * var(--u)) }

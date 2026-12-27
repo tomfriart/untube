@@ -158,7 +158,7 @@ class WatchTests(Home):
         self.assertEqual(got['channels'], [{'id': 'UCa', 'name': 'Channel A', 'picture': '/api/kids/channels/UCa/picture', 'videos': 3}])
         self.assertEqual({v['id'] for v in got['videos']}, {'a1', 'a2', 'a3'})
         self.assertEqual({k: got['videos'][0][k] for k in ('channel', 'duration', 'time')}, {'channel': 'UCa', 'duration': 300, 'time': 0})
-        self.assertEqual(set(got['videos'][0]), {'id', 'title', 'channel', 'duration', 'time', 'file_path', 'picture', 'star'})
+        self.assertEqual(set(got['videos'][0]), {'id', 'title', 'channel', 'duration', 'time', 'file_path', 'codec', 'picture', 'star'})
         self.assertEqual({v['id'] for v in self.b.get('/kids/videos?channel=UCa')[1]}, {'a1', 'a2', 'a3'})
         self.assertEqual(self.b.get('/kids/videos?channel=UCb')[1], [])
 
@@ -204,7 +204,7 @@ class WatchTests(Home):
                     self.assertEqual(self.media(vid), 404)
         self.assertEqual((self.media('a1'), self.b.get('/kids/channels/UCb/picture')[0]), (200, 404))
         self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM watch_progress WHERE person = ?', (self.finn,)).fetchone()[0], 0)
-        for path in ('/watch/a1', '/hls/a1/480/index.m3u8', '/videos/a1/thumb', '/videos/a1/subtitles', '/thumb?url=https://i.ytimg.com/x', '/settings', '/changes', '/channels', '/children/%d' % self.finn, '/admin/people'):
+        for path in ('/watch/a1', '/videos/a1/thumb', '/videos/a1/subtitles', '/thumb?url=https://i.ytimg.com/x', '/settings', '/changes', '/channels', '/children/%d' % self.finn, '/admin/people'):
             self.assertEqual(self.b.get(path), NOT_FOR_KIDS, path)
 
     def test_its_pictures(self):
@@ -375,7 +375,7 @@ class SinglesTests(Home):
         self.assertEqual(self.send('a1')[0], 200)
         self.assertEqual((self.list(), self.state('a1')), ({'a1': 'active'}, 'active')); self.assertEqual(self.tablet().get('/kids')[1]['videos'][0]['sent']['name'], 'Robin')
         got = self.r.get(f'/children/{self.finn}/videos')[1]['videos'][0]
-        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own', 'wrapped', 'file'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
+        self.assertEqual(set(got), {'id', 'title', 'thumbnail', 'duration', 'channel', 'state', 'watched', 'own', 'under', 'wrapped', 'file'}); self.assertEqual(self.r.get(f'/children/{self.finn}')[1]['singles'], 1)
 
     def test_one_from_youtube(self):
         self.assertEqual(self.send(title='Trains in the snow', duration=300)[0], 200); self.fetch_video_stub.assert_not_called(); self.assertTrue(self._wake.called)

@@ -60,7 +60,7 @@ class WhoseFileTests(FileCase):
         self.assertEqual([self.ask(noor, v) for v in (OURS, HERS)], [self.every(200)] * 2)
         self.assertEqual([self.ask(sam, v) for v in (OURS, HERS)], [self.every(200), self.every(404)])
         self.assertEqual([self.ask(robin, v) for v in (OURS, HERS, 'nobodys-vid')], [self.every(404)] * 3)  # an admin has a list of their own as well
-        self.assertEqual((self.ask(finn, HERS), self.ask(kit.client(), HERS)), (self.every(403, file=404), self.every(401)))
+        self.assertEqual((self.ask(finn, HERS), self.ask(kit.client(), HERS)), (self.every(403, file=404, stream=404, piece=404), self.every(401)))
         for path in ('subtitles', 'resolution'):
             self.assertEqual(sam.get(f'/api/videos/{HERS}/{path}').get_json(), sam.get(f'/api/videos/there-is-not/{path}').get_json())
 

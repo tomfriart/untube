@@ -3,6 +3,7 @@
 Those of a child start with /api/kids and are about nobody but the child that
 has it open. Those with /api/children are for a grown-up, about one child.
 """
+import json
 import logging
 import math
 import time
@@ -829,12 +830,12 @@ def _to_watch(videos):
 
 
 def _singles(child):
-    """What it has besides its channels, also what is on its way, the newest first; and what stands in one that was made for it. `own`: in which of those."""
+    """What it has besides its channels, also what is on its way, the newest first; and what somebody put in one. `own`: in which of those made for it. `under`: the YouTube channel it was put under, '' for none, and None when it came with its channel."""
     own = shelves.holding(g.db, child)
     rows = g.db.execute(f"""SELECT l.video AS id, COALESCE(NULLIF(v.title, ''), d.title, l.video) AS title, COALESCE(NULLIF(v.thumbnail, ''), d.thumbnail, '') AS thumbnail, COALESCE(v.duration, d.duration, 0) AS duration,
-            COALESCE(v.channel_name, '') AS channel, l.state, l.state = 'active' AND l.wrapped AS wrapped, v.duration > 0 AND COALESCE(p.time, 0) >= v.duration * {kids.WATCHED} AS watched
+            COALESCE(v.channel_name, '') AS channel, CASE WHEN l.channel = 'uncategorized' THEN '' WHEN {library.ATTACHED} THEN l.channel END AS under, l.state, l.state = 'active' AND l.wrapped AS wrapped, v.duration > 0 AND COALESCE(p.time, 0) >= v.duration * {kids.WATCHED} AS watched
         FROM library l LEFT JOIN videos v ON v.id = l.video LEFT JOIN downloads d ON d.video_id = l.video LEFT JOIN watch_progress p ON p.person = l.person AND p.video_id = l.video
-        WHERE l.person = ? AND l.state IN ('active', 'waiting', 'wanted') AND (l.channel = 'uncategorized' OR l.sent_at != '' OR {library.SHELVED}) ORDER BY l.since DESC, l.rowid DESC""", (child,))
+        WHERE l.person = ? AND l.state IN ('active', 'waiting', 'wanted') AND (l.channel = 'uncategorized' OR l.sent_at != '' OR {library.SHELVED} OR {library.ATTACHED}) ORDER BY l.since DESC, l.rowid DESC""", (child,))
     return _to_watch([{**dict(r), 'watched': bool(r['watched']), 'wrapped': bool(r['wrapped']), 'own': own.get(r['id'], [])} for r in rows.fetchall()])
 
 
@@ -849,11 +850,18 @@ def _looks_for(child):
     return searching.typed(text) if subject is None else searching.words(subject, kids.of(g.db, child)['language'])
 
 
+def _where(child, videos):
+    """`stands`: the channel under which the child has it, '' when it has not. `fixed`: it came with that channel, so it stays there."""
+    has = {r['video']: r for r in g.db.execute(f"SELECT l.video, l.channel, l.channel != 'uncategorized' AND NOT {library.ATTACHED} AS fixed FROM library l WHERE l.person = ? AND l.state IN ('wanted', 'active', 'rejected', 'waiting') AND l.video IN (SELECT value FROM json_each(?))",
+                                               (child, json.dumps([v['id'] for v in videos])))}
+    return [{**v, 'stands': has[v['id']]['channel'] if v['id'] in has else '', 'fixed': v['id'] in has and bool(has[v['id']]['fixed'])} for v in videos]
+
+
 @addresses.get('/api/children/<int:child>/find')
 @level('member')
 def find(child):
     _mine(child)
-    return jsonify(_to_watch(searching.own(g.db, g.person, child, _looks_for(child))))
+    return jsonify(_to_watch(_where(child, searching.own(g.db, g.person, child, _looks_for(child)))))
 
 
 @addresses.get('/api/children/<int:child>/find/youtube')
@@ -871,7 +879,7 @@ def find_on_youtube(child):
         logger.warning(f'YouTube was searched and did not answer: {e}')
         return no(502, 'YouTube did not answer. Try again in a moment.')
     has = library.states(g.db, child)
-    return jsonify(_to_watch([{**v, 'there': has.get(v['id']) in library.KEEPS} for v in found]))
+    return jsonify(_to_watch(_where(child, [{**v, 'there': has.get(v['id']) in library.KEEPS} for v in found])))
 
 
 @addresses.get('/api/children/<int:child>/videos')
@@ -884,7 +892,7 @@ def singles(child):
 @addresses.post('/api/children/<int:child>/videos')
 @level('member')
 def send_one(child):
-    """One of who asks, or one of YouTube, which is downloaded for the child. With `wish` it answers that question, with `own` it goes in that channel."""
+    """One of who asks, or one of YouTube, which is downloaded for the child. With `wish` it answers that question, with `own` it goes in that channel made for the child, with `under` below that one of YouTube."""
     _mine(child)
     sent = _sent()
     vid = sent.get('video')
@@ -893,8 +901,12 @@ def send_one(child):
     own = sent.get('own')
     if own is not None:
         shelves.of(g.db, child, own if type(own) is int else 0)
+    under = sent.get('under')
+    if under is not None:
+        _their_channel(child, under if isinstance(under, str) else '')
     mine, answers = library.video(g.db, g.person, vid), any(w['id'] == sent.get('wish') for w in wishes.waiting(g.db, g.person, kids.now(), child) if w['kind'] != 'new')
-    if own is not None and (library.line(g.db, child, vid) or {}).get('state') in ('active', 'wanted'):
+    before = library.line(g.db, child, vid) or {}
+    if (own is not None or under is not None) and before.get('state') in ('active', 'wanted'):
         pass  # it has that one already, or gets it
     elif mine and not mine['ghost']:
         library.send(g.db, g.person, child, vid, '', asked=answers)
@@ -906,6 +918,8 @@ def send_one(child):
             return no(400, too_long)
     if own is not None:
         shelves.put(g.db, child, own, vid)
+    if under is not None and not library.attach(g.db, child, vid, under, new=before.get('state') not in library.KEEPS) and before['channel'] != under:
+        return no(409, 'This video came with its own channel already.')
     if answers:
         wishes.answer(g.db, sent['wish'], g.person, 'sent', kids.now())
     return jsonify({'ok': True})
@@ -939,6 +953,21 @@ def take_one_back(child, vid):
         server.stop(child, [vid])
     server.tidy([vid])
     return jsonify({'ok': True})
+
+
+@addresses.put('/api/children/<int:child>/videos/<vid>/channel')
+@level('member')
+def put_under(child, vid):
+    """A single video goes under a YouTube channel of the child, or out of it again with ''."""
+    _mine(child)
+    cid = _sent().get('channel')
+    if not isinstance(cid, str):
+        raise ValueError('Which channel?')
+    if cid:
+        _their_channel(child, cid)
+    else:
+        cid = following.singles(g.db, child)['id']
+    return jsonify({'ok': True}) if library.attach(g.db, child, vid, cid) else no(404, 'Not found')
 
 
 @addresses.get('/api/children/<int:child>/videos/<vid>/thumb')

@@ -162,7 +162,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.1.2'
+APP_VERSION = '4.1.3'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -407,6 +407,14 @@ def remove_channel(person, cid, keep=False):
 def get_video(vid):
     """A video as it is to who asks; None when it is not in their list."""
     return library.video(_get_conn(), me(), vid)
+
+
+def _may_play(vid):
+    """The file of a video, converted for who may open it as it is; see serve()."""
+    video = library.facts(_get_conn(), vid)
+    if not video or not video['file_path'] or not _may_open(video['file_path']):
+        abort(404)
+    return video
 
 
 def _playable(vid):
@@ -1219,6 +1227,16 @@ def _probe_media(path):
         return None
 
 
+def _learn_codecs():
+    """What kind of picture the files have that came before 4.1.3, or that were put here by hand. What can not be read is tried again after the next start."""
+    conn = _get_conn()
+    for vid, path in conn.execute("SELECT id, file_path FROM videos WHERE file_path != '' AND codec = ''").fetchall():
+        found = _probe_media(DOWNLOADS_DIR / path)
+        if found and found['codec']:
+            with schema.step(conn):
+                conn.execute("UPDATE videos SET codec = ? WHERE id = ? AND file_path = ? AND codec = ''", (found['codec'], vid, path))
+
+
 def _quarantine_file(path):
     try:
         corrupt_dir = DOWNLOADS_DIR / '.corrupt'
@@ -1492,6 +1510,7 @@ def _download_one(job, channel):
         'downloaded_at': datetime.now(timezone.utc).isoformat(),
         'is_short': False,
         'height': vid_height,
+        'codec': (media_probe or {}).get('codec') or '',
         'subtitle_path': vtt_fp,
         'size': _files().size({'file_path': fp, 'subtitle_path': vtt_fp}),
         'adult': (meta.get('age_limit') or 0) >= 18,
@@ -3861,11 +3880,11 @@ NOT_KEPT = {'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', '
 
 
 @app.route('/api/hls/<vid>/<int:q>/index.m3u8')
-@level('member', passes=lambda vid, **_: [vid])
+@level('child', passes=lambda vid, **_: [vid])
 def r_hls_playlist(vid, q):
     if q not in conversions.SIZES:
         abort(400)
-    video = _playable(vid)
+    video = _may_play(vid)
     src = DOWNLOADS_DIR / video['file_path']
     if not src.exists():
         abort(404)
@@ -3882,20 +3901,20 @@ def r_hls_playlist(vid, q):
 
 
 @app.route('/api/hls/<vid>/<int:q>/<segment>')
-@level('member', passes=lambda vid, **_: [vid])
+@level('child', passes=lambda vid, **_: [vid])
 def r_hls_segment(vid, q, segment):
     n = re.fullmatch(r'seg_([0-9]{1,6})\.ts', segment)
     if not n or q not in conversions.SIZES:
         abort(400)
     try:
-        piece = conversions.piece(_video_pieces(), vid, q, me(), DOWNLOADS_DIR / _playable(vid)['file_path'], int(n[1]))
+        piece = conversions.piece(_video_pieces(), vid, q, me(), DOWNLOADS_DIR / _may_play(vid)['file_path'], int(n[1]))
         return Response(piece.read_bytes(), mimetype='video/mp2t', headers=NOT_KEPT)
     except conversions.No as e:
         abort(e.code)
 
 
 @app.route('/api/hls/<vid>/<int:q>/stop', methods=['POST'])
-@level('member')
+@level('child')
 def r_hls_stop(vid, q):
     conversions.stop(vid, q, me())
     return jsonify({'ok': True})
@@ -4786,15 +4805,19 @@ def r_storage():
     return jsonify(sizes)
 
 
+def _may_open(fp):
+    """Whether who asks may have this file: a child what it may watch now, everybody else what is in their list or in that of a child they look after."""
+    conn = _get_conn()
+    if g.role == 'child':
+        return any(kids.may_play(conn, me(), vid, kids.now()) for vid in library.at(conn, fp))
+    return not access.signing_in() or library.may_open(conn, me(), fp)
+
+
 @app.route('/media/<path:fp>')
 @level('child', passes=lambda fp: library.at(_get_conn(), fp))
 def serve(fp):
     """Says whether; nginx in this container, which asks with X-Files-At, sends the file itself."""
-    conn = _get_conn()
-    if g.role == 'child':
-        if not any(kids.may_play(conn, me(), vid, kids.now()) for vid in library.at(conn, fp)):
-            abort(404)
-    elif access.signing_in() and not library.may_open(conn, me(), fp):
+    if not _may_open(fp):
         abort(404)
     path = safe_join(str(DOWNLOADS_DIR.absolute()), fp)
     if not path or not os.path.isfile(path):
@@ -5115,6 +5138,7 @@ if __name__ == '__main__':
     scheduler.add_job(lambda: films.look_soon(_get_conn), CronTrigger(hour=4, minute=10), id='films', replace_existing=True, misfire_grace_time=3600)
     if filmcare.new_ones(_get_conn(), films.MEDIA):
         films.look_soon(_get_conn)
+    scheduler.add_job(_learn_codecs, 'date', run_date=datetime.now(timezone.utc) + timedelta(seconds=20), id='codecs', replace_existing=True)
     _every('part_cleanup', _auto_cleanup_parts, hours=6)
     from waitress import serve as waitress_serve
     logger.info("Serving on 0.0.0.0:5000 (waitress)")

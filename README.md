@@ -357,6 +357,9 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
 - **Channels you make**: give one a name, a drawing or a photo and a colour, and put
   videos in it from your library or from YouTube. They come before the real channels,
   so what you chose is not lost among many other videos.
+- **Single videos in a real channel**: a video can also stand in a YouTube channel that the
+  child has, whatever channel it comes from. Choose **Add videos** in the options of that
+  channel. It stays there when older videos are cleaned up.
 - **On its way**: what you send shows on the child's page and on your dashboard while
   it is downloaded, with how far it is. For the child it is a parcel that fills up.
 - **How long**: minutes for school days and weekends, the hours in which there is
@@ -604,6 +607,8 @@ docker compose start
 - **The top of the page is blurred on an iPhone or iPad?** An icon that was put on
   the home screen before version 2 keeps the old look of the bar with the clock.
   Remove UnTube from the home screen and add it again.
+- **A video plays everywhere but on an older iPad or iPhone?** Its picture is AV1, which
+  not every device shows. Since 4.1.3 UnTube sees that and converts it while it plays.
 - **Running out of disk?** The disk guard pauses downloads below the free-space
   limit in Settings → Downloads. Per-channel retention, auto-archive and
   rejected retention keep the library in check; higher quality means bigger

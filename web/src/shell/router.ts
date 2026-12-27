@@ -20,7 +20,7 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
   | { page: 'youtube'; /** Of a video that is watched directly from there. */ id: string }
-  | { page: 'child'; id: string; /** Its single videos. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number; /** One of YouTube of which somebody picks the videos. */ channel?: string }
+  | { page: 'child'; id: string; /** Its single videos; with a `channel`, those that were put in it. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number; /** One of YouTube of which somebody picks the videos. */ channel?: string }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
   | { page: 'admin'; tab: AdminTab; at?: string }
 
@@ -57,6 +57,8 @@ export function parse(hash: string): Route {
       if (sees) return { page: 'child', id: sees, films: true }
       const [, of, own] = /^(\d+)\/own\/(\d+)$/.exec(id) ?? []
       if (of) return { page: 'child', id: of, own: Number(own) }
+      const [, puts, into] = /^(\d+)\/channel\/(.+)\/videos$/.exec(id) ?? []
+      if (puts) return { page: 'child', id: puts, channel: into!, videos: true }
       const [, picks, channel] = /^(\d+)\/channel\/(.+)$/.exec(id) ?? []
       if (picks) return { page: 'child', id: picks, channel: channel! }
     } // falls through
@@ -90,7 +92,7 @@ export function href(r: Route): string {
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
     case 'playlist': case 'youtube': return `#${r.page}/${encodeURIComponent(r.id)}`
-    case 'child': return `#child/${encodeURIComponent(r.id)}${r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : r.channel ? `/channel/${encodeURIComponent(r.channel)}` : ''}`
+    case 'child': return `#child/${encodeURIComponent(r.id)}${r.channel ? `/channel/${encodeURIComponent(r.channel)}${r.videos ? '/videos' : ''}` : r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     default: return `#${r.page}`
   }

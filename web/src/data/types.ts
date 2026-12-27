@@ -25,7 +25,7 @@ export interface Video {
   /** It is a film or an episode of Cinema, in a playlist. */
   film?: OfCinema
 }
-export interface VideoDetails extends Video { description: string; like_count: number; file_path: string; status: string; playlists: string[]
+export interface VideoDetails extends Video { description: string; like_count: number; file_path: string; /** What kind of picture the file has; '' is not known. */ codec?: string; status: string; playlists: string[]
   /** Somebody sent it, and this is the first time it is opened. */
   sent?: boolean
   /** Opens this one video for a TV, once people sign in. */

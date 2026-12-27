@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.1.3] - 2026-12-27
+### Added
+- A single video can stand in a YouTube channel that your child has, also when it comes from another channel. Choose Add videos in the options of that channel, choose the channel in the menu of a single video, or choose it when you send a video. It stands among the videos of that channel for your child, stays when older videos are cleaned up, and is a single video again when you take the channel away
+### Changed
+- On the screen of a child Games stands beside the child, and the star and the hand across from it. On a tablet on its side the sun with the time that is left now goes exactly over the middle
+### Fixed
+- Pictures of videos stayed away or were drawn for a part when the connection broke for a moment, or when the phone or tablet put the app to sleep while they came in. UnTube now asks for them again by itself
+- Some videos did not play on an iPad, or on an older iPhone or Mac: their picture is AV1, which YouTube sometimes gives as the only one of that size, and those devices do not show it. UnTube now sees what a file is and whether the device shows it, and converts it while it plays when it does not, also for a child. A file that fails for another reason is converted too, before UnTube says that it does not play
+
 ## [4.1.2] - 2026-12-27
 ### Fixed
 - UnTube stood still for everybody after a child asked for more time, while messages have their answer buttons: the code behind those buttons was written, but that write was never finished, so nothing else could be saved until a restart. It came with 4.1.0

@@ -20,7 +20,7 @@ const far = ({ time, duration }: Seen) => time >= duration * TO_THE_END ? msg`wa
 
 export function Watched({ child: { id, name } }: { child: Card }) {
   const got = useGet<Seen[]>(`/api/children/${id}/watched`, { every: 60_000 })
-  const picture = (v: Seen) => v.film ? `/api/children/${id}/films/${v.id}/picture` : `/api/children/${id}/videos/${encodeURIComponent(v.id)}/thumb`, { look, box } = useLook((v: Seen) => ({ title: v.title, picture: picture(v), ...(v.film ? { film: v.id } : { file: v.file! }) }))
+  const picture = (v: Seen) => v.film ? `/api/children/${id}/films/${v.id}/picture` : `/api/children/${id}/videos/${encodeURIComponent(v.id)}/thumb`, { look, box } = useLook((v: Seen) => ({ title: v.title, picture: picture(v), ...(v.film ? { film: v.id } : { id: v.id, file: v.file! }) }))
   return (
     <Section title={msg`Watched this week`} bare><div class="opts week"><Loaded got={got} what={msg`What was watched`}>{all => all.length
       ? <Some all={all} first={10}>{v => (v.film ? me.value?.films : v.file)

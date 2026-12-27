@@ -30,7 +30,7 @@ export function FromChannel({ child, channel, reload }: { child: Child; channel:
   const way = coming.value.filter(c => c.child === id).map(c => c.id), going = way.join(), before = useRef(going)
   useEffect(() => { if (going !== before.current) { before.current = going; void here.reload() } }, [going])
   const picture = (v: { id: string }) => { const h = of.get(v.id); return h?.there || h?.waits ? `/api/children/${id}/videos/${encodeURIComponent(v.id)}/thumb` : `/api/videos/${encodeURIComponent(v.id)}/thumb` }
-  const { look, box } = useLook((v: { id: string; title: string; file?: string }) => ({ title: v.title, picture: picture(v), ...(v.file ? { file: v.file } : { tube: v.id }) })), { asks } = rights()
+  const { look, box } = useLook((v: { id: string; title: string; file?: string }) => ({ title: v.title, picture: picture(v), ...(v.file ? { id: v.id, file: v.file } : { tube: v.id }) })), { asks } = rights()
   const now = (v: Found): Found => { const h = of.get(v.id); return { ...v, file: h?.file ?? v.file ?? '', status: way.includes(v.id) ? 'downloading' : h?.there ? 'downloaded' : h?.waits ? 'waiting' : here.data.value && (v.status === 'downloaded' || v.status === 'waiting') ? 'available' : v.status } }
   const send = async (chosen: Found[]) => {
     const { given, coming: later, too_long: long } = await api<{ given: number; coming: number; too_long: number }>(`${at}/picked`, { method: 'POST', json: { videos: chosen.map(({ id: vid, title, duration: seconds }) => ({ id: vid, title, duration: seconds })) } })

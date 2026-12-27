@@ -35,7 +35,7 @@ ADMIN = {
 }
 CHILD = {
     'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/present', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
-    'PUT /api/now/<tab>', 'DELETE /api/now/<tab>', 'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
+    'PUT /api/now/<tab>', 'DELETE /api/now/<tab>', 'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/hls/<vid>/<int:q>/index.m3u8', 'GET /api/hls/<vid>/<int:q>/<segment>', 'POST /api/hls/<vid>/<int:q>/stop', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
     # A child only what it was given, and a member nothing: films.film() says so.
     'GET /api/films/<i>', 'GET /api/films/<i>/file', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/index.m3u8', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/begin.mp4', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s', 'POST /api/films/stop/<tab>', 'GET /api/films/<i>/subtitles/<key>.vtt',
 }
@@ -46,7 +46,7 @@ MEMBER = {
     'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin',
     'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/present', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched', 'GET /api/children/<int:child>/films/<i>/picture',
-    'GET /api/children/<int:child>/videos', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
+    'GET /api/children/<int:child>/videos', 'PUT /api/children/<int:child>/videos/<vid>/channel', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
     'PUT /api/children/<int:child>/channels/<cid>', 'POST /api/children/<int:child>/channels', 'GET /api/children/<int:child>/channels/<cid>/browse', 'POST /api/children/<int:child>/channels/<cid>/picked', 'DELETE /api/children/<int:child>/channels/<cid>', 'GET /api/children/<int:child>/channels/<cid>/videos', 'PUT /api/children/<int:child>/channels/<cid>/videos',
     'POST /api/children/<int:child>/own', 'PUT /api/children/<int:child>/own/<int:n>', 'DELETE /api/children/<int:child>/own/<int:n>', 'GET /api/children/<int:child>/own/<int:n>/picture', 'PUT /api/children/<int:child>/own/<int:n>/picture',
     'DELETE /api/children/<int:child>/own/<int:n>/picture', 'GET /api/children/<int:child>/own/<int:n>/videos', 'PUT /api/children/<int:child>/own/<int:n>/videos/<vid>', 'DELETE /api/children/<int:child>/own/<int:n>/videos/<vid>',
@@ -68,7 +68,6 @@ MEMBER = {
     'PUT /api/playlists/<pl_id>/reorder', 'GET /api/playlists/for-video/<video_id>',
     'GET /api/tags', 'POST /api/tags', 'PUT /api/tags/<int:tag_id>', 'DELETE /api/tags/<int:tag_id>', 'GET /api/rules', 'POST /api/rules', 'PUT /api/rules/<int:rule_id>', 'DELETE /api/rules/<int:rule_id>', 'POST /api/rules/apply',
     'GET /api/dearrow/<vid>', 'GET /api/comments/<vid>', 'GET /api/thumb', 'POST /api/notifications/test',
-    'GET /api/hls/<vid>/<int:q>/index.m3u8', 'GET /api/hls/<vid>/<int:q>/<segment>', 'POST /api/hls/<vid>/<int:q>/stop',
 }
 # What asks for the API key, besides everything that changes something.
 READ_WITH_KEY = {'GET /api/export', 'GET /api/backups/<name>', 'GET /api/admin/settings', 'GET /api/admin/ntfy'}

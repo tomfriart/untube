@@ -63,7 +63,7 @@ export function Channels({ child, save, reload }: { child: Child; save: (patch: 
       {!channels.length && <Row title={msg`No channels yet`} text={msg`Add channels to your own list first. Then you can choose from them here.`} />}
       {!rights().asks && <Row title={msg`A channel for ${name} alone`} text={msg`One that does not stand in your own list. You pick the videos.`}><Button icon="add" onClick={() => setAdding(true)}>{msg`Add a channel`}</Button></Row>}
       <a class="opt to-singles" href={href({ page: 'child', id: String(child.id), videos: true })}><div class="opt-text"><strong>{msg`Single videos`}</strong><p class="mut">{child.singles ? count(child.singles, ...VIDEOS) : msg`None yet`}</p></div><Icon name={MORE.chevron_right} size={22} /></a>
-      {open && !picking && <Options c={open} name={name} send={send} page={open.how === 'only' ? href(pageOf(open)) : undefined} onPick={() => { void pick(open) }} busy={busy(open.id)} onClose={() => setOptions('')} />}
+      {open && !picking && <Options c={open} name={name} send={send} page={open.how === 'only' ? href(pageOf(open)) : undefined} puts={href({ ...pageOf(open), videos: true })} onPick={() => { void pick(open) }} busy={busy(open.id)} onClose={() => setOptions('')} />}
       {picking && <Pick child={child} channel={picking.c.name} videos={picking.videos} onClose={() => setPicking(undefined)} onDone={videos => picked(picking, videos)} />}
       {adding && <Alone child={child} onClose={() => setAdding(false)} onDone={async id => { await reload(); setAdding(false); go(pageOf({ id })) }} />}
     </Section>
@@ -90,12 +90,13 @@ function Alone({ child, onDone, onClose }: { child: Child; onDone: (id: string) 
   )
 }
 
-function Options({ c, name, send, page, onPick, busy, onClose }: { c: Given; name: string; send: Send; /** Where one picks from everything on YouTube. */ page: string | undefined; onPick: () => void; busy: boolean; onClose: () => void }) {
+function Options({ c, name, send, page, puts, onPick, busy, onClose }: { c: Given; name: string; send: Send; /** Where one picks from everything on YouTube. */ page: string | undefined; /** Where one puts other videos in it. */ puts: string; onPick: () => void; busy: boolean; onClose: () => void }) {
   const save = (patch: Partial<Given>) => { void send(c, patch, 'PUT', patch, '/options') }
   return (
     <Dialog open title={c.name} onClose={onClose}>
       <div class="opts">
         <Row title={msg`Videos`} text={msg`Which ones ${name} has.`}>{page ? <Button href={page}>{msg`Choose videos`}</Button> : <Button busy={busy} onClick={onPick}>{msg`Choose videos`}</Button>}</Row>
+        <Row title={msg`Single videos`} text={msg`Videos from elsewhere that you put in this channel.`}><Button href={puts}>{msg`Add videos`}</Button></Row>
         <Row title={msg`Keep the newest`} text={msg`Older ones go, once a day.`}><Amount label={msg`Keep the newest`} value={c.keep_last_n ?? 0} max={100_000} step={5} unit={VIDEOS} none={msg`All`} onChange={keep_last_n => save({ keep_last_n })} /></Row>
         <Row title={msg`Most space`} text={msg`The oldest go when it takes more.`}><Amount label={msg`Most space`} value={c.max_storage_gb ?? 0} max={100_000} step={1} unit={GB} none={msg`No limit`} onChange={max_storage_gb => save({ max_storage_gb })} /></Row>
       </div>

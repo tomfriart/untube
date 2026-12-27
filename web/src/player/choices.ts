@@ -6,7 +6,7 @@ import type { Playback } from './playback'
 import { msg } from '../lib/words'
 
 export const speeds = (p: Playback): MenuItem[] => SPEEDS.map(r => ({ label: speedLabel(r), checked: r === p.rate.value, onSelect: () => p.setRate(r) }))
-const offered = (p: Playback) => { p.quality.value; return p.video.value?.source?.qualities() ?? qualitiesFor(p.height.value) }
+const offered = (p: Playback) => { p.quality.value; return p.video.value?.source?.qualities() ?? qualitiesFor(p.height.value, p.made.value) }
 export const qualities = (p: Playback): MenuItem[] => offered(p).map(([q, label]) => ({ label, checked: q === p.quality.value, onSelect: () => p.setQuality(q) }))
 export const qualityLabel = (p: Playback) => p.video.value?.source ? offered(p).find(([q]) => q === p.quality.value)?.[1] ?? '' : p.quality.value !== 'original' ? `${p.quality.value}p` : p.height.value ? `${p.height.value}p` : msg`Original`
 export const soundLabel = (p: Playback) => p.video.value?.source?.sounds[p.sound.value] ?? ''

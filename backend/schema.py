@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 26
+VERSION = 27
 
 TABLES = '''
 CREATE TABLE people (
@@ -490,6 +490,8 @@ CREATE TABLE playlist_films (  -- the films and episodes in a playlist: the posi
     PRIMARY KEY (playlist, film)
 );
 CREATE INDEX playlist_films_of ON playlist_films(film);
+''', 27: '''
+ALTER TABLE videos ADD COLUMN codec TEXT NOT NULL DEFAULT '';  -- of its picture, as ffmpeg calls it: not every device plays all of them; '' is not known (yet)
 '''}
 
 

@@ -4,6 +4,10 @@ import { click, games, hub, IDS, NAMES, open } from './games'
 import { time } from './kids'
 
 describe('the way there', () => {
+  it('Games stands beside the child, the star and the hand across from it', async () => {
+    await open(games()); const said = (at: string) => [...document.querySelectorAll(`${at} button`)].map(b => b.getAttribute('aria-label')); await screen.findByRole('button', { name: 'Games' }); expect([said('.signs.mine'), said('.signs:not(.mine)')]).toEqual([['Games'], ['My favourites', expect.any(String)]])
+    expect(document.querySelector('.myself')!.nextElementSibling).toBe(document.querySelector('.signs.mine'))
+  })
   it('a child without games does not see them', async () => { await open(null); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
   it('nor when the time for them is up, or every game is off', async () => { await open(games({ left: 0 })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull(); document.body.innerHTML = ''; await open(games({ open: {} })); await screen.findByRole('button', { name: 'My favourites' }); expect(screen.queryByRole('button', { name: 'Games' })).toBeNull() })
   it('the hill leads to all eighteen, with the time that is left', async () => {

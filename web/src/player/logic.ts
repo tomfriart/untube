@@ -66,9 +66,21 @@ export function piecesOf(text: string, duration = 0): Piece[] {
 }
 
 export const QUALITIES: [string, string][] = [['original', msg`Original`], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']]
-/** Only what is smaller than the file: more would add nothing. 0 means not known. */
-export const qualitiesFor = (height: number) => QUALITIES.filter(([q]) => q === 'original' || !height || Number(q) < height)
-export const qualityFor = (wanted: string | undefined, height: number) => qualitiesFor(height).find(([q]) => q === wanted)?.[0] ?? 'original'
+const SIZES = QUALITIES.slice(1)
+/** Only what is smaller than the file: more would add nothing. 0 means not known. `made`: the file itself does not play here, so the first is its own size, or the largest there is. */
+export const qualitiesFor = (height: number, made = false) => made ? SIZES.filter(([q], i) => !height || Number(q) < height || !(Number(SIZES[i + 1]?.[0]) >= height)) : QUALITIES.filter(([q]) => q === 'original' || !height || Number(q) < height)
+export const qualityFor = (wanted: string | undefined, height: number, made = false) => { const all = qualitiesFor(height, made); return (all.find(([q]) => q === wanted) ?? all[0]!)[0] }
+
+/** Pictures that not every device shows, as one asks a browser for them. An iPad has AV1 only with a recent chip. */
+const ASKS: Record<string, string> = { av1: 'av01.0.08M.08', vp9: 'vp09.00.40.08', hevc: 'hvc1.1.6.L120.90' }
+/** Whether this device says that it shows a file. */
+export const shows = (codec = '') => !ASKS[codec] || document.createElement('video').canPlayType(`video/mp4; codecs="${ASKS[codec]}"`) !== ''
+/** Whether it does not after all: only the sound came. */
+export const unseen = (el: HTMLVideoElement, codec = '') => !!ASKS[codec] && !el.videoWidth
+/** Whether a file that failed may still do converted: not when it was the network. */
+export const mayDo = (el: HTMLVideoElement) => el.error?.code !== 2 // MEDIA_ERR_NETWORK
+/** The size of what is converted where nobody chooses one. */
+export const MADE = '720'
 
 interface Ranges { length: number; start(i: number): number; end(i: number): number }
 /** End of the loaded part around `t`; right after a jump that part can start a little later. */
