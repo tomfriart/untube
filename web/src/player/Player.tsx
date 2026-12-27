@@ -69,6 +69,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
         ArrowLeft: () => p.skip(-5), ArrowRight: e.shiftKey && onNext ? onNext : () => p.skip(5),
         ArrowUp: canSetVolume && (() => p.setVolume(p.volume.peek() + 0.05)), ArrowDown: canSetVolume && (() => p.setVolume(p.volume.peek() - 0.05)),
         c: p.tracks.peek().length > 0 && (() => toggleSubtitles(p)), '<': () => p.setRate(nextSpeed(p.rate.peek(), -1)), '>': () => p.setRate(nextSpeed(p.rate.peek(), 1)),
+        s: !!p.intro.now.peek() && p.skipPart,
         '[': p.track.peek()?.fit && (() => p.nudge(-TAP)), ']': p.track.peek()?.fit && (() => p.nudge(TAP)),
       }
       const act = /^\d$/.test(e.key) ? () => p.seek(Number(e.key) / 10 * p.duration.peek()) : does[e.key.length === 1 ? e.key.toLowerCase() : e.key]
@@ -106,6 +107,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
       {own && <Controls p={p} full={full} scrub={scrub} wake={wake} onNext={onNext} onPrev={onPrev} />}
       {own && <Timing p={p} />}
       <Skipped p={p} />
+      <SkipPart p={p} />
       {p.broken.value && <Broken p={p} />}
       {p.ended.value && onNext && <Countdown key={p.id.value} next={next} go={onNext} onCancel={() => { p.ended.value = false }} />}
     </div>
@@ -184,9 +186,23 @@ function All({ p }: { p: Playback }) {
 }
 
 function Skipped({ p }: { p: Playback }) {
-  const s = p.sponsor.last.value
-  useEffect(() => { if (!s) return; const t = setTimeout(() => { p.sponsor.last.value = null }, NOTICE_FOR); return () => clearTimeout(t) }, [s])
-  return s && <div class="pc skipped" role="status"><span>{msg`Skipped: ${(SPONSORS[s.category]?.[0] ?? s.category).toLowerCase()}`}</span><button type="button" onClick={p.undoSkip}>{msg`Undo`}</button></div>
+  const s = p.sponsor.last.value, part = p.intro.last.value, what = s ? SPONSORS[s.category]?.[0] ?? s.category : part && PARTS[part.kind][0]
+  useEffect(() => { if (!what) return; const t = setTimeout(() => { p.sponsor.last.value = null; p.intro.last.value = null }, NOTICE_FOR); return () => clearTimeout(t) }, [s, part])
+  return what ? <div class="pc skipped" role="status"><span>{msg`Skipped: ${what.toLowerCase()}`}</span><button type="button" onClick={p.undoSkip}>{msg`Undo`}</button></div> : null
+}
+
+const PARTS = { intro: [msg`Intro`, msg`Skip intro`, msg`The intro will be skipped`], ending: [msg`Ending`, msg`Skip ending`, msg`The ending will be skipped`] } as const
+/** The intro or the ending plays: the seconds until it is skipped, and a way to see it after all. */
+function SkipPart({ p }: { p: Playback }) {
+  const part = p.intro.now.value, left = p.intro.left.value
+  if (!part || p.ended.value) return null
+  const [, name, soon] = PARTS[part.kind]
+  return (
+    <div class="pc skip-part">
+      {left !== null && <><span class="sr" role="status">{soon}</span><button type="button" onClick={p.intro.keep}>{msg`Watch it`}</button></>}
+      <button type="button" class="at-once" title={`${name} (s)`} onClick={p.skipPart}>{name}{left !== null && <b aria-hidden="true">{left}</b>}</button>
+    </div>
+  )
 }
 
 /** The browser cannot play the file: the server can convert it. */

@@ -80,6 +80,13 @@
 .idle .skipped { bottom: 28px }
 .skipped button { min-height: 44px; padding: 0 16px; font-weight: 750; color: var(--pc); border-radius: 22px }
 .native .skipped { bottom: 72px }
+.skip-part { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: 116px; z-index: 1; display: flex; gap: 8px; animation: grow var(--fast) }
+.idle .skip-part { bottom: 28px }
+.native .skip-part { bottom: 72px }
+.skip-part button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 24px; background: rgb(0 0 0 / .82); color: #fff; font-weight: 700; white-space: nowrap }
+.skip-part .at-once { background: var(--p); color: var(--op) }
+.skip-part button:active { border-radius: 14px }
+.skip-part b { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -10px; clip-path: var(--x-c12); background: var(--op); color: var(--p); font-variant-numeric: tabular-nums }
 .timing { position: absolute; top: 16px; left: 50%; z-index: 1; display: flex; align-items: center; padding: 4px; border-radius: 26px; background: rgb(0 0 0 / .82); font-weight: 600; white-space: nowrap; translate: -50%; animation: grow var(--fast) }
 .timing output { min-width: 108px; text-align: center; font-variant-numeric: tabular-nums }
 .timing .pb { touch-action: none; -webkit-touch-callout: none }
@@ -115,6 +122,9 @@
   .player:not(.idle) .subs { transform: translateY(-72px) }
   .skipped, .idle .skipped { left: 12px; top: 12px; bottom: auto }
   .pseudo .skipped { top: calc(var(--above, 0px) + max(12px, env(safe-area-inset-top))) }
+  .skip-part { right: 12px; bottom: 76px }
+  .idle .skip-part { bottom: 14px }
+  .skip-part button { min-height: 44px; padding: 0 16px }
   .left { width: 52px; height: 52px; font-size: 1.375rem }
   .timing { top: 8px }
   .timing output { min-width: 96px; font-size: .875rem }
@@ -129,5 +139,7 @@
   .stage .player:not(:fullscreen):not(.pseudo) .middle .pb:not(.main-pb) { width: 48px; height: 48px }
   /* In the middle of the room above the time bar, which starts 68 px from the lower edge, and below a notice when there is one. */
   .stage .player:not(:fullscreen):not(.pseudo) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle) .busy-at { bottom: 68px }
+  .stage .player:not(:fullscreen):not(.pseudo):not(.idle) .skip-part { bottom: 82px }
+  .stage .player:not(:fullscreen):not(.pseudo):has(.skip-part) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle):has(.skip-part) .busy-at { bottom: 128px }
   .stage .player:not(:fullscreen):not(.pseudo):has(.skipped, .timing) .middle, .stage .player:not(:fullscreen):not(.pseudo):has(.middle):has(.skipped, .timing) .busy-at { top: 60px }
 }

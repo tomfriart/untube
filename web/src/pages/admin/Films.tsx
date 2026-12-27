@@ -10,6 +10,7 @@ import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { Loaded } from '../../ui/Loaded'
 import { Select } from '../../ui/Select'
+import { Switch } from '../../ui/Switch'
 import { TextField } from '../../ui/TextField'
 import { ITEMS } from '../settings/catalog'
 import { Row, Section, Setting } from '../settings/Row'
@@ -17,7 +18,7 @@ import { msg, NUMBERS, said } from '../../lib/words'
 
 type Kind = 'films' | 'series' | 'each'
 interface Folder { name: string; kind: Kind; /** By an admin, not by UnTube itself. */ chosen: boolean; /** What its own place in the menu is called; '' when it has none. */ shown: string; /** It could not be read, or was suddenly empty. */ away: boolean; films: number; series: number; episodes: number }
-interface Overview { folders: Folder[]; /** The container was given a folder. */ given: boolean; looked: string; /** There is one; which one the server keeps to itself. */ key: boolean; wrong: string; unknown: number; now: { step: '' | 'folders' | 'details' | 'pictures'; done: number; of: number; /** Of all of it together. */ percent: number } }
+interface Overview { folders: Folder[]; /** The container was given a folder. */ given: boolean; looked: string; /** There is one; which one the server keeps to itself. */ key: boolean; wrong: string; unknown: number; /** Whether it looks for those, and how many episodes it did. */ intros?: { on: boolean; busy: boolean; /** Somebody asked for all of them now. */ all: boolean; done: number; of: number }; now: { step: '' | 'folders' | 'details' | 'pictures'; done: number; of: number; /** Of all of it together. */ percent: number } }
 const PATH = '/api/admin/films', KINDS: Record<Kind, string> = { films: msg`Films`, series: msg`Series`, each: msg`A series in each folder` }
 
 /** The menu follows. */
@@ -28,6 +29,8 @@ const doing = ({ step, done, of }: Overview['now']) => step === 'folders' ? msg`
 export function Films() {
   const got = useGet<Overview>(PATH), { act } = useAct(), [why, setWhy] = useState(''), o = got.data.value, busy = !!o?.now.step
   useEffect(() => { if (!busy) return; const again = setInterval(() => { void got.reload() }, 1500); return () => clearInterval(again) }, [busy, got])
+  const scans = !!o?.intros && (o.intros.busy || o.intros.all)
+  useEffect(() => { if (!scans) return; const again = setInterval(() => { void got.reload() }, 4000); return () => clearInterval(again) }, [scans, got])
   const put = async (what: object) => { got.data.value = await api<Overview>(PATH, { method: 'PUT', json: what }); return true }
   const look = () => act('look', msg`UnTube could not look`, async () => { got.data.value = await api<Overview>(`${PATH}/look`, { method: 'POST' }) })
   const key = async (text: string) => { setWhy(''); try { await put({ key: text }) } catch (e) { setWhy((e as Error).message) } }
@@ -47,6 +50,10 @@ export function Films() {
         {o.folders.length > 0 && <Row title="" text={msg`A folder with a name in the menu gets a place of its own there, for example Kids videos. Without one, what is in it stands under Films and Series.`} />}
         <Row title="" text={msg`UnTube only reads these folders. It never changes, moves or deletes a file.`} />
       </Section>
+      {o.intros && <Section name="film_intros" acts={o.intros.on && (o.intros.all || o.intros.done < o.intros.of) && <Button icon={o.intros.all ? 'close' : 'refresh'} onClick={() => { const all = !o.intros!.all; void act('intros', msg`Not saved`, () => put({ intros_all: all })) }}>{o.intros.all ? msg`Stop` : msg`Scan now`}</Button>}>
+        <Setting is="films_intros"><Switch label={ITEMS.films_intros.title} checked={o.intros.on} onChange={intros => { void act('intros', msg`Not saved`, () => put({ intros })) }} /></Setting>
+        {o.intros.on && o.intros.of > 0 && <Row title="" text={<span role="status">{msg`${o.intros.done.toLocaleString(NUMBERS)} of ${o.intros.of.toLocaleString(NUMBERS)} episodes are done, ${Math.floor(o.intros.done * 100 / o.intros.of)}%.`}{o.intros.busy && ` ${msg`UnTube is busy with it now.`}`}</span>} />}
+      </Section>}
       <Section name="film_details">
         <Setting is="films_key" wide warn={why || o.wrong && said(o.wrong) || undefined}>
           <TextField type="password" label={ITEMS.films_key.title} placeholder={o.key ? msg`Saved. Type a new one to change it` : undefined} value="" onChange={text => { if (text) void key(text) }} />

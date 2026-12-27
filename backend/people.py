@@ -80,6 +80,9 @@ DEFAULTS = {
     'smart_retention_protect_liked': True,
     'rejected_retention_days': 0,
     'playlist_countdown': 5,
+    # What happens at the intro and the ending of an episode: so many seconds to say no, 'now', only a 'button', or 'off'.
+    'intro_skip': '5',
+    'ending_skip': '5',
     # The best quality any video is stored in; '' means no limit.
     'highest_quality': '',
     # How many days a video nobody keeps stays in the recycle bin.

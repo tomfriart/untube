@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.3.0] - 2026-12-27
+### Added
+- Intros and endings of series are skipped. UnTube finds them by itself: it listens to what sounds the same in the episodes of a season, also when the intro begins at another moment each time. Where the chapters of a file name them, it takes those
+- When an intro begins, a button counts down from five and then skips it. A tap skips it at once, Watch it keeps it, and Undo brings it back. After an ending the next episode follows; a scene after the names is played
+- Under Settings, Playback everybody chooses for intros and for endings: after five seconds, after three, at once, only a button, or not at all. On a keyboard the key is S
+- Finding them happens in the background, one file at a time: a season that somebody watches first, the rest at night between one and six, and not while a film is converted. Scan now, under Admin, Cinema, does all of them right away, shows how many per cent are done, and can be stopped. There it can be turned off too. The files are only read
+
+### Changed
+- The page Films under Admin is called Cinema, as in the menu
+
 ## [4.2.0] - 2026-12-27
 ### Added
 - The picture of the video that plays stands on the lock screen of a phone or tablet, with the title and the channel

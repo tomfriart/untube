@@ -1,4 +1,4 @@
-/** Admin, Films: the folders, and what themoviedb.org says. */
+/** Admin, Cinema: the folders, and what themoviedb.org says. */
 import { screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -19,8 +19,30 @@ const open = async (is: object = FULL, answers: Record<string, Answer> = {}) => 
 const pick = (list: string, name: string) => choose(screen.getByRole('combobox', { name: list }), name)
 beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 
-describe('Admin, Films', () => {
-  it('stands after storage', async () => { await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Films', 'Downloads', 'Sign-in', 'System']) })
+describe('intros and endings', () => {
+  const some = (more = {}) => ({ ...FULL, intros: { on: true, busy: false, all: false, done: 1204, of: 14210, ...more } })
+  it('says how far it is, and can be turned off', async () => {
+    const s = await open(some()); const part = within(screen.getByRole('region', { name: 'Intros and endings' })); part.getByText('1,204 of 14,210 episodes are done, 8%.'); await userEvent.click(part.getByRole('switch', { name: 'Look for intros and endings' })); await waitFor(() => expect(s.saved()).toEqual([{ intros: false }]))
+  })
+  it('while it is busy, and when it is ready', async () => { await open(some({ busy: true })); screen.getByText('1,204 of 14,210 episodes are done, 8%. UnTube is busy with it now.') })
+  it('nothing about how far when it is off', async () => { await open(some({ on: false })); expect(screen.getByRole('switch', { name: 'Look for intros and endings' })).not.toBeChecked(); expect(screen.queryByText(/episodes are done/)).toBeNull() })
+  it('and not without episodes', async () => { await open(some({ done: 0, of: 0 })); expect(screen.queryByText(/episodes are done/)).toBeNull() })
+  it('all of them now, with how far it is, until it is stopped', async () => {
+    const s = await open(some()); s.set(some({ all: true, busy: true })); await userEvent.click(screen.getByRole('button', { name: 'Scan now' })); expect(s.saved()).toEqual([{ intros_all: true }]); await screen.findByText(/8%\. UnTube is busy with it now/)
+    s.set(some({ all: true, busy: true, done: 7105 })); await screen.findByText(/7,105 of 14,210 episodes are done, 50%/, {}, { timeout: 6000 })
+    s.set(some({ done: 7105 })); await userEvent.click(screen.getByRole('button', { name: 'Stop' })); expect(s.saved().at(-1)).toEqual({ intros_all: false }); await screen.findByRole('button', { name: 'Scan now' })
+  }, 12_000)
+  it('no button when there is nothing to do, or when it is off', async () => { await open(some({ done: 14210 })); screen.getByText(/episodes are done, 100%/); expect(screen.queryByRole('button', { name: 'Scan now' })).toBeNull() })
+  it('it is not ready before it is ready', async () => { await open(some({ done: 14209 })); screen.getByText(/episodes are done, 99%/) })
+  it('no button while it is off', async () => { await open(some({ on: false })); expect(screen.queryByRole('button', { name: 'Scan now' })).toBeNull() })
+  it('what happens at one is up to everybody', async () => {
+    const s = await openSettings('playback'); await pick('Skip intros', 'After 3 seconds'); await waitFor(() => expect(s.sent('PUT', '/api/settings').at(-1)?.body).toMatchObject({ intro_skip: '3' })); expect(screen.getByRole('combobox', { name: 'Skip endings' })).toHaveTextContent('After 5 seconds')
+    await pick('Skip endings', 'At once'); await waitFor(() => expect(s.sent('PUT', '/api/settings').at(-1)?.body).toMatchObject({ ending_skip: 'now' }))
+  })
+})
+
+describe('Admin, Cinema', () => {
+  it('stands after storage', async () => { await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Cinema', 'Downloads', 'Sign-in', 'System']) })
   it('the folders and how much is in them', async () => {
     await open(); for (const text of ['/media/children, 11 series, 890 episodes', '/media/films, 1,048 films', '/media/series, 264 series, 14,268 episodes']) screen.getByText(text)
     expect(screen.getByRole('combobox', { name: 'What is in children' })).toHaveTextContent('A series in each folder'); screen.getByText(/never changes, moves or deletes a file/); screen.getByText(/Last looked 5 min ago/)

@@ -1,4 +1,5 @@
 /** A film from a folder of the server, for the player: which way it gets to this browser, and what there is to choose. */
+import type { Part } from '../player/intro'
 import type { Source } from '../player/playback'
 import type { Fit } from '../player/shift'
 import type { Which } from './list'
@@ -14,7 +15,7 @@ export interface Film {
   id: string; /** The number of its film or series. */ of: number; title: string; text: string; season: number | null; part: string; episode: number; until: number; still: string; backdrop: string
   /** Where one was, in seconds. */ time: number; next: Which | null; /** Of an episode. */ series: string; number: string; duration: number; /** What kind of file, such as mkv. */ box: string
   picture: { codec: string; width: number; height: number; depth: number; hdr: boolean; /** The profile of Dolby Vision, 0 without. */ dolby: number; says: string }
-  sounds: Sound[]; subtitles: Subtitles[]; chapters: Chapter[]; /** Worth converting to. */ sizes: number[]
+  sounds: Sound[]; subtitles: Subtitles[]; chapters: Chapter[]; /** Its intro and its ending, as far as UnTube found them. */ skips?: Part[] | undefined; /** Worth converting to. */ sizes: number[]
   /** The picture can be sent as it is, in pieces. */ copies: boolean; /** A graphics chip does the converting. */ chip: boolean
 }
 export type Way = 'file' | 'copy' | 'convert'
@@ -56,7 +57,7 @@ export function filmSource(f: Film, tab = Math.random().toString(36).slice(2, 12
   const original = () => !failed.has('copy') && way('original', 0) !== 'convert'
   const qualities = (): [string, string][] => [...(original() ? [['original', msg`${sizeName(f.picture)}, original`] as [string, string]] : []), ...sizes.map(s => [s, `${s}p`] as [string, string])]
   return {
-    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f), chapters: f.chapters,
+    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f), chapters: f.chapters, skips: f.skips,
     moved: (key, fit) => background(`${path}/subtitles/${key}`, { method: 'PUT', json: fit }),
     at(quality, sound, from) {
       const w = way(quality, sound)

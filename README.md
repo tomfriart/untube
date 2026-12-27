@@ -40,7 +40,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   notifications. Older videos you pick from its list, with a search through the titles
   of the whole channel.
 - **Cinema**: films and series from folders of your own server, with posters and
-  descriptions, what you were watching first, and the next episode after this one. They go into your
+  descriptions, what you were watching first, and the next episode after this one. UnTube finds
+  the intro and the ending of an episode by itself, and skips them. They go into your
   playlists and searches too. What a browser can not play is converted while you watch. See [Cinema](#cinema).
 - **Several people**: everybody signs in with a feed, channels, playlists and
   settings of their own, while each video is stored only once. Admins look after
@@ -113,7 +114,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
 | **3. Add people** | **4. Who's watching?** |
 | ![The admin page with everybody's role and space](screenshots/people.webp) | ![The sign-in page, with a face for everybody at home](screenshots/sign-in.webp) |
 | **Folders with films and series** | **Versions and backups** |
-| ![The admin page with the folders for Cinema, and the key for posters and descriptions](screenshots/folders.webp) | ![The admin page with the versions of UnTube and yt-dlp, the login screen and the backups](screenshots/system.webp) |
+| ![The admin page with the folders for Cinema, and how far it is with intros and endings](screenshots/folders.webp) | ![The admin page with the versions of UnTube and yt-dlp, the login screen and the backups](screenshots/system.webp) |
 
 ### Settings
 
@@ -401,7 +402,7 @@ reads those folders: it never changes, moves or deletes a file in them.
 1. Give the container a folder as `/media/films` or `/media/series`, read-only, and start
    it again. Another name works the same way, such as `/media/children` for videos of your
    own: each folder in it becomes a series. `docker-compose.yml` has the lines ready.
-2. UnTube looks through the folders by itself, and every night after that. Admin → Films
+2. UnTube looks through the folders by itself, and every night after that. Admin → Cinema
    (Settings → Downloads while nobody signs in) shows what it found, looks again when you
    ask, and gives a folder a place of its own in the menu.
 3. For titles, posters, descriptions and ages, fill in a key of
@@ -422,6 +423,12 @@ reads those folders: it never changes, moves or deletes a file in them.
   film plays: Subtitles, **Timing**, or the keys `[` and `]`. UnTube remembers it for that film.
   Subtitles that are pictures, as on a
   disc, do not show.
+- **Intros and endings**: UnTube listens to what sounds the same in the episodes of a season,
+  and skips it after a count of five, with a button to watch it anyway. Everybody chooses
+  under Settings → Playback: five seconds, three, at once, only a button, or not at all. A
+  season that somebody watches goes first, the rest at night; **Scan now** under Admin →
+  Cinema does all of them right away. That takes 5 to 10 seconds for each episode. It does not
+  find every one, and needs a few episodes of a season to compare.
 - **The wrong film?** **Correct** on its page lets you choose which one it is, pick another
   poster, or write a title, year and description of your own.
 - **Something new**: a button on Films, on Series and on each folder with a place of its own

@@ -23,7 +23,7 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 
 describe('Admin, Sign-in', () => {
   it('stands between downloads and the system', async () => {
-    await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Films', 'Downloads', 'Sign-in', 'System'])
+    await open(); expect(within(screen.getByRole('navigation', { name: 'Admin' })).getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Cinema', 'Downloads', 'Sign-in', 'System'])
     expect(headings()).toEqual(['Ways to sign in', 'When nobody uses it', 'Copy this into authentik', 'authentik', 'Who becomes what', 'New people']); screen.getByText('Kids profiles stay out of this')
     expect(within(screen.getByRole('navigation', { name: 'On this page' })).getAllByRole('link').map(a => a.textContent)).toEqual(headings())
   })

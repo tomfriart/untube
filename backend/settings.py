@@ -8,6 +8,7 @@ import people
 
 SECRET = ('ntfy_url', 'webhook_url')  # these may hold tokens
 ACCENTS = ('blue', 'red', 'teal', 'amber', 'violet', 'green', 'pink', 'none', 'custom')
+SKIPS = ('5', '3', 'now', 'button', 'off')  # what happens at an intro: so many seconds to say no, at once, only a button, nothing
 QUALITIES = ('2160', '1440', '1080', '720', '480', '360')
 MOST = 1_000_000  # GB
 
@@ -166,6 +167,9 @@ def checked(d, s):
         s['rejected_retention_days'] = max(0, int(d['rejected_retention_days']))
     if 'playlist_countdown' in d:
         s['playlist_countdown'] = max(0, min(30, int(d['playlist_countdown'])))
+    for k in ('intro_skip', 'ending_skip'):
+        if str(d.get(k)) in SKIPS:
+            s[k] = str(d[k])
     if 'subtitle_langs' in d:
         langs = ','.join(x.strip() for x in str(d['subtitle_langs']).split(',') if x.strip())
         s['subtitle_langs'] = langs or 'en'

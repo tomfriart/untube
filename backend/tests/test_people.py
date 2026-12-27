@@ -16,7 +16,7 @@ OF_A_PERSON = '''quality new_badge_days feed_filter feed_sort ntfy_url auto_dele
     view_mode thumbnail_size subtitle_size subtitle_bg loop_video player_rounded watched_style theme accent accent_custom skin glass_tint glass_colours glass_strength expressive_colours dot_colours
     dot_accent dot_mono incognito autoplay show_subtitles subtitle_lang playback_rate player_mode sponsorblock_enabled sponsorblock_categories
     dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled smart_retention_days smart_retention_protect_liked rejected_retention_days
-    playlist_countdown language'''.split()
+    playlist_countdown language intro_skip ending_skip'''.split()
 
 
 class SettingsTests(unittest.TestCase):

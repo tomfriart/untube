@@ -11,7 +11,7 @@ import filmpics
 import schema
 
 logger = logging.getLogger('app')
-AT_FIRST = {'key': '', 'looked': '', 'wrong': ''}
+AT_FIRST = {'key': '', 'looked': '', 'wrong': '', 'intros': True, 'intros_all': False}  # intros: whether UnTube looks for them; intros_all: an admin wants all of them now, until that is ready
 # What it does now: '' is nothing. `percent`: of all steps together. `only`: the folders it is busy with, None for all of them. `failed`: the last time it could not.
 state = {'step': '', 'done': 0, 'of': 0, 'percent': 0, 'only': None, 'failed': False}
 # At how many per cent the parts of each step begin, and the last one ends. Reading a folder is most of the work, as every file is looked at; the first time that is what themoviedb.org has to say of it.
@@ -25,6 +25,11 @@ _new = {}  # {folder: (films, episodes)} that the last time brought
 
 class _Again(Exception):
     """Something changed while it was busy: it begins once more, with that. What it found out already stays."""
+
+
+def here():
+    """The time on the clock of the server."""
+    return datetime.now().astimezone()
 
 
 def conf(conn):

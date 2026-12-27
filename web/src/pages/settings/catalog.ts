@@ -36,6 +36,7 @@ export const SECTIONS = describe({
   bin_rules: { tab: 'downloads', then: 'admin/storage', title: msg`Cleaning up`, words: msg`trash recycle bin space`, when: 'several' },
   disk_files: { tab: 'downloads', then: 'admin/storage', title: msg`Files on the disk`, words: msg`cleanup repair`, when: 'several' },
   film_folders: { tab: 'downloads', then: 'admin/films', title: msg`Folders with films and series`, words: msg`movies shows library local media tv` },
+  film_intros: { tab: 'downloads', then: 'admin/films', title: msg`Intros and endings`, words: msg`series episodes skip credits` },
   film_details: { tab: 'downloads', then: 'admin/films', title: msg`Posters and descriptions`, words: msg`tmdb movies shows metadata covers` },
   notifications: { tab: 'downloads', title: msg`Notifications`, words: msg`messages alerts`, signed: { title: msg`Messages about the server` } },
   skipped: { tab: 'downloads', then: 'channels', title: msg`Skipped videos`, words: msg`unskip too long shorts ignored` },
@@ -44,6 +45,7 @@ export const SECTIONS = describe({
   player: { tab: 'playback', title: msg`Player` },
   captions: { tab: 'playback', title: msg`How subtitles look` },
   sponsors: { tab: 'playback', title: msg`Sponsored parts` },
+  intros: { tab: 'playback', admins: true, title: msg`Intros and endings`, words: msg`series episodes cinema skip credits opening` },
   dearrow: { tab: 'playback', title: msg`Titles and pictures` },
   below: { tab: 'playback', title: msg`Below the video` },
   watch_time: { tab: 'playback', title: msg`Watch time`, words: msg`statistics hours watched today week month` },
@@ -156,6 +158,8 @@ export const ITEMS = describe({
   subtitle_bg: { tab: 'playback', title: msg`Background`, words: msg`subtitles captions box` },
   sponsorblock_enabled: { tab: 'playback', title: msg`Skip sponsored parts`, text: msg`As marked by the users of SponsorBlock.`, words: msg`sponsorblock ads` },
   sponsorblock_categories: { tab: 'playback', title: msg`What to skip`, words: msg`sponsorblock categories intro outro interaction music self promotion`, under: 'sponsorblock_enabled' },
+  intro_skip: { tab: 'playback', admins: true, title: msg`Skip intros`, text: msg`Of episodes in Cinema, as far as UnTube found them. A tap keeps it.`, words: msg`series opening countdown seconds automatic` },
+  ending_skip: { tab: 'playback', admins: true, title: msg`Skip endings`, text: msg`Then the next episode follows. A scene after the names is played.`, words: msg`series credits outro countdown seconds automatic` },
   dearrow_enabled: { tab: 'playback', title: msg`Honest titles and pictures`, text: msg`Replaces clickbait with what the users of DeArrow suggest.`, words: msg`dearrow clickbait` },
   dearrow_titles: { tab: 'playback', title: msg`Replace titles`, words: msg`dearrow`, under: 'dearrow_enabled' },
   dearrow_thumbnails: { tab: 'playback', title: msg`Replace pictures`, words: msg`dearrow thumbnails`, under: 'dearrow_enabled' },
@@ -186,6 +190,7 @@ export const ITEMS = describe({
   idle_password: { tab: 'system', then: 'admin/sign-in', title: msg`Ask admins for their password after`, text: msg`For what only admins can do. A PIN is not enough there, unless you choose “Never”.`, words: msg`idle inactive timeout minutes hours again re-enter settings pin`, when: 'several' },
   passwords_on: { tab: 'system', then: 'admin/sign-in', title: msg`Name and password`, words: msg`login authentik only disable`, when: 'several' },
   outside_try: { tab: 'system', then: 'admin/sign-in', title: msg`Try it`, words: msg`authentik oidc test check`, when: 'several' },
+  films_intros: { tab: 'downloads', then: 'admin/films', title: msg`Look for intros and endings`, text: msg`UnTube listens to what sounds the same in the episodes of a season. What somebody watches goes first, the rest at night between one and six, or now with the button.`, words: msg`series skip credits background` },
   films_key: { tab: 'downloads', then: 'admin/films', title: msg`Key of themoviedb.org`, text: msg`Titles, posters, descriptions and ages come from there. It hears the name and the year of a film, and nothing else. The key is free: make an account there and ask for an API key in its settings.`, words: msg`tmdb api token movies posters` },
   outside_on: { tab: 'system', then: 'admin/sign-in', title: 'authentik', text: msg`Or another service with OpenID Connect.`, words: msg`login oidc openid sso single`, when: 'several' },
   outside_address: { tab: 'system', then: 'admin/sign-in', title: msg`Address of UnTube`, text: msg`Empty: the one you opened UnTube with. Fill it in when authentik knows only one; then everybody signs in there.`, words: msg`authentik oidc redirect uri hostname https domain`, when: 'several' },
@@ -253,13 +258,13 @@ export function placeOf(name: string, several: boolean, admin: boolean): Route |
   return name === 'queue' ? { page: 'dashboard' } : name in INSTEAD ? placeOf(INSTEAD[name]!, true, false) : null
 }
 
-const NAMES: Record<Tab | AdminTab, string> = { you: msg`You`, downloads: msg`Downloads`, playback: msg`Playback`, channels: msg`Channels`, tags: msg`Tags`, rules: msg`Rules`, appearance: msg`Appearance`, system: msg`System`, people: msg`People`, requests: msg`Requests`, storage: msg`Storage`, films: msg`Films`, 'sign-in': msg`Sign-in` }
+const NAMES: Record<Tab | AdminTab, string> = { you: msg`You`, downloads: msg`Downloads`, playback: msg`Playback`, channels: msg`Channels`, tags: msg`Tags`, rules: msg`Rules`, appearance: msg`Appearance`, system: msg`System`, people: msg`People`, requests: msg`Requests`, storage: msg`Storage`, films: msg`Cinema`, 'sign-in': msg`Sign-in` }
 /** What the page of settings is called. */
 export const cap = (t: Tab | AdminTab) => NAMES[t]
 export const settingsTabs = (several: boolean): readonly Tab[] => TABS.filter(t => several ? t !== 'downloads' && t !== 'system' : t !== 'you')
 
 export interface Hit { key: string; to: Route; title: string; text: string; /** The page it is on. */ where: string }
-const TAB_WORDS: Record<string, string> = { appearance: msg`look theme`, system: msg`maintenance`, 'admin/people': msg`users family members accounts add remove role`, 'admin/requests': msg`questions ask answer approve allow`, 'admin/system': msg`maintenance` }
+const TAB_WORDS: Record<string, string> = { appearance: msg`look theme`, system: msg`maintenance`, 'admin/people': msg`users family members accounts add remove role`, 'admin/requests': msg`questions ask answer approve allow`, 'admin/films': msg`films series movies shows`, 'admin/system': msg`maintenance` }
 
 /** What matches all words, titles first. */
 export function search(query: string, { several, admin, asks = false, kids = false }: Who, channels: readonly { id: string; name: string }[]): Hit[] {

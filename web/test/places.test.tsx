@@ -43,7 +43,8 @@ const HOMES: [string, string, string, string][] = [
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
   ['-', '-', 'admin/system', 'login_screen door_skin door_theme door_accent'],
-  ['settings/downloads', '-', 'admin/films', 'film_folders film_details films_key'],
+  ['settings/playback', '-', 'settings/playback', 'intros intro_skip ending_skip'],
+  ['settings/downloads', '-', 'admin/films', 'film_folders film_details films_key film_intros films_intros'],
   ['-', '-', 'admin/sign-in', 'ways_in without_use idle_who idle_password copy_over service who_is_what new_people passwords_on outside_on outside_try outside_address outside_issuer outside_client outside_secret outside_name outside_new'],
   ['settings/appearance', 'settings/appearance', 'settings/appearance', 'speech look cards on_phone privacy language skin expressive_colours dot_colours glass_tint glass_colours glass_strength dot_mono theme accent view_mode card_density thumbnail_size watched_style new_badge_days feed_add_button incognito'],
   ['settings/downloads', '-', 'admin/downloads', 'downloads_paused codec_preference verify_downloads checking check_interval check_fetch_count latest_recover_hours auto_pause_failed_channels auto_pause_after speed max_concurrent download_rate_limit_kbps quiet_hours_enabled quiet_hours_start quiet_hours_end subtitles subtitle_langs subtitle_backfill missing_subtitles notifications ntfy_token webhook_url app_url notify_failures notify_disk notify_channel_errors notify_test cookies cookies_file'],
@@ -107,7 +108,9 @@ describe('alone', () => {
     if (since) { const at = now.indexOf(since); expect(at).toBeGreaterThan(0); now = now.filter((_, i) => i < at || i > at + 2) }
     if (tab === 'downloads') { const at = now.indexOf('Folder for converting'), next = now.indexOf('Unfinished files are old after'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at); const token = now.indexOf('Access token for ntfy'), hook = now.indexOf('Webhook address'); expect(token).toBeGreaterThan(0); expect(hook).toBeGreaterThan(token); now.splice(token, hook - token) }
     // Films came with 4.0.0: its two sections, and the two lines in the contents.
-    if (tab === 'downloads') { const at = now.indexOf('Folders with films and series'); now.splice(at, now.indexOf('Notifications') - at); const line = now.indexOf('Folders with films and series'); expect(now.splice(line, 2)).toEqual(['Folders with films and series', 'Posters and descriptions']) }
+    if (tab === 'downloads') { const at = now.indexOf('Folders with films and series'); now.splice(at, now.indexOf('Notifications') - at); const line = now.indexOf('Folders with films and series'); expect(now.splice(line, 3)).toEqual(['Folders with films and series', 'Intros and endings', 'Posters and descriptions']) }
+    // Skipping intros came with 4.3.0: its section, and the line in the contents.
+    if (tab === 'playback') { const at = now.lastIndexOf('Intros and endings'), next = now.lastIndexOf('Titles and pictures'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at); now = now.filter(l => l !== 'Intros and endings') }
     // A card says when a video came, no longer how often it was watched.
     // A sentence is one text since there is another language, no longer pieces: what counts is what one reads.
     const read = (lines: readonly string[]) => lines.join(' ').replace(/ ([.,])/g, '$1')
@@ -125,7 +128,7 @@ describe('once people sign in', () => {
   })
   it.each(['storage', 'films', 'downloads', 'sign-in', 'system'])('an admin finds the rest under Admin, %s', async tab => {
     const { names } = await seen(ROBIN, `admin/${tab}`); await waitFor(() => expect(names()).toEqual(at(`admin/${tab}`, 2).sort())); const nav = within(screen.getByRole('navigation', { name: 'Admin' }))
-    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Films', 'Downloads', 'Sign-in', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab, 'i')); expect(ADMIN_TABS).toContain(tab)
+    expect(nav.getAllByRole('link').map(a => a.textContent)).toEqual(['People', 'Requests', 'Storage', 'Cinema', 'Downloads', 'Sign-in', 'System']); expect(nav.getByRole('link', { current: 'page' })).toHaveTextContent(new RegExp(tab === 'films' ? 'Cinema' : tab, 'i')); expect(ADMIN_TABS).toContain(tab)
   })
   it('Settings, Channels goes from getting videos to subscriptions from elsewhere', async () => { await open(NOOR, '#settings/channels'); const h2 = () => within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }).map(h => h.textContent); await waitFor(() => expect(h2().slice(0, 5)).toEqual(['Get videos', 'Cleaning up', 'Channels', 'Skipped videos', 'Subscriptions from elsewhere'])) })
 })
@@ -198,6 +201,7 @@ describe('the options of one channel', () => {
 
 describe('Find a setting', () => {
   const find = (q: string, admin: boolean) => search(q, { several: true, admin }, []).map(h => `${h.where}: ${h.title}`)
+  it('Admin, Cinema is found by what is in it', () => { for (const q of ['cinema', 'films', 'series']) expect(find(q, true), q).toContain('Admin, Cinema: Cinema'); expect(find('films', false).filter(h => h.startsWith('Admin'))).toEqual([]) })
   it('shows what this person can open, and where it is', () => {
     expect(find('quality', false)).toContain('Channels: Quality'); expect(find('quality', false)).not.toContain('Admin, Downloads: Highest quality'); expect(find('quality', true)).toContain('Admin, Downloads: Highest quality'); expect(find('backup', false)).toEqual(['You: Take it along'])
     expect(find('backup', true)).toContain('Admin, System: Backups'); expect(find('several', true)).toEqual(['Admin, Storage: Videos that several people have']); expect(find('speed limit', false)).toEqual([]); expect(find('speed limit', true)).toEqual(['Admin, Downloads: Speed limit', 'Channels: Speed limit, for one channel']); expect(find('people', true)).toContain('Admin, People: People')

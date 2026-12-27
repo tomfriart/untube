@@ -82,7 +82,7 @@ export const Cleaning = () => (
   </Section>
 )
 
-const CONTENTS: SectionName[] = ['get', 'queue', 'files', 'checking', 'speed', 'subtitles', 'cleaning', 'storage', 'film_folders', 'film_details', 'notifications', 'skipped', 'cookies']
+const CONTENTS: SectionName[] = ['get', 'queue', 'files', 'checking', 'speed', 'subtitles', 'cleaning', 'storage', 'film_folders', 'film_intros', 'film_details', 'notifications', 'skipped', 'cookies']
 export const Downloads = () => (
   <div class="two">
     <div class="two-main">

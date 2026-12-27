@@ -10,6 +10,7 @@ import { toast } from '../ui/Toast'
 import { canSetVolume } from './device'
 import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, mayDo, pickTrack, qualityFor, resumeAt, shows, type Track, unseen } from './logic'
 import { FAR, fitCues, type Fit } from './shift'
+import { Intro, type How, type Part } from './intro'
 import { Sponsor } from './sponsor'
 import { openStream } from './stream'
 import { Telling, type Told } from './telling'
@@ -26,6 +27,8 @@ export interface Source {
   made?: (quality: string, sound: number) => number
   /** What to try when this quality does not play; the same one may come another way. */
   worse: (quality: string) => string | null
+  /** Its intro and its ending, as far as they are known. */
+  skips?: Part[] | undefined
   /** Remembers how far its subtitles were moved. */
   moved?: (key: string, fit: Fit) => Promise<boolean>
   /** Remembers how far one is, in seconds. */
@@ -73,6 +76,8 @@ export class Playback {
   /** Goes up with every jump in the video. */
   readonly jumps = signal(0)
   readonly sponsor = new Sponsor()
+  /** Of an episode, with what everybody chose for themselves. */
+  readonly intro = new Intro(kind => (settings.value[`${kind}_skip`] ?? '5') as How)
 
   /** Which of its sounds, of a film that has several. */
   readonly sound = signal(0)
@@ -132,7 +137,7 @@ export class Playback {
       play: () => { this.#began = true; batch(() => { this.playing.value = true; this.ended.value = false }) },
       pause: () => { this.playing.value = false; if (this.#ready && !el.ended) { this.save(); this.#count() } },
       playing: () => { this.waiting.value = false }, canplay: () => { this.waiting.value = false }, waiting: () => { this.waiting.value = true },
-      progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => this.sponsor.jumped(),
+      progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => { this.sponsor.jumped(); this.intro.jumped() },
       durationchange: () => { if (el.duration > 0 && Number.isFinite(el.duration)) this.duration.value = el.duration },
       ratechange: () => { if (el.playbackRate > 0) this.rate.value = el.playbackRate },
       error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.video.peek()?.source) this.#worse(); else if (this.quality.peek() === 'original' && mayDo(el)) this.#convert(); else this.#break() } },
@@ -178,6 +183,7 @@ export class Playback {
     this.#savedAt = Date.now()
     this.#hold = false
     this.sponsor.forget()
+    this.intro.open(v.source?.skips ?? [])
     const from = resumeAt(v.time, v.duration)
     batch(() => {
       this.video.value = v; this.time.value = from; this.duration.value = v.duration; this.buffered.value = 0; this.ended.value = false; this.#chosen.value = undefined
@@ -276,6 +282,15 @@ export class Playback {
     if (Date.now() - this.#savedAt >= SAVE_EVERY) this.save()
     const skipTo = this.sponsor.reach(t)
     if (skipTo !== undefined) el.currentTime = Math.min(skipTo, el.duration || skipTo)
+    this.#pass(this.intro.reach(t, el.playbackRate || 1))
+  }
+  /** Goes past an intro or an ending. When nothing comes after it, this is the end of it. */
+  #pass(to: number | undefined) {
+    if (to === undefined) return
+    if (to < this.duration.peek() - 1) { this.el!.currentTime = to; return }
+    this.intro.last.value = null
+    this.el!.pause()
+    this.#end()
   }
   #end = () => {
     const v = this.video.peek()
@@ -371,7 +386,8 @@ export class Playback {
   /** Jumps to a chapter or time and plays from there. */
   playFrom = (t: number) => { this.seek(t); this.play() }
   skip = (by: number) => this.seek((this.#ready ? this.el!.currentTime : this.time.peek()) + by)
-  undoSkip = () => { const t = this.sponsor.undo(); if (t !== undefined) this.playFrom(t) }
+  skipPart = () => this.#pass(this.intro.skip())
+  undoSkip = () => { const t = this.sponsor.undo() ?? this.intro.undo(); if (t !== undefined) this.playFrom(t) }
   setVolume = (v: number) => { const el = this.el; if (el && canSetVolume) { el.volume = Math.max(0, Math.min(1, v)); el.muted = el.volume === 0 } }
   toggleMute = () => {
     const el = this.el

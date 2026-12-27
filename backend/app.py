@@ -162,7 +162,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.2.0'
+APP_VERSION = '4.3.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -5136,6 +5136,7 @@ if __name__ == '__main__':
     scheduler.add_job(_scheduled_backup, CronTrigger(hour=3, minute=30),
                       id='daily_backup', replace_existing=True)
     scheduler.add_job(lambda: films.look_soon(_get_conn), CronTrigger(hour=4, minute=10), id='films', replace_existing=True, misfire_grace_time=3600)
+    scheduler.add_job(lambda: films.intros_soon(_get_conn), 'interval', minutes=10, id='intros', replace_existing=True)
     if filmcare.new_ones(_get_conn(), films.MEDIA):
         films.look_soon(_get_conn)
     scheduler.add_job(_learn_codecs, 'date', run_date=datetime.now(timezone.utc) + timedelta(seconds=20), id='codecs', replace_existing=True)

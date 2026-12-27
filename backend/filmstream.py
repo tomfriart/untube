@@ -359,6 +359,11 @@ def stop(key):
                 shutil.rmtree(now.folder, ignore_errors=True)
 
 
+def converts():
+    """Whether a film is being converted at this moment."""
+    return any(s.how[0] and s.runs() for s in list(streams.values()))
+
+
 def stop_all():
     with changed:
         for key in list(streams):

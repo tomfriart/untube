@@ -48,7 +48,7 @@ export interface Settings {
   quality: string; loop_video: boolean; player_rounded: boolean; language: 'auto' | 'en' | 'nl'; incognito: boolean; new_badge_days: number; feed_add_button: boolean
   view_mode: 'grid' | 'list'; card_density: 'compact' | 'comfortable' | 'spacious'; thumbnail_size: 'small' | 'medium' | 'large'
   feed_filter: Filter; feed_sort: Sort
-  player_mode: string; autoplay: boolean; volume: number; playback_rate: number; playback_quality: string; playlist_countdown: number
+  player_mode: string; autoplay: boolean; volume: number; playback_rate: number; playback_quality: string; playlist_countdown: number; intro_skip: string; ending_skip: string
   show_subtitles: boolean; subtitle_lang: string; subtitle_size: 'small' | 'medium' | 'large'; subtitle_bg: 'none' | 'semi' | 'solid'
   sponsorblock_enabled: boolean; sponsorblock_categories: string | string[]
   dearrow_enabled: boolean; dearrow_titles: boolean; dearrow_thumbnails: boolean; comments_enabled: boolean

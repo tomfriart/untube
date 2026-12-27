@@ -16,7 +16,7 @@ import { me } from '../../data/me'
 import { msg } from '../../lib/words'
 
 /** Where the folders and the key stand: under Settings while nobody signs in. */
-export const Arranged = () => me.value ? <a href="#admin/films">{msg`Admin, Films`}</a> : <a href="#settings/downloads?at=film_folders">{msg`Settings, Downloads`}</a>
+export const Arranged = () => me.value ? <a href="#admin/films">{msg`Admin, Cinema`}</a> : <a href="#settings/downloads?at=film_folders">{msg`Settings, Downloads`}</a>
 import '../../video/video.css'
 
 /** The first picture that is there; without any, the name. */

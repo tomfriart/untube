@@ -13,7 +13,7 @@ export const DEFAULTS = {
   notify_failures: true, notify_disk: true, notify_channel_errors: false, auto_pause_failed_channels: false, auto_pause_after: 5, stale_part_days: 14, auto_cleanup_parts: true, codec_preference: 'compatibility', backup_enabled: true, backup_keep: 7,
   card_density: 'comfortable', view_mode: 'grid', thumbnail_size: 'medium', subtitle_size: 'medium', subtitle_bg: 'semi', loop_video: false, player_rounded: true, language: 'auto', watched_style: 'dim', theme: 'auto', accent: 'blue', accent_custom: '', incognito: false, autoplay: true,
   show_subtitles: false, subtitle_lang: '', playback_rate: 1, sponsorblock_enabled: false, sponsorblock_categories: 'sponsor,selfpromo,interaction', feed_add_button: true, dearrow_enabled: false, dearrow_titles: true, dearrow_thumbnails: false, comments_enabled: false,
-  smart_retention_days: 0, smart_retention_protect_liked: true, rejected_retention_days: 0, playlist_countdown: 5, pieces_folder: '',
+  smart_retention_days: 0, smart_retention_protect_liked: true, rejected_retention_days: 0, playlist_countdown: 5, intro_skip: '5', ending_skip: '5', pieces_folder: '',
 }
 export const ANSWERS: Record<string, Answer> = {
   'GET /api/watch-stats': () => ({ today: 1500, this_week: 9000, this_month: 40000, all_time: 400000 }),
@@ -29,7 +29,7 @@ export const ANSWERS: Record<string, Answer> = {
   // Only asked for once people sign in.
   'GET /api/admin/settings': () => DEFAULTS, 'GET /api/admin/people': () => [], 'GET /api/admin/bin': () => [], 'GET /api/me/messages': () => ({ on: false, own: false, topic: '', server: 'https://ntfy.sh', address: '', login: false }), 'GET /api/admin/ntfy': () => ({ server: '', at: '', set: false }),
   'GET /api/admin/downloads': () => ({ queue: [], max_attempts: 6 }), 'GET /api/admin/idle': () => ({ who: 30, password: 15 }), 'GET /api/admin/sign-in': () => ({ on: false, issuer: '', client: '', secret: false, name: 'authentik', groups: [], others: '', new: true, address: '', heard: '', passwords: true, keeper: '', unconnected: [] }),
-  'GET /api/admin/films': () => ({ folders: [], given: false, looked: '', key: false, wrong: '', unknown: 0, now: { step: '', done: 0, of: 0 } }),
+  'GET /api/admin/films': () => ({ folders: [], given: false, looked: '', key: false, wrong: '', unknown: 0, intros: { on: true, busy: false, all: false, done: 0, of: 0 }, now: { step: '', done: 0, of: 0 } }),
   'GET /api/admin/storage': () => ({ free: 600 * 1024 ** 3, total: 1000 * 1024 ** 3, days_until_full: null, people: [], bin: { bytes: 0, videos: 0 }, saved: 0, several: [{ id: 'v', title: 'A video', channel: 'A channel', size: 9, people: 3 }] }), 'GET /api/me/space': () => ({ used: 0, most: 50, full: false, videos: [] }), 'GET /api/me/devices': () => [],
   'GET /api/ytdlp/update-status': () => ({ updating: false, restart_required: false, version: '2026.12.1' }),
 }

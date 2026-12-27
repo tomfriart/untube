@@ -63,7 +63,7 @@ describe('home', () => {
     const going = within(await row('Continue watching')).getAllByRole('link')[0]!, src = () => going.querySelector('img')?.getAttribute('src'), seen = [src()]; for (let i = 0; i < 3; i++) { fireEvent.error(going.querySelector('img')!); seen.push(src()) }
     expect(seen).toEqual(['/api/films/stills/f2.1', '/api/films/pictures/small/w1280-1.jpg', '/api/films/pictures/small/w500-1.jpg', undefined])
   })
-  it('says where the folders are chosen when there is nothing', async () => { await open('#cinema', { answers: { 'GET /api/films/home': () => ({ going: [], rows: [], genres: [], many: { films: 0, series: 0 } }) } }); await screen.findByText(/Nothing here yet/); expect(link('Admin, Films')).toHaveAttribute('href', '#admin/films') })
+  it('says where the folders are chosen when there is nothing', async () => { await open('#cinema', { answers: { 'GET /api/films/home': () => ({ going: [], rows: [], genres: [], many: { films: 0, series: 0 } }) } }); await screen.findByText(/Nothing here yet/); expect(link('Admin, Cinema')).toHaveAttribute('href', '#admin/films') })
 })
 
 describe('the other tabs', () => {

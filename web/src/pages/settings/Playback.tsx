@@ -1,10 +1,11 @@
 import { useGet } from '../../data/get'
 import { saveSettings, settings } from '../../data/library'
+import { rights } from '../../data/me'
 import { watchTime } from '../../lib/format'
 import { QUALITIES } from '../../player/logic'
 import { Select } from '../../ui/Select'
 import { ITEMS } from './catalog'
-import { Choice, Num, playable, title, Toggle } from './fields'
+import { Choice, Num, Pick, playable, title, Toggle } from './fields'
 import { Section, Setting } from './Row'
 import { msg } from '../../lib/words'
 
@@ -20,6 +21,8 @@ function Kinds() {
     </Setting>
   )
 }
+
+const SKIPS: [string, string][] = [['5', msg`After 5 seconds`], ['3', msg`After 3 seconds`], ['now', msg`At once`], ['button', msg`Only a button`], ['off', msg`Off`]]
 
 interface Watched { today: number; this_week: number; this_month: number; all_time: number }
 function WatchTime() {
@@ -50,6 +53,7 @@ export function Playback() {
         <Choice is="subtitle_bg" options={[['none', msg`None`], ['semi', msg`See-through`], ['solid', msg`Solid`]]} />
       </Section>
       <Section name="sponsors"><Toggle is="sponsorblock_enabled" />{s.sponsorblock_enabled && <Kinds />}</Section>
+      {rights().all && <Section name="intros"><Pick is="intro_skip" options={SKIPS} otherwise="5" /><Pick is="ending_skip" options={SKIPS} otherwise="5" /></Section>}
       <Section name="dearrow"><Toggle is="dearrow_enabled" />{s.dearrow_enabled && <><Toggle is="dearrow_titles" /><Toggle is="dearrow_thumbnails" /></>}</Section>
       <Section name="below"><Toggle is="comments_enabled" /></Section>
       <Section name="watch_time"><WatchTime /></Section>

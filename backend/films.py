@@ -19,6 +19,7 @@ import filmcut
 import filmdb
 import filmfile
 import filmfit
+import filmintro
 import filmkids
 import filmlist
 import filmpics
@@ -55,6 +56,11 @@ def pictures():
 def look_soon(connect, only=None):
     """In the background. `connect`: gives a connection to the library for that. `only`: the names of some folders."""
     return filmcare.start(connect, MEDIA, pictures(), only)
+
+
+def intros_soon(connect):
+    """In the background: where the intros and endings are, as far as this hour allows."""
+    return filmintro.start(connect, MEDIA)
 
 
 HERE = filmseen.HERE
@@ -288,6 +294,8 @@ def progress(i):
         return jsonify({'error': str(e)}), 400
     except LookupError:
         abort(404)
+    if filmintro.unknown(g.db, i):  # this season goes first
+        intros_soon(server.connect)
     return jsonify({'ok': True})
 
 
@@ -380,10 +388,11 @@ def _overview():
     c, conn = filmcare.conf(g.db), g.db
     count = {r['folder']: r for r in conn.execute(f"""SELECT f.folder, count(DISTINCT CASE WHEN f.kind = 'film' THEN f.id END) AS films, count(DISTINCT CASE WHEN f.kind = 'series' THEN f.id END) AS series,
         sum(f.kind = 'series') AS episodes FROM films f JOIN film_videos v ON v.film = f.id AND {HERE} GROUP BY f.folder""")}
+    done, all_ = filmintro.count(conn)
     unknown = conn.execute(f"SELECT count(*) FROM films f WHERE f.tmdb IS NULL AND f.asked != '' AND EXISTS (SELECT 1 FROM film_videos v WHERE v.film = f.id AND {HERE})").fetchone()[0]
     return {'folders': [{'name': r['name'], 'kind': r['kind'], 'chosen': bool(r['chosen']), 'shown': filmlist.own_place(r), 'away': bool(r['away']), **{k: count[r['name']][k] if r['name'] in count else 0 for k in ('films', 'series', 'episodes')}}
                         for r in conn.execute('SELECT * FROM film_folders ORDER BY name')],
-            'given': there(), 'looked': c['looked'], 'key': bool(c['key']), 'wrong': c['wrong'], 'unknown': unknown, 'now': dict(filmcare.state)}
+            'given': there(), 'looked': c['looked'], 'key': bool(c['key']), 'wrong': c['wrong'], 'unknown': unknown, 'now': dict(filmcare.state), 'intros': {'on': c['intros'], 'busy': filmintro.busy(), 'all': c['intros_all'], 'done': done, 'of': all_}}
 
 
 @addresses.get('/api/admin/films')
@@ -395,8 +404,16 @@ def overview():
 @addresses.put('/api/admin/films')
 @level('admin')
 def change():
-    """`{key}`, `{folder, kind}` with '' for the kind that UnTube finds itself, or `{folder, shown}` with the name of its own place in the menu."""
+    """`{key}`, `{intros}` for looking where those are, `{intros_all}` for all of them now, `{folder, kind}` with '' for the kind that UnTube finds itself, or `{folder, shown}` with the name of its own place in the menu."""
     said = request.get_json(silent=True) or {}
+    if what := next((k for k in ('intros', 'intros_all') if k in said), None):
+        yes = said[what]
+        if not isinstance(yes, bool):
+            return jsonify({'error': 'Choose yes or no.'}), 400
+        filmcare.save(g.db, **({'intros': yes} if yes and what == 'intros' else {'intros': True, 'intros_all': True} if yes else {what: False, 'intros_all': False}))
+        if yes:
+            intros_soon(server.connect)
+        return jsonify(_overview())
     try:
         if 'key' in said:
             filmcare.set_key(g.db, said['key'])
@@ -511,7 +528,7 @@ def one(i):
     f = film(i)
     info = f.info
     return jsonify({'id': i, **_named(i), 'duration': info['duration'], 'box': info['box'], 'picture': info['picture'], 'sounds': info['sounds'], 'chapters': info['chapters'],
-                    'subtitles': _moved(i, subtitles(f)), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())})
+                    'skips': [] if g.role == 'child' else filmintro.skips(g.db, i, info), 'subtitles': _moved(i, subtitles(f)), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())})
 
 
 @addresses.get('/api/films/<i>/file')
