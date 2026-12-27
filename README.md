@@ -189,9 +189,13 @@ wget -O /boot/config/plugins/dockerMan/templates-user/my-UnTube.xml \
   https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml
 ```
 
-Then go to **Docker → Add Container**, pick **UnTube** under *Template*, check
-the paths and click **Apply**. The template runs UnTube as `99:100`
-(nobody:users).
+Then go to **Docker → Add Container**, pick **UnTube** under *Template*, choose a
+folder for **Downloads**, check the other paths and click **Apply**. The template runs
+UnTube as `99:100` (nobody:users), in the time zone of the server.
+
+For films, the graphics chip of an Intel processor can help with converting: choose **Add
+another Path, Port, Variable, Label or Device**, then **Device**, and fill in `/dev/dri`.
+Leave it out on a server without one, or UnTube does not start.
 
 ### Updating
 
