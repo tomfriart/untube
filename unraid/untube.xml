@@ -8,6 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/tomfriart/untube/issues</Support>
   <Project>https://github.com/tomfriart/untube</Project>
+  <License>MIT</License>
   <ReadMe>https://github.com/tomfriart/untube#readme</ReadMe>
   <Overview>Follow YouTube channels in an app of your own: UnTube downloads the new videos of the channels you choose and shows them in a quiet feed without suggestions. It works in the browser and as an app on a phone or tablet, in English and Dutch. For one person, or for everybody at home with a profile each. Children get their own simple screen with only what you allow, a daily time limit and games. It also plays your own films and series, sends notifications, downloads subtitles, and cleans up older videos by itself.</Overview>
   <Category>Downloaders: MediaApp:Video MediaServer:Video</Category>

@@ -658,3 +658,8 @@ a `v*` tag, it builds the image and publishes it to `ghcr.io/tomfriart/untube`.
 
 `GET /healthz` returns JSON such as `{"ok": true, "db": true, "free_gb": 412.37}`.
 The Docker image includes a health check that uses this endpoint.
+
+## Licence
+
+UnTube is under the [MIT licence](LICENSE). What it is built with, and the licences of that,
+stands in [THIRD-PARTY.md](THIRD-PARTY.md). UnTube has no connection with YouTube or Google.
