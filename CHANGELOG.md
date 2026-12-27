@@ -12,7 +12,7 @@
 - Films and episodes in your playlists, among the videos. They play one after the other in the same player, with the playlist beside it. Add to playlist stands on the page of a film, in the menu of an episode and beside what plays, and Add videos in a playlist finds films as well
 - The search of the feed and the window with commands (Ctrl K) find films, series and episodes too
 - A single video you find for a child goes under its channel when the child has that one
-- Answer a child that asks for more time from the message on your phone: 15 minutes, 30 minutes or No, and To the end for a film. It needs the address of UnTube under Notifications; a page to sign in before UnTube has to let `/api/answer/` through, and the settings say so when it does not
+- Answer a child that asks for more time from the message on your phone: 15 minutes, 30 minutes or No, and To the end for a film. It needs the address of UnTube under Notifications; a page to sign in before UnTube has to let everything under `/api/answer/` through (`/api/answer/*` in Pangolin), and the settings say so when it does not
 - That question also comes up in the app, on whatever page you are, with 15, 30 or 60 minutes
 - Watch a video directly from YouTube, without downloading it: Watch now at Video by URL, the play button beside every video in the list of a channel, and on the page of a video that is not here any more. It plays in the player of UnTube, in up to 1080p, with its subtitles, chapters and other sounds, and goes on where you were in that browser. Keep it downloads it, also while it plays
 - What you find on YouTube for a child or pick from a channel for it can be seen first without downloading it, and so can a video that somebody asks an admin for
