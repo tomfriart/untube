@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.1.1] - 2026-12-27
+### Changed
+- The settings say more clearly what a page to sign in before UnTube has to let through for the answer buttons in messages: everything under `/api/answer/`, which is the path `/api/answer/*` in Pangolin. Without the star the answers still end at that page
+
 ## [4.1.0] - 2026-12-27
 ### Added
 - Shuffle on the page of a series: every episode once, in a random order, each from its beginning. Where you were in the series stays as it was

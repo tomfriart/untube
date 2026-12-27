@@ -34,7 +34,7 @@ function Token({ address }: { address: unknown }) {
 function useKeptOut(address: unknown) {
   const got = useGet<{ answers: 'fine' | 'kept out' | 'unknown' | 'no address' }>(rights().several ? '/api/admin/answers' : null)
   useEffect(() => { void got.reload() }, [address, got])
-  return got.data.value?.answers === 'kept out' ? msg`A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets ${'/api/answer/'} through.` : undefined
+  return got.data.value?.answers === 'kept out' ? msg`A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets everything under ${'/api/answer/'} through. In Pangolin that is the path ${'/api/answer/*'}.` : undefined
 }
 
 export function Notify() {

@@ -1506,7 +1506,7 @@ const HERE: Words = {
   'What is filled in here is hidden until you enter the API key.': 'Wat hier is ingevuld blijft verborgen tot je de API-sleutel invoert.',
   'Enter the key': 'De sleutel invoeren',
   'Use this one': 'Deze gebruiken',
-  'A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets {0} through.': 'Op dit adres staat een inlogpagina voor UnTube, die de antwoorden tegenhoudt. Berichten hebben geen knoppen tot die {0} doorlaat.',
+  'A page to sign in stands before UnTube at this address and keeps the answers out. Messages have no buttons until it lets everything under {0} through. In Pangolin that is the path {1}.': 'Op dit adres staat een inlogpagina voor UnTube, die de antwoorden tegenhoudt. Berichten hebben geen knoppen tot die alles onder {0} doorlaat. In Pangolin is dat het pad {1}.',
   Webhook: 'Webhook',
   'Send a test': 'Een test versturen',
   // pages/settings/Outside.tsx
