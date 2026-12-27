@@ -36,7 +36,7 @@ describe('time', () => {
   it('when it is up a level may be finished; then only the way home is left', async () => {
     await open(games({ left: 20 })); await start('hiding'); vi.useFakeTimers(); click(screen.getByRole('button', { name: 'Back to the games' })); click(screen.getByRole('button', { name: /^Hide and seek/ }))
     fireEvent.pointerDown(document.body); await pass(25); const game = screen.getByRole('region', { name: 'Hide and seek' })
-    void play('hiding', game); await pass(2); const end = screen.getByRole('dialog'); expect(end.textContent).toContain('That was all for today'); expect(within(end).queryByRole('button', { name: 'Go on' })).toBeNull()
+    await play('hiding', game); const end = screen.getByRole('dialog'); expect(end.textContent).toContain('That was all for today'); expect(within(end).queryByRole('button', { name: 'Go on' })).toBeNull()
     click(within(end).getByRole('button', { name: 'Back to the videos' })); await pass(1); expect(screen.queryByRole('heading', { name: 'What shall we play?' })).toBeNull()
   })
   it('without that it ends at once', async () => { await open(games({ left: 20, finish: false })); await start('hiding'); vi.useFakeTimers(); click(screen.getByRole('button', { name: 'Back to the games' })); click(screen.getByRole('button', { name: /^Hide and seek/ })); fireEvent.pointerDown(document.body); await pass(25); expect(screen.queryByRole('region', { name: 'Hide and seek' })).toBeNull(); expect(screen.queryByRole('heading', { name: 'What shall we play?' })).toBeNull() })

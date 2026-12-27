@@ -5,11 +5,13 @@ import type { About } from '../src/games/game'
 import { make as counting } from '../src/games/counting'
 import { make as drawing } from '../src/games/drawing'
 import { crawl, grid, sides } from '../src/games/lay'
-import { make as makeHiding } from '../src/games/hiding'
+import { make as makeHiding, placesOf } from '../src/games/hiding'
 import { stage } from '../src/games/list'
 import { make as music } from '../src/games/music'
 import { make as next, same } from '../src/games/next'
 import { make as makePairs, type Card } from '../src/games/pairs'
+import { lay as layDoors } from '../src/games/PlayPairs'
+import { layRoads } from '../src/games/PlayTracing'
 import { make as puzzle } from '../src/games/puzzle'
 import { fits, make as makeShapes } from '../src/games/shapes'
 import { make as tracing } from '../src/games/tracing'
@@ -54,7 +56,8 @@ describe('puzzle', () => {
   const rounds = all(puzzle), n = rounds.map(r => r.cols * r.rows)
   it('from 4 pieces to 48', () => { expect([n[0], n[3], n[59]]).toEqual([4, 6, 48]); grows(n) })
   it('the picture below gets fainter while the pieces stay as many', () => { for (let i = 1; i < 60; i++) if (n[i] === n[i - 1]) expect(rounds[i]!.faint).toBeLessThan(rounds[i - 1]!.faint) })
-  it('a picture of one of its videos, or the one of the game', () => { expect(rounds.every(r => ABOUT.pictures.includes(r.picture))).toBe(true); expect(puzzle(3, chance(1), { ...ABOUT, pictures: [] }).picture).toBe('') })
+  it('in turns a drawing, another one each time, and the picture of one of its own videos', () => { rounds.forEach((r, i) => expect(ABOUT.pictures.includes(r.picture), `level ${i + 1}`).toBe(i % 2 === 1)); const drawn = rounds.filter(r => !r.picture).map(r => r.scene); for (let i = 1; i < drawn.length; i++) expect(drawn[i]).not.toBe(drawn[i - 1]); expect(new Set(drawn).size).toBe(4); expect(puzzle(2, chance(1), { ...ABOUT, pictures: [] }).picture).toBe('') })
+  it('from level 41 some pieces lie upside down, and more of them later', () => { expect(rounds.slice(0, 40).every(r => !r.turned.length)).toBe(true); const t = rounds.slice(40).map(r => r.turned.length); expect(t[0]).toBeGreaterThan(1); grows(t); for (const r of rounds.slice(40)) { expect(new Set(r.turned).size).toBe(r.turned.length); expect(Math.max(...r.turned)).toBeLessThan(r.cols * r.rows); expect(r.turned.length).toBeLessThan(r.cols * r.rows / 2 + 1) } })
 })
 
 describe('shapes', () => {
@@ -62,6 +65,12 @@ describe('shapes', () => {
   it('from 4 holes to 30', () => { expect([n[0], n[59]]).toEqual([4, 30]); grows(n) })
   it('every shape has its hole', () => { for (const r of rounds) { const free = [...r.holes]; for (const p of r.pieces) { const i = free.findIndex(h => fits(p, h)); expect(i).toBeGreaterThan(-1); free.splice(i, 1) } expect(free).toEqual([]) } })
   it('the first ones are all different', () => { for (const r of rounds.slice(0, 17)) expect(new Set(r.holes.map(h => h.form)).size).toBe(r.holes.length) })
+  it('then one flies it: first stars, then only one shape, then only one in one colour; to four places in turns', () => {
+    const at = (l: number) => { const f = rounds[l - 1]!.flight; return [f.only, f.colour !== null, f.from] }
+    expect([at(1), at(20), at(21), at(40), at(41), at(60)]).toEqual([[false, false, 3], [false, false, 3], [true, false, 5], [true, false, 5], [true, true, 10], [true, true, 10]]); grows(rounds.map(r => r.flight.need)); grows(rounds.map(r => r.flight.speed)); expect(new Set(rounds.slice(0, 4).map(r => r.flight.to)).size).toBe(4)
+    for (const r of rounds) for (const o of r.flight.others) expect(o.form === r.flight.form && (r.flight.colour === null || o.colour === r.flight.colour)).toBe(false)
+    for (const r of rounds) expect(r.flight.others.length > 0).toBe(r.flight.only)
+  })
   it('then without colours to go by, in two sizes, and turned', () => {
     const has = (l: number) => { const r = rounds[l - 1]!; return [new Set(r.pieces.map(p => p.colour)).size > 1, new Set(r.holes.map(h => h.size)).size > 1, r.holes.some(h => h.turn)] }
     expect([has(1), has(13), has(22), has(36)]).toEqual([[true, false, false], [false, false, false], [false, true, false], [false, true, true]])
@@ -80,16 +89,21 @@ describe('train', () => {
 
 describe('pairs', () => {
   const rounds = all(pairs), n = rounds.map(r => r.cards.length)
-  it('from 3 pairs to 24', () => { expect([n[0], n[59]]).toEqual([6, 48]); grows(n) })
-  it('exactly two of each, and no two pairs look the same', () => { for (const r of rounds) { const by = byPair(r.cards); for (const two of by.values()) expect(two.length).toBe(2); expect(new Set([...by.values()].map(two => JSON.stringify(two.map(c => c.face)))).size).toBe(by.size) } })
-  it('at the end a number goes with so many dots', () => { const by = byPair(rounds[59]!.cards); for (const [a, b] of by.values()) expect(a!.face).not.toEqual(b!.face); expect(rounds[0]!.together).toBe(false); expect(rounds[59]!.together).toBe(true) })
+  it('from 3 pairs to 12: more doors than that is only more work', () => { expect([n[0], n[59]]).toEqual([6, 24]); grows(n) })
+  it('exactly two of each, and no two pairs look the same', () => { for (const r of rounds) { const by = byPair(r.cards); for (const two of by.values()) expect(two.length).toBe(2); expect(new Set([...by.values()].flat().map(c => JSON.stringify(c.face))).size).toBe(r.together ? r.cards.length : by.size) } })
+  it('every ten levels something else: first a look, then things, what belongs together, shapes, doors that swap, and numbers with dots', () => {
+    const at = (l: number) => { const r = rounds[l - 1]!; return [r.peek > 0, r.together, r.swaps, Object.keys(r.cards[0]!.face)[0]] }
+    expect([at(1), at(10), at(11), at(21), at(30), at(31)]).toEqual([[true, false, false, 'figure'], [true, false, false, 'figure'], [false, false, false, 'thing'], [false, true, false, 'thing'], [false, true, false, 'thing'], [false, false, false, 'form']]); for (const l of [41, 50]) expect(at(l).slice(0, 3)).toEqual([false, false, true])
+    for (const l of [51, 60]) expect([rounds[l - 1]!.together, rounds[l - 1]!.swaps]).toEqual([true, true]); expect(rounds[9]!.peek).toBeLessThan(rounds[0]!.peek)
+  })
+  it('at the end a number goes with so many dots, or a letter with its small one', () => { for (const two of byPair(rounds[59]!.cards).values()) { const [x, y] = two.map(c => c.face).sort((p, q) => Object.keys(p)[0]! < Object.keys(q)[0]! ? -1 : 1); if ('dots' in x!) expect('number' in y! && y.number).toBe(x.dots); else expect('letter' in x! && 'letter' in y! && x.letter.toLowerCase() === y.letter.toLowerCase()).toBe(true) } })
 })
 
 describe('counting', () => {
   const rounds = all(counting)
-  it('every question has an answer on the tree', () => { for (const r of rounds) for (const t of r.asks) { expect(t.want).toBeGreaterThan(0); expect(t.want).toBeLessThan(r.apples); expect(t.how === 'plus' ? t.a! + t.b! : t.how === 'minus' ? t.a! - t.b! : t.how === 'missing' ? t.b! - t.a! : t.want).toBe(t.want) } })
-  it('higher, then sums, and more of them', () => { expect([rounds[0]!.asks.length, rounds[59]!.asks.length]).toEqual([1, 4]); expect(Math.max(...rounds[0]!.asks.map(t => t.want))).toBeLessThan(4); expect(Math.min(...rounds[0]!.asks.map(t => t.want))).toBeGreaterThan(1); expect([...new Set(rounds.map(r => r.asks[0]!.how))]).toEqual(['dots', 'number', 'plus', 'minus', 'missing']); grows(rounds.map(r => r.asks.length)) })
-  it('at most 28 apples', () => { for (const r of rounds) expect(r.apples).toBeLessThanOrEqual(28) })
+  it('every question has an answer on the tree', () => { for (const r of rounds) for (const t of r.asks) { expect(t.want).toBeGreaterThan(0); expect(t.want).toBeLessThan(r.tree[0] + r.tree[1]); if (t.how === 'both') expect([t.a! < r.tree[0], t.b! < r.tree[1]]).toEqual([true, true]); else expect(r.tree[1]).toBe(r.asks.some(a => a.how === 'both') ? r.tree[1] : 0); expect(t.how === 'plus' || t.how === 'both' ? t.a! + t.b! : t.how === 'minus' ? t.a! - t.b! : t.how === 'missing' ? t.b! - t.a! : t.want).toBe(t.want) } })
+  it('higher, then sums, and more of them', () => { expect([rounds[0]!.asks.length, rounds[59]!.asks.length]).toEqual([1, 4]); expect(Math.max(...rounds[0]!.asks.map(t => t.want))).toBeLessThan(4); expect(Math.min(...rounds[0]!.asks.map(t => t.want))).toBeGreaterThan(1); expect([...new Set(rounds.map(r => r.asks[0]!.how))]).toEqual(['dots', 'number', 'both', 'plus', 'minus', 'missing']); grows(rounds.map(r => r.asks.length)) })
+  it('at most 28 apples; at first one hears when there are enough', () => { for (const r of rounds) expect(r.tree[0] + r.tree[1]).toBeLessThanOrEqual(28); expect(rounds.map(r => r.easy).lastIndexOf(true)).toBe(5) })
 })
 
 describe('tracing', () => {
@@ -108,20 +122,43 @@ describe('what comes next', () => {
   it('one round of the pattern is there before the first gap', () => { for (const r of rounds) { expect(Math.min(...r.gaps)).toBeGreaterThanOrEqual(r.cycle); if (!('n' in r.row[0]!)) for (let i = r.cycle; i < r.row.length; i++) expect(same(r.row[i]!, r.row[i - r.cycle]!)).toBe(true) } })
 })
 
+describe('the flowers along the road', () => {
+  it.each(Object.entries({ tablet: [1164, 700], upright: [804, 1060], phone: [374, 744], small: [344, 540], sideways: [828, 306] }))('%s: they stand beside every road and never on it, inside the screen', (_, [w, h]) => {
+    for (let l = 1; l <= 60; l++) for (const s of tracing(l, chance(l), ABOUT).sheets) {
+      const { wide } = tracing(l, chance(l), ABOUT), r = layRoads(s, { w: w!, h: h! }, false, wide), all = r.roads.flat()
+      for (const f of r.flowers) { expect(Math.min(...all.map(p => Math.hypot(p.x - f.x, p.y - f.y))), `level ${l}`).toBeGreaterThan(r.thick * .7); expect([f.x > 0, f.y > 0, f.x < w!, f.y < h!]).toEqual([true, true, true, true]) }
+      if (!s.sign) expect(r.flowers.length, `level ${l}`).toBeGreaterThan(1)
+    }
+  })
+})
+
 describe('music', () => {
   const rounds = all(music)
   it('from 3 notes of 3 voices to 9 of 8', () => { const n = rounds.map(r => r.song.length); expect([n[0], rounds[0]!.voices, n[59], rounds[59]!.voices]).toEqual([3, 3, 9, 8]); grows(n); grows(rounds.map(r => r.voices)) })
   it('only voices that are there, and later without the colours', () => { for (const r of rounds) for (const v of r.song) expect(v).toBeLessThan(r.voices); expect([rounds[0]!.shows, rounds[59]!.shows]).toEqual([true, false]); expect(rounds[59]!.pace).toBeLessThan(rounds[0]!.pace) })
+  it('after it a whole old song for the concert, that these voices can sing', () => { for (const r of rounds) { expect(r.concert.length).toBeGreaterThan(10); expect(r.concert.length).toBeLessThan(28); expect(Math.max(...r.concert)).toBeLessThan(r.voices) } expect(new Set(rounds.map(r => r.concert.join(''))).size).toBeGreaterThan(4) })
   it('more than one voice in every tune', () => { for (let turn = 0; turn < 5; turn++) for (const r of all(music, turn)) expect(new Set(r.song).size).toBeGreaterThan(1) })
 })
 
 describe('hide and seek', () => {
-  const rounds = all(hiding)
-  it('from 4 to 30, and some to find in each', () => { const n = rounds.map(r => r.hidden.length); expect([n[0], n[59]]).toEqual([4, 30]); grows(n); for (const r of rounds) expect(r.hidden.filter(h => h.wanted).length).toBeGreaterThan(2) })
-  it('first all, then only some, and at the end by colour and shape', () => {
-    expect(rounds[0]!.like).toBeNull(); expect(rounds[9]!.hidden.every(h => h.wanted)).toBe(true)
-    for (const r of rounds) if (r.like) for (const h of r.hidden) expect(h.wanted).toBe((r.like.colour === undefined || r.like.colour === h.colour) && (r.like.shape === undefined || r.like.shape === h.shape))
-    expect(Object.keys(rounds[59]!.like!).sort()).toEqual(['colour', 'shape']); expect([rounds[0]!.ducks, rounds[59]!.ducks]).toEqual([false, true])
+  const rounds = all(hiding), n = rounds.map(r => r.friends.length)
+  it('from 3 friends in 4 places to 5 in 7, each in its own', () => {
+    expect([n[0], rounds[0]!.spots.length, n[59], rounds.at(-1)!.spots.length]).toEqual([3, 4, 5, 7]); grows(n)
+    for (const r of rounds) { expect(new Set(r.friends.map(f => f.look)).size).toBe(r.friends.length); expect(new Set(r.friends.map(f => f.spot)).size).toBe(r.friends.length); for (const f of r.friends) expect(r.spots[f.spot]).toBeDefined(); expect(r.spots.length).toBeGreaterThan(r.friends.length); expect(r.others.length).toBe(r.spots.length) }
+  })
+  it('every ten levels something else: seen, eyes closed, one at a time, somebody moves, in the dark, and all of it', () => {
+    const how = (l: number) => { const r = rounds[l - 1]!; return [r.closed, r.order, r.sneaks, r.night] }
+    for (const l of [1, 10]) expect(how(l)).toEqual([false, false, false, false]); for (const l of [11, 20]) expect(how(l)).toEqual([true, false, false, false]); for (const l of [21, 30]) expect(how(l)).toEqual([true, true, false, false])
+    for (const l of [31, 40]) expect(how(l)).toEqual([true, false, true, false]); for (const l of [41, 50]) expect(how(l)).toEqual([true, false, false, true])
+    for (let l = 51; l <= 60; l++) expect(how(l).filter(Boolean).length, `${l}`).toBe(3)
+  })
+  it('three places to be, in turns', () => { expect(rounds.slice(0, 4).map(r => r.scene)).toEqual(['garden', 'room', 'wood', 'garden']) })
+  it('every place stands on the screen, can be tapped, and none hides another', () => {
+    each((screen, w, h) => { for (const r of rounds) {
+      const at = placesOf({ w, h }, r.spots)
+      for (const [i, p] of at.entries()) { const what = `${screen} ${r.scene} ${r.spots[i]!.kind}`; expect(p.size, what).toBeGreaterThan(64); expect(p.x - p.size / 2, what).toBeGreaterThanOrEqual(0); expect(p.x + p.size / 2, what).toBeLessThanOrEqual(w); expect(p.y + p.size * .05, what).toBeLessThanOrEqual(h); expect(p.y - p.size * .95, what).toBeGreaterThan(30)
+        for (const q of at.slice(0, i)) expect(Math.hypot((p.x - q.x) * 1.1, p.y - q.y), `${what} and another`).toBeGreaterThan(Math.min(p.size, q.size) * .62) }
+    } })
   })
 })
 
@@ -139,7 +176,7 @@ it('everything is large enough to tap, on every screen', () => {
     const least = (l: number, what: string, n: number, area: { w: number; h: number }, wide = 1) => expect(grid(n, { x: 0, y: 0, ...area }, wide).size, `${what} ${l} ${screen}`).toBeGreaterThanOrEqual(40)
     for (const l of [1, 10, 20, 30, 40, 50, 60]) {
       const [board, tray] = sides({ w, h }, .54), s = shapes(l, chance(l), ABOUT); least(l, 'holes', s.holes.length, board); least(l, 'shapes', s.pieces.length, tray)
-      least(l, 'cards', pairs(l, chance(l), ABOUT).cards.length, { w: w - 16, h: h - 16 }); least(l, 'bushes', hiding(l, chance(l), ABOUT).hidden.length, { w, h: h * .86 })
+      expect(layDoors({ w, h }, pairs(l, chance(l), ABOUT).cards.length).high * .84, `doors ${l} ${screen}`).toBeGreaterThanOrEqual(40)
     }
   })
 })

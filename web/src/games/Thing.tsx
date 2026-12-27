@@ -53,5 +53,7 @@ const DRAWN: Record<ThingName, [string, (c: string) => ComponentChildren]> = {
   ring: ['#ffb31a', c => <><circle cx="50" cy="64" r="27" fill="none" stroke={c} stroke-width="11" />{L('M29 58c2-6 6-10 11-12', '#fff', 4)}<path d="M36 10h28l10 13-24 20-24-20z" fill="#7cd8ff" /><path d="M36 10h28l10 13H26z" fill="#d6f3ff" /></>],
 }
 /** `colour`: one of eight, for those that can have any. */
+/** Only what is drawn, 100 by 100, for in a larger drawing. */
+export const drawing = (name: ThingName) => { const [own, draw] = DRAWN[name]; return draw(own) }
 export const Thing = ({ name, colour }: { name: ThingName; colour?: number }) => { const [own, draw] = DRAWN[name]; return <svg class="g-thing" viewBox="0 0 100 100" aria-hidden="true">{draw(colour === undefined ? own : COLOURS[colour]![0])}</svg> }
 export const Shape = ({ form, colour, turn = 0 }: { form: Form; colour: number; turn?: number }) => <svg class="g-thing" viewBox="0 0 100 100" aria-hidden="true"><path d={FORM[form]} transform={turn ? `rotate(${turn} 50 50)` : undefined} fill={COLOURS[colour]![0]} stroke={COLOURS[colour]![0]} stroke-width="6" stroke-linejoin="round" /></svg>

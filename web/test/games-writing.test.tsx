@@ -17,7 +17,7 @@ describe('numbers', () => {
   it('one digit after the other, and both numbers of the level', async () => {
     const { s, game } = await at('numbers', 30); expect(screen.getByRole('heading').textContent).toBe('Write the numbers'); const seen: (string | null | undefined)[] = []
     for (let i = 0; i < 4; i++) { seen.push(now(game)); letter(game); await act(() => new Promise(r => setTimeout(r, 750))) }
-    expect(seen).toEqual(['3', '9', '4', '0']); await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'numbers')).toEqual([['numbers', { level: 30 }]])
+    expect(seen).toEqual(['3', '9', '4', '0']); const ten = await waitFor(() => { const all = buttons(game, '.act-count-me'); expect(all.length).toBe(4); return all }, { timeout: 3000 }); for (const b of ten) click(b); expect(ten.map(b => b.textContent)).toEqual(['10', '20', '30', '40']); await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'numbers')).toEqual([['numbers', { level: 30 }]])
   }, 15_000) // plays a whole level, which takes over four seconds
   it('by heart: above it only until the first stroke, for each of the two', async () => {
     const { game } = await at('numbers', 60), shown = () => !!game.querySelector('.g-sample'), nines = ways(game); expect(shown()).toBe(true); stroke(game, nines[0]!.slice(0, 8)); expect(shown()).toBe(false); click(within(game).getByRole('button', { name: 'Start again' })); letter(game); expect(now(game)).toBe('9'); expect(shown()).toBe(false); letter(game)
@@ -34,7 +34,7 @@ describe('its name', () => {
     const { s, game } = await at('name', 1); expect(pad(game).getAttribute('data-help')).toBe('road'); expect(screen.getByRole('heading').textContent).toBe('Write your name'); expect(now(game)).toBe('F')
     stroke(game, [[5, 5], [9, 9]]); expect(now(game)).toBe('F') // beside it nothing happens
     letter(game); expect(now(game)).toBe('I'); letter(game); letter(game); expect(now(game)).toBe('N'); letter(game)
-    await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'name')).toEqual([['name', { level: 1 }]])
+    click(await within(game).findByRole('button', { name: 'Ready' }, { timeout: 3000 })); await screen.findByRole('dialog', { name: 'You write so well!' }, { timeout: 4000 }); expect(s.sent.filter(([w]) => w === 'name')).toEqual([['name', { level: 1 }]])
   })
   it('then by oneself, but the ink does not leave the letter', async () => {
     const { game } = await at('name', 4); expect(pad(game).getAttribute('data-help')).toBe('inside')
@@ -66,7 +66,27 @@ describe('a letter and its word', () => {
     await waitFor(() => expect(game.querySelectorAll('.g-turns [data-on]').length).toBe(1)); await waitFor(() => expect(cards().some(b => b.dataset.right)).toBe(false), { timeout: 3000 })
   })
   it('a word gets its letters in their order', async () => {
-    await open(games({}, { first: 51 })); const game = await start('first'), boxes = () => game.querySelectorAll('.g-boxes [data-empty]').length, n = boxes(), all = buttons(game, '.g-choice'); expect(n).toBe(all.length); expect(n).toBeGreaterThan(2)
+    await open(games({}, { first: 54 })); const game = await start('first'), boxes = () => game.querySelectorAll('.g-boxes [data-empty]').length, n = boxes(), all = buttons(game, '.g-choice'); expect(n).toBe(all.length); expect(n).toBeGreaterThan(2)
     for (let i = 0; i < n * n && boxes(); i++) click(all[i % n]!); expect(boxes()).toBe(0); expect(all.every(b => b.disabled)).toBe(true)
   })
+})
+
+describe('what one writes with', () => {
+  it('chalk on a board, a finger in the sand, a pen with all colours: it stays chosen', async () => {
+    const { game } = await at('writing', 1), pens = () => within(game).getAllByRole('radio'), back = () => game.style.getPropertyValue('--back'), usual = back(); expect(pens().map(p => p.getAttribute('aria-label'))).toEqual(['Pencil', 'Chalk', 'Finger in the sand', 'Rainbow pen']); expect(pens()[0]!.getAttribute('aria-checked')).toBe('true')
+    click(pens()[1]!); expect(back()).not.toBe(usual); expect(pad(game).getAttribute('data-pen')).toBe('chalk'); click(pens()[3]!); expect(back()).toBe(usual); letter(game); expect(game.querySelector('[stroke="url(#rainbow)"]')).toBeTruthy()
+    expect(localStorage.getItem('kids_pen')).toBe('"rainbow"'); localStorage.removeItem('kids_pen')
+  })
+})
+describe('after the last letter', () => {
+  it('the letters come to life, each in its own way', async () => { const { s, game } = await at('writing', 20); for (let i = 0; i < 2; i++) letter(game); await waitFor(() => expect(game.querySelectorAll('.act-letter').length).toBe(2)); expect(s.sent.filter(([w]) => w === 'writing')).toEqual([['writing', { level: 20 }]]) })
+  it('as many ducks as the number, to be counted by tapping', async () => {
+    const { game } = await at('numbers', 4); letter(game); await waitFor(() => expect(buttons(game, '.act-count-me').length).toBe(4), { timeout: 4000 }); const all = buttons(game, '.act-count-me'); click(all[2]!); click(all[2]!); expect(all[2]!.textContent).toBe('1'); expect(screen.queryByRole('dialog')).toBeNull()
+    for (const d of [0, 1, 3]) click(all[d]!); expect(all.map(d => d.textContent)).toEqual(['2', '3', '1', '4']); await screen.findByRole('dialog', {}, { timeout: 4000 })
+  }, 10_000)
+  it('the name becomes a sign with stickers, which stays in the room', async () => {
+    const { game } = await at('name', 1); for (let i = 0; i < 4; i++) letter(game); await waitFor(() => expect(game.querySelector('.act-sign')).toBeTruthy(), { timeout: 4000 })
+    const stickers = within(game).getAllByRole('button', { name: /^Sticker/ }); expect(stickers.length).toBe(8); click(stickers[0]!); click(stickers[3]!); expect(game.querySelectorAll('.act-sign .act-stuck').length).toBe(2)
+    click(within(game).getByRole('button', { name: 'Ready' })); await screen.findByRole('dialog', {}, { timeout: 4000 }); const kept = JSON.parse(localStorage.getItem('kids_signs')!) as Record<string, { stickers: unknown[] }>; expect(Object.values(kept)[0]!.stickers.length).toBe(2); localStorage.removeItem('kids_signs')
+  }, 10_000)
 })

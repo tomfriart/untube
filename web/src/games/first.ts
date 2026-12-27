@@ -11,9 +11,13 @@ export interface Ask {
   /** These places of the word are empty, and are filled from these letters. */
   gaps?: number[]; choices?: string[]
 }
-export interface First { /** The letter, the small one alone, by its sound alone; the first letter, another one, the whole word. */ what: 'letter' | 'small' | 'sound' | 'first' | 'inside' | 'word'; asks: Ask[] }
+/** Monsters with a letter each, and what lies before them: some of it nobody eats. */
+export interface Feast { letters: string[]; food: ThingName[] }
+export interface First { /** The letter, the small one alone, by its sound alone; the first letter, another one, the whole word; and monsters. */ what: 'letter' | 'small' | 'sound' | 'first' | 'inside' | 'word' | 'monster'; asks: Ask[]; feast?: Feast }
 
 const WHAT = ['letter', 'small', 'sound', 'first', 'inside', 'word'] as const, PART = 10
+/** From here on every other level has monsters: of each step of five how much each of them eats, and how much is for nobody. */
+const MONSTERS = 31, EATS = [[2, 3, 3, 4, 4], [2, 2, 3, 3, 4], [2, 2, 2, 3, 3]], NOBODY = [[2, 2, 3, 3, 4], [1, 1, 1, 2, 2], [0, 1, 1, 0, 1]]
 /** They sound the same, or almost. */
 export const CONFUSED = ['ckq', 'sz', 'vfw', 'dt', 'bp', 'iyj', 'gj', 'ei', 'ou']
 /** Of these the first letter says something else than what one hears, or people call it differently: not without their word. */
@@ -22,7 +26,17 @@ const UNCLEAR: Record<About['language'], ThingName[]> = { en: ['shirt', 'shoe', 
 const ALIKE = ['bdpq', 'mnuhr', 'ceo', 'ijl', 'vwyx', 'ft', 'agq', 'sz', 'kh'], ABC = [...'abcdefghijklmnopqrstuvwxyz']
 const like = (l: string) => ABC.filter(x => x !== l && ALIKE.some(a => a.includes(x) && a.includes(l)))
 
+const alike = (a: string, b: string) => a === b || CONFUSED.some(x => x.includes(a) && x.includes(b))
+function feastOf(level: number, c: Chance, language: About['language']): Feast {
+  const step = (level - MONSTERS) / 2, many = 1 + Math.floor(step / 5), each = EATS[many - 1]![step % 5]!, firstOf = (t: ThingName) => WORDS[language].thing[t][0]!.toLowerCase(), clear = c.mix([...THINGS, ...MORE].filter(t => !UNCLEAR[language].includes(t)))
+  const of = (l: string) => clear.filter(t => firstOf(t) === l), letters: string[] = []
+  // Those with enough to eat first; with three of them there may be a little less.
+  for (const least of [each, 2]) for (const l of c.mix(ABC)) if (letters.length < many && of(l).length >= least && !letters.some(x => alike(x, l))) letters.push(l)
+  return { letters, food: c.mix([...letters.flatMap(l => of(l).slice(0, each)), ...clear.filter(t => !letters.some(l => alike(l, firstOf(t)))).slice(0, NOBODY[many - 1]![step % 5]!)]) }
+}
+
 export function make(level: number, c: Chance, { language }: About): First {
+  if (level >= MONSTERS && level % 2) return { what: 'monster', asks: [], feast: feastOf(level, c, language) }
   const what = WHAT[Math.floor((level - 1) / PART)]!, k = (level - 1) % PART, wordOf = (t: ThingName) => WORDS[language].thing[t].toLowerCase(), all = [...THINGS, ...MORE], known = what === 'sound' ? all.filter(t => !UNCLEAR[language].includes(t)) : all
   const asks: Ask[] = [], used = new Set<string>(), n = level < 5 ? 2 : what === 'word' ? 3 : k < 5 ? 3 : 4
   // Not the same letter or word twice in a level.

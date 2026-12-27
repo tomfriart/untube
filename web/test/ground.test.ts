@@ -1,6 +1,7 @@
 /** Glass takes its colours from the pictures on screen, without holding up the page for it. */
 import { signal } from '@preact/signals'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { offIOS, onIOS, strip } from './ios'
 
 vi.mock('../src/theme/theme', () => ({ colours: signal(true), glassStrength: signal(60), guests: signal<number[]>([]), painted: signal(0) }))
 let asked: string[] = []
@@ -28,4 +29,9 @@ it('names its colour along the top for iOS, and lays nothing over the page there
   const { colours } = await import('../src/theme/theme'), { roof } = await import('../src/lib/roof'), { startGround } = await import('../src/skins/ground'); (colours as { value: boolean }).value = true; startGround(); await vi.advanceTimersByTimeAsync(300)
   const page = document.querySelector<HTMLElement>('.ground')!; expect(document.querySelectorAll('.ground, .ground-top')).toHaveLength(1); expect(roof.value).toMatch(/^rgb\(\d+ \d+ \d+\)$/); expect(page.style.getPropertyValue('--roof')).toBe(roof.value); expect(document.documentElement.style.getPropertyValue('--roof')).toBe('');
   (colours as { value: boolean }).value = false; expect(roof.value).toBe('')
+})
+it('on an iPad the page begins with the colour that iOS keeps from the first touch on', async () => {
+  onIOS('iPad'); vi.resetModules(); const { colours } = await import('../src/theme/theme'), { roof, stays, turnRoof } = await import('../src/lib/roof'), { startGround } = await import('../src/skins/ground'); (colours as { value: boolean }).value = true; startGround(); turnRoof([1, 2, 3])
+  const page = document.querySelector<HTMLElement>('.ground')!; expect(page.style.getPropertyValue('--roof')).toBe('rgb(1 2 3)'); strip().style.backgroundColor = 'rgb(1, 2, 3)'; document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); expect(stays.value).toBe('rgb(1, 2, 3)')
+  turnRoof([9, 9, 9]); expect(roof.value).toBe('rgb(9 9 9)'); expect(page.style.getPropertyValue('--roof')).toBe('rgb(1, 2, 3)'); offIOS()
 })

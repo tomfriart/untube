@@ -1,12 +1,41 @@
 import { signal } from '@preact/signals'
+import { ios, ipad } from './screen'
 
-/** The colour of the page along its top edge, while that is not one of the theme: for the strip of iPhones and iPads (shell/Roof.tsx). */
+/* iOS lays a blur over the top of an app on the home screen, unless it finds something fixed along that edge with a colour of its own (styles/shell.css).
+   That is .roof, which index.html lays down before anything else. An iPhone looks again whenever something fixed comes or goes. An iPad looks only until the
+   first touch after the page has loaded; from then on it remembers the element it found and its colour, and once that element is gone the blur is back until the
+   page loads again (Page::canSampleTopFixedContainerEdge and updateFixedContainerEdges in WebKit). So there is one strip, which is never replaced, hidden or
+   covered: only its colour changes. */
+const strip = ios ? document.querySelector<HTMLElement>('.roof') : null
+const screens: { of: string }[] = []
+let knock: HTMLElement | undefined
+
+/** The colour that an iPad keeps from the first touch on, and empty until then. */
+export const stays = signal('')
+
+function paint() {
+  if (!strip || stays.peek()) return
+  const of = screens.at(-1)?.of
+  if (of) strip.style.setProperty('--roof', of); else strip.style.removeProperty('--roof')
+  // Something fixed that comes and goes, so that iOS looks again.
+  knock?.remove(); knock = document.createElement('i'); knock.className = 'knock'; document.documentElement.append(knock)
+}
+
+/** The colour along the top while a screen is there. The one that came last has its way. */
+export function cover(of: string) {
+  const s = { of }; screens.push(s); paint()
+  return { turn(to: string) { s.of = to; paint() }, leave() { screens.splice(screens.indexOf(s), 1); paint() } }
+}
+
+if (strip && ipad) for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => { if (!stays.peek()) strip.style.backgroundColor = stays.value = getComputedStyle(strip).backgroundColor }, { capture: true, once: true })
+
+/** The colour of the page along its top edge, while that is not one of the theme: for the strip of iPhones and iPads. */
 export const roof = signal('')
 
 const STEP = 140
 let now: readonly number[] = [], t: ReturnType<typeof setInterval> | undefined
 
-/** To another colour, along with a page that fades in `ms`. In steps, as each of them gives a new strip. */
+/** To another colour, along with a page that fades in `ms`. In steps, as iOS looks again at each of them. */
 export function turnRoof(to: readonly number[], ms = 0) {
   clearInterval(t)
   const from = now, begun = performance.now()

@@ -1,5 +1,6 @@
-import type { Chance } from './chance'
+import { count, type Chance } from './chance'
 import type { About } from './game'
+import { SCENES, type SceneName } from './Living'
 
 /** Pieces beside each other and below each other; with more of them they are too small for a finger on a phone. */
 const SIZES = [[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4], [6, 3], [5, 4], [7, 3], [6, 4], [5, 5], [7, 4], [6, 5], [8, 4], [7, 5], [6, 6], [8, 5], [7, 6], [8, 6]] as const
@@ -7,10 +8,12 @@ const SIZES = [[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4], [6, 3], [
 const FAINT = [.42, .2, 0]
 export const WIDE = 4 / 3
 
-export interface Puzzle { cols: number; rows: number; faint: number; /** '' is the one of the game itself. */ picture: string; /** In which order they lie there. */ order: number[] }
+export interface Puzzle { cols: number; rows: number; faint: number; /** Of a video; '' is a drawing. */ picture: string; scene: SceneName; /** In which order they lie there. */ order: number[]; /** Which of them lie upside down. */ turned: number[] }
+/** From here on some do. */
+const TURNED = 41
 export function make(level: number, c: Chance, { pictures }: About): Puzzle {
-  const [cols, rows] = SIZES[Math.floor((level - 1) / FAINT.length)]!
-  return { cols, rows, faint: FAINT[(level - 1) % FAINT.length]!, picture: pictures.length ? c.pick(pictures) : '', order: c.mix(Array.from({ length: cols * rows }, (_, i) => i)) }
+  const [cols, rows] = SIZES[Math.floor((level - 1) / FAINT.length)]!, all = Array.from({ length: cols * rows }, (_, i) => i)
+  return { cols, rows, faint: FAINT[(level - 1) % FAINT.length]!, picture: level % 2 === 0 && pictures.length ? c.pick(pictures) : '', scene: SCENES[Math.floor((level - 1) / 2) % SCENES.length]!, order: c.mix(all), turned: level < TURNED ? [] : c.some(all, count(level - TURNED + 1, 3, 30)) }
 }
 
 type At = readonly [number, number]

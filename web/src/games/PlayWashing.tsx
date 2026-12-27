@@ -4,10 +4,11 @@ import type { Game, Playing } from './game'
 import { grid, type Area, type Box, type Point } from './lay'
 import { at, Hand, useLater } from './parts'
 import { Thing } from './Thing'
+import type { ThingName } from './things'
 import { Bit, Chest, Star, Washer } from './Tools'
 import { DIRTS, ENDS, enough, make, points, scrub, seen, TAKES, timesOf, WATER, WIDE, WITH, type Dirt, type Layer, type Points, type Tool, type Washing } from './washing'
 
-const G = 10, SHINE = 1300, FADE = 260, HOP = 650
+const G = 10, SHINE = 1100, PLAYS = 2400, FADE = 260, HOP = 650
 /** So far a finger goes without anything coming off before the right thing calls. */
 const IN_VAIN = 160
 const SOAP: readonly Tool[] = ['brush', 'sponge', 'cloth']
@@ -18,16 +19,18 @@ function places({ w, h }: Box): { tools: Area; toy: Area; shelf: Area; high: boo
   if (w > h) { const side = Math.max(w * .2, 128); return { tools: { x: G, y: G, w: side, h: h - 2 * G }, toy: { x: side + 2 * G, y: G, w: w - 2 * side - 4 * G, h: h - 2 * G }, shelf: { x: w - side - G, y: G, w: side, h: h - 2 * G }, high: false } }
   const low = Math.max(h * .2, 104), top = h * .15; return { tools: { x: G, y: h - low - G, w: w - 2 * G, h: low }, toy: { x: G, y: top + 2 * G, w: w - 2 * G, h: h - low - top - 4 * G }, shelf: { x: G, y: G, w: w - 2 * G, h: top }, high: true }
 }
+/** What a clean toy can do. */
+const DOES: Partial<Record<ThingName, string>> = { car: 'drives', bus: 'drives', duck: 'swims', fish: 'swims', boat: 'swims', whale: 'swims', octopus: 'swims', ball: 'rolls', yoyo: 'rolls', rocket: 'flies' }
 const KEY = 7
 
-function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<Washing>) {
+function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: Playing<Washing>) {
   const { toys, tools, helps } = round, [n, setN] = useState(0), toy = toys[n]!, later = useLater()
   const room = places(box), size = Math.min(room.toy.w * .82, room.toy.h * .84), x0 = room.toy.x + (room.toy.w - size) / 2, top = room.toy.y + (room.toy.h - size) * .4, y0 = top + size * (.94 - (ENDS[toy.name] ?? 92) / 100)
   const lay = grid(tools.length, room.tools, 1), big = Math.min(lay.size * .88, 132)
   // The box stands on the floor, or on a plank on a high screen.
   const wide = room.high ? Math.min(room.shelf.w * .42, room.shelf.h * 1.5) : Math.min(room.shelf.w * .96, 260), chest = { x: room.high ? room.shelf.x + room.shelf.w - wide / 2 - G : room.shelf.x + room.shelf.w / 2, y: room.high ? room.shelf.y + room.shelf.h - 12 - wide * .275 : Math.min(room.shelf.y + room.shelf.h - wide * .275, top + size * .98 - wide * .275) }, small = wide * (toys.length === 1 ? .56 : .46)
   const kinds = DIRTS.filter(d => toy.dirt[d]), wants = (gone: readonly Layer[]): Layer[] => { const dirt = kinds.filter(d => !gone.includes(d)); return dirt.length ? dirt : !gone.includes('foam') ? ['foam'] : tools.includes('towel') && !gone.includes('drops') ? ['drops'] : [] }
-  const [gone, setGone] = useState<Layer[]>([]), [tool, setTool] = useState<Tool>(), [calls, setCalls] = useState(false), [shines, setShines] = useState<'' | 'here' | 'there'>(''), [held, setHeld] = useState(false)
+  const [gone, setGone] = useState<Layer[]>([]), [tool, setTool] = useState<Tool>(), [calls, setCalls] = useState(false), [shines, setShines] = useState<'' | 'here' | 'there'>(''), [held, setHeld] = useState(false), [plays, setPlays] = useState('')
   const canvas = useRef<Partial<Record<Layer, HTMLCanvasElement | null>>>({}), left = useRef<Partial<Record<Layer, { left: Points; of: number }>>>({}), mask = useRef<Awaited<ReturnType<typeof shapeOf>>>({ on: () => true, mask: null }), thing = useRef<HTMLSpanElement>(null), sprite = useRef<HTMLSpanElement>(null), field = useRef<HTMLDivElement>(null)
   const hold = useRef<{ id: number; last: Point | null; vain: number; /** Something came off since it was taken. */ did: boolean } | null>(null), now = useRef({ gone, tool }); now.current = { gone, tool }
   const wanted = wants(gone), px = Math.round((100 + 2 * EDGE) / 100 * size * Math.min(2, globalThis.devicePixelRatio || 1))
@@ -62,7 +65,9 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<W
     // What one holds stays in the hand: the next thing is taken by oneself.
     if (next.length) { if (next[0] === 'foam' || next[0] === 'drops') { wet(all); onTurn(n * 3 + (next[0] === 'foam' ? 1 : 2)) } return }
     hold.current = null; setHeld(false); setShines('here')
-    later.after(SHINE, () => { if (n === toys.length - 1) { setShines('there'); later.after(HOP, () => onDone()); return } setShines('there'); later.after(HOP, () => { left.current = {}; now.current.gone = []; LAYERS.forEach(k => empty(canvas.current[k])); setGone([]); setCalls(helps); setShines(''); setN(n + 1); onTurn((n + 1) * 3) }) })
+    if (n === toys.length - 1) onEarn()
+    later.after(SHINE, () => setPlays(DOES[toy.name] ?? 'hops'))
+    later.after(SHINE + PLAYS, () => { setPlays(''); if (n === toys.length - 1) { setShines('there'); later.after(HOP, () => onDone()); return } setShines('there'); later.after(HOP, () => { left.current = {}; now.current.gone = []; LAYERS.forEach(k => empty(canvas.current[k])); setGone([]); setCalls(helps); setShines(''); setN(n + 1); onTurn((n + 1) * 3) }) })
   }
   const rub = (from: Point, to: Point, whole = false) => {
     const { tool: t, gone: g } = now.current; if (!t) return false
@@ -105,10 +110,10 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<W
       <span class="g-chest" style={at(chest, wide, wide * .55)} aria-hidden="true"><Chest part="back" /></span>
       {toys.slice(0, n).map((t, i) => <span key={i} class="g-in" style={at(spot(i), small)} aria-hidden="true"><Thing name={t.name} {...(t.colour !== undefined && { colour: t.colour })} /></span>)}
       <span class="g-chest front" style={at(chest, wide, wide * .55)} aria-hidden="true"><Chest part="front" /></span>
-      <button type="button" class="g-dirty" data-shines={shines || undefined} aria-label={[toy.hidden && !gone.includes('mud') ? w.washing.hidden : w.thing[toy.name], tool && w.washing.tool[tool]].filter(Boolean).join(': ')} style={{ ...at(middle, size), ...goes }} onClick={e => { if (!e.detail && !shines) press() }}>
+      <button type="button" class="g-dirty act-toy" data-shines={shines || undefined} data-plays={plays || undefined} aria-label={[toy.hidden && !gone.includes('mud') ? w.washing.hidden : w.thing[toy.name], tool && w.washing.tool[tool]].filter(Boolean).join(': ')} style={{ ...at(middle, size), ...goes }} onClick={e => { if (!e.detail && !shines) press() }}>
         <span key={n} ref={thing}><Thing name={toy.name} {...(toy.colour !== undefined && { colour: toy.colour })} /></span>
         {LAYERS.map(l => <canvas key={l} ref={el => { canvas.current[l] = el }} width={px} height={px} data-off={gone.includes(l) || undefined} style={{ inset: `${-EDGE}%` }} />)}
-        {shines === 'here' && [[8, 12, 24], [84, 6, 30], [92, 62, 22], [2, 66, 28], [52, -8, 20]].map(([x, y, s], i) => <i key={i} class="g-star" style={{ left: `${x}%`, top: `${y}%`, width: `${s}%`, animationDelay: `${i * 90}ms` }}><Star /></i>)}
+        {shines === 'here' && !plays && [[8, 12, 24], [84, 6, 30], [92, 62, 22], [2, 66, 28], [52, -8, 20]].map(([x, y, s], i) => <i key={i} class="g-star" style={{ left: `${x}%`, top: `${y}%`, width: `${s}%`, animationDelay: `${i * 90}ms` }}><Star /></i>)}
       </button>
       <svg class="g-tub" aria-hidden="true"><path d={`M${middle.x - tub / 2 + 9} ${water}q${tub / 8} ${-size * .022} ${tub / 4 - 4.5} 0t${tub / 4 - 4.5} 0 ${tub / 4 - 4.5} 0 ${tub / 4 - 4.5} 0a${tub / 2 - 9} ${deep - size * .02} 0 0 1 ${18 - tub} 0z`} fill="#7cc8f5" opacity=".62" /><path d={`M${middle.x - tub / 2} ${water}a${tub / 2} ${deep} 0 0 0 ${tub} 0l${-tub * .07} ${size * .17}q${-tub * .43} ${size * .11} ${-tub * .86} 0z`} fill="#ff8a6b" /><path d={`M${middle.x - tub / 2} ${water}a${tub / 2} ${deep} 0 0 0 ${tub} 0`} fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" /></svg>
       <div role="radiogroup" aria-label={w.washing.tools}>{tools.map(t => <button type="button" role="radio" key={t} class="g-washer" data-with={t} aria-label={w.washing.tool[t]} aria-checked={t === tool} data-calls={needs.includes(t) && calls && !shines && !(t === tool && held) || undefined} data-out={held && t === tool || undefined} disabled={!!shines || WATER.includes(t) && !needs.includes(t)} style={at(home(t), big)} onPointerDown={e => { e.stopPropagation(); down(e, t) }} onClick={e => { if (!e.detail) { setTool(t); setCalls(false) } }}><Washer tool={t} />{round.shows && SOAP.includes(t) && tools.length > 2 && <Bit of={TAKES[t] as Dirt} />}</button>)}</div>

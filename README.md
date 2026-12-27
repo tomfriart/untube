@@ -376,8 +376,10 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
 - **Games**: eighteen for ages three and up, with sixty levels each: puzzles, drawing,
   racing, building with blocks (also whatever one likes), cooking soup and pizza with a
   cutting board, washing toys, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
-  and one's own name, first letters, patterns, music, and hide and seek. On the child's page you choose which ones
-  there are, whether playing counts as watching time, and whether the levels grow by
+  and one's own name, first letters, patterns, music, and hide and seek. The child does it with
+  its own hands, and something happens in the end: the rocket flies to the moon, the soup gets
+  eaten, the letters come to life. Every other puzzle is a picture of one of its own videos.
+  On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
   themselves. A human voice names the letters and numbers, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"

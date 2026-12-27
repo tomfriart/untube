@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.2.0] - 2026-12-27
+### Added
+- The picture of the video that plays stands on the lock screen of a phone or tablet, with the title and the channel
+### Changed
+- All eighteen games for children were made again, with more to do and more to see. A child plays them with its hands: it pulls, pushes, carries and steers, and something happens in the end
+- Hide and seek: the friends are really gone. The child counts first, and then pushes leaves apart, lifts lids and pulls curtains
+- Counting: the apples go into a basket, and the basket with its apples goes to the friend, who eats them. When there are enough, an arrow shows that the basket can go
+- Pairs: little doors with somebody behind them, never more than twenty-four. Later things that belong together, and doors that change places
+- Sorting: the train comes in, the child pulls the whistle and rides along
+- Shapes: the rocket is filled, counted down and steered to the moon
+- What's next: the caterpillar eats the piece that is missing, and becomes a butterfly with that pattern
+- First letter: as it was for the first thirty levels, and after that also with monsters that only eat what begins with their letter
+- Puzzle: every other level is a picture of one of the child's own videos, in real puzzle pieces. The drawings come to life when they are whole. From level 41 some pieces lie upside down
+- Tracing: flowers open where the bee has been, and its pot fills with honey
+- Music: after singing it back the child gives a concert, where every tap is the next note
+- Writing: with a pencil, chalk, a finger in the sand or a rainbow pen. The letters come to life, there are ducks to count for each number, and the name becomes a sign with stickers that hangs with the drawings
+- Drawing: a sponge, a roller, stamps with friends, and a button that lets the drawing dance
+- Racing: the child chooses the wheels too, there are bumps, and ducks that only go aside for the horn
+- Building: somebody moves in when it is ready. Cooking: the friend who asked for it eats it, bite by bite. Washing: the clean toy shows what it can do
+### Fixed
+- The template for Unraid no longer passes an empty device on, and sets the time zone
+
+## [4.1.4] - 2026-12-27
+### Fixed
+- The blur that iPadOS lays over the top of an app on the home screen came back after the first touch, as soon as the colour of the page changed. An iPad looks only until that first touch for the strip that keeps the blur away, and UnTube replaced that strip with every colour. There is now one strip, which is there before anything else and stays. An iPad keeps the colour behind the clock that it had at that first touch, until UnTube is opened again or somebody else signs in
+
 ## [4.1.3] - 2026-12-27
 ### Added
 - A single video can stand in a YouTube channel that your child has, also when it comes from another channel. Choose Add videos in the options of that channel, choose the channel in the menu of a single video, or choose it when you send a video. It stands among the videos of that channel for your child, stays when older videos are cleaned up, and is a single video again when you take the channel away

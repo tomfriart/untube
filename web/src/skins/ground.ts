@@ -1,7 +1,7 @@
 /** The page in the colours of the video in view: its picture, shrunk to a few dots of colour, mixed, and
     stretched over the whole screen. That looks like a very strong blur and costs almost nothing. */
 import { effect } from '@preact/signals'
-import { noRoof, roof, turnRoof } from '../lib/roof'
+import { noRoof, roof, stays, turnRoof } from '../lib/roof'
 import { ios } from '../lib/screen'
 import { read, write } from '../lib/storage'
 import { colours as wanted, glassStrength, guests, painted } from '../theme/theme'
@@ -157,7 +157,7 @@ export function startGround() {
   begun = true
   const page = document.createElement('div'); page.className = 'ground'; page.setAttribute('aria-hidden', 'true'); document.body.prepend(page)
   layers = Array.from({ length: LAYERS }, () => { const on = small(N, N); on.style.visibility = 'hidden'; page.append(on); return { on, z: 0 } })
-  if (ios) { page.classList.add('under-clock'); effect(() => { if (roof.value) page.style.setProperty('--roof', roof.value) }) }
+  if (ios) { page.classList.add('under-clock'); effect(() => { const c = stays.value || roof.value; if (c) page.style.setProperty('--roof', c) }) }
   root.style.setProperty('--grain', `url(${grain()})`)
   recall()
   document.addEventListener('scroll', soon, true); addEventListener('resize', soon); document.addEventListener('load', soon, true)

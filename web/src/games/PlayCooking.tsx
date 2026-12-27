@@ -7,6 +7,7 @@ import { afloat, sizeAfloat, kitchen, make, MOST, PAIR, spotOn, type Ask, type C
 import { BROTH, pieceOf, Slice, Tick, Whole } from './Food'
 import type { Game, Playing } from './game'
 import { inside, type Point } from './lay'
+import { Meal } from './Meal'
 import { at, Hand, useLater } from './parts'
 import { useTake } from './take'
 import type { Words } from './words'
@@ -39,7 +40,8 @@ const FLAME = 'q-14-26 6-44 2 14 14 18 6 14-6 26z'
 /** The edge of a pizza is never quite round. */
 const CRUST = `M${Array.from({ length: 90 }, (_, i) => { const a = i / 45 * Math.PI, r = 226 + 5 * Math.sin(a * 9) + 3 * Math.sin(a * 4 + 1); return `${(236 + r * Math.cos(a)).toFixed(1)} ${(236 + r * Math.sin(a)).toFixed(1)}` }).join('L')}z`
 
-function Soup({ round, box: field, w, hint, onGood, onMiss, onDone, onTurn }: Playing<Cooking>) {
+function Soup({ round, box: field, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Cooking>) {
+  const [eats, setEats] = useState(false)
   const { want, shelf, shows, hides } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), { on } = b, [put, setPut] = useState<Food[]>([]), [no, setNo] = useState(false), [open, setOpen] = useState(true), [stirred, setStirred] = useState({ turn: 0, angle: 0 }), last = useRef<number | null>(null), ready = useRef(false)
   const pan = inside(k.work, PAN.w / PAN.h), scale = pan.w / PAN.w, mid = { x: pan.x + PAN.x * scale, y: pan.y + PAN.y * scale }, has = (f: Food) => put.filter(x => x === f).length, misses = want.find(a => has(a.food) < a.n), full = !misses, done = stirred.turn >= 1, shown = open || full
   useEffect(() => { if (hides) later.after(hides, () => setOpen(false)) }, [])
@@ -51,7 +53,7 @@ function Soup({ round, box: field, w, hint, onGood, onMiss, onDone, onTurn }: Pl
     b.lay(f, 1)
   }
   const add = (f: Food) => { const all = [...put, f]; b.clear(); setPut(all); onGood(); if (want.every(a => all.filter(x => x === a.food).length === a.n)) onTurn(1) }
-  const stir = (by: number, angle: number) => { if (ready.current) return; const turn = Math.min(1, stirred.turn + by); setStirred({ turn, angle }); if (turn >= 1) { ready.current = true; onGood(); later.after(1000, () => onDone()) } }
+  const stir = (by: number, angle: number) => { if (ready.current) return; const turn = Math.min(1, stirred.turn + by); setStirred({ turn, angle }); if (turn >= 1) { ready.current = true; onGood(); onEarn(); later.after(1300, () => { setEats(true); onSay(w.cooking.eat) }) } }
   const round_ = (e: PointerEvent) => {
     const f = (e.currentTarget as HTMLElement).closest('.g-field')!.getBoundingClientRect(), a = Math.atan2((e.clientY - f.top - mid.y) * 3, e.clientX - f.left - mid.x), was = last.current; last.current = a
     if (was === null) return
@@ -62,6 +64,7 @@ function Soup({ round, box: field, w, hint, onGood, onMiss, onDone, onTurn }: Pl
   const whole = useTake<Food>({ onTap: lay, onDrop: (f, p) => { if (over(p, k.board) || near(p)) lay(f) } }), pieces = useTake<Lying>({ onTap: o => add(o.food), onDrop: (o, p) => { if (near(p)) add(o.food) } })
   const main = [...want].sort((a, b) => b.n - a.n)[0]!.food, broth = `color-mix(in srgb, #ffd678, ${BROTH[main] ?? '#f0a045'} ${Math.round(stirred.turn * 100)}%)`, a = stirred.turn * 2 * Math.PI * ROUNDS
   const inPan = put.flatMap(f => Array.from({ length: round.parts }, () => f)).map((f, i) => { const [x, y] = afloat(i); return { f, i, x: PAN.x + (x * Math.cos(a) - y * Math.sin(a)) * PAN.rx, y: PAN.y - 8 + (y * Math.cos(a) + x * Math.sin(a)) * PAN.ry, turn: (i * 47) % 80 - 40 + stirred.turn * 200 } }).sort((p, q) => p.y - q.y), next = misses && shelf.indexOf(misses.food)
+  if (eats) return <Meal box={field} w={w} who={3} dish="soup" broth={broth} idle={idle} onGood={onGood} onSay={onSay} onDone={() => onDone()} whole={left => put.slice(0, left).map((f, i) => { const a = i * 2.4, r = i ? 40 : 0; return <g key={i} transform={`translate(${100 + r * Math.cos(a)} ${100 + r * Math.sin(a)}) rotate(${i * 50}) scale(.34) translate(-50 -50)`}>{pieceOf(f)}</g> })} />
   return (
     <>
       <i class="g-counter" aria-hidden="true" style={{ top: `${pan.y + pan.h * .93}px` }} />{k.table && <i class="g-counter g-table" aria-hidden="true" style={{ left: `${k.table.x}px` }} />}
@@ -96,7 +99,8 @@ const halfOf = (x: number): 0 | 1 => x < 0 ? 0 : 1
 /** Which half is meant. */
 const Half = ({ half }: { half: 0 | 1 }) => <svg class="g-half" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#ffe9b0" stroke="#eab163" stroke-width="9" /><path d={half ? 'M50 10a40 40 0 0 1 0 80z' : 'M50 10a40 40 0 0 0 0 80z'} fill="#f2543d" /></svg>
 
-function Pizza({ round, box: field, w, hint, onGood, onMiss, onDone }: Playing<Cooking>) {
+function Pizza({ round, box: field, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Cooking>) {
+  const [eats, setEats] = useState(false)
   const { want, shelf, alone } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), cut = b.on, halves = want[0]!.half !== undefined, [on, setOn] = useState<Piece[]>([]), [no, setNo] = useState(false), /** Which piece on the board. */ [picked, setPicked] = useState<number | null>(null), [baked, setBaked] = useState<'' | 'in' | 'out'>(''), n = useRef(0)
   const plate = inside(k.work, 1), r = plate.w / 2 * .94, mid = { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 }
   const has = (f: Food, half: number | undefined) => on.filter(p => p.food === f && (!halves || halfOf(p.x) === half)).length, asked = (f: Food, half: number | undefined) => want.find(a => a.food === f && (!halves || a.half === half))?.n ?? 0
@@ -123,8 +127,10 @@ function Pizza({ round, box: field, w, hint, onGood, onMiss, onDone }: Playing<C
   const place = (piece: number, half: 0 | 1 | undefined) => { for (let i = 0; ; i++) { const [x, y] = spotOn(i, half); if (i >= MOST || !on.some(p => Math.hypot(p.x - x, p.y - y) < .17)) { add(piece, x, y); return } } }
   const whole = useTake<Food>({ onTap: lay, onDrop: (f, p) => { if (over(p, k.board) || Math.hypot(p.x - mid.x, p.y - mid.y) < r * 1.1) lay(f) } })
   const { held, from, copy } = useTake<number>({ onTap: i => { if (baked) return; if (halves) setPicked(picked === i ? null : i); else place(i, undefined) }, onDrop: (i, p) => { const x = (p.x - mid.x) / r, y = (p.y - mid.y) / r, d = Math.hypot(x, y); if (d < 1.1) { const s = Math.min(1, .74 / d); add(i, x * s, y * s) } }, onTake: () => setPicked(null) })
-  const bake = () => { if (baked) return; if (!right) { wrong(); return } onGood(); setBaked('in'); later.after(BAKES, () => setBaked('out')); later.after(BAKES + SERVED, () => onDone()) }
+  const bake = () => { if (baked) return; if (!right) { wrong(); return } onGood(); setBaked('in'); later.after(BAKES, () => setBaked('out')); onEarn(); later.after(BAKES + SERVED, () => { setEats(true); onSay(w.cooking.eat) }) }
   const oven = { x: Math.min(k.work.x + k.work.w - 40, mid.x + r * .94), y: Math.min(plate.y + plate.h - 40, mid.y + r * .8) }, heat = Math.max(64, Math.min(104, r * .42)), piece = Math.max(k.topping, 40)
+  const dough = <svg viewBox="0 0 472 472" aria-hidden="true"><path d={CRUST} fill={baked === 'out' ? '#c9813a' : '#eab163'} /><circle cx="236" cy="236" r="204" fill="#e2492f" /><circle cx="236" cy="236" r="192" fill={baked === 'out' ? '#ffc94f' : '#ffd76a'} /><g fill={baked === 'out' ? '#e9a13a' : '#ffe7a3'}><circle cx="150" cy="160" r="30" /><circle cx="350" cy="130" r="24" /><circle cx="386" cy="300" r="28" /><circle cx="180" cy="376" r="28" /><circle cx="270" cy="258" r="22" /></g>{halves && !eats && <path d="M236 40v392" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20" />}</svg>
+  if (eats) return <Meal box={field} w={w} who={1} dish="pizza" idle={idle} onGood={onGood} onSay={onSay} onDone={() => onDone()} whole={size => <span class="act-pizza">{dough}{on.map(p => <span key={p.id} class="g-topping" style={{ ...at({ x: size / 2 * (1 + p.x * .88), y: size / 2 * (1 + p.y * .88) }, piece * size * .44 / r), rotate: `${p.id * 53 % 360}deg` }}><Slice name={p.food} /></span>)}</span>} />
   const list = (half?: 0 | 1) => <div class="g-heaps" style={{ gridTemplateColumns: `repeat(${k.row.cols}, auto)` }}>{want.filter(a => a.half === half).map(a => <Counted key={a.food} a={a} w={w} tick={!alone && has(a.food, a.half) === a.n}><Slice name={a.food} /></Counted>)}</div>
   const lies = misses ? k.lies.at(shelf.indexOf(misses.food)) : null, there = misses?.half === undefined ? mid : { x: mid.x + (misses.half ? .4 : -.4) * r, y: mid.y }
   return (
@@ -132,7 +138,7 @@ function Pizza({ round, box: field, w, hint, onGood, onMiss, onDone }: Playing<C
       <Order k={k} no={no} glad={right} who={1}>{halves ? <div class="g-halves" data-below={k.below || undefined}>{([0, 1] as const).map(h => <section key={h} aria-label={w.cooking.half[h]!}><Half half={h} />{list(h)}</section>)}</div> : list()}</Order>
       <span class="g-plate" aria-hidden="true" style={at(mid, plate.w * 1.03)} />
       <div class="g-pizza" data-bakes={baked || undefined} style={at(mid, r * 2)}>
-        <svg viewBox="0 0 472 472" aria-hidden="true"><path d={CRUST} fill={baked === 'out' ? '#c9813a' : '#eab163'} /><circle cx="236" cy="236" r="204" fill="#e2492f" /><circle cx="236" cy="236" r="192" fill={baked === 'out' ? '#ffc94f' : '#ffd76a'} /><g fill={baked === 'out' ? '#e9a13a' : '#ffe7a3'}><circle cx="150" cy="160" r="30" /><circle cx="350" cy="130" r="24" /><circle cx="386" cy="300" r="28" /><circle cx="180" cy="376" r="28" /><circle cx="270" cy="258" r="22" /></g>{halves && <path d="M236 40v392" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20" />}</svg>
+        {dough}
         {on.map(p => { const style = { ...at({ x: r + p.x * r, y: r + p.y * r }, piece), rotate: `${p.id * 53 % 360}deg` }; return alone && !baked ? <button type="button" key={p.id} class="g-topping" aria-label={`${w.food[p.food]}. ${w.cooking.off}`} style={style} onClick={() => setOn(on.filter(o => o !== p))}><Slice name={p.food} /></button> : <span key={p.id} class="g-topping" aria-hidden="true" style={style}><Slice name={p.food} /></span> })}
         {baked === 'out' && <svg class="g-steam" viewBox="0 0 100 40" aria-hidden="true"><path d="M34 36c-5-8 5-12 0-22M50 34c-5-8 5-12 0-22M66 36c-5-8 5-12 0-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" /></svg>}
       </div>

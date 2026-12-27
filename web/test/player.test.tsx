@@ -150,4 +150,20 @@ describe('lock screen', () => {
     const at = (n: string, d = {}) => { m.does[n]!(d); return s.media.el().currentTime }; expect([at('seekforward'), at('seekbackward', { seekOffset: 4 }), at('seekto', { seekTime: 9999 })]).toEqual([10, 6, 600]); expect(m.setPositionState).toHaveBeenLastCalledWith({ duration: 600, playbackRate: 1, position: 600 }); expect(m.does.nexttrack).toBeNull()
     act(() => m.does.pause!({})); expect(m.playbackState).toBe('paused'); location.hash = '#rejected'; await waitFor(() => expect(m.metadata).toBeNull()); expect(m.playbackState).toBe('none')
   })
+  /** A picture as the server gives it: this kind, this large. */
+  const picture = (type: string, width: number, height: number) => { vi.stubGlobal('createImageBitmap', () => Promise.resolve({ width, height, close: () => {} })); return { answers: { 'GET /api/videos/x/thumb': () => new Response('x', { headers: { 'Content-Type': type } }) } } }
+  type Art = { src: string; sizes?: string; type?: string }
+  it('says how large the picture is and of which kind: without that a phone may leave it out', async () => {
+    const m = session(), s = await watch(picture('image/jpeg', 640, 360)); s.media.ready()
+    await waitFor(() => expect((m.metadata!.artwork[0] as Art).sizes).toBe('640x360')); const art = m.metadata!.artwork[0] as Art; expect(art.type).toBe('image/jpeg'); expect(art.src).toMatch(/\/api\/videos\/x\/thumb$/)
+  })
+  it('makes a JPEG of a kind that not every phone shows', async () => {
+    const m = session(), drawn = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: drawn } as never); vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,eA==')
+    const s = await watch(picture('image/webp', 1280, 720)); s.media.ready(); await waitFor(() => expect(m.metadata!.artwork[0]).toEqual({ src: 'data:image/jpeg;base64,eA==', sizes: '640x360', type: 'image/jpeg' })); expect(drawn.mock.calls[0]!.slice(1)).toEqual([0, 0, 640, 360])
+  })
+  it('tells it again when it begins to play, and does not wipe it when the next video becomes known', async () => {
+    const m = session(), told: (object | null)[] = []; let is: object | null = null; Object.defineProperty(m, 'metadata', { configurable: true, get: () => is, set: v => { is = v; told.push(v) } })
+    const s = await watch(); const before = told.length; expect(before).toBeGreaterThan(0); s.media.ready(); await waitFor(() => expect(m.playbackState).toBe('playing')); expect(told.length).toBeGreaterThan(before); expect(told).not.toContain(null)
+  })
 })

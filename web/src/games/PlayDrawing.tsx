@@ -5,14 +5,20 @@ import { FREE, make, PAINT, type Drawing, type Place } from './drawing'
 import type { Game, Playing } from './game'
 import { grid, inside, type Area, type Box, type Point } from './lay'
 import { Bar, Done } from './Level'
-import { at, Hand, useBox } from './parts'
+import { at, Hand, useBox, useLater } from './parts'
 import { hang, look } from './paper'
 import { LINE, SHEET, type Picture } from './pictures'
+import { friends, sponge, STAMPS } from './stamps'
 import type { Words } from './words'
 
 const WIDE = SHEET.w / SHEET.h, G = 10, WHITE = '#ffffff', DARK = '#1b2236', FRAMED = .68
 /** So far beside a part a finger may be, on the screen. */
 const NEAR = 26
+/** So long a sheet dances: when one asks, and when it is ready. */
+const DANCES = 4200, GLAD = 1800
+/** With what one draws on the sheet itself. */
+type Draws = 'crayon' | 'sponge' | 'roller' | 'stamp'
+const DRAWS: Draws[] = ['crayon', 'sponge', 'roller', 'stamp'], ROLL = 128, STAMP = 190, DAB = 34
 /** The sheet, what lies left of it or above, and what lies right of it or below. */
 function places({ w, h }: Box, how: Drawing['how']): { sheet: Area; tools: Area; paints: Area } {
   const [of, least, part] = { free: [.13, 104, .4], dots: [.02, 0, .12], like: [.27, 150, .52] }[how] as [number, number, number]
@@ -33,6 +39,10 @@ const TOOL = {
   fill: <><path d="M14 40h60l-7 46a8 8 0 0 1-8 7H29a8 8 0 0 1-8-7z" fill="#0e2350" /><path d="M12 36a8 8 0 0 1 8-8h48a8 8 0 0 1 0 16h-6c-3 0-3 4-3 9 0 13-13 13-13 0 0-6 0-9-5-9H20a8 8 0 0 1-8-8zM86 44c9 13 9 25 0 25s-9-12 0-25z" fill="var(--now)" stroke="#0e2350" stroke-width="4" /></>,
   crayon: <><path d="M12 80q18-24 34-6t38-10" fill="none" stroke="var(--now)" stroke-width="10" stroke-linecap="round" /><g transform="rotate(40 58 40)"><path d="M46 10h24v46L58 74 46 56z" fill="var(--now)" stroke="#0e2350" stroke-width="5" stroke-linejoin="round" /></g></>,
   wipe: <g fill="none" stroke="#0e2350" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M25 35a33 33 0 1 1-7 23" /><path d="M12 22l13 20 20-12" /></g>,
+  sponge: <><path d="M14 40q0-14 14-14h44q14 0 14 14v26q0 14-14 14H28q-14 0-14-14z" fill="#ffcb2e" stroke="#0e2350" stroke-width="5" /><g fill="#d99a00"><circle cx="34" cy="44" r="6" /><circle cx="56" cy="40" r="4" /><circle cx="68" cy="56" r="6" /><circle cx="44" cy="62" r="5" /></g><path d="M22 90h8M46 92h10M70 89h8" stroke="var(--now)" stroke-width="10" stroke-linecap="round" /></>,
+  roller: <><rect x="14" y="14" width="62" height="28" rx="8" fill="var(--now)" stroke="#0e2350" stroke-width="5" /><path d="M76 28h12v26H50v14" fill="none" stroke="#0e2350" stroke-width="6" stroke-linejoin="round" /><rect x="42" y="66" width="16" height="26" rx="6" fill="#f2543d" stroke="#0e2350" stroke-width="5" /></>,
+  stamp: <><circle cx="50" cy="54" r="34" fill="var(--now)" stroke="#0e2350" stroke-width="5" /><circle cx="38" cy="48" r="8" fill="#fff" /><circle cx="62" cy="48" r="8" fill="#fff" /><circle cx="39" cy="49" r="4" fill="#0e2350" /><circle cx="63" cy="49" r="4" fill="#0e2350" /><path d="M36 66q14 12 28 0" fill="none" stroke="#0e2350" stroke-width="5" stroke-linecap="round" /></>,
+  dance: <><path d="M40 74V22l36-9v50" fill="none" stroke="#0e2350" stroke-width="8" stroke-linejoin="round" /><ellipse cx="29" cy="76" rx="14" ry="11" fill="#ff8ccb" stroke="#0e2350" stroke-width="5" /><ellipse cx="65" cy="65" rx="14" ry="11" fill="#ffcb2e" stroke="#0e2350" stroke-width="5" /></>,
   hang: <><path d="M20 38 50 13l30 25" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" /><rect x="13" y="38" width="74" height="52" rx="7" fill="#ffcb2e" /><path d="M23 48h54v32H23z" fill="#fff" /><path d="M23 80l17-20 12 12 10-10 15 18z" fill="#33bd74" /></>,
 }
 function Tool({ name, label, on, busy, style, onClick }: { name: keyof typeof TOOL; label: string; on?: boolean | undefined; busy?: boolean; style: preact.CSSProperties; onClick: () => void }) { return <button type="button" class={`g-tool ${name}`} aria-label={label} aria-pressed={on} disabled={busy} style={style} onClick={onClick}><svg viewBox="0 0 100 100" aria-hidden="true">{TOOL[name]}</svg></button> }
@@ -41,20 +51,24 @@ function Paints({ colours, now, area, w, onPick, tight }: { colours: number[]; n
   return <div role="radiogroup" aria-label={w.paints}>{colours.map((c, i) => <button type="button" role="radio" key={c} class="g-paint" aria-label={w.paint[c]!} aria-checked={c === now} style={{ ...at(lay.at(i), size), '--c': PAINT[c]! }} onClick={() => onPick(c)} />)}</div>
 }
 
-/** A crayon over the sheet. `draws`: a finger leaves a line. */
-function Crayon({ canvas, draws, colour, onDraw }: { canvas: { current: HTMLCanvasElement | null }; draws: boolean; colour: string; onDraw: () => void }) {
-  const last = useRef<Point & { id: number } | null>(null)
+/** What lies over the sheet, and takes what a finger draws. `draws`: with what; nothing while one fills parts. */
+function Crayon({ canvas, draws, colour, onDraw }: { canvas: { current: HTMLCanvasElement | null }; draws: Draws | undefined; colour: string; onDraw: () => void }) {
+  const last = useRef<Point & { id: number } | null>(null), stamps = useRef(0)
   const line = (e: PointerEvent) => {
-    const el = canvas.current!, b = el.getBoundingClientRect(), k = SHEET.w * 2 / b.width, pen = el.getContext('2d'), p = { x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k, id: e.pointerId }, from = last.current ?? p
+    const el = canvas.current!, b = el.getBoundingClientRect(), k = SHEET.w * 2 / b.width, pen = el.getContext('2d'), p = { x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k, id: e.pointerId }, begins = !last.current, from = last.current ?? p
+    if (draws === 'sponge' && !begins && Math.hypot(p.x - from.x, p.y - from.y) < DAB) return
     last.current = p; onDraw()
     if (!pen) return
-    pen.strokeStyle = colour; pen.lineWidth = 30; pen.lineCap = 'round'; pen.beginPath(); pen.moveTo(from.x, from.y); pen.lineTo(p.x, p.y + .01); pen.stroke()
+    // One friend for each time the finger comes down.
+    if (draws === 'stamp') { if (begins) friends(pen, stamps.current++ % STAMPS, p.x, p.y, STAMP, colour); return }
+    if (draws === 'sponge') { sponge(pen, p.x, p.y, colour); return }
+    pen.strokeStyle = colour; pen.lineWidth = draws === 'roller' ? ROLL : 30; pen.lineCap = 'round'; pen.beginPath(); pen.moveTo(from.x, from.y); pen.lineTo(p.x, p.y + .01); pen.stroke()
   }
-  return <canvas ref={canvas} width={SHEET.w * 2} height={SHEET.h * 2} data-draws={draws || undefined} onPointerDown={e => { if (last.current) return; e.currentTarget.setPointerCapture?.(e.pointerId); line(e) }} onPointerMove={e => { if (last.current?.id === e.pointerId) line(e) }} onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} />
+  return <canvas ref={canvas} width={SHEET.w * 2} height={SHEET.h * 2} data-draws={draws ? '' : undefined} onPointerDown={e => { if (last.current) return; e.currentTarget.setPointerCapture?.(e.pointerId); line(e) }} onPointerMove={e => { if (last.current?.id === e.pointerId) line(e) }} onPointerUp={() => { last.current = null }} onPointerCancel={() => { last.current = null }} />
 }
 
-function Play({ round: d, box, w, hint, onGood, onMiss, onDone }: Playing<Drawing>) {
-  const free = d.how === 'free', [now, setNow] = useState(d.colours[0]!), [filled, setFilled] = useState<Record<string, number>>({}), [tool, setTool] = useState<'fill' | 'crayon'>('fill'), [no, setNo] = useState(''), [how, setHow] = useState<'' | 'busy' | 'failed'>(''), [drawn, setDrawn] = useState(false), svg = useRef<SVGSVGElement>(null), canvas = useRef<HTMLCanvasElement>(null), tried = useRef(false)
+function Play({ round: d, box, w, hint, onGood, onMiss, onDone, onEarn }: Playing<Drawing>) {
+  const free = d.how === 'free', [now, setNow] = useState(d.colours[0]!), [filled, setFilled] = useState<Record<string, number>>({}), [tool, setTool] = useState<'fill' | Draws>('fill'), { dances, dance } = useDance(), [no, setNo] = useState(''), [how, setHow] = useState<'' | 'busy' | 'failed'>(''), [drawn, setDrawn] = useState(false), svg = useRef<SVGSVGElement>(null), canvas = useRef<HTMLCanvasElement>(null), tried = useRef(false)
   const { sheet, tools, paints } = places(box, d.how), fill = (a: Place) => filled[a.id] === undefined ? WHITE : PAINT[filled[a.id]!]!
   const seen = useMemo(() => look(d.areas.map(a => a.path)), [d]), shown = useMemo(() => d.framed ? look(d.areas.filter(a => a.of).map(a => a.path)) : null, [d]), behind = d.areas.filter(a => !a.of).length
   // With a frame the picture is smaller, so it has its own measure.
@@ -80,13 +94,13 @@ function Play({ round: d, box, w, hint, onGood, onMiss, onDone }: Playing<Drawin
   }
   // A finished one hangs up by itself; only a drawing of one's own is ready when the child says so.
   const count = Object.keys(filled).length
-  useEffect(() => { if (all && count === all) keep() }, [count === all])
+  useEffect(() => { if (all && count === all) { onEarn(); dance(GLAD, keep) } }, [count === all])
   const tap = (e: MouseEvent) => { const b = svg.current!.getBoundingClientRect(), k = SHEET.w / b.width, a = hit({ x: (e.clientX - b.left) * k, y: (e.clientY - b.top) * k }, NEAR * k, free ? undefined : a => filled[a.id] === undefined && a.colour === now); if (a) paint(a) }
   const first = d.areas.find(a => filled[a.id] === undefined && (free || a.colour === now)) ?? d.areas.find(a => filled[a.id] === undefined), spot = first && middle(first), k = sheet.w / SHEET.w, need = !free && first && first.colour !== now
-  const kinds = grid(4, tools), size = Math.min(kinds.size * .9, 96), example = inside(tools, WIDE), pots = grid(d.colours.length, paints)
+  const kinds = grid(8, tools), size = Math.min(kinds.size * .9, 96), example = inside(tools, WIDE), pots = grid(d.colours.length, paints)
   return (
     <div class="g-draw" style={{ '--now': PAINT[now]! }}>
-      <div class="g-sheet" data-how={d.how} style={{ left: `${sheet.x}px`, top: `${sheet.y}px`, width: `${sheet.w}px`, height: `${sheet.h}px` }}>
+      <div class="g-sheet act-paper" data-how={d.how} data-dances={dances ? '' : undefined} style={{ left: `${sheet.x}px`, top: `${sheet.y}px`, width: `${sheet.w}px`, height: `${sheet.h}px` }}>
         <svg ref={svg} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} role="group" aria-label={w.picture[d.picture.name]} onClick={tap}>
           <Lines areas={d.areas} picture={d.picture} framed={d.framed} fill={fill} />
           <g data-help="">{d.areas.map((a, i) => { const m = middle(a), here = m ?? { x: 0, y: 0, room: 0 }, r = Math.max(9 / k, Math.min(17, here.room * .42)); return (
@@ -97,26 +111,29 @@ function Play({ round: d, box, w, hint, onGood, onMiss, onDone }: Playing<Drawin
             </g>
           ) })}</g>
         </svg>
-        {free && <Crayon canvas={canvas} draws={tool === 'crayon'} colour={PAINT[now]!} onDraw={() => { if (!drawn) { setDrawn(true); onGood() } }} />}
+        {free && <Crayon canvas={canvas} draws={tool === 'fill' ? undefined : tool} colour={PAINT[now]!} onDraw={() => { if (!drawn) { setDrawn(true); onGood() } }} />}
       </div>
       {d.how === 'like' && <div class="g-example" style={{ left: `${example.x}px`, top: `${example.y}px`, width: `${example.w}px`, height: `${example.h}px` }}><Paper d={d} fill={a => PAINT[a.colour!]!} label={w.example} /></div>}
       {free && <>
         <Tool name="fill" label={w.fill} on={tool === 'fill'} style={at(kinds.at(0), size)} onClick={() => setTool('fill')} />
-        <Tool name="crayon" label={w.crayon} on={tool === 'crayon'} style={at(kinds.at(1), size)} onClick={() => setTool('crayon')} />
-        <Tool name="wipe" label={w.wipe} style={at(kinds.at(2), size)} onClick={() => { setFilled({}); canvas.current?.getContext('2d')?.clearRect(0, 0, SHEET.w * 2, SHEET.h * 2); setDrawn(false) }} />
-        <Tool name="hang" label={w.hang} busy={how === 'busy' || (!count && !drawn)} style={at(kinds.at(3), size)} onClick={keep} />
+        {DRAWS.map((k, i) => <Tool key={k} name={k} label={w.draws[k]} on={tool === k} style={at(kinds.at(i + 1), size)} onClick={() => setTool(k)} />)}
+        <Tool name="dance" label={w.draws.dance} busy={dances} style={at(kinds.at(5), size)} onClick={() => dance(DANCES)} />
+        <Tool name="wipe" label={w.wipe} style={at(kinds.at(6), size)} onClick={() => { setFilled({}); canvas.current?.getContext('2d')?.clearRect(0, 0, SHEET.w * 2, SHEET.h * 2); setDrawn(false) }} />
+        <Tool name="hang" label={w.hang} busy={how === 'busy' || (!count && !drawn)} style={at(kinds.at(7), size)} onClick={keep} />
       </>}
       <Paints colours={d.colours} now={now} area={paints} w={w} onPick={setNow} />
       {how === 'failed' && <p class="g-failed" role="alert">{w.notKept}</p>}
-      {hint && first && (need ? <Hand from={pots.at(d.colours.indexOf(first.colour!))} /> : <Hand from={spot ? { x: sheet.x + spot.x * k, y: sheet.y + spot.y * k } : { x: sheet.x + sheet.w / 2, y: sheet.y + sheet.h / 2 }} />)}
+      {hint && !dances && first && (need ? <Hand from={pots.at(d.colours.indexOf(first.colour!))} /> : <Hand from={spot ? { x: sheet.x + spot.x * k, y: sheet.y + spot.y * k } : { x: sheet.x + sheet.w / 2, y: sheet.y + sheet.h / 2 }} />)}
     </div>
   )
 }
+/** For so long, and then something else. */
+function useDance() { const [dances, set] = useState(false), later = useLater(); return { dances, dance: (ms: number, then?: () => void) => { set(true); later.after(ms, () => { set(false); then?.() }) } } }
 export const drawing: Game<Drawing> = { id: 'drawing', make, task: (r, w) => w.draw[r.how], end: w => w.hangs, back: ['#ffdf86', '#ffd166'], Play }
 
 /** An empty sheet, whenever the child likes: it is not one of the levels. */
 export function Sheet({ who, w, over, onHome, onRoom }: { who: Me; w: Words; over: boolean; onHome: () => void; onRoom: () => void }) {
-  const [ref, box] = useBox(), [now, setNow] = useState(FREE[0]!), [drawn, setDrawn] = useState(false), [how, setHow] = useState<'' | 'busy' | 'failed' | 'hangs'>(''), svg = useRef<SVGSVGElement>(null), canvas = useRef<HTMLCanvasElement>(null), { sheet, tools, paints } = places(box, 'free'), kinds = grid(2, tools), size = Math.min(kinds.size * .9, 96)
+  const [ref, box] = useBox(), [now, setNow] = useState(FREE[0]!), [drawn, setDrawn] = useState(false), [how, setHow] = useState<'' | 'busy' | 'failed' | 'hangs'>(''), svg = useRef<SVGSVGElement>(null), canvas = useRef<HTMLCanvasElement>(null), { sheet, tools, paints } = places(box, 'free'), kinds = grid(7, tools), [tool, setTool] = useState<Draws>('crayon'), { dances, dance } = useDance(), size = Math.min(kinds.size * .9, 96)
   const wipe = () => { canvas.current?.getContext('2d')?.clearRect(0, 0, SHEET.w * 2, SHEET.h * 2); setDrawn(false); setHow('') }
   useEffect(() => { if (over && !drawn) onHome() }, [over, drawn])
   return (
@@ -124,9 +141,11 @@ export function Sheet({ who, w, over, onHome, onRoom }: { who: Me; w: Words; ove
       <Roof of={drawing.back[0]} />
       <Bar w={w} onHome={onHome}><h1 class="g-task">{w.draw.blank}</h1></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <div class="g-draw" style={{ '--now': PAINT[now]! }}>
-        <div class="g-sheet" style={{ left: `${sheet.x}px`, top: `${sheet.y}px`, width: `${sheet.w}px`, height: `${sheet.h}px` }}><svg ref={svg} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden="true"><path d={`M0 0h${SHEET.w}v${SHEET.h}H0z`} fill="#fff" /></svg><Crayon canvas={canvas} draws colour={PAINT[now]!} onDraw={() => setDrawn(true)} /></div>
-        <Tool name="wipe" label={w.wipe} style={at(kinds.at(0), size)} onClick={wipe} />
-        <Tool name="hang" label={w.hang} busy={how === 'busy' || !drawn} style={at(kinds.at(1), size)} onClick={() => { setHow('busy'); hang(svg.current!, canvas.current).then(() => setHow('hangs'), () => setHow('failed')) }} />
+        <div class="g-sheet act-paper" data-dances={dances ? '' : undefined} style={{ left: `${sheet.x}px`, top: `${sheet.y}px`, width: `${sheet.w}px`, height: `${sheet.h}px` }}><svg ref={svg} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden="true"><path d={`M0 0h${SHEET.w}v${SHEET.h}H0z`} fill="#fff" /></svg><Crayon canvas={canvas} draws={tool} colour={PAINT[now]!} onDraw={() => setDrawn(true)} /></div>
+        {DRAWS.map((k, i) => <Tool key={k} name={k} label={w.draws[k]} on={tool === k} style={at(kinds.at(i), size)} onClick={() => setTool(k)} />)}
+        <Tool name="dance" label={w.draws.dance} busy={dances} style={at(kinds.at(4), size)} onClick={() => dance(DANCES)} />
+        <Tool name="wipe" label={w.wipe} style={at(kinds.at(5), size)} onClick={wipe} />
+        <Tool name="hang" label={w.hang} busy={how === 'busy' || !drawn} style={at(kinds.at(6), size)} onClick={() => { setHow('busy'); hang(svg.current!, canvas.current).then(() => setHow('hangs'), () => setHow('failed')) }} />
         <Paints colours={FREE} now={now} area={paints} w={w} onPick={setNow} />
         {how === 'failed' && <p class="g-failed" role="alert">{w.notKept}</p>}
       </div>}</div>

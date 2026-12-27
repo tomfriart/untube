@@ -64,7 +64,7 @@ a.w-ch:hover b { text-decoration: underline }
   .film-page { max-width: none }
   /* Flush with the top. No padding in here: Safari adds it to the height of the player as well. */
   .stage { position: sticky; top: var(--clock); width: auto; margin: var(--clock) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * var(--clock)) #000; z-index: 35 }
-  .app:not(:has(.offline)) > .roof:has(~ .app-row .page:not([data-coming]) .stage:not([data-in])) { background-color: #000 }
+  .roof:has(~ body .page:not([data-coming]) .stage:not([data-in])):not(:has(~ body .offline)) { background-color: #000 }
   .w-main { gap: 14px; margin: 16px 0 20px }
   .watch h1 { font-size: 1.5rem }
   .w-by { flex-wrap: nowrap; gap: 8px }

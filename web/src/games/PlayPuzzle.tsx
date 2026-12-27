@@ -1,30 +1,46 @@
+/** Puzzle: a drawing or the picture of an own video; when it is whole it fills the screen and comes to life. */
 import { useEffect, useState } from 'preact/hooks'
 import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { grid, inside, sides } from './lay'
-import { at, Hand } from './parts'
+import { Living, LIVING } from './Living'
+import { at, Hand, useLater } from './parts'
 import { KNOB, make, outline, WIDE, type Puzzle } from './puzzle'
-import { Sea } from './Sea'
+import { useNow } from './scene'
 
-function Play({ round, box, w, hint, onGood, onMiss, onDone }: Playing<Puzzle>) {
-  const { cols, rows, order, faint } = round, n = cols * rows, [picture, setPicture] = useState(round.picture)
+/** From the last piece until it is large; so many different things are tapped, and then one can go on for a while. */
+const GROWS = 650, ENOUGH = 4, PLAYS = 3600
+function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Puzzle>) {
+  const { cols, rows, order, faint, scene } = round, n = cols * rows, t = w.whole, later = useLater(), [picture, setPicture] = useState(round.picture), [whole, wholeNow, setWhole] = useNow(false), [turned, over, setTurned] = useNow(round.turned), [go, goes, setGo] = useNow<Readonly<Record<number, number>>>({})
   // One that can not be had is not a riddle.
   useEffect(() => { if (!round.picture) return; const i = new Image(); i.onerror = () => setPicture(''); i.src = round.picture }, [])
-  const [board, tray] = sides(box, box.w > box.h ? .6 : .48), pic = inside(board, WIDE), cw = pic.w / cols, ch = pic.h / rows, edge = Math.min(cw, ch) * KNOB, pw = cw + 2 * edge, ph = ch + 2 * edge
+  const [half, tray] = sides(box, box.w > box.h ? .6 : .48), pic = inside(whole ? { x: 0, y: 0, ...box } : half, WIDE), cw = pic.w / cols, ch = pic.h / rows, edge = Math.min(cw, ch) * KNOB, pw = cw + 2 * edge, ph = ch + 2 * edge
   const lies = grid(n, tray, pw / ph), scale = Math.min(1, lies.size * .98 / ph), there = (i: number) => ({ x: pic.x + (i % cols + .5) * cw, y: pic.y + (Math.floor(i / cols) + .5) * ch }), home = (i: number) => lies.at(order.indexOf(i)), all = Array.from({ length: n }, (_, i) => i)
-  const { placed, picked, thing, goal } = useBoard({ goals: all.map(i => ({ id: `${i}`, at: there(i), reach: Math.max(cw, ch) * .75 })), fits: (a, b) => a === b, count: n, onGood, onMiss, onDone })
-  const image = picture ? <image href={picture} width={pic.w} height={pic.h} preserveAspectRatio="xMidYMid slice" /> : <Sea w={pic.w} h={pic.h} />, first = order.find(i => !placed[i])
+  const { placed, picked, thing, goal } = useBoard({
+    goals: all.map(i => ({ id: `${i}`, at: there(i), reach: Math.max(cw, ch) * .75 })), fits: (a, b) => a === b && !over.current.includes(Number(a)), count: n, onGood, onMiss: a => { if (over.current.includes(Number(a))) onSay(t.turn); onMiss() },
+    // The first tap on a piece that lies upside down turns it.
+    tap: id => { const i = Number(id); if (!over.current.includes(i)) return false; setTurned(over.current.filter(x => x !== i)); return true },
+    onDone: () => { onEarn(); later.after(GROWS, () => { setWhole(true); onSay(picture ? t.hop : t.alive) }) },
+  })
+  const touch = (i: number) => { if (!wholeNow.current) return; const before = Object.keys(goes.current).length; setGo({ ...goes.current, [i]: (goes.current[i] ?? 0) + 1 }); onGood(); if (before < ENOUGH && Object.keys(goes.current).length === ENOUGH) later.after(PLAYS, () => onDone()) }
+  // Drawn once; every piece shows its own part of it.
+  const image = picture ? <image href={picture} width={pic.w} height={pic.h} preserveAspectRatio="xMidYMid slice" /> : <use href="#whole" transform={`scale(${pic.w / 400})`} />, first = order.find(i => !placed[i]), k = pic.w / 400, { parts } = LIVING[scene], spots = picture ? all.map(i => ({ ...there(i), wide: cw, high: ch, name: w.piece(i + 1) })) : parts.map(p => ({ x: pic.x + p.x * k, y: pic.y + p.y * k, wide: Math.max(44, p.size * k * .9), high: Math.max(44, p.size * k * .9), name: w.thing[p.thing] })), next = spots.findIndex((_, i) => !go[i])
+  const drawn = { left: `${pic.x - 6}px`, top: `${pic.y - 6}px`, width: `${pic.w + 12}px`, height: `${pic.h + 12}px` }
   return (
     <>
-      <div class="g-frame" style={{ left: `${pic.x - 6}px`, top: `${pic.y - 6}px`, width: `${pic.w + 12}px`, height: `${pic.h + 12}px` }}><svg viewBox={`-6 -6 ${pic.w + 12} ${pic.h + 12}`} aria-hidden="true"><g opacity={faint}>{image}</g><path d={all.map(i => outline(i, round, cw, ch, i % cols * cw, Math.floor(i / cols) * ch)).join('')} fill="none" stroke="#6d4fc4" stroke-opacity=".55" stroke-width="2.500" stroke-dasharray="3 8" stroke-linecap="round" /></svg></div>
-      {all.map(i => <button type="button" key={`g${i}`} class="g-goal" aria-label={w.place(i + 1)} style={at(there(i), cw, ch)} {...goal(`${i}`)} />)}
-      {all.map(i => { const id = `${i}`, on = !!placed[id], x = i % cols * cw - edge, y = Math.floor(i / cols) * ch - edge; return (
-        <button type="button" key={id} class="g-carry piece" aria-label={w.piece(order.indexOf(i) + 1)} {...thing(id, home(i))} style={{ ...at(on ? there(i) : home(i), pw, ph), '--scale': on || picked === id ? 1 : scale }}>
-          <svg viewBox={`${x} ${y} ${pw} ${ph}`} aria-hidden="true"><clipPath id={`cut${id}`}><path d={outline(i, round, cw, ch, x + edge, y + edge)} /></clipPath><g clip-path={`url(#cut${id})`}><path d={`M${x} ${y}h${pw}v${ph}h-${pw}z`} fill="#fff" />{image}</g>{!on && <path d={outline(i, round, cw, ch, x + edge, y + edge)} fill="none" stroke="#fff" stroke-width="2" />}</svg>
+      {!picture && !whole && <svg class="act-source" aria-hidden="true"><defs><g id="whole"><Living name={scene} /></g></defs></svg>}
+      {!whole && <div class="g-frame" style={drawn}><svg viewBox={`-6 -6 ${pic.w + 12} ${pic.h + 12}`} aria-hidden="true"><g opacity={faint}>{image}</g><path d={all.map(i => outline(i, round, cw, ch, i % cols * cw, Math.floor(i / cols) * ch)).join('')} fill="none" stroke="#6d4fc4" stroke-opacity=".55" stroke-width="2.500" stroke-dasharray="3 8" stroke-linecap="round" /></svg></div>}
+      {whole && !picture && <div class="g-frame act-whole" style={drawn}><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><Living name={scene} go={go} /></svg></div>}
+      {!whole && all.map(i => <button type="button" key={`g${i}`} class="g-goal" aria-label={w.place(i + 1)} style={at(there(i), cw, ch)} {...goal(`${i}`)} />)}
+      {(!whole || picture) && all.map(i => { const id = `${i}`, on = !!placed[id], down = turned.includes(i), x = i % cols * cw - edge, y = Math.floor(i / cols) * ch - edge; return (
+        <button type="button" key={id} class={`g-carry piece ${whole ? 'act-hop' : ''}`} aria-label={w.piece(order.indexOf(i) + 1)} aria-hidden={whole || undefined} {...thing(id, home(i))} data-turned={down ? '' : undefined} data-go={whole && go[i] ? '' : undefined} style={{ ...at(on ? there(i) : home(i), pw, ph), '--scale': on || picked === id ? 1 : scale }}>
+          <svg key={whole ? go[i] ?? 0 : 0} viewBox={`${x} ${y} ${pw} ${ph}`} aria-hidden="true"><clipPath id={`cut${id}`}><path d={outline(i, round, cw, ch, x + edge, y + edge)} /></clipPath><g clip-path={`url(#cut${id})`}><path d={`M${x} ${y}h${pw}v${ph}h-${pw}z`} fill="#fff" />{image}</g>{(!on || whole) && <path d={outline(i, round, cw, ch, x + edge, y + edge)} fill="none" stroke="#fff" stroke-width="2.500" />}</svg>
         </button>
       ) })}
-      {hint && first !== undefined && <Hand from={home(first)} to={there(first)} />}
+      {whole && spots.map((s, i) => <button type="button" key={s.name} class="act-touch" aria-label={s.name} style={at(s, s.wide, s.high)} onClick={() => touch(i)} />)}
+      {!whole && hint && first !== undefined && <Hand from={home(first)} {...(!turned.includes(first) && { to: there(first) })} />}
+      {whole && idle && next >= 0 && <Hand from={spots[next]!} />}
     </>
   )
 }
-export const puzzle: Game<Puzzle> = { id: 'puzzle', make, task: (_, w) => w.puzzle, back: ['#cbb8ff', '#bca5ff'], Play }
+export const puzzle: Game<Puzzle> = { id: 'puzzle', make, task: (r, w) => r.turned.length ? w.whole.turn : w.puzzle, end: w => w.whole.done, back: ['#cbb8ff', '#cbb8ff'], Play }

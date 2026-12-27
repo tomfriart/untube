@@ -19,6 +19,12 @@ export async function open(g: ReturnType<typeof games> | null = games(), more: o
   return Object.assign(s, { what, sent, off })
 }
 export const click = (el: Element) => { fireEvent.click(el) }
+/** Lets time run on by itself, and faster when `pass` asks for it. Before the game opens. */
+export const quick = () => { vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 10 }) }
+export const pass = (ms: number) => act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms); else await new Promise(go => setTimeout(go, ms)) })
+export const over = () => !!screen.queryByRole('dialog')
+/** Again and again, with time in between, until the end is said. */
+export const until = async (once: () => void, ms = 250, times = 400) => { for (let i = 0; i < times && !over(); i++) { once(); await pass(ms) } }
 export const hub = async (dutch = false) => { click(await screen.findByRole('button', { name: dutch ? 'Spelletjes' : 'Games' })); await screen.findByRole('heading', { name: dutch ? 'Wat gaan we spelen?' : 'What shall we play?' }, { timeout: 5000 }) }
 export const start = async (id: Id, dutch = false) => { await hub(dutch); click(screen.getByRole('button', { name: NAMES[id][dutch ? 1 : 0] })); return screen.findByRole('region', { name: NAMES[id][dutch ? 1 : 0] }) }
 export const buttons = (game: Element, kind: string) => [...game.querySelectorAll<HTMLButtonElement>(kind)]
@@ -26,15 +32,37 @@ export const buttons = (game: Element, kind: string) => [...game.querySelectorAl
 /** Plays a level as a child would that tries everything. */
 export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> = {
   carry: game => { for (const thing of buttons(game, '.g-carry')) { for (const goal of buttons(game, '.g-goal')) { if (thing.dataset.placed !== undefined) break; if (thing.getAttribute('aria-pressed') !== 'true') click(thing); click(goal) } expect(thing.dataset.placed, thing.getAttribute('aria-label')!).toBe('') } },
-  pairs: game => { const cards = buttons(game, '.g-card'); for (const a of cards) for (const b of cards) if (a !== b && a.dataset.right === undefined && b.dataset.right === undefined) { click(a); click(b) } },
-  counting: game => { for (const apple of buttons(game, '.g-apple')) if (!screen.queryByRole('dialog')) click(apple) },
-  tracing: game => { const bee = game.querySelector('.g-bee')!; for (let i = 0; i < 90; i++) fireEvent.keyDown(bee, { key: 'ArrowRight' }) },
-  writing: game => { for (let i = 0; i < 400 && !screen.queryByRole('dialog'); i++) { const pen = game.querySelector('.g-pen'); if (!pen) break; fireEvent.keyDown(pen, { key: 'ArrowRight' }) } },
-  first: async game => { for (let i = 0; i < 9 && !screen.queryByRole('dialog'); i++) { for (const b of buttons(game, '.g-word-card, .g-choice')) if (!b.disabled) click(b); await act(() => new Promise(go => setTimeout(go, 1150))) } },
-  next: game => { for (let i = 0; i < 3; i++) for (const t of buttons(game, '.g-pick')) if (game.querySelector('.g-gap')) click(t) },
-  music: async game => { await act(() => new Promise(go => setTimeout(go, 10))); for (let i = 0; i < 8; i++) for (const s of buttons(game, '.g-singer')) if (game.querySelector('.g-tune i:not([data-on])')) click(s) },
-  hiding: game => { for (const b of buttons(game, '.g-bush')) click(b) },
-  building: game => { for (let i = 0; i < 16 && buttons(game, '.g-spot').some(b => b.dataset.full === undefined); i++) for (const b of buttons(game, '.g-brick')) for (const s of buttons(game, '.g-spot[data-open]')) { if (b.dataset.placed !== undefined) break; if (b.getAttribute('aria-pressed') !== 'true') click(b); click(s) } },
+  // Remembers nothing: every door with every other one.
+  pairs: async game => {
+    const doors = buttons(game, '.act-door'), two = doors.flatMap((a, i) => doors.slice(i + 1).map(b => [a, b] as const)), shut = (d: HTMLElement) => d.dataset.gone === undefined, tapped = async (d: HTMLElement) => { for (let i = 0; i < 60 && d.dataset.open === undefined; i++) { click(d); if (d.dataset.open === undefined) await pass(250) } }
+    await pass(5000)
+    for (let round = 0; round < 4 && !over(); round++) for (const [a, b] of two) if (!over() && shut(a) && shut(b)) { await tapped(a); await tapped(b); await pass(1600) }
+    await pass(3000)
+  },
+  // One after another, and brought each time: too few is not wrong.
+  counting: game => until(() => { const guest = game.querySelector<HTMLElement>('.act-guest')!; if (guest.dataset.mood === 'glad' || guest.dataset.mood === 'eats') return; for (const c of ['red', 'green']) { const apple = game.querySelector(`.act-carry.tree.${c}`), wants = game.querySelector(`[data-wants=${c}] i:not([data-on])`) ?? (c === 'red' && !game.querySelector('[data-wants]')); if (apple && wants) click(apple) } const bring = game.querySelector('.act-bring'); if (bring) click(bring) }),
+  // A piece that is upside down is turned by the first tap; when it is whole everything in it can be tapped.
+  puzzle: async game => { await until(() => { const alive = buttons(game, '.act-touch'); if (alive.length) { for (const a of alive) click(a); return } for (const p of buttons(game, '.g-carry')) if (p.dataset.placed === undefined && !p.disabled) { if (p.getAttribute('aria-pressed') !== 'true') click(p); for (const g of buttons(game, '.g-goal')) if (!g.disabled && p.dataset.placed === undefined) { if (p.getAttribute('aria-pressed') !== 'true') click(p); if (!g.disabled) click(g) } } }, 400) },
+  // The pump, the numbers, and then always to where the next one comes down.
+  shapes: async game => { await PLAY.carry!(game); await until(() => {
+    const press = game.querySelector('.act-pump, .act-count'), steer = game.querySelector('.act-steer'), next = [...game.querySelectorAll<HTMLElement>('.act-star[data-good]')].at(0)
+    if (press) click(press); if (steer && next) fireEvent.pointerDown(steer, { clientX: Number(/translate\((-?[\d.]+)px/.exec(next.style.transform)![1]) + parseFloat(next.style.width) / 2, button: 0, pointerId: 1 })
+  }, 120, 900) },
+  train: async game => { await pass(1700); await PLAY.carry!(game); await until(() => { const rope = game.querySelector('.act-rope'); if (rope && !game.querySelector('[data-ride]')) click(rope) }) },
+  tracing: game => until(() => { const bee = game.querySelector('.g-bee')!; for (let i = 0; i < 90; i++) fireEvent.keyDown(bee, { key: 'ArrowRight' }) }, 700, 60),
+  // Along the letters, and then what comes after it: ducks to count, or stickers for the sign.
+  writing: game => until(() => { for (let i = 0; i < 400; i++) { const pen = game.querySelector('.g-pen'); if (!pen) break; fireEvent.keyDown(pen, { key: 'ArrowRight' }) } for (const d of buttons(game, '.act-count-me')) if (d.dataset.on === undefined) click(d); const ready = game.querySelector('.act-ready'); if (ready) click(ready) }, 400),
+  // Every picture or letter; and with monsters everything on offer to each of them in turns.
+  first: async game => { let step = 0; await until(() => {
+    for (const b of buttons(game, '.g-word-card, .g-choice')) if (!b.disabled) click(b)
+    const monsters = buttons(game, '.act-monster'); step++; buttons(game, '.act-carry.meal').forEach((m, i) => { if (monsters.length && m.isConnected) { click(m); click(monsters[(step + i) % monsters.length]!) } })
+  }, 300) },
+  // Every piece until it is whole, and then the cocoon.
+  next: game => until(() => { const cocoon = game.querySelector('.act-cocoon'); if (cocoon) click(cocoon); else for (const t of buttons(game, '.act-carry.ball')) if (game.querySelector('.g-gap')) click(t) }),
+  // Sings it back, and then conducts: any tap is the next note.
+  music: async game => { await pass(20); await until(() => { if (game.querySelector('.act-stage[data-concert]')) { click(game.querySelector('.g-singer')!); return } for (const s of buttons(game, '.g-singer')) if (game.querySelector('.g-tune i:not([data-on])')) click(s) }, 300) },
+  hiding: game => { let i = 0; return until(() => { const count = game.querySelector('.act-count'), spots = buttons(game, '.act-spot'); if (count) click(count); else click(spots[i++ % spots.length]!) }) },
+  building: game => { for (let i = 0; i < 16 && buttons(game, '.g-spot').some(b => b.dataset.full === undefined); i++) for (const b of buttons(game, '.g-brick')) for (const s of buttons(game, '.g-spot[data-open]')) { if (b.dataset.placed !== undefined) break; if (b.getAttribute('aria-pressed') !== 'true') click(b); click(s) } return until(() => { for (const b of buttons(game, '.act-home')) if (b.dataset.on === undefined) click(b) }) },
   // Everything on the shelf as often as it goes on the board, cut, into the pan, then stirring.
   cooking: async game => {
     for (const till = performance.now() + 12_000; performance.now() < till && !game.querySelector('.g-stir');) {
@@ -43,7 +71,7 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
       await act(() => new Promise(go => setTimeout(go, 10)))
     }
     for (let i = 0; i < 8; i++) { const s = game.querySelector('.g-stir'); if (s) click(s) }
-    await act(() => new Promise(go => setTimeout(go, 10)))
+    if (!game.dataset.waits) await until(() => { const b = game.querySelector('.act-bite'); if (b) click(b) }, 400)
   },
   // Everything that can be used, on the toy that stands in the water; the next one comes when it is in the box.
   washing: async game => {
@@ -57,7 +85,7 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
     let time = 0; vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => setTimeout(() => f(time += 50), 0)); vi.stubGlobal('cancelAnimationFrame', clearTimeout)
     try {
       click(game.querySelector('.g-lights')!)
-      for (let i = 0; i < 4000 && !screen.queryByRole('dialog'); i++) { await act(() => new Promise(go => setTimeout(go, 1))); const star = [...game.querySelectorAll<HTMLElement>('.g-star:not([data-got])')].find(s => parseFloat(s.style.left) > passed(game)), lane = star && buttons(game, '.g-lanes button').findIndex(b => Math.abs(parseFloat(b.style.top) + parseFloat(b.style.height) / 2 - parseFloat(star.style.top)) < 2); if (lane !== undefined && lane >= 0) click(buttons(game, '.g-lanes button')[lane]!) }
+      for (let i = 0; i < 4000 && !screen.queryByRole('dialog'); i++) { await act(() => new Promise(go => setTimeout(go, 1))); const horn = game.querySelector('.act-horn[data-calls]'); if (horn) click(horn); const star = [...game.querySelectorAll<HTMLElement>('.g-star:not([data-got])')].find(s => parseFloat(s.style.left) > passed(game)), lane = star && buttons(game, '.g-lanes button').findIndex(b => Math.abs(parseFloat(b.style.top) + parseFloat(b.style.height) / 2 - parseFloat(star.style.top)) < 2); if (lane !== undefined && lane >= 0) click(buttons(game, '.g-lanes button')[lane]!) }
     } finally { vi.unstubAllGlobals() }
   },
 }

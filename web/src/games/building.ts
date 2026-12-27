@@ -85,3 +85,6 @@ export function site({ w, h }: Box, b: Building): Site {
 }
 /** So near is on its place. */
 export const reach = ({ w, h }: Block, unit: number) => unit * Math.max(.95, Math.min(w, h) * .72)
+
+/** Where somebody lives once it is ready: behind every window and door, and where there is none of those behind a few blocks. */
+export const homesOf = <B extends Block>(stones: B[]): B[] => { const open = stones.filter(b => b.kind === 'window' || b.kind === 'door'); return open.length ? open : stones.filter(b => b.kind !== 'flag').slice(0, 3) }

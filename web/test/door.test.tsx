@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refuse, server, type Answer } from './library'
 import { fakeDevice } from './setup'
+import { colour, offIOS, onIOS } from './ios'
 
 const card = (id: number, name: string, pin = 0) => ({ id, name, role: 'member', shape: '', tint: 0, photo: 0, pin })
 const PEOPLE = [card(1, 'Robin', 4), card(2, 'Noor', 6), card(3, 'Sam')]
@@ -157,7 +158,7 @@ describe('the coloured page of the Expressive theme', () => {
     act(() => setCalm(true)); expect(document.querySelector('.scatter img')).toBeInTheDocument(); expect(document.querySelector('.scatter svg')).toBeNull(); expect(localStorage.getItem('untube_calm')).toBe('true'); act(() => setCalm(false)); expect(calm.value).toBe(false)
   })
   it('light, and blue', async () => { await look('light', 'blue', 'expressive'); expect(door().style.getPropertyValue('--sf')).toBe('#b5ccff') })
-  it('the strip behind the clock of an iPhone has it too', async () => { vi.stubGlobal('CSS', { supports: (what: string) => what === '-webkit-touch-callout' }); try { await look('dark', 'violet', 'expressive'); expect(document.querySelector<HTMLElement>('.roof')!.style.getPropertyValue('--roof')).toBe('#2c1c66') } finally { vi.unstubAllGlobals() } })
+  it('the strip behind the clock of an iPhone has it too', async () => { onIOS(); try { await look('dark', 'violet', 'expressive'); expect(colour()).toBe('#2c1c66') } finally { offIOS() } })
   it('Glass and Dot keep their own', async () => { await look('dark', 'violet', 'dot'); expect(document.documentElement.dataset.skin).toBe('dot'); expect(door()).not.toHaveClass('coat'); expect(door().style.length).toBe(0); expect(document.querySelector('.scatter')).toBeNull() })
 })
 

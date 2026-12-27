@@ -31,11 +31,11 @@ describe('the way there', () => {
 it('the drawings hang in a room, and one can be seen large', async () => { await open(); await hub(); click(screen.getByRole('button', { name: 'My drawings' })); click(await screen.findByRole('button', { name: 'Drawing 1' })); click(screen.getByRole('button', { name: 'Back' })); expect(screen.queryByRole('button', { name: 'Back' })).toBeNull(); click(screen.getByRole('button', { name: 'Back to the games' })); await screen.findByRole('heading', { name: 'What shall we play?' }) })
 
 it('says the same things in both languages, and nothing was left in the other one', async () => {
-  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus', 'Broccoli', 'Start']) // the same word in both
+  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus', 'Broccoli', 'Start', 'Sticker', 'Monster 3', 'Bravo!']) // the same word in both
   const look = (a: unknown, b: unknown, path: string) => {
     expect(typeof b, path).toBe(typeof a)
     if (typeof a === 'string') { if (!same.has(a)) expect(b, path).not.toBe(a) }
-    else if (typeof a === 'function') { const n = a.length, args = path.endsWith('.isFor') ? ['n', 'nose'] : [3, 5].slice(0, n), [x, y] = [a(...args), (b as typeof a)(...args)]; expect(y, path).toMatch(/\S/); if (/[a-z]/.test(x)) expect(y, path).not.toBe(x) }
+    else if (typeof a === 'function') { const n = a.length, args = path.endsWith('.isFor') ? ['n', 'nose'] : [3, 5].slice(0, n), [x, y] = [a(...args), (b as typeof a)(...args)]; expect(y, path).toMatch(/\S/); if (/[a-z]/.test(x) && !same.has(x)) expect(y, path).not.toBe(x) }
     else { expect(Object.keys(b as object), path).toEqual(Object.keys(a as object)); for (const k of Object.keys(a as object)) look((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`) }
   }
   look(en, nl, 'words')

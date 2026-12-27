@@ -12,6 +12,7 @@ import { drawing, Sheet } from './PlayDrawing'
 import { Free } from './Free'
 import type { Game } from './game'
 import './games.css'
+import './scenes.css'
 import { hiding } from './PlayHiding'
 import { Level, wordsOf } from './Level'
 import { Badge, colourOf, GAMES, type GameId } from './list'
@@ -59,7 +60,7 @@ export function Games({ onBack }: { onBack: () => void }) {
   useEffect(() => plays ? clock() : undefined, [plays])
   // Nothing to play any more: a grown-up switched them off, or the time is up.
   useEffect(() => { if (!there.length || (!plays && seconds === 0)) onBack() }, [there.length, plays, seconds === 0])
-  if (at === 'room') return <Room w={w} onBack={home} onSheet={() => setAt('sheet')} />
+  if (at === 'room') return <Room who={who.id} w={w} onBack={home} onSheet={() => setAt('sheet')} />
   if (at === 'sheet') return <Sheet who={who} w={w} over={seconds === 0} onHome={home} onRoom={() => setAt('room')} />
   if (at === 'free') return <Free who={who} w={w} over={seconds === 0} onHome={home} />
   if (at && there.includes(at)) return <Level key={at} game={ALL[at]} who={who} onHome={home} onSheet={at === 'drawing' ? () => setAt('sheet') : at === 'building' ? () => setAt('free') : undefined} />

@@ -21,5 +21,5 @@
 /* Dot: a sheet full of small holes lies over them. */
 :root[data-ground][data-skin=dot] {
   .ground::after { background: radial-gradient(circle, transparent 1.5px, var(--sf) 2.1px) 0 0 / 7px 7px }
-  .roof { background-color: var(--sf) }
+  > .roof { background-color: var(--sf) }
 }

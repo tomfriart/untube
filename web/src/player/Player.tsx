@@ -14,7 +14,7 @@ import { ICONS } from './icons'
 import { clock, isForPlayer, languageName, nextSpeed, QUALITIES, qualitiesFor, speedLabel, SPONSORS } from './logic'
 import type { Playback } from './playback'
 import { SeekBar } from './SeekBar'
-import { mediaSession } from './session'
+import { mediaKeys, mediaSession } from './session'
 import { TAP } from './shift'
 import { Timing } from './Timing'
 import './player.css'
@@ -31,7 +31,8 @@ export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
   useLayoutEffect(() => p.open(video), [video])
   useEffect(() => { if (leaving) p.pause() }, [leaving])
   useEffect(() => full.attach(own ? root.current! : el.current!, el.current!), [own])
-  useEffect(() => mediaSession(p, { next: onNext, prev: onPrev }), [onNext, onPrev])
+  useEffect(() => mediaSession(p), [])
+  useEffect(() => mediaKeys({ next: onNext, prev: onPrev }), [onNext, onPrev])
   const tracks = p.tracks.value, track = p.track.value
   useEffect(() => p.followSubtitles(own), [own, tracks, track])
   const s = settings.value

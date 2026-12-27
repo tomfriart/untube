@@ -31,12 +31,14 @@
       var own = accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
       if (own && typeof own === 'object') for (var k in own) if (/^#[0-9a-f]{6}$/.test(own[k])) root.style.setProperty('--' + k, own[k])
     })()
+    // iPhones and iPads lay a blur over the top of an app, unless they find this strip there (lib/roof.ts). An iPad looks only until the first touch, so it is there before anything else, and stays.
+    if (window.CSS && CSS.supports('-webkit-touch-callout', 'none')) document.documentElement.appendChild(document.createElement('div')).className = 'roof'
     // The page one came in through, before the first paint. shell/curtain.ts opens it; without that it goes by itself.
     window.drawCurtain = function (c) {
       var box = document.createElement('div'), fill = 'position:absolute;inset:0;background:'
       var add = function (to, tag, css, src) { var e = document.createElement(tag); e.style.cssText = css; if (src) { e.alt = ''; e.src = src } return to.appendChild(e) }
       box.id = 'curtain'; box.of = c; box.setAttribute('aria-hidden', 'true')
-      box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;overflow:hidden;animation:curtain-gone 0s 6s forwards'
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483646;overflow:hidden;animation:curtain-gone 0s 6s forwards'
       var whole = typeof c.face === 'string', page
       if (whole) { page = add(box, 'div', fill + c.back); add(box, 'div', c.face) }
       else { add(box, 'div', fill + c.tint); page = add(box, 'div', fill + c.back + ';clip-path:' + c.hole) }

@@ -5,17 +5,17 @@ import { near, type Point } from './lay'
 /** Less is a finger that does not hold still. */
 const MOVES = 7
 export interface Goal { id: string; at: Point; /** So near is on it. */ reach: number }
-interface Setup { goals: Goal[]; fits: (thing: string, goal: string) => boolean; /** Whether something can go there already, with these places taken. */ open?: (goal: string, taken: string[]) => boolean; /** Of all things. */ count: number; /** More than one goes in. */ many?: boolean; onGood: () => void; onMiss: () => void; onDone: () => void }
+interface Setup { goals: Goal[]; fits: (thing: string, goal: string) => boolean; /** Whether something can go there already, with these places taken. */ open?: (goal: string, taken: string[]) => boolean; /** Of all things. */ count: number; /** More than one goes in. */ many?: boolean; /** What a tap does before it picks something up; true when that was all. */ tap?: (id: string) => boolean; onGood: (thing: string, goal: string) => void; onMiss: (thing: string, goal: string) => void; onDone: () => void }
 
-export function useBoard({ goals, fits, open, count, many, onGood, onMiss, onDone }: Setup) {
+export function useBoard({ goals, fits, open, count, many, tap, onGood, onMiss, onDone }: Setup) {
   const [placed, setPlaced] = useState<Readonly<Record<string, string>>>({}), [picked, setPicked] = useState(''), [wrong, setWrong] = useState(''), now = useRef(placed), hold = useRef<{ id: string; pointer: number; x: number; y: number; at: Point; moves: boolean; el: HTMLElement } | null>(null), dragged = useRef(false)
   useEffect(() => { if (!wrong) return undefined; const t = setTimeout(() => setWrong(''), 500); return () => clearTimeout(t) }, [wrong])
   const free = (goal: string) => { const taken = Object.values(now.current); return (many || !taken.includes(goal)) && (!open || open(goal, taken)) }
   const put = (id: string, goal: string) => {
     setPicked('')
     if (now.current[id] || !free(goal)) return
-    if (!fits(id, goal)) { setWrong(id); onMiss(); return }
-    now.current = { ...now.current, [id]: goal }; setPlaced(now.current); onGood()
+    if (!fits(id, goal)) { setWrong(id); onMiss(id, goal); return }
+    now.current = { ...now.current, [id]: goal }; setPlaced(now.current); onGood(id, goal)
     if (Object.keys(now.current).length === count) onDone()
   }
   /** On this place, or on one beside it that is right: a finger is not exact. */
@@ -33,7 +33,7 @@ export function useBoard({ goals, fits, open, count, many, onGood, onMiss, onDon
     },
     onPointerUp: (e: PointerEvent) => { if (hold.current?.pointer !== e.pointerId) return; const h = let_go()!; if (h.moves) drop(id, { x: h.at.x + e.clientX - h.x, y: h.at.y + e.clientY - h.y }) },
     onPointerCancel: let_go,
-    onClick: () => { if (dragged.current) { dragged.current = false; return } setPicked(picked === id ? '' : id) },
+    onClick: () => { if (dragged.current) { dragged.current = false; return } if (tap?.(id)) return; setPicked(picked === id ? '' : id) },
   })
   /** For where it goes. */
   const goal = (id: string) => ({ disabled: !picked || !free(id), onClick: () => { if (picked) put(picked, id) } })

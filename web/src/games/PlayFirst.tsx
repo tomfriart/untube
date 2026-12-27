@@ -6,7 +6,8 @@ import type { Game, Playing } from './game'
 import { grid, inside, sides, type Area } from './lay'
 import { itemsOf, type Item } from './letters'
 import { at, Hand, useLater } from './parts'
-import { Written } from './PlayWriting'
+import { Monsters } from './PlayMonster'
+import { Written } from './pens'
 import { Thing } from './Thing'
 import type { ThingName } from './things'
 
@@ -14,7 +15,8 @@ import type { ThingName } from './things'
 const LOOK = 1100, MOST = 3500, TOP = 20, RED = '#d63a24', PALE = '#c3cfe6'
 const word = (text: string): Item[] => itemsOf([...text].map(sign => ({ sign, mark: '' })), 'print')
 
-function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<First>) {
+const Play = (p: Playing<First>) => p.round.feast ? <Monsters {...p} feast={p.round.feast} /> : <Riddle {...p} />
+function Riddle({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<First>) {
   const [turn, setTurn] = useState(0), [filled, setFilled] = useState(0), [right, setRight] = useState(false), [said, setSaid] = useState<ThingName[]>([]), [no, setNo] = useState(''), [used, setUsed] = useState<number[]>([]), later = useLater(), rests = useRef(false)
   const ask: Ask = asks[turn]!, { thing, pictures, letter, gaps = [], choices = [] } = ask, [board, tray] = sides({ w: box.w, h: box.h - TOP }, box.w > box.h ? .4 : pictures ? .34 : .46).map(a => ({ ...a, y: a.y + TOP })) as [Area, Area]
   const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo('')); onMiss() }
@@ -57,4 +59,4 @@ function Play({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onT
     </>
   )
 }
-export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], says: ({ asks }, turn, w) => { const { letter } = asks[turn]!; return letter ? [w.letter(letter.toUpperCase())] : [] }, end: w => w.reads, back: ['#ffe08a', '#ffd55e'], Play }
+export const first: Game<First> = { id: 'first', make, task: (r, w) => w.first[r.what], says: ({ asks, feast }, turn, w) => { const letter = asks[turn]?.letter; return (feast?.letters ?? (letter ? [letter] : [])).map(l => w.letter(l.toUpperCase())) }, end: w => w.reads, back: ['#ffe08a', '#ffe08a'], Play }

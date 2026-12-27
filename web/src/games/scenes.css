@@ -1,0 +1,194 @@
+/* The scenes of the games: what moves, opens, rides and flies. Where it stands is said by the game itself, in pixels. */
+@property --o { syntax: '<number>'; inherits: true; initial-value: 0 }
+.act-all { position: absolute; inset: 0; overflow: hidden }
+.act-friend { display: block; width: var(--figure) }
+.act-land { position: absolute; inset: 0; width: 100%; height: 100% }
+.act-sun { position: absolute; right: var(--right, 12%); left: var(--left, auto); top: 5%; width: var(--s); aspect-ratio: 1; background: #ffcb2e; clip-path: var(--x-sun) }
+.act-rug { position: absolute; left: 22%; right: 22%; bottom: 3%; height: 26%; border-radius: 50%; background: #5b9dff; opacity: .55 }
+
+/* Hide and seek. --o is how far a place is open. */
+.kids .act-spot { position: absolute; border-radius: 12px; touch-action: none; transition: --o .42s cubic-bezier(.3, 1.3, .5, 1) }
+.kids .act-spot:active:not(:disabled) { transform: none }
+.act-spot[data-pulled] { transition: none }
+.act-spot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none }
+.act-in { position: absolute; left: 50%; translate: -50% calc(var(--o) * var(--rise)); pointer-events: none }
+.act-other { display: block; aspect-ratio: 1 }
+.act-part { transform-box: fill-box }
+.act-part[data-goes=left] { transform-origin: 0 100%; transform: translate(calc(var(--o) * -34px)) rotate(calc(var(--o) * -20deg)) }
+.act-part[data-goes=right] { transform-origin: 100% 100%; transform: translate(calc(var(--o) * 34px)) rotate(calc(var(--o) * 20deg)) }
+.act-part[data-goes=lid] { transform-origin: 0 100%; transform: translate(calc(var(--o) * -16px), calc(var(--o) * -44px)) rotate(calc(var(--o) * -34deg)) }
+.act-part[data-goes=flap-left] { transform-origin: 0 0; transform: scaleX(calc(1 - var(--o) * .82)) }
+.act-part[data-goes=flap-right] { transform-origin: 100% 0; transform: scaleX(calc(1 - var(--o) * .82)) }
+.act-part[data-goes=door], .act-part[data-goes=slide] { transform-origin: 0 0; transform: scaleX(calc(1 - var(--o) * .84)) }
+.act-part[data-goes=blanket] { transform-origin: 50% 100%; transform: scaleY(calc(1 - var(--o) * .74)) }
+.act-part[data-goes=cloth] { transform-origin: 50% 0; transform: scaleY(calc(1 - var(--o) * .78)) }
+.act-part[data-goes=aside] { transform: translate(calc(var(--o) * 88px)) }
+.act-rustles { animation: act-rustles .3s 3 }
+@keyframes act-rustles { 25% { rotate: -3deg } 75% { rotate: 3deg } }
+.act-shade { position: absolute; display: grid; place-items: center; border-radius: 34%; background: rgb(255 255 255 / .5); pointer-events: none; z-index: 1600 }
+.act-shade .act-friend { opacity: .45; filter: grayscale(.55) }
+.act-shade[data-asked] { background: #fff; box-shadow: 0 0 0 5px #ffcb2e } .act-shade[data-asked] .act-friend { opacity: 1; filter: none }
+.act-runs { position: absolute; width: 0; height: 0; pointer-events: none; transition: left .9s cubic-bezier(.4, 0, .4, 1), top .9s cubic-bezier(.4, 0, .4, 1), scale .7s }
+.act-runs > span { position: absolute; translate: -50% -50% } .act-runs[data-gone] { visibility: hidden }
+.act-runs.hops > span { animation: act-hops .3s 4 } .act-runs.dances > span { animation: act-dances .9s infinite ease-in-out; animation-delay: inherit }
+@keyframes act-hops { 50% { transform: translateY(-34px) } }
+@keyframes act-dances { 0%, 100% { transform: rotate(-7deg) } 25%, 75% { transform: translateY(-14px) } 50% { transform: rotate(7deg) } }
+.act-lids { position: absolute; inset: 0; z-index: 1700; pointer-events: none }
+.act-lids i { position: absolute; left: -10%; right: -10%; height: 62%; background: var(--c); transition: transform .55s cubic-bezier(.5, 0, .3, 1) }
+.act-lids i:first-child { top: 0; border-radius: 0 0 50% 50% / 0 0 24% 24%; border-bottom: 12px solid var(--ink); transform: translateY(-112%) }
+.act-lids i:last-child { bottom: 0; height: 48%; transform: translateY(112%) }
+.act-lids[data-shut] i { transform: none } .act-lids i:first-child { z-index: 1 }
+.kids .act-count { position: absolute; z-index: 1800; display: grid; place-items: center; background: #fff; color: #0e2350; box-shadow: 0 8px 0 rgb(14 35 80 / .25) }
+.act-count.red { background: #f2543d; color: #fff }
+.act-count b { font-size: min(18vmin, 92px); font-weight: 900; line-height: 1; animation: g-pops .3s cubic-bezier(.3, 1.6, .5, 1) }
+.act-count > i { position: absolute; inset: 0; border: 6px solid #ffcb2e; border-radius: 50%; animation: act-rings 1.3s infinite }
+@keyframes act-rings { to { scale: 1.45; opacity: 0 } }
+.act-dark { position: absolute; inset: 0; z-index: 1300; background: radial-gradient(circle at var(--x) var(--y), rgb(255 236 150 / .16) 0, rgb(255 236 150 / .1) calc(var(--r) * .8), rgb(8 12 44 / .955) calc(var(--r) * 1.12)); pointer-events: none }
+.act-eyes { position: absolute; z-index: 1350; display: flex; justify-content: space-between; pointer-events: none; animation: g-comes .2s } .act-eyes i { width: 42%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #141a33 0 34%, #fff 38%) }
+
+/* What a finger carries. */
+.kids .act-carry { position: absolute; z-index: 3; display: grid; place-items: center; border-radius: 26%; scale: var(--scale, 1); touch-action: none; cursor: grab; transition: left .42s cubic-bezier(.4, 0, .4, 1), top .42s cubic-bezier(.4, 0, .6, 1), scale .3s, translate .3s, opacity .2s }
+.act-carry:disabled { cursor: default; pointer-events: none } .act-carry[data-held] { z-index: 9; transition: scale .15s; filter: drop-shadow(0 12px 8px rgb(14 35 80 / .3)) }
+.kids .act-carry:active:not(:disabled) { transform: none }
+.act-carry > svg { width: 100%; height: 100%; overflow: visible }
+
+/* Counting. */
+.act-carry.tree:not([data-held]) { animation: act-sways 3s infinite ease-in-out; transform-origin: 50% 0 } @keyframes act-sways { 50% { transform: rotate(5deg) } }
+/* The back of the basket, the apples and the front of it go along with the finger. */
+.act-basket { position: absolute; z-index: 2; overflow: visible; pointer-events: none }
+.kids .act-carry.front { z-index: 5; border-radius: 0; clip-path: inset(38% -20% -20%) }
+.act-basket, .act-carry.front, .act-carry.apple.basket, .act-number.basket { transition: left .42s cubic-bezier(.4, 0, .4, 1), top .42s cubic-bezier(.4, 0, .6, 1), scale .3s, translate .3s }
+.act-basket, .act-carry.apple.basket:not([data-held]) { translate: var(--bx, 0) var(--by, 0) }
+.act-number.basket { translate: calc(-50% + var(--bx, 0px)) calc(-50% + var(--by, 0px)) }
+[data-brings] :is(.act-basket, .act-carry.apple.basket, .act-number.basket) { transition: none; z-index: 9 }
+[data-brings] .act-carry.front[data-held] { z-index: 10; filter: none }
+.act-carry.front.calls:not([data-held]) { animation: act-hops3 1s infinite } @keyframes act-hops3 { 20% { transform: translateY(-9px) } 40% { transform: none } 55% { transform: translateY(-5px) } 70% { transform: none } }
+.act-carry.apple.gone { opacity: 0 }
+.kids .act-bring { position: absolute; z-index: 6; display: grid; place-items: center; border-radius: 34%; background: #0e2350; color: #fff; animation: g-pops .3s cubic-bezier(.3, 1.6, .5, 1) }
+.act-bring svg { width: 62% } .act-bring[data-calls] svg { animation: act-points .7s infinite alternate ease-in-out } @keyframes act-points { from { transform: translateX(-10%) } to { transform: translateX(14%) } }
+.act-guest[data-asks] > .act-friend { animation: act-hops3 1.6s infinite }
+.act-number { position: absolute; left: 50%; top: -14%; z-index: 7; display: grid; place-items: center; min-width: 1.5em; height: 1.5em; border-radius: 99px; background: #0e2350; color: #fff; font-size: clamp(22px, 5vmin, 44px); font-weight: 850; line-height: 1; translate: -50% -50%; animation: g-pops .3s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none }
+.act-wish { position: absolute; display: flex; align-items: center; justify-content: center; gap: 7%; border-radius: 40px; background: #fff } .act-wish::after { content: ''; position: absolute; right: 26%; bottom: -20px; border: solid transparent; border-width: 22px 0 0 22px; border-top-color: #fff }
+.act-wish > span { display: flex; align-items: center; gap: 14px } .act-wish b { font-size: calc(var(--h) * .56); font-weight: 900; line-height: 1; color: color-mix(in srgb, var(--c) 78%, #0e2350) } .act-wish strong { font-size: min(calc(var(--h) * .74), calc(var(--h) * 2.6 / var(--long))); font-weight: 900; line-height: 1; white-space: nowrap }
+.act-dots { display: grid; grid-template-columns: repeat(var(--n), auto); gap: calc(var(--h) * .05) } .act-dots i { width: calc(var(--h) * .13); aspect-ratio: 1; border-radius: 50%; background: #d3daee } .act-dots i[data-on] { background: var(--c) }
+.act-wish[data-calls] i:not([data-on]) { animation: g-calls .6s infinite alternate }
+.act-guest { position: absolute; z-index: 1; transition: translate .8s } .act-guest[data-walks] { translate: 160% 0 } .act-guest[data-mood=glad] > .act-friend { animation: act-dances .7s infinite }
+.act-queue { position: absolute; translate: -50% 0; opacity: .9 }
+
+/* Pairs. */
+.kids .act-door { position: absolute; border-radius: calc(var(--h) * .42) calc(var(--h) * .42) 10px 10px; perspective: 900px; transition: left .9s cubic-bezier(.5, 0, .4, 1), top .9s cubic-bezier(.5, 0, .4, 1), scale .4s .1s, opacity .4s .1s } .act-face { display: grid; place-items: center } .act-face b { font-weight: 850; line-height: 1; color: #2a0f5e }
+.act-room, .act-leaf { position: absolute; inset: 0; border-radius: inherit } .act-room { display: grid; place-items: center; background: #fff3cf; box-shadow: 0 0 0 calc(var(--h) * .035) #7a4a20 } .act-looks { animation: act-peeks .4s cubic-bezier(.3, 1.6, .5, 1) backwards } @keyframes act-peeks { from { transform: translateY(40%) scale(.6) } }
+.act-leaf { background: var(--c); transform-origin: 0 50%; transition: transform .45s cubic-bezier(.4, 0, .3, 1) } .act-door[data-open] .act-leaf { transform: rotateY(-97deg) }
+.act-leaf i { position: absolute; left: 24%; right: 24%; top: 16%; height: 30%; border-radius: 99px 99px 8px 8px; background: rgb(255 255 255 / .4) } .act-leaf b { position: absolute; right: 9%; top: 56%; width: 11%; aspect-ratio: 1; border-radius: 50%; background: #0e2350 }
+.act-walker { position: absolute; z-index: 5; width: 0; height: 0; visibility: hidden; pointer-events: none; transition: left .9s, top .9s cubic-bezier(.3, 0, .5, 1) } .act-walker[data-out] { visibility: visible } .act-walker > span { position: absolute; translate: -50% -50% } .act-walker[data-out] > span { animation: act-dances 1s infinite; animation-delay: inherit }
+
+/* The train. */
+.act-roll { position: absolute; left: 0; bottom: 0; width: 200%; height: 100% } [data-ride] .act-roll { animation: act-rolls 3.4s infinite linear } [data-ride] .act-roll.far { animation-duration: 9s } @keyframes act-rolls { to { transform: translateX(-50%) } }
+.act-platform { position: absolute; left: 0; right: 0; bottom: 0; background: #e8d3b0; border-top: 10px solid #c9ab7c }
+.act-train { position: absolute; inset: 0 } .act-train > [data-waits] { animation: act-waits 1.5s both; pointer-events: none } @keyframes act-waits { 0%, 70% { opacity: 0 } } .act-train[data-comes] { animation: act-arrives 1.4s cubic-bezier(.2, .7, .3, 1) } @keyframes act-arrives { from { transform: translateX(-110%) } } .act-train[data-gone] { transform: translateX(115%); transition: transform 1.2s cubic-bezier(.6, 0, 1, .7) }
+.act-bumps { animation: act-bumps .4s } @keyframes act-bumps { 30% { transform: translateY(7px) scale(1.03, .94) } 65% { transform: translateY(-5px) } }
+.act-wheel { transform-box: fill-box; transform-origin: center } [data-ride] .act-wheel, .act-train[data-comes] .act-wheel { animation: act-turns .7s infinite linear } @keyframes act-turns { to { transform: rotate(360deg) } }
+.act-steam { position: absolute; right: 26%; top: 20% } .act-steam u { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: #fff; animation: act-puffs 1.1s backwards } .act-steam u:nth-child(2) { animation-delay: .25s } .act-steam u:nth-child(3) { animation-delay: .5s } [data-ride] .act-steam u { animation-iteration-count: infinite } @keyframes act-puffs { from { transform: scale(.3); opacity: 1 } to { transform: translate(-60px, -90px) scale(2.4); opacity: 0 } }
+.act-steam u { opacity: 0 }
+[data-ride] .act-train > .g-carry { transition: none } [data-ride] .act-train > :is(.g-wagon, .g-engine, .g-carry) { animation: act-shakes .34s infinite } @keyframes act-shakes { 50% { transform: translateY(-3px) } }
+.act-passes { position: absolute; inset: 0; animation: act-pass 6s linear both } .act-passes > span { position: absolute; aspect-ratio: 1; display: grid; place-items: end center } @keyframes act-pass { to { transform: translateX(calc(var(--w) * -3.4)) } } .act-waves { animation: act-dances .6s infinite }
+.kids .act-rope { position: absolute; top: -10px; z-index: 6; width: 88px; border-radius: 20px; touch-action: none } .act-rope i { position: absolute; left: 39px; top: 0; width: 10px; height: calc(100% - 60px + var(--down)); background: #a8621f } .act-rope b { position: absolute; left: 14px; bottom: calc(var(--down) * -1); width: 60px; height: 60px; border: 12px solid #f2543d; border-radius: 50%; background: #fff } .act-rope[data-calls] { animation: act-sways 1.1s infinite; transform-origin: 50% 0 }
+
+/* The rocket. */
+.act-sky { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s } [data-high] > .act-sky { opacity: 1 } .act-sky i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: .7 } .act-sky i[data-warm] { background: #ffcb2e } .act-sky[data-moves] { animation: act-down 5s infinite linear } @keyframes act-down { from { transform: translateY(-4%) } to { transform: translateY(6%) } }
+.act-falls { position: absolute; inset: 0; transition: transform 1.5s cubic-bezier(.6, 0, .9, .5) } [data-high] > .act-falls { transform: translateY(110%) }
+.act-ship { position: absolute; inset: 0 } .act-ship[data-up] { transform: translateY(-160%); transition: transform 1.4s cubic-bezier(.6, 0, .9, .5) } [data-high] > .act-ship { pointer-events: none }
+.act-ship.trembles { animation: act-trembles .12s infinite } @keyframes act-trembles { 25% { translate: calc(var(--near) * -4px) 1px } 75% { translate: calc(var(--near) * 4px) -1px } }
+.act-ship.lands { animation: act-lands2 1.6s cubic-bezier(.2, .7, .4, 1) } @keyframes act-lands2 { from { translate: 0 -130% } }
+.kids .act-pump { position: absolute; border-radius: 40px; touch-action: none } .act-pump svg { width: 100%; height: 100%; overflow: visible } .act-pump[data-pumps] .act-handle { animation: act-pumps .34s infinite } @keyframes act-pumps { 50% { transform: translateY(16px) } }
+.act-star { position: absolute; left: 0; top: 0; z-index: 1 } .kids .act-steer { position: absolute; inset: 0; z-index: 2; border-radius: 0; touch-action: none; cursor: ew-resize } .kids .act-steer:active:not(:disabled) { transform: none }
+.act-got { position: absolute; left: 0; right: 0; top: 6px; z-index: 1; display: flex; justify-content: center; gap: 8px } .act-got i { width: clamp(22px, 6vmin, 46px); aspect-ratio: 1; opacity: .28 } .act-got i[data-on] { opacity: 1; animation: g-pops .3s }
+.act-moon { position: absolute; left: -10%; right: -10%; top: 62%; height: 90%; border-radius: 50% 50% 0 0 / 40% 40% 0 0; background: radial-gradient(circle at 30% 22%, var(--d) 0 5%, transparent 5.3%), radial-gradient(circle at 66% 30%, var(--d) 0 7%, transparent 7.3%), radial-gradient(circle at 48% 12%, var(--d) 0 3%, transparent 3.3%), var(--c); animation: act-rises 1s } @keyframes act-rises { from { transform: translateY(60%) } } .act-ring { position: absolute; left: 6%; right: 6%; top: 48%; width: 88%; height: 30%; animation: act-rises 1s }
+.act-flag { position: absolute; display: flex; align-items: flex-end; animation: act-dances 1s infinite }
+
+/* The caterpillar. */
+.act-worm { position: absolute; inset: 0 } .act-worm[data-goes] { transform: translateX(130%); transition: transform 2.6s cubic-bezier(.5, 0, .9, .6) } .act-worm[data-goes] .act-part-of { animation: act-hops2 .5s var(--late, 0ms) infinite } @keyframes act-hops2 { 50% { transform: translateY(-16%) } }
+.act-part-of { transition: transform .2s cubic-bezier(.3, 1.6, .5, 1) } .kids .act-part-of[data-shows] { transform: translateY(-22%) scale(1.12); z-index: 4 }
+.act-carry.ball { display: grid; place-items: center; background: #fff; border-radius: 30%; box-shadow: 0 7px 0 #1f9a59 } .act-carry.ball svg { width: 80%; height: 80% }
+.act-branch { position: absolute; left: 0; top: 0; width: 100%; height: 18%; overflow: visible }
+.kids .act-cocoon { position: absolute; border-radius: 45% } .act-cocoon svg { width: 100%; height: 100%; transform-origin: 50% 0; animation: act-knocks .45s } @keyframes act-knocks { 25% { rotate: -9deg } 75% { rotate: 9deg } }
+.act-butterfly { position: absolute; animation: act-flutters 3.4s ease-in-out } .act-butterfly svg { width: 100%; height: 100%; overflow: visible } @keyframes act-flutters { from { transform: scale(.1) } 25% { transform: scale(1) } 50% { transform: translate(-14%, -8%) rotate(-8deg) } 75% { transform: translate(14%, 5%) rotate(8deg) } } .act-wing { transform-origin: 98px 90px; animation: act-flaps .5s infinite alternate ease-in-out } @keyframes act-flaps { to { transform: scaleX(.45) } }
+
+/* The monster. */
+.kids .act-monster { position: absolute; border-radius: 30% } .act-monster > svg { width: 100%; height: 100%; overflow: visible } .act-monster text { font-family: inherit } .kids .act-monster:active:not(:disabled) { transform: none }
+.act-jaw { transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); transform-origin: 90px 100px } .act-teeth, .act-gullet { opacity: 0 } .act-monster[data-open] .act-jaw { transform: translateY(-42px) rotate(-5deg) } .act-monster[data-open] :is(.act-teeth, .act-gullet), .act-monster[data-chews] .act-gullet { opacity: 1 } .act-monster[data-chews] .act-jaw { animation: act-chews .3s 4 } @keyframes act-chews { 50% { transform: translateY(-20px) } }
+.act-monster.full { animation: act-dances .6s infinite }
+/* Each thing on a white card of its own, on one plain colour: nothing behind it asks for attention. */
+.act-carry.meal { display: grid; place-items: center; border-radius: 22%; background: #fff; box-shadow: 0 6px 0 #e6b63e } .act-carry.meal svg { width: 78%; height: 78% } .act-carry.meal[aria-pressed=true] { box-shadow: 0 0 0 6px #2a0f5e } .act-carry.spat { animation: act-spat .7s } @keyframes act-spat { 40% { transform: translateY(-60px) rotate(20deg) } 70% { transform: rotate(-9deg) } }
+.act-word { position: absolute; z-index: 6; padding: .1em .5em; border-radius: 99px; background: #fff; font-weight: 850; line-height: 1.25; white-space: nowrap; pointer-events: none; translate: -50% 0; animation: g-pops .3s } .act-word b { color: #d63a24 }
+
+/* The puzzle that comes to life. */
+.act-source { position: absolute; width: 0; height: 0 }
+.g-carry.piece svg { transition: rotate .3s cubic-bezier(.3, 1.6, .5, 1) } .g-carry.piece[data-turned] svg { rotate: 180deg }
+.act-whole { animation: act-grows .5s cubic-bezier(.3, 1.4, .5, 1) } @keyframes act-grows { from { transform: scale(.6) } }
+.kids .act-touch { position: absolute; z-index: 5; border-radius: 24%; background: none } .kids .act-touch:active:not(:disabled) { transform: none }
+.g-carry.act-hop { transition: none } .g-carry.act-hop[data-go] { z-index: 4 } .g-carry.act-hop[data-go] svg { animation: act-piece .7s cubic-bezier(.3, 1.4, .5, 1) } @keyframes act-piece { 40% { transform: translateY(-26%) rotate(9deg) scale(1.08) } 75% { transform: rotate(-4deg) } }
+.act-live { transform-box: fill-box; transform-origin: 50% 90% }
+.act-live.jumps[data-go] { animation: act-jumps .9s } @keyframes act-jumps { 25% { transform: scale(1.12, .84) } 50% { transform: translateY(-26px) scale(.96, 1.08) } 78% { transform: scale(1.06, .94) } }
+.act-live.leaps[data-go] { animation: act-leaps 1.2s ease-in-out } @keyframes act-leaps { 45% { transform: translate(18px, -84px) rotate(-22deg) } 60% { transform: translate(24px, -78px) rotate(16deg) } }
+.act-live.drives[data-go] { animation: act-drives 3.2s ease-in } @keyframes act-drives { 49.900% { transform: translateX(430px) } 50% { transform: translateX(-430px); animation-timing-function: ease-out } }
+.act-live.flies[data-go] { animation: act-flies 2.8s ease-in-out } @keyframes act-flies { 30% { transform: translate(-60px, -30px) rotate(-12deg) } 65% { transform: translate(34px, 26px) rotate(10deg) } }
+.act-live.sways[data-go] { animation: act-leans 1.4s ease-in-out } @keyframes act-leans { 20%, 60% { transform: rotate(-9deg) } 40%, 80% { transform: rotate(9deg) } }
+
+/* The bee: its flowers and its pot. Its own wings hold still. */
+.act-flower { position: absolute; z-index: 1; translate: -50% -50%; aspect-ratio: 1; pointer-events: none } .act-flower svg { width: 100%; height: 100%; overflow: visible } .act-petals { transform: scale(0); transition: transform .5s cubic-bezier(.3, 1.8, .5, 1) } .act-flower[data-open] .act-petals { transform: scale(1.35) rotate(40deg) } .act-bud { transition: opacity .2s } .act-flower[data-open] .act-bud { opacity: 0 }
+.act-pot { position: absolute; right: 12px; top: 0; pointer-events: none } .act-pot svg { width: 100%; height: 100%; overflow: visible } .act-honey { transition: transform .5s } .act-pot[data-full] { animation: act-hops3 1s infinite; transform-origin: 50% 100% }
+
+/* The concert. */
+.act-beam { opacity: .07; transition: opacity .6s } .act-stage[data-concert] .act-beam { opacity: .2 } .act-stage[data-concert] { touch-action: none }
+.act-velvet { position: absolute; top: 0; bottom: 0; left: 0; width: 7%; background: repeating-linear-gradient(90deg, #ff8ccb 0 18px, #ec74b7 18px 36px); transition: transform 1s; pointer-events: none } .act-velvet.right { left: auto; right: 0 } [data-concert] > .act-velvet { transform: translateX(-100%) } [data-concert] > .act-velvet.right { transform: translateX(100%) }
+.act-along { position: relative; width: min(60%, 520px); margin: 0 auto; display: flex; align-items: center } .act-along::before, .act-along i { content: ''; position: absolute; left: 0; width: 100%; height: 14px; border-radius: 99px; background: rgb(255 255 255 / .22) } .act-along i { background: #ffcb2e; transform-origin: 0 50%; transform: scaleX(var(--far)); transition: transform .2s }
+.act-sings { animation: act-dances 1.4s infinite ease-in-out }
+.act-bit { position: absolute; z-index: 4; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: var(--c); pointer-events: none; animation: act-bits .8s both ease-out } @keyframes act-bits { to { transform: translateY(-120px) scale(2); opacity: 0 } }
+.act-kinds { position: absolute; z-index: 5; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 10px } .act-kinds[data-low] { left: 0; right: 0; flex-direction: row; justify-content: center } .kids .act-kinds button { width: var(--s); height: var(--s); display: grid; place-items: center; border-radius: 32%; background: rgb(255 255 255 / .16); color: #fff } .kids .act-kinds button[aria-pressed=true] { background: #ffcb2e; color: #453200 } .act-kinds svg { width: 58%; height: 58% }
+
+/* Writing: with what, and what comes after it. */
+.kids .act-pen { position: absolute; z-index: 3; display: grid; place-items: center; padding: 0; border-radius: 28%; background: rgb(255 255 255 / .6); box-shadow: none } .kids .act-pen[aria-checked=true] { background: #fff; box-shadow: 0 0 0 5px #ffcb2e } .act-pen svg { width: 74%; height: 74% }
+.act-letter { transform-box: fill-box; transform-origin: center; animation: act-letter-hops 2.5s both ease-in-out; animation-delay: calc(var(--k) * .12s) } .act-letter[data-way=rolls] { animation-name: act-letter-rolls } .act-letter[data-way=slides] { animation-name: act-letter-slides }
+@keyframes act-letter-hops { 0%, 12%, 40%, 68% { transform: none } 6% { transform: scale(1.15, .8) } 26%, 54% { transform: translateY(-14%) rotate(-7deg) } 82%, 100% { transform: translateY(-14%) rotate(7deg) } }
+@keyframes act-letter-rolls { 0%, 12% { transform: none } 40%, 55% { transform: translateX(calc(var(--u) * .5)) rotate(180deg) } 100% { transform: rotate(-360deg) } }
+@keyframes act-letter-slides { 0%, 10% { transform: none } 25% { transform: translateX(4%) skewX(-12deg) } 40% { transform: translateX(8%) skewX(12deg) } 55% { transform: translateX(12%) skewX(-12deg) } 70% { transform: translateX(6%) skewX(12deg) } 85% { transform: skewX(-8deg) } 100% { transform: none } }
+.act-total { position: absolute; left: 0; right: 0; top: 0; display: grid; place-items: center; line-height: 1; font-weight: 850; color: #0e2350 }
+.kids .act-count-me { position: absolute; border-radius: 26%; animation: act-walks-in .8s both ease-out; animation-delay: var(--late); touch-action: none } @keyframes act-walks-in { from { transform: translateX(-60vw) } } .act-count-me > b { position: absolute; right: -2%; top: -6%; display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; border-radius: 99px; background: #fff; color: #0e2350; font-size: 1.312rem; font-weight: 850 } .act-count-me[data-on] > svg { animation: act-hops3 .5s 1 }
+.act-wood { position: absolute; border-radius: 26px 26px 0 0; background: repeating-linear-gradient(90deg, #c97a35 0 58px, #b96c2b 58px 62px) }
+.act-sign, .act-hung { position: absolute } .act-sign { z-index: 2; transform-origin: 50% -24% } .act-sign[data-hangs] { animation: act-hangs 1.4s both ease-out } @keyframes act-hangs { 0%, 100% { transform: none } 20% { transform: rotate(6deg) } 45% { transform: rotate(-5deg) } 70% { transform: rotate(3deg) } }
+.act-string { position: absolute; left: 0; bottom: 98%; width: 100%; height: 24%; overflow: visible } .act-plate { position: absolute; inset: 0; display: grid; place-items: center; padding: 17% 14%; border-radius: 9% / 15%; background: #fff; border: 8px solid #ffcb2e }
+.act-hung { position: relative; z-index: 1; flex: none; width: min(250px, 44vw); aspect-ratio: 1.7; margin: 52px auto 6px } .act-on-it { position: absolute; width: 17%; aspect-ratio: 1; translate: -50% -50% }
+.kids .act-ready { position: absolute; z-index: 5; translate: -50%; min-width: 150px; min-height: 58px; padding: 0 28px; border-radius: 99px; background: #ffcb2e; color: #453200; font-size: 1.312rem; font-weight: 850 }
+
+/* What comes after building, cooking and washing. */
+.act-stone[data-placed] { animation: act-lands .42s 1 } @keyframes act-lands { 0% { transform: translateY(-14%) } 45% { transform: scale(1.07, .88) translateY(6%) } 75% { transform: scale(.97, 1.04) } }
+.kids .act-home { position: absolute; z-index: 4; border-radius: 14px } .act-home:not([data-on]) { animation: act-calls 1.5s infinite ease-in-out } @keyframes act-calls { 50% { box-shadow: 0 0 0 7px rgb(255 255 255 / .75) } } .act-home > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.act-lives { position: absolute; left: 50%; top: calc(50% + var(--up)); translate: -50% -50%; animation: act-looks-out .5s both cubic-bezier(.3, 1.7, .5, 1) } @keyframes act-looks-out { from { transform: scale(0) } }
+.act-eats, .act-plate-round, .act-rest { position: absolute } .act-eats[data-chews] { animation: act-chews .24s 3 } @keyframes act-chews { 50% { transform: scale(1.06, .93) } }
+.act-plate-round { border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 14px #ffe9c9 } .act-rest { padding: 0; pointer-events: none } .act-broth { transform-origin: 50% 50%; transition: transform .4s }
+.act-pizza, .act-slice { position: absolute; inset: 0; display: block } .act-pizza > svg { position: absolute; inset: 6%; width: 88%; height: 88% } .kids .act-bite { border-radius: 50% }
+.act-toy[data-shines=here][data-plays] { animation: act-hops3 .6s 4 } .act-toy[data-shines=here][data-plays=drives] { animation: act-drives 2.4s both ease-in-out } .act-toy[data-shines=here][data-plays=rolls] { animation: act-rolls-by 2.4s both ease-in-out } .act-toy[data-shines=here][data-plays=flies] { animation: act-flies-up 2.4s both ease-in-out } .act-toy[data-shines=here][data-plays=swims] { z-index: 2; animation: act-swims 2.4s both ease-in-out }
+@keyframes act-drives { 12% { transform: translateY(-26%) } 48% { transform: translate(120vw, -26%) } 48.01% { transform: translate(-120vw, -26%) } 84% { transform: translateY(-26%) } }
+@keyframes act-rolls-by { 14% { transform: translateY(-30%) } 40% { transform: translate(55%, -30%) rotate(220deg) } 70% { transform: translate(-55%, -30%) rotate(-220deg) } 88% { transform: translateY(-30%) rotate(0) } }
+@keyframes act-flies-up { 12% { transform: translateY(6%) } 48%, 56% { transform: translateY(-130vh) } 92% { transform: translateY(-4%) } }
+@keyframes act-swims { 18% { transform: translate(22%, -3%) rotate(5deg) } 45% { transform: translate(-22%, 2%) rotate(-5deg) } 72% { transform: translate(18%, -3%) rotate(4deg) } }
+
+/* Racing: wheels, ducks, bumps and a horn. */
+.act-ducks { position: absolute; width: var(--s); height: var(--s); translate: -50% -50%; transition: transform .8s cubic-bezier(.4, 0, .7, 1) var(--late) } .act-ducks > svg { animation: act-hops3 .7s infinite; animation-delay: calc(var(--late) * -3) } .act-ducks[data-away] { transform: translateY(var(--off)) } [data-up] .act-ducks[data-away] { transform: translateX(var(--off)) }
+.act-driver[data-jumps] > span { animation: act-jumps .62s 1 ease-out } @keyframes act-jumps { 40% { transform: translateY(-34%) rotate(-7deg) } 75% { transform: translateY(0) rotate(4deg) } } [data-up] .act-driver[data-jumps] > span { animation-name: act-jumps-up } @keyframes act-jumps-up { 45% { transform: scale(1.24) } }
+.act-splash { position: absolute; left: 45%; top: 70%; width: 20px; height: 20px; border-radius: 50%; background: #8edcff; animation: act-splashes .7s both ease-out } @keyframes act-splashes { to { transform: rotate(var(--a)) translateX(95px) scale(.4); opacity: 0 } }
+.act-toot { position: absolute; left: 88%; top: 12%; padding: 6px 14px; border-radius: 99px; background: #fff; color: #0e2350; font-size: 1.312rem; font-weight: 850; white-space: nowrap; animation: act-toots .9s both } @keyframes act-toots { 0% { transform: scale(.3) } 25%, 70% { transform: scale(1.1) } 100% { opacity: 0 } }
+.kids .act-horn { position: absolute; z-index: 4; width: 76px; height: 76px; padding: 12px; border-radius: 50%; background: rgb(255 255 255 / .88) } .act-horn svg { width: 100%; height: 100% } .kids .act-horn[data-calls] { background: #fff; animation: act-hops3 .7s infinite }
+.kids .act-wheels button { width: max(44px, calc(clamp(52px, 11vmin, 80px) * var(--tight, 1))); aspect-ratio: 1; padding: 6px } .act-wheels svg { width: 100%; height: 100% } .g-start[data-up] .act-wheels { grid-template-columns: repeat(4, auto) }
+
+/* Drawing: the sheet dances. */
+.act-paper[data-dances] { animation: act-sheet .8s infinite ease-in-out } .act-paper[data-dances] canvas { animation: act-wobbles .55s infinite alternate ease-in-out } .act-paper[data-dances] svg > g:not([data-help]) path { transform-box: fill-box; transform-origin: center; animation: act-wobbles .5s infinite alternate ease-in-out } .act-paper[data-dances] svg > g path:nth-child(2n) { animation-direction: alternate-reverse } .act-paper[data-dances] svg > g path:nth-child(3n) { animation-duration: .7s }
+@keyframes act-sheet { 0%, 100% { transform: none } 25% { transform: translateY(-1.5%) rotate(-1.6deg) } 75% { transform: translateY(-1.5%) rotate(1.6deg) } } @keyframes act-wobbles { from { transform: rotate(-3deg) scale(.98, 1.02) } to { transform: rotate(3deg) scale(1.03, .98) } }
+
+/* What the scenes share. */
+.act-lids b { position: absolute; width: 11px; height: 46px; border-radius: 99px; background: var(--ink) }
+.act-house { position: absolute; border-radius: 12px 12px 0 0; background: #ffe3b0 } .act-house > i { position: absolute; left: -16px; right: -16px; top: -6px; height: 30px; border-radius: 10px; background: #f2543d } .act-house > span { position: absolute; left: 6%; right: 6%; top: 24px; display: flex; justify-content: space-around } .act-house b { width: 22px; height: 26px; border-radius: 40% 40% 50% 50%; background: #d9b98a; transition: background .4s } .act-house b[data-on] { background: var(--c); box-shadow: 0 0 0 7px color-mix(in srgb, var(--c) 35%, transparent) }
+.act-door[data-gone] .act-room { background: #d9a86a }
+.act-passes.near { z-index: 6 } .act-passes.near > span { aspect-ratio: auto } .act-passes { pointer-events: none }
+.act-velvet { width: 7% }

@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { many, video } from './library'
 import { openApp } from './open'
 import type { Playlist } from '../src/data/types'
+import { offIOS, onIOS, strip } from './ios'
 
 const boxes = () => [...screen.getByRole('main').children] as HTMLElement[]
 const names = () => boxes().map(b => (b.dataset.coming ? 'behind: ' : '') + b.querySelector('h1')!.textContent)
@@ -30,8 +31,8 @@ it('does not call a playlist gone that is being deleted here', async () => {
 it('has Add beside the heading of the channels, not above the menu', async () => {
   await openApp([], '#rejected'); const add = screen.getByRole('button', { name: 'Add' }), box = add.closest('section')!; expect(within(box).getByRole('heading')).toHaveTextContent('Channels'); await userEvent.click(add); expect(within(box).getByRole('button', { name: 'Video by URL' })).toBeInTheDocument()
 })
-it('has a strip of its own along the top on an iPhone, a new one for every colour', async () => {
-  vi.stubGlobal('CSS', { supports: (name: string) => name === '-webkit-touch-callout' }); await openApp([], '#feed', { phone: true })
-  const strip = document.querySelector('.roof'); expect(strip).toBeInTheDocument(); const { setTheme } = await import('../src/theme/theme'); act(() => setTheme('light')); expect(document.querySelectorAll('.roof')).toHaveLength(1); expect(document.querySelector('.roof')).not.toBe(strip); vi.unstubAllGlobals()
+it('has a strip along the top on an iPhone, and keeps the same one', async () => {
+  onIOS(); const only = strip(); await openApp([], '#feed', { phone: true }); const knock = document.querySelector('.knock'); expect(knock).toBeInTheDocument()
+  const { setTheme } = await import('../src/theme/theme'); act(() => setTheme('light')); expect(strip()).toBe(only); expect(document.querySelectorAll('.roof')).toHaveLength(1); expect(document.querySelector('.knock')).not.toBe(knock); offIOS()
 })
 it('has no such strip elsewhere', async () => { await openApp([], '#feed', { phone: true }); expect(document.querySelector('.roof')).toBeNull() })
