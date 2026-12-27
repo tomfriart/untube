@@ -282,8 +282,9 @@ If that proxy asks for a sign-in of its own, let the paths `/apple-touch-icon.pn
 otherwise the home screen shows no icon. They hold only the name and the picture of the
 app.
 
-Let `/api/answer/` through as well, if you want to answer a child from a message on your
-phone (see [Kids](#kids)). Such an answer carries a code that is worth something once, and only
+Let everything under `/api/answer/` through as well, if you want to answer a child from a
+message on your phone (see [Kids](#kids)). In Pangolin that is the path `/api/answer/*`, with the
+star: without it the answers still end at the sign-in. Such an answer carries a code that is worth something once, and only
 for that question.
 
 ### Signing in with authentik
