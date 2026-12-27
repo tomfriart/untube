@@ -1,7 +1,7 @@
 # UnTube — Self-Hosted YouTube Channel Downloader & Viewer
 
 Follow YouTube channels, let UnTube download their new videos, and watch them
-in a clean, ad-free interface, next to your own films and series, all on your own hardware. For you alone, or for
+in a clean, calm interface, next to your own films and series, all on your own hardware. For you alone, or for
 everybody at home with a feed of their own, children included.
 
 <p>
