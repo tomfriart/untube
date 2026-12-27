@@ -11,6 +11,20 @@ interface Opens {
   /** The server converts as many as it can. */ busy?: () => void
   /** With what was answered instead of a piece, 0 when nothing came, and nothing when the browser can not play it. */ fails: (code?: number) => void
 }
+/**
+ * Whether a browser takes the pieces and keeps nothing of them, without a word. Firefox on a Mac does (154 to 163) with HEVC
+ * whose pieces begin at a CRA picture: https://bugzilla.mozilla.org/show_bug.cgi?id=2065822. Two in a row, and nothing left to play.
+ */
+function watchLoss(el: HTMLVideoElement, hls: Hls, { FRAG_BUFFERED, DESTROYING }: typeof Hls.Events, lost: () => void) {
+  let gone = 0
+  const ends = new AbortController(), kept = (from: number, to: number) => { const b = el.buffered; for (let i = 0; i < b.length; i++) if (b.start(i) <= from && b.end(i) >= to) return true; return false }
+  const look = () => { const t = el.currentTime; if (gone > 1 && !ends.signal.aborted && !kept(t, t + 0.5)) { ends.abort(); lost() } }
+  hls.on(FRAG_BUFFERED, (_, { frag: { sn, start, duration } }) => { if (typeof sn !== 'number') return; const middle = start + duration / 2; gone = kept(middle, middle) ? 0 : gone + 1; look() })
+  hls.on(DESTROYING, () => ends.abort())
+  el.addEventListener('waiting', look, { signal: ends.signal })
+  el.addEventListener('seeking', () => { gone = 0 }, { signal: ends.signal })
+}
+
 export async function openStream(el: HTMLVideoElement, url: string, { from, film = false, wanted, opened, ready, busy, fails }: Opens) {
   const Hls = (await import('hls.js/light').catch(() => null))?.default
   if (!wanted()) return
@@ -26,6 +40,7 @@ export async function openStream(el: HTMLVideoElement, url: string, { from, film
       else if (e.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError()
       else hls.startLoad()
     })
+    watchLoss(el, hls, Hls.Events, () => { if (wanted()) { hls.destroy(); fails() } })
     hls.loadSource(url)
     hls.attachMedia(el)
   } else if (el.canPlayType('application/vnd.apple.mpegurl')) { el.src = url; el.load() } // Safari on older iPhones

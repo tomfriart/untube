@@ -1,5 +1,9 @@
 # Changelog
 
+## [4.3.2] - 2026-12-27
+### Fixed
+- A film or an episode in its original quality that never began, or stopped after a few seconds, in Firefox on a Mac. Firefox 154 to 163 throws some HEVC video away there without saying so. UnTube notices it and goes on converted, at the same moment
+
 ## [4.3.1] - 2026-12-27
 ### Changed
 - Adding a channel or a single video begins with a "+" beside Channels, as Playlists has one. It asks which of the two, with an example of each. On a phone it stands beside Channels in the library too, instead of below the whole list
