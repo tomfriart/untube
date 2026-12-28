@@ -1,0 +1,26 @@
+/* Learning the planets. */
+.sky-stars { position: absolute; inset: 0 } .sky-stars i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: .7; animation: sky-blinks 3.500s var(--d) infinite alternate ease-in-out } .sky-stars i[data-warm] { background: #ffd23f }
+@keyframes sky-blinks { to { opacity: .2 } }
+.sky-globe { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.sky-globe[data-pale] { opacity: .34 }
+.sky-place { position: relative; display: block; aspect-ratio: 1 }
+.sky-empty { border: 4px dashed rgb(255 255 255 / .6); border-radius: 50% }
+.sky-there, .sky-sun { position: absolute; display: grid; place-items: center } .sky-sun svg { animation: sky-warms 4s infinite alternate ease-in-out } @keyframes sky-warms { to { transform: scale(1.080) rotate(12deg) } } .sky-sun svg { transform-origin: 50% 50% }
+.kids .sky-goal, .kids .sky-planet { border-radius: 50% }
+.kids .sky-planet { position: absolute; z-index: 2; display: grid; place-items: center }
+.sky-planet[data-glad] .sky-place, .sky-planet[data-been] .sky-place { animation: sky-hops .5s 2 ease-out } @keyframes sky-hops { 40% { translate: 0 -12%; scale: 1.060 } }
+.sky-name { position: absolute; left: 50%; bottom: -4px; translate: -50% 0; padding: .1em .4em; border-radius: 1em; background: rgb(14 27 74 / .8); color: #fff; font-size: clamp(.688rem, calc(var(--sky) * .13), 1.125rem); font-weight: 800; line-height: 1.25; white-space: nowrap; pointer-events: none }
+.sky-strip { position: absolute; display: grid; grid-template: 100% / 100%; place-items: center }
+.kids .sky-poster, .sky-list { display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding: 0 12px; border-radius: 20px; background: rgb(255 255 255 / .16); color: #fff }
+.sky-poster:disabled { cursor: default } .kids .sky-poster:not(:disabled) { box-shadow: inset 0 0 0 3px rgb(255 255 255 / .4) }
+.sky-mini { position: relative; flex: none }
+.sky-list { gap: 14px } .sky-list .sky-mini { border-radius: 50% } .sky-list .sky-mini[data-now] { box-shadow: 0 0 0 4px #ffd23f; animation: sky-calls 1s infinite alternate } @keyframes sky-calls { to { box-shadow: 0 0 0 7px rgb(255 210 63 / .5) } } .sky-list .sky-mini[data-done] { opacity: .35 }
+.sky-look { width: 110px; height: 78%; animation: sky-flips .4s }
+.sky-poster:not([data-away]) .sky-mini { animation: sky-flips .4s } @keyframes sky-flips { from { transform: scaleX(0) } }
+.sky-card { display: grid; place-items: center; height: 100%; max-width: 100%; aspect-ratio: 2.500; padding: 4px; border-radius: 20px; background: #12224f; box-shadow: 0 0 0 3px rgb(255 255 255 / .35); animation: sky-flips .4s } .sky-riddle { width: 100%; height: 100% }
+.sky-path { position: absolute; inset: 0; pointer-events: none } .sky-path path { fill: none; stroke: rgb(255 255 255 / .28); stroke-width: 3; stroke-dasharray: 2 11; stroke-linecap: round; stroke-linejoin: round } .sky-path path[data-flown] { stroke: #ffd23f; stroke-width: 5 }
+.sky-wedge { position: absolute; opacity: .8 }
+.kids .act-carry.sky-rocket { z-index: 6 } .sky-fire { transform-origin: 50px 78px; animation: sky-burns .25s infinite alternate } @keyframes sky-burns { to { transform: scaleY(.6) } }
+.sky-together, .sky-together > svg { position: absolute; inset: 0 } .sky-orbit { fill: none; stroke: rgb(255 255 255 / .25); stroke-width: 2 }
+.sky-goes { position: absolute; left: 0; top: 0; will-change: transform }
+@media (prefers-reduced-motion: reduce) { .sky-stars i, .sky-sun svg, .sky-fire, .sky-list .sky-mini[data-now] { animation: none } }

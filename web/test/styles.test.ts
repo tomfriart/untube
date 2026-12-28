@@ -89,3 +89,19 @@ it('the screens of a child wear no name that means something in the rest of the 
   const behind = [...readFileSync(join('src', 'skins', 'ground.css'), 'utf8').matchAll(/\.(ground[\w-]*)/g)].map(m => m[1]!); expect(behind).toContain('ground'); expect(worn.filter(([, c]) => behind.includes(c))).toEqual([])
   expect([...new Set(worn.filter(([, c]) => bare.has(c) && !shared.includes(c)).map(([f, c]) => `${f}: .${c} is also ${bare.get(c)}`))]).toEqual([])
 })
+
+// kids.css makes every button there a little smaller while it is pressed (0,3,1). What a finger works on has to stay as large as it is, or everything lies a bit further than one points.
+it('what says that it stays as it is while it is pressed really does so', () => {
+  const weak: string[] = [], where = [join('src', 'kids'), join('src', 'games')]
+  expect(readFileSync(join('src', 'kids', 'kids.css'), 'utf8')).toContain('.kids button:active:not(:disabled) { transform: scale(')
+  for (const file of files.filter(f => where.some(w => f.startsWith(w)))) for (const [, rule] of readFileSync(file, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]*:active[^{}]*)\{\s*transform: none/g)) for (const one of rule!.split(',')) if (!/^\s*\.kids .*:active:not\(:disabled\)\s*$/.test(one)) weak.push(`${file.split('/').pop()}: ${one.trim()}`)
+  expect(weak).toEqual([])
+})
+
+// Safari cuts off what a child with `translate` has outside of a parent with a filter: of a tool in the hand only a quarter was left. The shadow belongs to the child itself.
+it('no shadow lies on something of which the inside is moved out', () => {
+  const wrong: string[] = []
+  for (const f of files) { const css = readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, ''), rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, body]) => [on!.trim(), body!] as const)
+    for (const [on, body] of rules) if (/(^|[;\s])filter: drop-shadow/.test(body) && /^\.[\w-]+$/.test(on)) for (const [child, inner] of rules) if (child.startsWith(`${on} > `) && /(^|[;\s])translate: /.test(inner)) wrong.push(`${on}: ${child}`) }
+  expect(wrong).toEqual([])
+})

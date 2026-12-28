@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refuse, video, type Answer } from './library'
 import { openApp } from './open'
 import { answer, ANSWERS, DEFAULTS, inRow, openSettings, press } from './settingsServer'
+import { navigatorWith } from './setup'
 
 const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '2026-11-03T10:00:00+00:00', shared: false, others: [] as object[] }
 const NOOR = { ...ROBIN, id: 2, name: 'Noor', role: 'member' }
@@ -164,7 +165,7 @@ describe('Admin, People', () => {
   })
   it.each([['the only admin', [person(ROBIN)], 'Nobody else here can give you a new one, but the server can.'], ['with another admin', [person(ROBIN), person({ ...NOOR, role: 'admin' })], 'Another admin can give you a new one, and so can the server.']])('says what to do about a forgotten password: %s', async (_, rows, says) => {
     await openPeople(rows, {}, { phone: true }); const it = row('If you forget your password'); it.getByText(new RegExp(says)); const line = it.getByText('python console.py password "Robin"')
-    const written: string[] = []; vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: (t: string) => { written.push(t); return Promise.resolve() } } })); await userEvent.click(it.getByRole('button', { name: 'Copy' })); await it.findByRole('button', { name: 'Copied' }); expect(written).toEqual([line.textContent]); vi.unstubAllGlobals()
+    const written: string[] = []; vi.stubGlobal('navigator', navigatorWith({ clipboard: { writeText: (t: string) => { written.push(t); return Promise.resolve() } } })); await userEvent.click(it.getByRole('button', { name: 'Copy' })); await it.findByRole('button', { name: 'Copied' }); expect(written).toEqual([line.textContent]); vi.unstubAllGlobals()
   })
   it('a name that means something to the server is not put into that line', async () => { as({ ...ROBIN, name: 'Rob$(x)' }); await openApp([video('x')], '#admin/people', { answers: list(person({ ...ROBIN, name: 'Rob$(x)' })) }); (await screen.findByText('python console.py password')).closest('.opt') })
   it('several, on a phone: who they are and how much they use, not what they watch', async () => {
@@ -273,12 +274,12 @@ describe('Admin, People', () => {
     say(refuse(400, { error: 'No.' })); await d.findByRole('alert'); expect(d.getByRole('button', { name: 'Add Sam' })).toBeEnabled()
   })
   it.each([['says no', () => false], ['throws', () => { throw new Error('no') }]])('a browser that does not copy (%s): says so', async (_, exec) => {
-    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: undefined } })); document.execCommand = exec; await openPeople([person(ROBIN)], { 'POST /api/admin/people': () => ({ ok: true, person: 2, name: 'Sam', password: 'x' }) }); await press('Add a person'); await add('Sam'); await userEvent.keyboard('{Enter}'); const d = await dialog('Sam can sign in now')
+    vi.stubGlobal('navigator', navigatorWith({ clipboard: undefined })); document.execCommand = exec; await openPeople([person(ROBIN)], { 'POST /api/admin/people': () => ({ ok: true, person: 2, name: 'Sam', password: 'x' }) }); await press('Add a person'); await add('Sam'); await userEvent.keyboard('{Enter}'); const d = await dialog('Sam can sign in now')
     expect(d.queryByRole('alert')).toBeNull(); await userEvent.click(d.getByRole('button', { name: 'Copy name and password' })); expect(await d.findByRole('alert')).toHaveTextContent('This browser does not let UnTube copy.'); d.getByRole('button', { name: 'Copy name and password' }); vi.unstubAllGlobals()
   })
   it('no name yet: the button waits', async () => { await openPeople([person(ROBIN)]); await press('Add a person'); const d = await add(' '); expect(d.getByRole('button', { name: 'Add' })).toBeDisabled() })
   it.each([['over https', true], ['over plain http, where there is no clipboard', false]])('copies name and password: %s', async (_, secure) => {
-    const write = vi.fn(async () => {}); vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: secure ? { writeText: write } : undefined } })); let copied = ''; document.execCommand = vi.fn(() => { copied = (document.activeElement as HTMLTextAreaElement).value; return true })
+    const write = vi.fn(async () => {}); vi.stubGlobal('navigator', navigatorWith({ clipboard: secure ? { writeText: write } : undefined })); let copied = ''; document.execCommand = vi.fn(() => { copied = (document.activeElement as HTMLTextAreaElement).value; return true })
     await openPeople([person(ROBIN)], { 'POST /api/admin/people': () => ({ ok: true, person: 2, name: 'Sam', password: 'kettle-harbour-52-moss' }) }); await press('Add a person'); await add('Sam'); await userEvent.keyboard('{Enter}'); await userEvent.click((await dialog('Sam can sign in now')).getByRole('button', { name: 'Copy name and password' }))
     await screen.findByRole('button', { name: 'Copied' }); expect(secure ? write.mock.calls : [[copied]]).toEqual([['Name: Sam\nPassword: kettle-harbour-52-moss']]); expect(document.querySelector('textarea')).toBeNull(); vi.unstubAllGlobals()
   })

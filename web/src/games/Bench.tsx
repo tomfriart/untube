@@ -8,21 +8,22 @@ import type { Playing } from './game'
 import type { Area, Point } from './lay'
 import { at, Hand, useLater } from './parts'
 import { useNow } from './scene'
+import { runs, sound, works, type Sound } from './sounds'
 import { Star } from './Tools'
 import { enough, points, scrub, seen, type Points } from './washing'
 
-export interface Tool { id: string; label: string; art: ComponentChildren; /** It is put down, not worked with. */ put?: boolean; /** The part of it that does the work, in a box of 100. */ tip?: [number, number]; /** How large it is in the hand, for one of 100 to work on. */ size?: number; rains?: boolean }
+export interface Tool { id: string; label: string; art: ComponentChildren; /** It is put down, not worked with. */ put?: boolean; /** The part of it that does the work, in a box of 100. */ tip?: [number, number]; /** How large it is in the hand, for one of 100 to work on. */ size?: number; rains?: boolean; /** What one hears: while it works, or … */ sound?: Sound; /** … `held`: as long as it is in the hand; `each`: every time it did something; `done`: when a place is ready. */ heard?: 'held' | 'each' | 'done' }
 /** How it stands, for who draws it: `at`: how far this place of a job is, from 0 to 1. */
 export interface Stand { stage: number; gone: readonly string[]; at: (id: string, i: number) => number; /** What works now. */ busy: string; all: boolean }
 interface Props {
-  play: Pick<Playing<unknown>, 'box' | 'hint' | 'idle' | 'onGood' | 'onMiss'>; /** All jobs of a stage can be done in any order; then comes the next. */ stages: readonly (readonly Job[])[]; tools: (stand: Stand) => Tool[]; label: string; table: string; /** The right tool says that it wants to be taken. */ helps: boolean
+  play: Pick<Playing<unknown>, 'box' | 'hint' | 'idle' | 'onGood' | 'onMiss'>; /** All jobs of a stage can be done in any order; then comes the next. */ stages: readonly (readonly Job[])[]; tools: (stand: Stand) => Tool[]; label: string; table: string; /** The right tool says that it wants to be taken. */ helps: boolean; /** Already in the hand at the beginning. */ first?: string | undefined
   aside?: (area: Area, stand: Stand) => ComponentChildren; /** What lies below the layers that are rubbed off, and above them, in a box of 100. */ under: (stand: Stand) => ComponentChildren; over?: (stand: Stand) => ComponentChildren; back?: (lay: ReturnType<typeof layBench>) => ComponentChildren
   onStage: (stage: number) => void; /** This does not work here. */ onWrong: (tool: string, job?: string) => void; /** Something is being done. */ onBegin?: () => void; onAll: () => void
 }
 const FADE = 260, IN_VAIN = 190, TICK = 90, PARTS = 4, KEY = 7
 
-export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools, label, table, helps, aside, under, over, back, onStage, onWrong, onBegin, onAll }: Props) {
-  const later = useLater(), [stage, stageNow, setStage] = useNow(0), [gone, goneNow, setGone] = useNow<string[]>([]), [worn, wornNow, setWorn] = useNow<Record<string, number[]>>({}), [tool, toolNow, setTool] = useNow(''), [held, heldNow, setHeld] = useNow(false), [calls, , setCalls] = useNow(false), [all, allNow, setAll] = useNow(false), [busy, busyNow, setBusy] = useNow('')
+export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools, label, table, helps, first = '', aside, under, over, back, onStage, onWrong, onBegin, onAll }: Props) {
+  const later = useLater(), [stage, stageNow, setStage] = useNow(0), [gone, goneNow, setGone] = useNow<string[]>([]), [worn, wornNow, setWorn] = useNow<Record<string, number[]>>({}), [tool, toolNow, setTool] = useNow(first), [held, heldNow, setHeld] = useNow(false), [calls, , setCalls] = useNow(false), [all, allNow, setAll] = useNow(false), [busy, busyNow, setBusy] = useNow('')
   const stand: Stand = { stage, gone, at: (id, i) => gone.includes(id) ? 1 : worn[id]?.[i] ?? 0, busy, all }, kit = tools(stand), lay = layBench(box, kit.length, !!aside), { size, big } = lay, px = Math.round((100 + 2 * EDGE) / 100 * size * Math.min(2, globalThis.devicePixelRatio || 1))
   const rubs = stages.flat().filter((j): j is Rub => j.how === 'rub'), canvas = useRef<Record<string, HTMLCanvasElement | null>>({}), left = useRef<Record<string, { left: Points; of: number }>>({}), field = useRef<HTMLDivElement>(null), sprite = useRef<HTMLSpanElement>(null)
   const hold = useRef<{ id: number; last: Point | null; vain: number; did: boolean; /** Where it is in now. */ inside: Set<string>; /** Where the finger is on the screen. */ now: Point; began?: boolean } | null>(null), kits = useRef(kit); kits.current = kit
@@ -47,9 +48,12 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
     if (stageNow.current === stages.length - 1) { setAll(true); hold.current = null; setHeld(false); setBusy(''); onAll(); return }
     setStage(stageNow.current + 1); opened().forEach(k => { if (k.how === 'rub' && !k.shows) paint(k) }); setCalls(helps); onStage(stageNow.current)
   }
+  /** The tool in the hand is heard, if this is a moment for it. */
+  const hear = (when: 'works' | 'each' | 'done') => { const k = kits.current.find(x => x.id === toolNow.current); if (k?.sound && (k.put ? 'done' : k.heard === 'held' ? 'works' : k.heard ?? 'works') === when) (when === 'works' ? works : sound)(k.sound) }
   const add = (j: Job & { spots: unknown[] }, i: number, much: number) => {
     const was = wornNow.current[j.id] ?? [], now = Array.from(j.spots, (_, k) => k === i ? Math.min(1, (was[k] ?? 0) + much) : was[k] ?? 0); if (now[i]! > .999) now[i] = 1
     setWorn({ ...wornNow.current, [j.id]: now }); if (now[i] !== 1) return
+    hear('done')
     if (now.every(x => x >= 1)) finish(j); else onGood()
   }
   /** Once for every time that something is taken in the hand. */
@@ -70,11 +74,13 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
         if (done(j, i) || toolFor(j, i) !== t || goneNow.current.includes(j.id)) continue
         const id = `${j.id} ${i}`, near = away(s, from, to) <= s.r + j.reach, in_ = hold.current?.inside, needs = s.needs ?? j.needs
         if (!near) { in_?.delete(id); continue }
+        // Pulling down is only that: to the side or up nothing happens.
+        if (j.by === 'down' && to.y <= from.y) continue
         did = true; const fresh = !in_?.has(id); in_?.add(id)
-        if (j.by === 'rub') add(j, i, Math.hypot(to.x - from.x, to.y - from.y) / needs + (down ? .3 : 0)); else if (j.by === 'enter') { if (fresh) add(j, i, 1 / needs) } else if (down) add(j, i, .1)
+        if (j.by === 'rub') add(j, i, Math.hypot(to.x - from.x, to.y - from.y) / needs + (down ? .3 : 0)); else if (j.by === 'down') add(j, i, (to.y - from.y) / needs); else if (j.by === 'enter') { if (fresh) { hear('each'); add(j, i, 1 / needs) } } else if (down) add(j, i, .1)
       }
     }
-    if (did) start()
+    if (did) { start(); hear('works') }
     return did
   }
   const lay_ = (p: Point) => {
@@ -110,17 +116,19 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
   // Something that has to be held on a place goes on also when the finger is still.
   useEffect(() => {
     if (!held) return undefined
-    const i = setInterval(() => { const h = hold.current; if (!h?.last || !heldNow.current) return; for (const j of opened()) if (j.how === 'touch' && j.by === 'hold') { const k = j.spots.findIndex((s, i) => !done(j, i) && toolFor(j, i) === toolNow.current && Math.hypot(s.x - h.last!.x, s.y - h.last!.y) <= s.r + j.reach); if (k >= 0) { h.did = true; start(); if (busyNow.current !== toolNow.current) setBusy(toolNow.current); add(j, k, TICK / (j.spots[k]!.needs ?? j.needs)) } } }, TICK)
+    const i = setInterval(() => { const h = hold.current; if (!h?.last || !heldNow.current) return; for (const j of opened()) if (j.how === 'touch' && j.by === 'hold') { const k = j.spots.findIndex((s, i) => !done(j, i) && toolFor(j, i) === toolNow.current && Math.hypot(s.x - h.last!.x, s.y - h.last!.y) <= s.r + j.reach); if (k >= 0) { h.did = true; start(); if (busyNow.current !== toolNow.current) setBusy(toolNow.current); hear('works'); add(j, k, TICK / (j.spots[k]!.needs ?? j.needs)) } } }, TICK)
     return () => clearInterval(i)
   }, [held])
+  const humming = held ? kit.find(k => k.id === tool && k.heard === 'held')?.sound : undefined
+  useEffect(() => humming && runs(humming), [humming])
   /** Without a finger: every press does a part of it. */
   const press = () => {
     const t = toolNow.current, j = opened().find(j => wants(j, t)); if (!j) { wrong(opened().find(j => j.how === 'put')?.id); return }
     if (j.how === 'rub') { lies(j).left.filter((_, i) => i % 3 === 0).slice(0, KEY).forEach(p => { if (!goneNow.current.includes(j.id)) work(p, p, false, true) }); return }
-    const i = j.spots.findIndex((_, i) => !done(j, i) && toolFor(j, i) === t); start(); add(j, i, j.how === 'put' ? 1 : j.by === 'enter' ? 1 / (j.spots[i]!.needs ?? j.needs) : .5)
+    const i = j.spots.findIndex((_, i) => !done(j, i) && toolFor(j, i) === t); start(); hear(j.how === 'touch' && j.by === 'enter' ? 'each' : 'works'); add(j, i, j.how === 'put' ? 1 : j.by === 'enter' ? 1 / (j.spots[i]!.needs ?? j.needs) : .5)
   }
 
-  const open = opened(), needs = kit.filter(k => open.some(j => wants(j, k.id))), inHand = kit.find(k => k.id === tool), next = open.find(j => needs[0] && wants(j, needs[0].id)), aim = !next ? { x: 50, y: 50 } : next.how === 'rub' ? (l => l[Math.floor(l.length / 2)] ?? { x: 50, y: 50 })(left.current[next.id]?.left ?? points('all', next.on)) : next.spots.find((_, i) => !done(next, i) && toolFor(next, i) === needs[0]!.id)!, target = { x: lay.x + aim.x / 100 * size, y: lay.y + aim.y / 100 * size }
+  const open = opened(), needs = kit.filter(k => open.some(j => wants(j, k.id))), inHand = kit.find(k => k.id === tool), next = open.find(j => needs[0] && wants(j, needs[0].id)), aim = !next ? { x: 50, y: 50 } : next.how === 'rub' ? (l => l[Math.floor(l.length / 2)] ?? { x: 50, y: 50 })(left.current[next.id]?.left ?? points('all', next.on)) : next.spots.find((_, i) => !done(next, i) && toolFor(next, i) === needs[0]!.id)!, target = { x: lay.x + aim.x / 100 * size, y: lay.y + aim.y / 100 * size }, pulls = next?.how === 'touch' && next.by === 'down' && tool === needs[0]?.id
   return (
     <div ref={field} class="bench" onPointerDown={e => down(e)} onPointerMove={e => move(e)} onPointerUp={up} onPointerCancel={up}>
       {back?.(lay)}{aside?.(lay.aside, stand)}
@@ -132,7 +140,7 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
       </button>
       <div role="radiogroup" aria-label={table}>{kit.map((k, i) => <button type="button" role="radio" key={k.id} class="g-washer bench-tool" data-with={k.id} aria-label={k.label} aria-checked={k.id === tool} data-calls={calls && !all && needs.includes(k) && !(k.id === tool && held) && (helps || !k.put) ? '' : undefined} data-out={held && k.id === tool ? '' : undefined} disabled={all} style={at(lay.at(i), big)} onPointerDown={e => { e.stopPropagation(); down(e, k.id) }} onClick={e => { if (!e.detail) { setTool(k.id); setCalls(false) } }}>{k.art}</button>)}</div>
       {held && inHand && <span ref={sprite} class="bench-using" data-works={busy === tool ? '' : undefined} style={{ width: `${Math.max(big * .9, size * (inHand.size ?? 26) / 100)}px`, '--tx': `${-(inHand.tip?.[0] ?? 50)}%`, '--ty': `${-(inHand.tip?.[1] ?? 50)}%` }} aria-hidden="true"><span>{inHand.art}</span>{inHand.rains && <span class="g-rain">{[0, 1, 2, 3, 4].map(i => <i key={i} />)}</span>}</span>}
-      {!held && !all && needs.length > 0 && (hint || idle && helps) && <Hand from={lay.at(kit.indexOf(needs[0]!))} to={target} />}
+      {!held && !all && needs.length > 0 && (hint || idle && helps) && <Hand from={pulls ? target : lay.at(kit.indexOf(needs[0]!))} to={pulls ? { x: target.x, y: target.y + size * .16 } : target} />}
     </div>
   )
 }

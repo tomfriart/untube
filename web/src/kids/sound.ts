@@ -1,4 +1,4 @@
-/** What a child hears in the games: the voice that names a letter or number, of which every line was made beforehand, and the place where all sounds go. */
+/** What a child hears in the games: the voice that names a letter or number, of which every line was made beforehand, and the place where all sounds go. The other sounds are in games/sounds.ts. */
 import { computed, signal } from '@preact/signals'
 import english from '../games/voice/en.voice?url'
 import dutch from '../games/voice/nl.voice?url'
@@ -24,9 +24,14 @@ export const place = () => audio?.state === 'running' ? audio : undefined
 
 /** Whether whoever looks after the child wants a voice. */
 export const voiceOn = computed(() => !!hill.value?.games?.aloud)
+/** And whether tools, animals and the end of a level may be heard. */
+export const soundsOn = computed(() => !!hill.value?.games?.sounds)
 /** The children that turned it off themselves, on this device. */
 const KEY = 'kids_quiet', quiet = signal(read(KEY, [], (v): v is number[] => Array.isArray(v) && v.every(id => typeof id === 'number')))
-export const speaks = computed(() => voiceOn.value && !quiet.value.includes(me.value?.id ?? 0))
+/** Its loudspeaker is on: that is about everything there is to hear. */
+export const loud = computed(() => !quiet.value.includes(me.value?.id ?? 0))
+export const speaks = computed(() => voiceOn.value && loud.value)
+export const hears = computed(() => soundsOn.value && loud.value)
 export function speak(on: boolean) {
   const id = me.peek()?.id ?? 0, others = quiet.peek().filter(q => q !== id)
   if (!on) hush()
@@ -46,6 +51,8 @@ export function loadVoice(): Promise<Voice> {
 
 let turn = 0, plays: AudioBufferSourceNode | undefined
 export function hush() { turn++; try { plays?.stop() } catch { /* it was over */ } plays = undefined }
+/** The voice says something now: nobody talks through it. */
+export const talks = () => plays !== undefined
 /** Says these lines after each other, and nothing else any more. The promise is kept once that is over, was stopped, or could not be. */
 export function say(...lines: string[]): Promise<void> {
   hush()
@@ -62,6 +69,7 @@ export function say(...lines: string[]): Promise<void> {
       if (mine !== turn) return
       await new Promise<void>(over => { const s = to.createBufferSource(); plays = s; s.buffer = buffer; s.connect(to.destination); s.onended = () => over(); s.start() })
       if (mine !== turn) return
+      plays = undefined
     }
   })().catch(() => { /* without a voice one sees what to do */ })
 }

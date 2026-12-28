@@ -4,6 +4,7 @@ import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { grid, inside, sides } from './lay'
 import { Living, LIVING } from './Living'
+import { says } from './chatter'
 import { at, Hand, useLater } from './parts'
 import { KNOB, make, outline, WIDE, type Puzzle } from './puzzle'
 import { useNow } from './scene'
@@ -22,7 +23,7 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Pl
     tap: id => { const i = Number(id); if (!over.current.includes(i)) return false; setTurned(over.current.filter(x => x !== i)); return true },
     onDone: () => { onEarn(); later.after(GROWS, () => { setWhole(true); onSay(picture ? t.hop : t.alive); const many = picture ? n : LIVING[scene].parts.length, step = Math.min(AT_MOST, WAVE / many); for (let i = 0; i < many; i++) later.after(step * (i + 1), () => moves(i)); later.after(step * many + PLAYS, () => onDone()) }) },
   })
-  const moves = (i: number) => setGo({ ...goes.current, [i]: (goes.current[i] ?? 0) + 1 }), touch = (i: number) => { if (wholeNow.current) { moves(i); onGood() } }
+  const moves = (i: number) => { setGo({ ...goes.current, [i]: (goes.current[i] ?? 0) + 1 }); if (!picture) says(LIVING[scene].parts[i]!.thing) }, touch = (i: number) => { if (wholeNow.current) { moves(i); onGood() } }
   // Drawn once; every piece shows its own part of it.
   const image = picture ? <image href={picture} width={pic.w} height={pic.h} preserveAspectRatio="xMidYMid slice" /> : <use href="#whole" transform={`scale(${pic.w / 400})`} />, first = order.find(i => !placed[i]), k = pic.w / 400, { parts } = LIVING[scene], spots = picture ? all.map(i => ({ ...there(i), wide: cw, high: ch, name: w.piece(i + 1) })) : parts.map(p => ({ x: pic.x + p.x * k, y: pic.y + p.y * k, wide: Math.max(44, p.size * k * .9), high: Math.max(44, p.size * k * .9), name: w.thing[p.thing] }))
   const drawn = { left: `${pic.x - 6}px`, top: `${pic.y - 6}px`, width: `${pic.w + 12}px`, height: `${pic.h + 12}px` }

@@ -2,6 +2,7 @@
     both read this, so neither can miss one. Rows that hold a setting carry the name
     the server knows it by. */
 import { ADMIN_TABS, TABS, type AdminTab, type Route, type Tab } from '../../shell/router'
+import { fits } from '../../shell/whole'
 import { msg } from '../../lib/words'
 
 type Home = Tab | 'dashboard' | `admin/${AdminTab}`
@@ -184,6 +185,7 @@ export const ITEMS = describe({
   thumbnail_size: { tab: 'appearance', title: msg`Thumbnail size`, text: msg`Smaller thumbnails fit more videos.`, words: msg`pictures large small` },
   watched_style: { tab: 'appearance', title: msg`Watched videos`, text: msg`How they look in the feed.`, words: msg`dim strike` },
   new_badge_days: { tab: 'appearance', title: msg`New badge`, text: msg`How long after its download a video is marked as new.`, words: msg`days recent` },
+  whole_screen: { tab: 'appearance', title: msg`Fullscreen`, text: msg`Hides the bars of the browser from your first tap on. Only on this device.`, words: msg`android whole screen address bar mobile tablet kids` },
   feed_add_button: { tab: 'appearance', title: msg`Add button in the feed`, text: msg`Without it you can still add from the dashboard and these settings.`, words: msg`mobile plus hide show channel video header` },
   incognito: { tab: 'appearance', then: 'you', title: msg`Incognito`, text: msg`Watching leaves no history or progress.`, words: msg`private history` },
 
@@ -253,6 +255,7 @@ const INSTEAD: Record<string, string> = { files: 'quality', storage: 'your_space
 export function placeOf(name: string, several: boolean, admin: boolean): Route | null {
   const i = known(name)
   if (i?.then === 'dashboard') return { page: 'dashboard', at: name }
+  if (name === 'whole_screen' && !fits) return null
   if (!i || i.when === (several ? 'alone' : 'several') || (!several && i.tab === 'you') || (several && !admin && i.admins)) return null
   const home = !several ? i.tab : i.then ?? (i.tab === 'downloads' ? 'admin/downloads' : i.tab === 'system' ? 'admin/system' : i.tab)
   if (!home.startsWith('admin/')) return { page: 'settings', tab: home as Tab, at: name }

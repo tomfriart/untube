@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { bubble, clip, DRAW, drop, EDGE, empty, LAYERS, penOf, shapeOf, thin, wipe } from './dirt'
 import type { Game, Playing } from './game'
 import { grid, type Area, type Box, type Point } from './lay'
+import { says } from './chatter'
 import { at, Hand, useLater } from './parts'
+import { runs, works, type Sound } from './sounds'
 import { Thing } from './Thing'
 import type { ThingName } from './things'
 import { Bit, Chest, Star, Washer } from './Tools'
@@ -22,6 +24,7 @@ function places({ w, h }: Box): { tools: Area; toy: Area; shelf: Area; high: boo
 /** What a clean toy can do. */
 const DOES: Partial<Record<ThingName, string>> = { car: 'drives', bus: 'drives', duck: 'swims', fish: 'swims', boat: 'swims', whale: 'swims', octopus: 'swims', ball: 'rolls', yoyo: 'rolls', rocket: 'flies' }
 const KEY = 7
+const HEARD = { brush: 'comb', sponge: 'foam', cloth: 'towel', towel: 'towel', shower: 'shower' } as const satisfies Record<Tool, Sound>
 
 function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: Playing<Washing>) {
   const { toys, tools, helps } = round, [n, setN] = useState(0), toy = toys[n]!, later = useLater()
@@ -66,7 +69,7 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
     if (next.length) { if (next[0] === 'foam' || next[0] === 'drops') { wet(all); onTurn(n * 3 + (next[0] === 'foam' ? 1 : 2)) } return }
     hold.current = null; setHeld(false); setShines('here')
     if (n === toys.length - 1) onEarn()
-    later.after(SHINE, () => setPlays(DOES[toy.name] ?? 'hops'))
+    later.after(SHINE, () => { setPlays(DOES[toy.name] ?? 'hops'); says(toy.name) })
     later.after(SHINE + PLAYS, () => { setPlays(''); if (n === toys.length - 1) { setShines('there'); later.after(HOP, () => onDone()); return } setShines('there'); later.after(HOP, () => { left.current = {}; now.current.gone = []; LAYERS.forEach(k => empty(canvas.current[k])); setGone([]); setCalls(helps); setShines(''); setN(n + 1); onTurn((n + 1) * 3) }) })
   }
   const rub = (from: Point, to: Point, whole = false) => {
@@ -75,6 +78,7 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
     if (there && did) { there.left = did.left; if (times === 1) wipe(canvas.current[l], from, to, reach); else { did.thinner.forEach(p => thin(canvas.current[l], p, p.to / p.from)); did.gone.forEach(p => wipe(canvas.current[l], p, p, 4.6)) } }
     const some = did ? did.gone.length : 0
     if (some && SOAP.includes(t)) { const pen = penOf(canvas.current.foam); if (pen) for (let i = 0; i < Math.min(2, some); i++) { const p = did!.gone[Math.floor(Math.random() * some)]!, x = p.x + (Math.random() - .5) * 8, y = p.y + (Math.random() - .5) * 8; if (mask.current.on(x, y)) bubble(pen, x, y, 2.4 + Math.random() * 3.2) } }
+    if (did && did.busy) works(HEARD[t])
     if (there && some && enough(there.left, there.of)) { off(l); return true }
     if (there && some && Math.ceil(there.left.length / there.of * PARTS) < was) onGood()
     return !!did && did.busy
@@ -97,6 +101,8 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
     hold.current = { id: e.pointerId, last: null, vain: 0, did: false }; field.current!.setPointerCapture?.(e.pointerId); setHeld(true); requestAnimationFrame(() => move(e)); move(e)
   }
   const up = (e: PointerEvent) => { if (hold.current?.id === e.pointerId) { hold.current = null; setHeld(false) } }
+  const rains = held && tool === 'shower'
+  useEffect(() => rains ? runs('shower') : undefined, [rains])
   /** Without a finger: every press takes away a part. */
   const press = () => { const l = tool && TAKES[tool], there = l && wanted.includes(l) && left.current[l]; if (!there) { setCalls(true); onMiss(); return } there.left.filter((_, i) => i % 3 === 0).slice(0, KEY).forEach(p => { if (!now.current.gone.includes(l)) rub(p, p, true) }) }
 

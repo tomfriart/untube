@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 29
+VERSION = 31
 
 TABLES = '''
 CREATE TABLE people (
@@ -521,6 +521,16 @@ CREATE TABLE game_signs (  -- how it goes with each letter and number
     at TEXT NOT NULL,
     PRIMARY KEY (person, sign, skill)
 );
+''', 30: '''
+-- Tools, animals and the end of a level can be heard in the games.
+ALTER TABLE kids ADD COLUMN games_sounds INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE puzzle_pictures (  -- of these videos of a child a grown-up wants the pictures in the puzzle, in the order in which they were written; without any it takes turns with drawings
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    video TEXT NOT NULL,
+    UNIQUE (person, video)
+);
+''', 31: '''
+ALTER TABLE people ADD COLUMN wears TEXT NOT NULL DEFAULT '';  -- the hat, mouth and toy of a child's figure, as in crown/grin/ball
 '''}
 
 

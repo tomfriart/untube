@@ -35,7 +35,7 @@ const base: Base = {
     1: {
       '/api/me': { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 4, language: 'auto', shared: false, others: [], children: [] }, '/api/channels?latest=1': [channel('A', 'Boats'), channel('B', 'Trains')], '/api/settings': settings,
       '/api/watch-stats': { today: 10, this_week: 10, this_month: 10, all_time: 10 }, '/api/activity': [{ id: 1, ts: iso(2), message: 'x' }, { id: 2, ts: iso(3), message: 'y' }], '/api/admin/settings': { max_concurrent: 1 }, '/api/tags': [{ id: 1, name: 'Sea', color: '#fff' }],
-      '/api/children/4': { id: 4, name: 'Finn', school: 60, weekend: 60, opens: '', closes: '', finish: true, may_ask: true, look: 'younger', language: 'nl', aloud: true, games: true, games_time: 'together', games_minutes: 30, games_grow: true, games_aloud: true, films_over: 'tomorrow', wraps: true,
+      '/api/children/4': { id: 4, name: 'Finn', school: 60, weekend: 60, opens: '', closes: '', finish: true, may_ask: true, look: 'younger', language: 'nl', aloud: true, games: true, games_time: 'together', games_minutes: 30, games_grow: true, games_aloud: true, games_sounds: true, films_over: 'tomorrow', wraps: true,
         leave_digits: 0, channels: [{ ...channel('A', 'Boats'), how: 'all' }, { ...channel('B', 'Trains'), how: 'all' }], guardians: [{ id: 1, name: 'Robin', called: '' }], could: [], space: { full: false, most: 0, used: 1 },
         play: { games: { puzzle: { level: 3, on: true }, counting: { level: 1, on: true } }, drawings: 0, left: 1, played: 0 } },
       '/api/door': { on: true, at: 'in', admin: 'Robin', shared: false, always: null, people: [] },
@@ -151,6 +151,8 @@ describe('a child', () => {
   })
   test('a finished level opens the next, and who looks after it sees how it goes', () => {
     expect(get('/api/kids').games.open).toEqual({ puzzle: 3, counting: 1 })
+    expect(get('/api/me').wears).toBeUndefined(); send('PUT', '/api/kids/me', { shape: 'c4', tint: 2, wears: 'crown//ball' }); expect(get('/api/me')).toMatchObject({ name: 'Finn', shape: 'c4', tint: 2, wears: 'crown//ball' })
+    send('PUT', '/api/kids/me', { shape: 'c4', tint: 2 }); expect(get('/api/me').wears).toBe('crown//ball'); send('PUT', '/api/kids/me', { shape: 'sun', tint: 6, wears: '//' }); expect(get('/api/me').wears).toBeUndefined()
     expect(send('POST', '/api/kids/games/puzzle', { level: 3 }).games.open.puzzle).toBe(4)
     send('POST', '/api/kids/games/puzzle', { level: 1 }); expect(get('/api/kids').games.open.puzzle).toBe(4)
     send('POST', '/api/kids/games/playing', { seconds: 30, game: 'puzzle' }); send('POST', '/api/kids/games/signs', { signs: [['a', 'know', true], ['a', 'know', false]] })
@@ -159,6 +161,8 @@ describe('a child', () => {
     send('POST', '/api/kids/leave', { pin: '0000' }); expect(d.answer('GET', '/api/me')).toMatchObject({ status: 401, body: { door: 'who' } })
     send('POST', '/api/door/open', { person: 1 })
     expect(get('/api/children/4/games/how')).toMatchObject({ days: 28, games: { puzzle: { seconds: 90, levels: 3 } }, signs: [{ sign: 'a', skill: 'know', recent: '10', times: 2 }] })
+    const all = get('/api/children/4/puzzle').pictures as { id: string; chosen: boolean; thumbnail: string }[]; expect(all.length).toBeGreaterThan(1); expect(all.some(p => p.chosen)).toBe(false)
+    expect(send('PUT', '/api/children/4/puzzle', { videos: [all[1]!.id] }).pictures.filter((p: { chosen: boolean }) => p.chosen)).toMatchObject([{ id: all[1]!.id }])
     expect(send('PUT', '/api/children/4/games/puzzle', { on: false }).play.games.puzzle).toEqual({ level: 4, on: false })
     expect(send('PUT', '/api/children/4', { language: 'en' }).language).toBe('en')
     expect(send('DELETE', '/api/children/4/channels/B').channels[1].how).toBe('no')

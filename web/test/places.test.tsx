@@ -43,6 +43,7 @@ const HOMES: [string, string, string, string][] = [
   ['settings/playback', 'settings/playback', 'settings/playback', 'player captions sponsors dearrow below player_mode playback_quality player_rounded autoplay loop_video playlist_countdown subtitle_size subtitle_bg sponsorblock_enabled sponsorblock_categories dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled'],
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
+  ['-', '-', '-', 'whole_screen'], // on Android alone, see whole.test.tsx
   ['settings/appearance', 'settings/you', 'settings/you', 'privacy incognito'],
   ['settings/playback', '-', 'settings/playback', 'intros intro_skip ending_skip'],
   ['settings/downloads', '-', 'admin/films', 'film_folders film_details films_key film_intros films_intros'],

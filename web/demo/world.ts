@@ -3,7 +3,7 @@
 interface Table { columns: string[]; rows: unknown[][] }
 export interface Base { at: string; tables: Record<string, Table>; /** By person and address. */ said: Record<string, Record<string, unknown>>; /** The file of every picture. */ pictures: Record<string, string> }
 
-export interface Card { id: number; name: string; role: 'admin' | 'member' | 'child'; shape: string; tint: number; photo: number }
+export interface Card { id: number; name: string; role: 'admin' | 'member' | 'child'; shape: string; tint: number; photo: number; wears?: string }
 export interface Fact { id: string; title: string; description: string; channel_id: string; channel_name: string; duration: number; upload_date: string; view_count: number; like_count: number; thumbnail: string; file_path: string; height: number; codec: string; size: number }
 export interface Line { state: string; was: string; channel: string; placed: string; since: string; sent_by: number | null; note: string; sent_at: string; wrapped: number }
 export interface List { id: string; person: number; name: string; description: string; created_at: string; updated_at: string; /** In their order; `film`: of Cinema. */ videos: { id: string; film?: true }[] }
@@ -19,7 +19,7 @@ export interface Kid {
   /** Seconds of each day. */ watched: Record<string, number>; played: Record<string, number>
   day: string; extra: number; until: string; stopped: boolean; before: [number, number]; last: { video: string; at: string; rest: number }
   games: Record<string, { level: number; on: boolean }>; days: Record<string, Record<string, [number, number]>>; signs: Sign[]; drawings: { id: number; made: string; picture: string }[]; shelves: Shelf[]
-  films: Record<string, { star: number; at: string }>
+  films: Record<string, { star: number; at: string }>; /** The videos of which a grown-up chose the picture for the puzzle. */ puzzle?: string[]
 }
 export interface State {
   /** When this visit began: the library is as old as it was when it was recorded. */ begun: number
@@ -51,7 +51,7 @@ function later<T>(v: T, by: number, days: number, key = ''): T {
   return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, later(x, by, days, k)])) as T : v
 }
 
-const SETTINGS = ['look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes', 'films_over', 'aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud', 'wraps']
+const SETTINGS = ['look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes', 'films_over', 'aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud', 'games_sounds', 'wraps']
 const group = <T, V>(rows: T[], key: (r: T) => string | number, value: (r: T, had: V | undefined) => V) => { const all: Record<string, V> = {}; for (const r of rows) all[key(r)] = value(r, all[key(r)]); return all }
 
 export function world(base: Base, { now = Date.now, language, state }: { now?: () => number; language: () => 'en' | 'nl'; state?: State | undefined }): World {
@@ -80,7 +80,7 @@ export function world(base: Base, { now = Date.now, language, state }: { now?: (
           set: Object.fromEntries(SETTINGS.map(k => [k, about[k]])), called: Object.fromEntries(about.guardians.map(g => [g.id, g.called])), channels: about.channels.map(({ videos: _, ...c }: Kid['channels'][number] & { videos?: number }) => c),
           watched: Object.fromEntries(mine(rows<Row>('watch_stats')).map(r => [r.date, r.seconds_watched])), played: {}, day: '', extra: 0, until: '', stopped: false, before: [0, 0], last: { video: '', at: '', rest: 0 },
           games: about.play.games, days: group(mine(rows<Row>('game_days')), r => r.game!, (r, had: Record<string, [number, number]> = {}) => { had[r.date!] = [r.seconds!, r.levels!]; return had }),
-          signs: mine(rows<Row>('game_signs')).map(({ person: _, ...s }) => s as unknown as Sign), drawings: [], films: Object.fromEntries(mine(rows<Row>('kid_films'), 'child').map(r => [r.film, { star: r.star!, at: r.at! }])),
+          puzzle: [], signs: mine(rows<Row>('game_signs')).map(({ person: _, ...s }) => s as unknown as Sign), drawings: [], films: Object.fromEntries(mine(rows<Row>('kid_films'), 'child').map(r => [r.film, { star: r.star!, at: r.at! }])),
           shelves: mine(shelves).map(({ person: _, ...s }) => ({ ...s as unknown as Shelf, videos: on.filter(v => v.shelf === s.id).map(v => v.video!) })),
         } satisfies Kid]
       })),

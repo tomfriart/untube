@@ -228,17 +228,32 @@ def rename(conn, person, name):
 SHAPES = ('', 'circle', 'c4', 'c6', 'c9', 'c12', 'sun', 'clover', 'sq')  # those of channel pictures; '' follows the number of the person
 
 
-def draw(conn, person, shape, tint):
-    """The picture of someone without a photo."""
+# What a child gives its own figure, as in web/src/kids/looks.ts; '' is nothing, or the ordinary mouth.
+HATS = ('', 'cap', 'crown', 'party', 'wizard', 'bow', 'chef', 'pirate')
+MOUTHS = ('', 'grin', 'tongue', 'ooh', 'teeth', 'cat', 'smirk', 'moustache')
+TOYS = ('', 'ball', 'balloon', 'teddy', 'wand', 'car', 'flower', 'rocket')
+
+
+def draw(conn, person, shape, tint, wears=None):
+    """The picture of someone without a photo. `wears`: 'hat/mouth/toy', or None to leave that as it is."""
     if shape not in SHAPES or type(tint) is not int or not 0 <= tint < 8:
         raise ValueError('There is no such picture.')
+    if wears is not None:
+        parts = wears.split('/') if isinstance(wears, str) else ()
+        if len(parts) != 3 or any(p not in known for p, known in zip(parts, (HATS, MOUTHS, TOYS))):
+            raise ValueError('There is no such picture.')
     with schema.step(conn):
         conn.execute('UPDATE people SET shape = ?, tint = ? WHERE id = ?', (shape, tint, person))
+        if wears is not None:
+            conn.execute('UPDATE people SET wears = ? WHERE id = ?', (wears if any(parts) else '', person))
 
 
 def card(conn, person):
     """What everybody may see of someone."""
-    return dict(conn.execute('SELECT id, name, role, shape, tint, photo FROM people WHERE id = ?', (person,)).fetchone())
+    card = dict(conn.execute('SELECT id, name, role, shape, tint, photo, wears FROM people WHERE id = ?', (person,)).fetchone())
+    if not card['wears']:
+        del card['wears']
+    return card
 
 
 def quality(conn, person):

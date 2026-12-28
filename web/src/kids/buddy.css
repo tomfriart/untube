@@ -1,0 +1,30 @@
+/* The own figure that does something when it is tapped. */
+.kids .buddy { padding: 0; background: none; border-radius: 50%; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none }
+.does { position: relative; display: grid; place-items: center; width: 100% }
+.does [data-toy], .does [data-hat] { transform-box: fill-box; transform-origin: 50% 100% }
+[data-trick=jumps] .does { animation: me-jumps 1.05s ease-in-out both }
+@keyframes me-jumps { 0%, 40%, 80%, to { transform: none } 8%, 48% { transform: scale(1.12, .84) translateY(8%) } 24% { transform: translateY(-34%) scale(.94, 1.08) } 62% { transform: translateY(-20%) scale(.96, 1.05) } }
+[data-trick=dances] .does { animation: me-dances 1s ease-in-out 2 both }
+@keyframes me-dances { 0%, 50%, to { transform: none } 12% { transform: translate(-11%, -7%) rotate(-13deg) } 25% { transform: translateX(-13%) rotate(-3deg) scale(1.05, .93) } 37% { transform: translate(-3%, -7%) rotate(9deg) } 62% { transform: translate(11%, -7%) rotate(13deg) } 75% { transform: translateX(13%) rotate(3deg) scale(1.05, .93) } 87% { transform: translate(3%, -7%) rotate(-9deg) } }
+[data-trick=laughs] .does { transform-origin: 50% 90%; animation: me-laughs .2s ease-in-out 6 }
+@keyframes me-laughs { 50% { transform: scale(1.05, .92) } }
+[data-trick=spins] .does { animation: me-spins 1s cubic-bezier(.4, 0, .2, 1) both }
+@keyframes me-spins { 12% { transform: scale(1.06, .9) } 45% { transform: translateY(-14%) rotate(180deg) } 80% { transform: rotate(360deg) } 90% { transform: rotate(360deg) scale(1.06, .93) } to { transform: rotate(360deg) } }
+[data-trick=waves] .does { transform-origin: 50% 92%; animation: me-waves .7s ease-in-out 2 }
+@keyframes me-waves { 25% { transform: rotate(-9deg) } 75% { transform: rotate(9deg) } }
+[data-trick=tickled] .does { transform-origin: 50% 88%; animation: me-tickled .16s linear 8 }
+@keyframes me-tickled { 25% { transform: rotate(-5deg) translateX(-2%) } 75% { transform: rotate(5deg) translateX(2%) } }
+/* What it holds plays along, each in its own way. */
+[data-trick] [data-hat] { animation: me-hat .5s ease-out 2 }
+@keyframes me-hat { 40% { transform: translateY(-22%) rotate(6deg) } }
+[data-trick] [data-toy] { animation: me-toy .5s ease-in-out 2 }
+@keyframes me-toy { 30% { transform: rotate(-16deg) } 70% { transform: rotate(16deg) } }
+[data-trick] [data-toy=ball] { animation: me-ball .5s cubic-bezier(.3, 0, .6, 1) 2 }
+@keyframes me-ball { 50% { transform: translateY(-190%) rotate(140deg) } 92% { transform: scale(1.12, .86) } }
+[data-trick] [data-toy=balloon] { animation: me-balloon 1.1s ease-in-out }
+@keyframes me-balloon { 50% { transform: translateY(-20%) rotate(8deg) } }
+[data-trick] [data-toy=rocket] { animation: me-rocket 1.1s ease-in-out }
+@keyframes me-rocket { 12% { transform: translateY(6%) } 55% { transform: translateY(-160%) } }
+[data-trick] [data-toy=car] { animation: me-car 1.1s ease-in-out }
+@keyframes me-car { 40% { transform: translateX(46%) } 60% { transform: translateX(46%) } }
+@media (prefers-reduced-motion: reduce) { [data-trick] .does, [data-trick] [data-hat], [data-trick] [data-toy] { animation-duration: .01s; animation-iteration-count: 1 } }

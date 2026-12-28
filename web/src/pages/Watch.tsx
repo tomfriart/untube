@@ -26,6 +26,7 @@ import { OfFilm } from './films/OfFilm'
 import { usePlayed } from './watch/usePlayed'
 import { useTabs } from './watch/useTabs'
 import './watch/watch.css'
+import { current } from '../player/fullscreen'
 import { msg } from '../lib/words'
 
 export const Watch: Page = ({ route }) => {
@@ -48,7 +49,7 @@ export const Watch: Page = ({ route }) => {
   useLayoutEffect(() => {
     const box = stage.current
     if (box) { box.closest('.page')!.scrollTop = 0; land(id, box) }
-    if (first.current) first.current = false; else if (!document.fullscreenElement) title.current?.focus({ preventScroll: true })
+    if (first.current) first.current = false; else if (!current()) title.current?.focus({ preventScroll: true })
   }, [id])
   useEffect(() => { if (video && !film && !video.ghost) { markSeen(video); if (video.sent) opened(video); lookUp(video.id) } }, [video?.id, video?.ghost])
 

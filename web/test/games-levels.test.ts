@@ -17,6 +17,9 @@ import { layRoads } from '../src/games/PlayTracing'
 import { make as puzzle } from '../src/games/puzzle'
 import { fits, make as makeShapes } from '../src/games/shapes'
 import { make as trash } from '../src/games/trash'
+import { make as dinos } from '../src/games/dinos'
+import { make as planets } from '../src/games/planets'
+import { make as baby } from '../src/games/baby'
 import { make as caring } from '../src/games/caring'
 import { make as hairdresser } from '../src/games/hairdresser'
 import { make as dentist } from '../src/games/dentist'
@@ -38,7 +41,7 @@ const each = (check: (screen: string, w: number, h: number) => void) => { for (c
 
 it('every ten levels another plant, six in all', () => { expect([1, 10, 11, 20, 21, 31, 41, 51, 60, 61].map(stage)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 5, 5]) })
 it('the same number gives the same level, another one another', () => {
-  for (const make of [puzzle, differences, drawing, dressing, shop, dentist, hairdresser, caring, trash, shapes, train, pairs, counting, sums, tracing, next, music, hiding] as Make<unknown>[]) for (const l of [1, 17, 60]) expect(make(l, chance(5), ABOUT)).toEqual(make(l, chance(5), ABOUT))
+  for (const make of [puzzle, differences, drawing, dressing, shop, dentist, hairdresser, caring, baby, planets, dinos, trash, shapes, train, pairs, counting, sums, tracing, next, music, hiding] as Make<unknown>[]) for (const l of [1, 17, 60]) expect(make(l, chance(5), ABOUT)).toEqual(make(l, chance(5), ABOUT))
   expect(pairs(20, chance(1), ABOUT)).not.toEqual(pairs(20, chance(2), ABOUT))
 })
 it('chance is fair and stays inside', () => {
@@ -64,6 +67,10 @@ describe('puzzle', () => {
   const rounds = all(puzzle), n = rounds.map(r => r.cols * r.rows)
   it('from 4 pieces to 48', () => { expect([n[0], n[3], n[59]]).toEqual([4, 6, 48]); grows(n) })
   it('the picture below gets fainter while the pieces stay as many', () => { for (let i = 1; i < 60; i++) if (n[i] === n[i - 1]) expect(rounds[i]!.faint).toBeLessThan(rounds[i - 1]!.faint) })
+  it('with pictures that a grown-up chose: one of those every time, another one at the next level', () => {
+    const chosen = ['/x', '/y', '/z'], got = LEVELS.map(l => puzzle(l, chance(l), { ...ABOUT, chosen }).picture); expect(new Set(got)).toEqual(new Set(chosen)); got.slice(1).forEach((p, i) => expect(p, `level ${i + 2}`).not.toBe(got[i]))
+    expect(LEVELS.map(l => puzzle(l, chance(l), { ...ABOUT, chosen: ['/x'] }).picture)).toEqual(LEVELS.map(() => '/x')); expect(puzzle(1, chance(1), { ...ABOUT, chosen: [] }).picture).toBe('')
+  })
   it('in turns a drawing, another one each time, and the picture of one of its own videos', () => { rounds.forEach((r, i) => expect(ABOUT.pictures.includes(r.picture), `level ${i + 1}`).toBe(i % 2 === 1)); const drawn = rounds.filter(r => !r.picture).map(r => r.scene); for (let i = 1; i < drawn.length; i++) expect(drawn[i]).not.toBe(drawn[i - 1]); expect(new Set(drawn).size).toBe(4); expect(puzzle(2, chance(1), { ...ABOUT, pictures: [] }).picture).toBe('') })
   it('from level 41 some pieces lie upside down, and more of them later', () => { expect(rounds.slice(0, 40).every(r => !r.turned.length)).toBe(true); const t = rounds.slice(40).map(r => r.turned.length); expect(t[0]).toBeGreaterThan(1); grows(t); for (const r of rounds.slice(40)) { expect(new Set(r.turned).size).toBe(r.turned.length); expect(Math.max(...r.turned)).toBeLessThan(r.cols * r.rows); expect(r.turned.length).toBeLessThan(r.cols * r.rows / 2 + 1) } })
 })

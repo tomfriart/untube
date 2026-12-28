@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { saveSettings, settings } from '../../data/library'
 import type { Settings } from '../../data/types'
 import { alone, known, me } from '../../data/me'
+import { fits, setWhole, whole } from '../../shell/whole'
 import { calm, setCalm } from '../../theme/calm'
 import type { Accent, AccentChoice } from '../../theme/accents'
 import { SWATCHES } from '../../theme/swatches.generated'
@@ -65,7 +66,10 @@ export const Appearance = () => (
         <Choice is="watched_style" otherwise="dim" options={[['dim', msg`Dim`], ['strikethrough', msg`Strike out`], ['normal', msg`Normal`]]} />
         <Num is="new_badge_days" max={30} unit={DAYS} none={msg`Off`} />
       </Section>
-      <Section name="on_phone"><Toggle is="feed_add_button" /></Section>
+      <Section name="on_phone">
+        {fits && <Setting is="whole_screen"><Switch label={msg`Fullscreen`} checked={whole.value} onChange={setWhole} /></Setting>}
+        <Toggle is="feed_add_button" />
+      </Section>
       {!me.value && <Section name="privacy"><Toggle is="incognito" /></Section>}
     </div>
     <Preview />

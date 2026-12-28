@@ -1,8 +1,8 @@
 /* The workbench of the dentist, the hairdresser and the animals. */
 .bench { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none }
-.kids .bench-thing { position: absolute; z-index: 2; padding: 0; border-radius: 24%; cursor: grab; touch-action: none } .kids .bench-thing:active { transform: none }
+.kids .bench-thing { position: absolute; z-index: 2; padding: 0; border-radius: 24%; cursor: grab; touch-action: none } .kids .bench-thing:active:not(:disabled) { transform: none }
 .bench-art, .bench-thing canvas { position: absolute; left: -12%; top: -12%; width: 124%; height: 124%; pointer-events: none } .bench-thing canvas { transition: opacity .25s } .bench-thing canvas[data-off] { opacity: 0 }
 .bench-thing[data-all] { animation: g-glad .55s 2 }
 .bench-tool svg { display: block; width: 78%; height: 78%; pointer-events: none }
-.bench-using { position: absolute; left: 0; top: 0; z-index: 7; aspect-ratio: 1; pointer-events: none; filter: drop-shadow(0 6px 5px rgb(14 35 80 / .3)) } .bench-using > span:first-child { display: block; width: 100%; height: 100%; translate: var(--tx) var(--ty) } .bench-using svg { display: block; width: 100%; height: 100% }
+.bench-using { position: absolute; left: 0; top: 0; z-index: 7; aspect-ratio: 1; pointer-events: none } .bench-using > span:first-child { display: block; width: 100%; height: 100%; translate: var(--tx) var(--ty); filter: drop-shadow(0 6px 5px rgb(14 35 80 / .3)) } .bench-using svg { display: block; width: 100%; height: 100% }
 .bench-using[data-works] > span:first-child { animation: bench-works .16s infinite alternate } @keyframes bench-works { from { transform: rotate(-4deg) } to { transform: rotate(4deg) } }

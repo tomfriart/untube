@@ -11,6 +11,7 @@
 .stage { position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 28px; background: #000 center / contain no-repeat; z-index: 1 }
 .w-main { min-width: 0; display: flex; flex-direction: column; gap: 16px }
 .watch h1 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere }
+.w-main { container: video / inline-size }
 .w-by { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px }
 .w-ch { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; border-radius: 24px }
 .w-ch > span:last-child { display: grid; min-width: 0 }
@@ -20,6 +21,17 @@ a.w-ch:hover b { text-decoration: underline }
 .w-keeps { display: grid; gap: 4px; min-width: 176px }
 .acts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; background: var(--c3) }
 .acts button[aria-pressed=true] { border-radius: 22px; background: var(--sc); color: var(--osc) }
+/* Never wider than the page: what does not fit goes on to a next line, in rows of three where there is little room (an iPad, and more so in Dutch). */
+.acts { flex-wrap: wrap }
+@container video (max-width: 720px) {
+  .w-acts:has(> .acts), .acts { flex: 1 1 100% }
+  .acts button { flex: 1 1 30% }
+  .acts button:first-child { border-radius: 20px 8px 8px }
+  .acts button:nth-child(3) { border-radius: 8px 20px 8px 8px }
+  .acts button:nth-child(4) { border-radius: 8px 8px 8px 20px }
+  .acts button:last-child { border-radius: 8px 8px 20px }
+  .acts button[aria-pressed=true] { border-radius: 22px }
+}
 .boxes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start }
 .box { padding: 18px 20px 12px; border-radius: 24px; background: var(--c2) }
 .box h2 { margin-bottom: 6px }

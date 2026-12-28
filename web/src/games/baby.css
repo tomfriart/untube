@@ -1,0 +1,10 @@
+/* Caring for a baby. */
+.baby-room { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.baby-tears path { animation: baby-cries 2s infinite ease-in } @keyframes baby-cries { 0% { translate: 0 0; opacity: 0 } 15% { opacity: 1 } 60% { translate: 0 22px; opacity: 1 } 75%, 100% { translate: 0 26px; opacity: 0 } }
+.baby-has > g { animation: baby-lands .4s } @keyframes baby-lands { from { opacity: 0 } } .baby-teddy, .baby-cot, .baby-tub, .baby-towel { animation: baby-lands .4s }
+.baby-pats { animation: baby-pats .5s forwards ease-out } @keyframes baby-pats { from { opacity: 1 } to { opacity: 0 } }
+.baby-mobile { transform-box: view-box; transform-origin: 76px 11px } .baby-mobile[data-turns] { animation: baby-sways 1.6s infinite alternate ease-in-out } @keyframes baby-sways { from { rotate: -9deg } to { rotate: 9deg } }
+.baby-zs text { animation: baby-floats 2.4s infinite } .baby-zs text:nth-child(2) { animation-delay: -.8s } .baby-zs text:nth-child(3) { animation-delay: -1.6s } @keyframes baby-floats { 0% { translate: 0 5px; opacity: 0 } 40%, 70% { opacity: 1 } 100% { translate: 0 -5px; opacity: 0 } }
+.baby-dropped > g { opacity: 0; animation: baby-drops .45s ease-in } @keyframes baby-drops { from { opacity: 1 } to { translate: 0 12px; opacity: 0 } }
+.baby-down path { animation: baby-down .8s infinite alternate ease-in-out } @keyframes baby-down { from { translate: 0 -2px } to { translate: 0 4px } }
+@media (prefers-reduced-motion: reduce) { .baby-dropped > g, .baby-down path { animation: none } .baby-tears path, .baby-mobile[data-turns], .baby-zs text { animation: none } }

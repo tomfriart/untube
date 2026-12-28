@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refuse, type Answer } from './library'
 import { inRow, openSettings, press, row } from './settingsServer'
+import { navigatorWith } from './setup'
 
 const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '2026-11-03T10:00:00+00:00', shared: false, others: [] as object[] }, NOOR = { ...ROBIN, id: 2, name: 'Noor', role: 'member' }
 const NTFY = 'https://ntfy.sh', OFF = { on: false, own: false, topic: '', server: NTFY, address: '' }, topic = (name: string, server = NTFY) => ({ on: true, own: false, topic: name, server, address: `${server}/${name}` })
@@ -23,7 +24,7 @@ describe('messages on my phone', () => {
     expect(toggle()).not.toBeChecked(); expect(row('my_phone')).toHaveTextContent('New videos of the channels where you turn that on.'); expect(row('my_phone')).not.toHaveTextContent('uestions'); expect(document.querySelector('[data-at=topic]')).toBeNull()
   })
   it('on shows the topic, with all that is needed to follow it', async () => {
-    const s = await open(NOOR), wrote = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: wrote } }))
+    const s = await open(NOOR), wrote = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve()); vi.stubGlobal('navigator', navigatorWith({ clipboard: { writeText: wrote } }))
     await userEvent.click(toggle()); await waitFor(() => row('topic')); expect(s.sent('PUT', '/api/me/messages').map(c => c.body)).toEqual([{ on: true }]); expect(toggle()).toBeChecked()
     expect(inRow('topic').getByText('topic1')).toBeInTheDocument(); expect(row('topic')).toHaveTextContent('Install the app ntfy and add this topic there.'); expect(row('topic')).not.toHaveTextContent('ntfy.sh')
     await press('Copy', 'topic'); expect(await inRow('topic').findByRole('button', { name: 'Copied' })).toBeInTheDocument(); expect(wrote).toHaveBeenCalledWith('topic1')
@@ -40,7 +41,7 @@ describe('messages on my phone', () => {
     await press('Try it', 'topic'); await toast('Not sent: HTTP Error 404: Not Found'); await userEvent.click(toggle()); await toast('Not saved: No'); expect(toggle()).toBeChecked()
   })
   it('says that this browser does not copy', async () => {
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: undefined })); await open(NOOR, topic('abc')); document.execCommand = () => false
+    vi.stubGlobal('navigator', navigatorWith({ clipboard: undefined })); await open(NOOR, topic('abc')); document.execCommand = () => false
     await press('Copy', 'topic'); expect(await inRow('topic').findByRole('alert')).toHaveTextContent('This browser does not let UnTube copy. Select the topic above.'); vi.unstubAllGlobals()
   })
   it('needs a server', async () => { await open(NOOR, { ...OFF, server: '' }); expect(toggle()).toBeDisabled(); expect(row('my_phone')).toHaveTextContent('An admin has to choose a server for messages first.') })

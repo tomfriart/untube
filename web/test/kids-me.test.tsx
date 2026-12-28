@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/preact'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { nth, ofChild } from '../src/kids/looks'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { HATS, MOUTHS, nth, ofChild, TOYS, wearsOf } from '../src/kids/looks'
 import { WORDS } from '../src/kids/words'
 import { FINN, hill, openKids } from './kids'
 import { refuse } from './library'
@@ -38,4 +38,36 @@ describe('making the own figure', () => {
   it('it could not be kept: says so and stays', async () => { await open({ 'PUT /api/kids/me': () => refuse(502, {}) }); await pick('Blue'); await press('That’s me!'); expect(await screen.findByRole('alert')).toHaveTextContent('That did not work. Try again.'); await waitFor(async () => expect(await button('That’s me!')).toBeEnabled()) })
   it('in Dutch', async () => { await openKids(hill({ language: 'nl' })); await press('Finn'); await pick('Zon'); await pick('Roze'); await button('Dat ben ik!'); expect([Object.keys(WORDS.nl.shapes), WORDS.nl.colours.length]).toEqual([Object.keys(WORDS.en.shapes), 8]) })
   it('the child of these tests is pink', () => { expect(ofChild(FINN).colour).toBe('#ff8ccb') })
+})
+
+describe('hat, mouth and toy', () => {
+  const open = async (more = {}) => { const s = await openKids(hill(), { answers: { 'PUT /api/kids/me': () => ({ ok: true, sign: 'two' }), ...more } }); await press('Finn'); await screen.findByRole('heading', { name: 'Finn' }); return s }
+  const tab = async (name: string) => { await userEvent.click(await screen.findByRole('tab', { name })) }, on = (part: string, at = '.big-me') => document.querySelector(`${at} .fig [data-${part}]`)?.getAttribute(`data-${part}`) ?? ''
+  it('what the server says is read with care', () => {
+    expect(wearsOf('crown/grin/ball')).toEqual({ hat: 'crown', mouth: 'grin', toy: 'ball' }); expect(wearsOf('/tongue/')).toEqual({ hat: '', mouth: 'tongue', toy: '' }); for (const no of [undefined, '', 'x/y/z', 'crown']) expect(Object.values(wearsOf(no)).filter(v => v && v !== 'crown'), `${no}`).toEqual([])
+    expect(ofChild({ id: 4, shape: '', tint: 6, wears: 'cap//car' })).toMatchObject({ shape: 'sun', hat: 'cap', mouth: '', toy: 'car' })
+  })
+  it('the server knows the same ones', async () => {
+    const { readFileSync } = await import('node:fs'), py = readFileSync('../backend/people.py', 'utf8'), of = (n: string) => [...py.match(new RegExp(`^${n} = \\((.*)\\)`, 'm'))![1]!.matchAll(/'([a-z]*)'/g)].map(m => m[1]); expect([of('HATS'), of('MOUTHS'), of('TOYS')]).toEqual([HATS, MOUTHS, TOYS])
+  })
+  it('each has a page of its own with eight to choose from, and is worn at once', async () => {
+    const s = await open(); expect(screen.getAllByRole('tab').map(t => t.getAttribute('aria-label'))).toEqual(['Shape and colour', 'Hat', 'Mouth', 'Toy']); expect(screen.getByRole('tab', { name: 'Shape and colour' })).toHaveAttribute('aria-selected', 'true')
+    for (const [name, one, part, id] of [['Hat', 'Crown', 'hat', 'crown'], ['Mouth', 'Tongue out', 'mouth', 'tongue'], ['Toy', 'Balloon', 'toy', 'balloon']] as const) { await tab(name); expect(screen.queryByRole('radiogroup', { name: 'Shape' })).toBeNull(); expect(within(screen.getByRole('radiogroup', { name })).getAllByRole('radio')).toHaveLength(8); expect(on(part)).toBe(''); await pick(one); expect(on(part)).toBe(id); expect(screen.getByRole('radio', { name: one })).toBeChecked() }
+    expect(s.sent('PUT', '/api/kids/me')).toEqual([]); await press('That’s me!'); await button('Watch The night train'); expect(s.sent('PUT', '/api/kids/me').map(c => c.body)).toEqual([{ shape: FINN.shape, tint: 6, wears: 'crown/tongue/balloon' }]); expect([on('hat', '.myself'), on('mouth', '.myself'), on('toy', '.myself')]).toEqual(['crown', 'tongue', 'balloon'])
+  })
+  it('and can be taken off again', async () => { const s = await open(); await tab('Hat'); await pick('Cap'); await pick('No hat'); expect(on('hat')).toBe(''); await press('That’s me!'); await button('Watch The night train'); expect(s.sent('PUT', '/api/kids/me')).toEqual([]) })
+  it('in Dutch everything has a name of its own', () => { for (const k of ['hats', 'mouths', 'toys'] as const) { expect(Object.keys(WORDS.nl[k])).toEqual(Object.keys(WORDS.en[k])); expect(new Set(Object.values(WORDS.nl[k])).size).toBe(8) } expect(Object.keys(WORDS.en.hats)).toEqual([...HATS]); expect(Object.keys(WORDS.en.mouths)).toEqual([...MOUTHS]); expect(Object.keys(WORDS.en.toys)).toEqual([...TOYS]) })
+  it('asleep it has no mouth of its own', async () => { const { render } = await import('@testing-library/preact'), { Figure } = await import('../src/kids/Figure'), look = ofChild({ id: 4, shape: '', tint: 6, wears: 'crown/grin/ball' }); const { container, rerender } = render(<Figure look={look} mood="asleep" />); expect(container.querySelector('[data-mouth]')).toBeNull(); expect(container.querySelector('[data-hat]')).not.toBeNull(); rerender(<Figure look={look} />); expect(container.querySelector('[data-mouth]')).not.toBeNull() })
+})
+
+describe('tapping it', () => {
+  const buddy = () => screen.getByRole('button', { name: 'Play with Finn' }), does = () => buddy().dataset.trick ?? '', tap = async () => { fireEvent.click(buddy()); await act(async () => {}) }
+  const start = async () => { await openKids(hill()); await press('Finn'); await screen.findByRole('heading', { name: 'Finn' }); vi.useFakeTimers({ shouldAdvanceTime: false }) }, later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  it('it jumps, dances, laughs, spins or waves: something else each time, and then it is quiet again', async () => {
+    await start(); try { const seen: string[] = []; for (let i = 0; i < 40; i++) { await tap(); expect(does()).not.toBe(seen.at(-1)); seen.push(does()); await later(3000); expect(does()).toBe('') } expect([...new Set(seen)].sort()).toEqual(['dances', 'jumps', 'laughs', 'spins', 'waves']) } finally { vi.useRealTimers() }
+  })
+  it('held, or tapped twice quickly, it is tickled', async () => {
+    await start(); try { const at = { pointerId: 1, button: 0 }; fireEvent.pointerDown(buddy(), at); await later(600); expect(does()).toBe('tickled'); fireEvent.pointerUp(buddy(), at); fireEvent.click(buddy()); await later(10); expect(does()).toBe('tickled'); await later(3000); expect(does()).toBe(''); await tap(); await later(150); await tap(); expect(does()).toBe('tickled') } finally { vi.useRealTimers() }
+  })
+  it('a finger that slides away changes nothing', async () => { await start(); try { fireEvent.pointerDown(buddy(), { pointerId: 1, button: 0 }); await later(100); fireEvent.pointerCancel(buddy(), { pointerId: 1 }); await later(2000); expect(does()).toBe('') } finally { vi.useRealTimers() } })
 })

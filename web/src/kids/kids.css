@@ -64,7 +64,7 @@
 .gift b { display: grid; place-items: center; flex: none; width: max(28px, calc(46 * var(--u))); height: max(28px, calc(46 * var(--u))); background: #ff8ccb; color: #5a0b3b; font-weight: 850; text-transform: uppercase; clip-path: var(--x-c9) }
 /* All of the card starts the video; the sign only says so. */
 .kids .begin { position: absolute; inset: 0; --edge-of: calc(14 * var(--u)); --name: calc(88 * var(--u)); border-radius: var(--round) }
-.kids .begin:active { transform: none }
+.kids .begin:active:not(:disabled) { transform: none }
 /* In the middle of the picture. */
 .begin span { position: absolute; inset: var(--edge-of) var(--edge-of) calc(var(--edge-of) + var(--name)); display: grid; place-items: center; width: calc(116 * var(--u)); height: calc(116 * var(--u)); margin: auto; background: #fff; clip-path: var(--x-c9); transition: scale .35s cubic-bezier(.3, 1.35, .5, 1) }
 .begin span svg { width: calc(40 * var(--u)); height: auto }
@@ -160,6 +160,16 @@
 .kids .parts .colour { border: max(3px, calc(5 * var(--u))) solid #fff; background: var(--c) }
 .kids .parts .colour[aria-checked=true] { border-color: var(--on) }
 .parts svg { width: 40%; height: auto }
+/* Four pages of it: shape and colour, and then what it wears and holds. They are equally high, so nothing jumps. */
+.kinds { display: grid; grid-template-columns: repeat(4, var(--each)); gap: calc(14 * var(--u)) }
+.kids .kind { display: grid; place-items: center; width: var(--each); height: calc(var(--each) * .78); min-height: 44px; padding: 0; border-radius: 999px; background: rgb(255 255 255 / .35) }
+.kids .kind[aria-selected=true] { background: #fff; box-shadow: 0 0 0 max(3px, calc(5 * var(--u))) var(--p) }
+.parts .kind svg { width: 62%; height: 72% }
+.kind-body { width: 50%; aspect-ratio: 1; background: var(--c) }
+.of-kind { display: grid; align-content: center; gap: calc(26 * var(--u)); min-height: calc(4 * var(--each) + 54 * var(--u)) }
+.kids .parts .wear { height: calc(var(--each) * 1.5); border-radius: calc(26 * var(--u)); background: #fff }
+.parts .wear svg { width: 84%; height: 80% }
+.kids .parts .wear[aria-checked=true] { background: color-mix(in srgb, var(--c) 45%, #fff); box-shadow: 0 0 0 max(3px, calc(6 * var(--u))) var(--p) }
 .kids .parts .big { width: 100%; background: var(--p); color: var(--op) }
 .making .quietly { grid-column: 1 / -1 }
 /* Asking: nine tiles, five and four beside each other, or three. */
@@ -188,6 +198,7 @@
 /* A tablet or phone upright. */
 @media (max-aspect-ratio: 1/1) {
   .kids { --u: min(1px, 100vw / 820, 100dvh / 1180); --top: calc(268 * var(--u)); --foot: calc(224 * var(--u)); --beside: calc(76 * var(--u)) }
+  .making .big-me { width: calc(270 * var(--u)) }
   .sky { left: 11%; right: 11%; top: calc(154 * var(--u)); height: calc(50 * var(--u)) }
   .signs { top: calc(18 * var(--u)); --tool: 92 }
   .knobs { height: calc(230 * var(--u)); align-items: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 24 * var(--u)); background: none }
@@ -203,6 +214,7 @@
   .making .big-me { width: calc(212 * var(--u)) }
   .making h1 { font-size: clamp(1.5rem, calc(32 * var(--u)), 2rem) }
   .parts { gap: calc(16 * var(--u)) }
+  .of-kind { gap: calc(16 * var(--u)); min-height: calc(4 * var(--each) + 36 * var(--u)) }
   .parts [role=radiogroup] { gap: calc(10 * var(--u)) calc(14 * var(--u)) }
   .asking { --between: calc(10 * var(--u)); --wide: min(150px, (100vw - 32px - 2 * var(--between)) / 3 - 1px); --high: calc(142 * var(--u)); gap: calc(18 * var(--u)); padding: calc(max(env(safe-area-inset-top), 16px) + 84 * var(--u)) 16px calc(env(safe-area-inset-bottom) + 20px) }
   .asking h1 { font-size: clamp(1.5rem, calc(34 * var(--u)), 2.125rem) }
@@ -284,6 +296,8 @@
   .kids .own-page .white { width: 56px; height: 56px; top: calc(env(safe-area-inset-top) + 10px) }
   .making { gap: calc(10 * var(--u)) calc(28 * var(--u)); --each: max(44px, calc(58 * var(--u))) }
   .making .big-me { width: calc(166 * var(--u)); margin-top: calc(24 * var(--u)) }
+  .of-kind { gap: calc(8 * var(--u)); min-height: calc(2 * var(--each) + 8 * var(--u)) }
+  .kids .kind { height: 44px }
   .making h1 { font-size: 1.5rem }
   .parts { gap: calc(14 * var(--u)) }
   .parts [role=radiogroup] { grid-template-columns: repeat(8, var(--each)); gap: calc(8 * var(--u)) }
@@ -305,6 +319,7 @@
 /* Too low for a dream between the words and who sleeps. */
 @media (max-height: 700px) { .zz::before, .zz::after { display: none } }
 @media (max-height: 700px) and (max-aspect-ratio: 1/1) {
+  .making .big-me { width: calc(170 * var(--u)) }
   .night { padding-top: calc(env(safe-area-inset-top) + 24px); padding-bottom: calc(env(safe-area-inset-bottom) + 20px) }
   .night h1 { margin-top: 18px; font-size: 2.125rem }
   .wakes { margin-top: 18px; gap: 10px }

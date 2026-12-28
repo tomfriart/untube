@@ -299,6 +299,17 @@ class OwnThingsTests(Post, Home):
             self.assertEqual(self.b.put('/kids/me', wrong)[0], 400, wrong)
         self.assertEqual(self.browser('Robin').put('/kids/me', {'shape': 'c4', 'tint': 5}), NOT_FOUND)
 
+    def test_what_it_wears(self):
+        self.assertNotIn('wears', self.b.get('/me')[1]); was = self.b.get('/kids')[1]['sign']
+        self.assertEqual(self.b.put('/kids/me', {'shape': 'c4', 'tint': 5, 'wears': 'crown/grin/ball'})[0], 200)
+        self.assertEqual(self.b.get('/me')[1]['wears'], 'crown/grin/ball'); self.assertNotEqual(self.b.get('/kids')[1]['sign'], was)
+        self.assertEqual(self.b.put('/kids/me', {'shape': 'c6', 'tint': 1})[0], 200); self.assertEqual(self.b.get('/me')[1]['wears'], 'crown/grin/ball', 'another shape takes nothing off')
+        for wrong in ('crown', 'crown/grin', 'crown/grin/ball/ball', 'ball/grin/crown', 'helmet//', '<b>//', 5, None, ['crown', '', ''], {}):
+            self.assertEqual(self.b.put('/kids/me', {'shape': 'c9', 'tint': 2, 'wears': wrong})[0], 400, wrong)
+        self.assertEqual({k: self.b.get('/me')[1][k] for k in ('shape', 'tint', 'wears')}, {'shape': 'c6', 'tint': 1, 'wears': 'crown/grin/ball'})  # nothing of what was wrong
+        self.assertEqual(next(c for c in self.browser('Robin').get('/me')[1]['children'] if c['id'] == self.finn)['wears'], 'crown/grin/ball')
+        self.assertEqual(self.b.put('/kids/me', {'shape': 'c6', 'tint': 1, 'wears': '//'})[0], 200); self.assertNotIn('wears', self.b.get('/me')[1])
+
     def test_asking_for_something_to_see(self):
         got = self.b.get('/kids')[1]; self.assertEqual((got['guardians'], got['asks']), (['Robin'], {'time': '', 'subjects': [], 'words': []}))
         said = [self.b.post('/kids/ask', {'subject': 'trains'}) for _ in range(10)]

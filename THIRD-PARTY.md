@@ -11,6 +11,10 @@ licence.
 | [Lucide](https://github.com/lucide-icons/lucide), the icons of Glass and Dot | ISC, [text](web/src/skins/LICENSE.txt) |
 | Google Sans Flex, Inter, Geist and Doto, the fonts | SIL Open Font License 1.1, [text](web/src/fonts/OFL.txt) |
 | The voices of the games, recorded with [Piper](https://github.com/OHF-Voice/piper1-gpl) | "rdh": CC0, "cori": public domain |
+| Sounds of the games, recorded by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com) | CC0 |
+| Sounds of the games from [Freesound](https://freesound.org), by the people below | CC0 |
+
+The recordings from Freesound, cut and changed for the games: craigsmith ([675512](https://freesound.org/s/675512/), [675514](https://freesound.org/s/675514/)), D.jones ([527844](https://freesound.org/s/527844/)), dorr1 ([338959](https://freesound.org/s/338959/)), esperar ([170787](https://freesound.org/s/170787/), [170788](https://freesound.org/s/170788/), [170790](https://freesound.org/s/170790/), [170794](https://freesound.org/s/170794/)), FunWithSound ([416659](https://freesound.org/s/416659/), [416675](https://freesound.org/s/416675/), [416682](https://freesound.org/s/416682/), [416698](https://freesound.org/s/416698/), [416702](https://freesound.org/s/416702/)), HowesenbergFilms ([828228](https://freesound.org/s/828228/)), ikbenraar ([819668](https://freesound.org/s/819668/)), LadyImperatrix ([620397](https://freesound.org/s/620397/)), lemigoga ([427718](https://freesound.org/s/427718/)), macdaddyno1 ([361506](https://freesound.org/s/361506/)), Nerdwizard78 ([643747](https://freesound.org/s/643747/), [643850](https://freesound.org/s/643850/)), NicknameLarry ([487514](https://freesound.org/s/487514/)), Ranner ([488533](https://freesound.org/s/488533/)), Reitanna ([323703](https://freesound.org/s/323703/)), santukis ([347904](https://freesound.org/s/347904/)), SignatureSoundsOrg ([872127](https://freesound.org/s/872127/)), tarane468 ([814471](https://freesound.org/s/814471/)).
 
 ## In the interface
 

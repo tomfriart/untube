@@ -6,8 +6,8 @@ import type { Point } from './lay'
 const MOVES = 7
 /** A click so soon after a finger went up belongs to it, and was counted already: browsers leave some of those clicks out. */
 const SOON = 500
-interface Setup<T> { onTap: (what: T) => void; /** Where it was let go, in the place of the game. */ onDrop: (what: T, at: Point) => void; onTake?: (what: T) => void }
-export function useTake<T>({ onTap, onDrop, onTake }: Setup<T>) {
+interface Setup<T> { onTap: (what: T) => void; /** Where it was let go, in the place of the game. */ onDrop: (what: T, at: Point) => void; onTake?: (what: T) => void; /** Instead of `onTap` for a finger that taps: then only taking it along helps. Keys still do it. */ onStill?: ((what: T) => void) | undefined }
+export function useTake<T>({ onTap, onDrop, onTake, onStill = onTap }: Setup<T>) {
   const [held, setHeld] = useState<{ what: T; at: Point } | null>(null), hold = useRef<{ pointer: number; x: number; y: number; left: number; top: number; at: Point | null; to: Point } | null>(null), up = useRef<{ el: EventTarget | null; at: number }>({ el: null, at: 0 }), copy = useRef<HTMLElement | null>(null)
   const show = () => { const h = hold.current; if (copy.current && h?.at) copy.current.style.translate = `${h.to.x - h.at.x}px ${h.to.y - h.at.y}px` }
   const from = (what: T) => ({
@@ -18,7 +18,7 @@ export function useTake<T>({ onTap, onDrop, onTake }: Setup<T>) {
       if (!h.at && Math.hypot(e.clientX - h.x, e.clientY - h.y) > MOVES) { h.at = h.to; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); onTake?.(what); setHeld({ what, at: h.at }) }
       show()
     },
-    onPointerUp: (e: PointerEvent) => { const h = hold.current; if (h?.pointer !== e.pointerId) return; hold.current = null; up.current = { el: e.currentTarget, at: performance.now() }; setHeld(null); if (h.at) onDrop(what, { x: e.clientX - h.left, y: e.clientY - h.top }); else onTap(what) },
+    onPointerUp: (e: PointerEvent) => { const h = hold.current; if (h?.pointer !== e.pointerId) return; hold.current = null; up.current = { el: e.currentTarget, at: performance.now() }; setHeld(null); if (h.at) onDrop(what, { x: e.clientX - h.left, y: e.clientY - h.top }); else onStill(what) },
     onPointerCancel: () => { const h = hold.current; hold.current = null; setHeld(null); if (h?.at) onDrop(what, { x: -1e4, y: -1e4 }) },
     onClick: (e: MouseEvent) => { if (up.current.el !== e.currentTarget || performance.now() - up.current.at > SOON) onTap(what) },
   })

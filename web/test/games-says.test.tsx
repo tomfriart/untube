@@ -10,7 +10,7 @@ let takes: Promise<void> = Promise.resolve()
 const listen = () => vi.doMock('../src/kids/sound', async original => { const real = await original<typeof import('../src/kids/sound')>(); return { ...real, wake: () => {}, loadVoice: () => Promise.resolve(), hush: () => { said.push([]) }, say: (...l: string[]) => { if (!real.speaks.value) return Promise.resolve(); said.push(l); return takes } } })
 const all = () => said.filter(l => l.length).map(l => l.join(' / ')), rest = () => act(() => new Promise(r => setTimeout(r, 60)))
 beforeEach(() => { listen(); said.length = 0; takes = Promise.resolve(); localStorage.clear() })
-const aloud = (at: Partial<Record<Id, number>> = {}, more: object = {}) => open(games({ aloud: true, ...more }, at), { language: 'nl' }), loud = () => screen.queryByRole('button', { name: 'Stem' })
+const aloud = (at: Partial<Record<Id, number>> = {}, more: object = {}) => open(games({ aloud: true, ...more }, at), { language: 'nl' }), loud = () => screen.queryByRole('button', { name: 'Geluid' })
 const now = (game: Element) => `De letter ${game.querySelector('.g-letter')!.getAttribute('aria-label')!.at(-1)!.toUpperCase()}`
 const cards = (game: Element) => { const l = now(game).at(-1)!, all = buttons(game, '.g-word-card'), begins = (b: Element) => b.getAttribute('aria-label')![0] === l; return { right: all.find(begins)!, wrong: all.filter(b => !begins(b)) } }
 const isFor = (card: Element) => { const word = card.getAttribute('aria-label')!; return `${word[0]} van ${word.toLowerCase()}` }

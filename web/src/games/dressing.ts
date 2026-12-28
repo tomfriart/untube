@@ -23,6 +23,15 @@ export const NEVER: Record<Weather, Garment[]> = {
 const FEET: Garment[] = ['socks', 'trousers'], OVER: Garment[] = ['jumper']
 /** What has to be on already, when it hangs there. */
 export const FIRST: Partial<Record<Garment, Garment[]>> = { wellies: FEET, snowboots: FEET, sneakers: FEET, raincoat: OVER, wintercoat: OVER, jacket: OVER }
+/** Of this one sees less than a third once those are worn over it, measured on the drawings: so nobody can copy it from a photo. */
+const COVERED: [Garment, Garment[][]][] = [['jumper', [['raincoat'], ['wintercoat'], ['jacket']]], ['socks', [['wellies'], ['snowboots'], ['sneakers'], ['slippers']]], ['trousers', [['raincoat', 'wellies'], ['raincoat', 'snowboots'], ['wintercoat', 'wellies'], ['wintercoat', 'snowboots']]]]
+export const unseen = (worn: readonly Garment[]) => COVERED.filter(([g, by]) => worn.includes(g) && by.some(all => all.every(x => worn.includes(x)))).map(([g]) => g)
+/** So many as one can all see, or as many as there are. */
+function inSight(suit: readonly Garment[], n: number, c: Chance) {
+  let best: Garment[] = []
+  for (let i = 0; i < 12 && best.length < n; i++) { const on: Garment[] = []; for (const g of c.mix(suit)) if (on.length < n && !unseen([...on, g]).length) on.push(g); if (on.length > best.length) best = on }
+  return best
+}
 const WARM: Garment[] = ['woolhat', 'scarf', 'wintercoat', 'mittens', 'snowboots', 'jumper'], COOL: Garment[] = ['shorts', 'trunks', 'sandals', 'sunhat', 'armbands', 'tshirt']
 /** What it does to somebody who would put it on. */
 export const feels = (g: Garment, weather: Weather): 'hot' | 'cold' | 'no' => (weather === 'sun' || weather === 'beach') && WARM.includes(g) ? 'hot' : (weather === 'rain' || weather === 'snow' || weather === 'wind') && COOL.includes(g) ? 'cold' : 'no'
@@ -46,7 +55,7 @@ export function make(level: number, c: Chance): Dressing {
   }
   if (level < 31) { const weather = c.pick(WEATHERS); return { dolls: [{ who, weather }], hangs: c.mix([...c.some(SUITS[weather], 3 + Math.floor((level - 21) / 4)).map(g => own(g)), ...c.some(NEVER[weather], 2 + Math.floor((level - 21) / 4)).map(g => own(g, -1))]), photo: 'none' } }
   if (level < 41) { const two = c.mix(c.pick(PAIRS)), n = 2 + Math.floor((level - 31) / 4); return { dolls: [{ who, weather: two[0]! }, { who: other, weather: two[1]! }], hangs: c.mix(two.flatMap((w, i) => c.some(SUITS[w], n).map(g => own(g, i)))), photo: 'none' } }
-  const weather = c.pick(WEATHERS), on = c.some(SUITS[weather], level < 51 ? 3 + Math.floor((level - 41) / 4) : 4 + Math.floor((level - 51) / 4)).map((name): Hanging => ({ name, colour: c.int(8), for: 0 }))
+  const weather = c.pick(WEATHERS), on = inSight(SUITS[weather], level < 51 ? 3 + Math.floor((level - 41) / 4) : 4 + Math.floor((level - 51) / 4), c).map((name): Hanging => ({ name, colour: c.int(8), for: 0 }))
   // For everything there is one that is not it: in another colour, or something else for the same place.
   const others = on.map(({ name, colour }): Hanging => { const same = (Object.keys(SLOT) as Garment[]).filter(g => g !== name && SLOT[g] === SLOT[name]); return same.length && c.int(3) === 0 ? { name: c.pick(same), colour: c.int(8), for: -1 } : { name, colour: c.pick(FAR[colour]!), for: -1 } })
   return { dolls: [{ who, weather }], hangs: c.mix([...on, ...others]), photo: level < 51 ? 'hangs' : 'turns' }

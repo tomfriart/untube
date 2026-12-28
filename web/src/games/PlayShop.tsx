@@ -8,6 +8,7 @@ import { Hand, useLater } from './parts'
 import { Carry, Friend, Tap, useNow } from './scene'
 import { layShop, layTill, make, MOST, OWN, worth, type Coin, type Shop, type Ware } from './shop'
 import './shop.css'
+import { sound } from './sounds'
 import type { Words } from './words'
 
 /** One looks at the full basket; at the last thing in the bag; and at who says thank you. After so many times wrong there are places for the coins. */
@@ -28,7 +29,7 @@ function Shelves({ round, box, w, hint, idle, onGood, onMiss, onSay, onFull }: P
     const what = shelf[i]!, wish = list.find(x => x.what === what); if (takenNow.current.length === all) return
     if (turns) setOver(true)
     if (!wish || got(what) >= wish.n) { setNo(-1); requestAnimationFrame(() => setNo(i)); later.after(500, () => setNo(-1)); onSay(wish ? t.enough : t.not); onMiss(); return }
-    setTaken([...takenNow.current, what]); onSay(''); onGood()
+    setTaken([...takenNow.current, what]); sound('plop'); onSay(''); onGood()
     if (takenNow.current.length === all) { setOver(false); onFull() }
   }
   const { basket } = lay, small = Math.min(basket.w * .3, basket.h * .44), inBasket = (k: number): Point => ({ x: basket.x + basket.w * (.2 + .15 * (k % 5)) + (k > 4 ? basket.w * .07 : 0), y: basket.y + basket.h * (k > 4 ? .24 : .36) })
@@ -58,14 +59,14 @@ function Till({ round, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay
   const thanks = () => { setPaid(true); onSay(t.thanks); later.after(THANKS, () => onDone()) }
   const scan = (i: number) => {
     if (overNow.current.includes(i)) return
-    setOver([...overNow.current, i]); onGood()
+    setOver([...overNow.current, i]); sound('beep'); onGood()
     if (overNow.current.length === things.length) later.after(BAGS, () => { if (!pay) { thanks(); return } setPaying(true); onSay(asks) })
   }
   const right = () => { onGood(); onEarn(); thanks() }
   const put = (coin: Coin) => {
     if (paidNow.current) return
     if (laidNow.current.length >= (pay!.slots ? pay!.total : MOST)) { onSay(t.full); return }
-    setLaid([...laidNow.current, coin]); onSay(asks)
+    setLaid([...laidNow.current, coin]); sound('coin'); onSay(asks)
     if (pay!.slots && laidNow.current.length === pay!.total) right()
   }
   const back = (i: number) => { if (!paidNow.current) { setLaid(laidNow.current.filter((_, k) => k !== i)); onSay(asks) } }

@@ -94,7 +94,7 @@ class TimeTests(Play):
         self.assertEqual(games.played(self.conn, self.finn, now), 67)
 
     def test_only_what_there_is_to_choose(self):
-        for no in ({'games_time': 'later'}, {'games_minutes': -5}, {'games_minutes': '20'}, {'games': 1}, {'games_grow': None}, {'games_aloud': 1}):
+        for no in ({'games_time': 'later'}, {'games_minutes': -5}, {'games_minutes': '20'}, {'games': 1}, {'games_grow': None}, {'games_aloud': 1}, {'games_sounds': 0}):
             with self.assertRaises(ValueError): self.set(**no)
 
 
@@ -103,7 +103,7 @@ class LevelTests(Play):
         return games.how(self.conn, self.finn, at('10:00'))['open']
 
     def test_all_start_at_the_first(self):
-        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 26))
+        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 29))
 
     def test_a_finished_level_opens_the_next(self):
         done = lambda n: games.finished(self.conn, self.finn, 'pairs', n, at('10:00'))  # noqa: E731
@@ -127,6 +127,10 @@ class LevelTests(Play):
     def test_a_voice_reads_in_them_unless_it_is_switched_off(self):
         self.assertIs(games.how(self.conn, self.finn, at('10:00'))['aloud'], True)
         self.set(games_aloud=False); self.assertIs(games.how(self.conn, self.finn, at('10:00'))['aloud'], False); self.assertIs(kids.of(self.conn, self.finn)['games_aloud'], False)
+
+    def test_there_are_sounds_in_them_unless_they_are_switched_off(self):
+        self.assertIs(games.how(self.conn, self.finn, at('10:00'))['sounds'], True)
+        self.set(games_sounds=False); got = games.how(self.conn, self.finn, at('10:00')); self.assertEqual((got['sounds'], got['aloud'], kids.of(self.conn, self.finn)['games_sounds']), (False, True, False))
 
     def test_what_there_is_not(self):
         for no in ({'level': 0}, {'level': 62}, {'level': True}, {'on': 1}, {}):
@@ -197,11 +201,15 @@ class AddressTests(Home):
     def send(self, data=PNG):
         return self.t.ask('POST', '/kids/drawings', data={'file': (io.BytesIO(data), 'drawing.png')})
 
+    def has(self, child, *videos):
+        for v in videos: kit.video(self.conn, v, child)
+        self.conn.commit()
+
     def picture(self, b, at):
         return b.client.get(at, base_url=b.at)
 
     def test_what_the_tablet_hears(self):
-        self.assertEqual(self.t.get('/kids')[1]['games'], {'aloud': True, 'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}, 'grow': True})
+        self.assertEqual(self.t.get('/kids')[1]['games'], {'aloud': True, 'sounds': True, 'puzzle': [], 'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}, 'grow': True})
         got = self.t.post('/kids/games/playing', {'seconds': 60})[1]; self.assertEqual((got['games']['left'], got['time']['left']), (59 * MIN, 59 * MIN))
         self.assertEqual(self.t.post('/kids/games/train', {'level': 1})[1]['games']['open']['train'], 2); self.assertEqual(self.now()['open']['train'], 2)
 
@@ -237,6 +245,28 @@ class AddressTests(Home):
         self.assertEqual(self.picture(self.tablet('Noor', child=self.lou), n['picture']).status_code, 404); self.assertEqual(self.browser('Noor').delete(f"/children/{self.finn}/drawings/{n['id']}"), NOT_FOUND)
         self.assertEqual(self.r.delete(f"/children/{self.finn}/drawings/{n['id']}")[1], {'drawings': []}); self.assertFalse(path.exists()); self.assertEqual(self.picture(self.t, n['picture']).status_code, 404)
 
+    def test_the_pictures_for_the_puzzle(self):
+        self.has(self.finn, 'a', 'b', 'c'); at_, mine = f'/children/{self.finn}/puzzle', lambda: self.now()['puzzle']
+        got = self.r.get(at_)[1]['pictures']; self.assertEqual([(p['id'], p['title'], p['chosen'], p['thumbnail']) for p in got], [(v, f'Video {v}', False, f'/api/children/{self.finn}/videos/{v}/thumb') for v in 'cba']); self.assertEqual(mine(), [])
+        got = self.r.put(at_, {'videos': ['c', 'a']}); self.assertEqual((got[0], [p['id'] for p in got[1]['pictures'] if p['chosen']]), (200, ['c', 'a'])); self.assertEqual(mine(), ['/api/kids/videos/c/picture', '/api/kids/videos/a/picture'])
+        self.r.put(at_, {'videos': ['b']}); self.assertEqual(mine(), ['/api/kids/videos/b/picture']); self.assertEqual(self.t.get('/kids')[1]['games']['puzzle'], mine())
+        kids.grown(self.conn, self.finn); self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM puzzle_pictures').fetchone()[0], 0)
+
+    def test_no_choice_at_all(self):
+        self.has(self.finn, 'a'); at_ = f'/children/{self.finn}/puzzle'; self.r.put(at_, {'videos': ['a']}); self.r.put(at_, {'videos': []}); self.assertEqual(self.now()['puzzle'], [])
+
+    def test_a_picture_for_the_puzzle_comes_back_with_its_video(self):
+        self.has(self.finn, 'a', 'b'); at_ = f'/children/{self.finn}/puzzle'; self.r.put(at_, {'videos': ['a', 'b']})
+        with schema.step(self.conn): self.conn.execute("UPDATE library SET state = 'removed' WHERE person = ? AND video = 'a'", (self.finn,))
+        self.assertEqual(self.now()['puzzle'], ['/api/kids/videos/b/picture']); self.assertEqual([p['id'] for p in self.r.get(at_)[1]['pictures']], ['b']); self.r.put(at_, {'videos': []})
+        with schema.step(self.conn): self.conn.execute("UPDATE library SET state = 'active' WHERE person = ? AND video = 'a'", (self.finn,))
+        self.assertEqual(self.now()['puzzle'], ['/api/kids/videos/a/picture'])
+
+    def test_no_picture_of_what_the_child_does_not_have(self):
+        self.has(self.finn, 'a'); self.has(self.lou, 'z'); at_ = f'/children/{self.finn}/puzzle'; self.r.put(at_, {'videos': ['a']})
+        self.assertEqual([self.r.put(at_, b)[0] for b in ({'videos': ['a', 'z']}, {'videos': ['nowhere']}, {'videos': 'a'}, {'videos': [1]}, {})], [404, 404, 400, 400, 400]); self.assertEqual(self.now()['puzzle'], ['/api/kids/videos/a/picture'])
+        self.assertEqual([self.browser('Noor').get(at_), self.browser('Noor').put(at_, {'videos': []}), self.t.get(at_)], [NOT_FOUND, NOT_FOUND, NOT_FOR_KIDS])
+
     def test_what_is_no_drawing(self):
         self.assertEqual([self.send(d)[0] for d in (b'', b'<svg/>', b'x' * (faces.MOST + 1))], [400, 400, 413]); self.assertEqual(self.t.get('/kids/drawings')[1], {'drawings': []})
 
@@ -259,13 +289,13 @@ class OlderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = kit.library_12(Path(folder) / 'db.sqlite'); conn = sqlite3.connect(str(path), isolation_level=None); conn.row_factory = sqlite3.Row
             with schema.step(conn): schema.add(conn, 12)
-            self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True}); conn.close()
+            self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True, 'games_sounds': True}); conn.close()
 
     def test_the_move_to_this_form_of_the_library(self):
-        for version in (24, 25, 26, 27, 28):
+        for version in (24, 25, 26, 27, 28, 29, 30):
             conn = kit.older(version)
             with schema.step(conn): schema.add(conn, version)
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs')], [0, 0]); conn.close()
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs', 'puzzle_pictures')], [0, 0, 0]); conn.close()
 
 
 if __name__ == '__main__':

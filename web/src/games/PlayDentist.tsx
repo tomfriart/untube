@@ -9,14 +9,15 @@ import { Block, BlockTool, Gap, Head, Hole, Stuck, Tooth, TOOLS, ToothTool, Wire
 import { useLater } from './parts'
 
 const LOOKS = 1700, ORDER = ['tweezers', 'drill', 'fill', 'brush', 'water'] as const, TIP: Record<typeof ORDER[number], [number, number]> = { tweezers: [12, 12], drill: [10, 10], fill: [8, 8], brush: [20, 32], water: [11, 78] }
+const HEARD: Record<typeof ORDER[number], Pick<Tool, 'sound' | 'heard'>> = { tweezers: { sound: 'plop', heard: 'done' }, drill: { sound: 'drill' }, fill: { sound: 'spray' }, brush: { sound: 'teeth' }, water: { sound: 'shower', heard: 'held' } }
 const Chair = ({ x, y, size }: ReturnType<typeof layBench>) => <svg class="tooth-chair" aria-hidden="true"><rect x={x - size * .1} y={y + size * .16} width={size * 1.2} height={size * 1.1} rx={size * .2} fill="#7fc9c0" /><rect x={x + size * .06} y={y - size * .08} width={size * .88} height={size * .5} rx={size * .16} fill="#9bdcd4" /></svg>
 
 function Play(p: Playing<Mouth>) {
   const { round, w, onDone, onEarn, onSay, onTurn } = p, t = w.dentist, later = useLater(), stages = useMemo(() => stagesOf(round), [round]), used = new Set(stages.flat().map(j => 'tool' in j ? j.tool : ''))
   const tools = ({ stage, at }: Stand): Tool[] => { const id = stages[stage]![0]!.id
-    if (id === 'gap') return trayOf(round).filter(f => !round.gaps.some((g, i) => g.form === f && at('gap', i) >= 1)).map(form => ({ id: form, label: t.form[form], art: <ToothTool form={form} />, put: true, size: 19 }))
-    if (id === 'brace') return [...new Set(round.brace!.colours)].sort((a, b) => a - b).map(c => ({ id: `c${c}`, label: w.colours[c]!, art: <BlockTool colour={c} />, put: true, size: 13 }))
-    return ORDER.filter(o => used.has(o)).map(o => ({ id: o, label: t.tool[o], art: TOOLS[o], tip: TIP[o], size: o === 'brush' ? 42 : 34, rains: o === 'water' }))
+    if (id === 'gap') return trayOf(round).filter(f => !round.gaps.some((g, i) => g.form === f && at('gap', i) >= 1)).map(form => ({ id: form, label: t.form[form], art: <ToothTool form={form} />, put: true, size: 19, sound: 'plop' }))
+    if (id === 'brace') return [...new Set(round.brace!.colours)].sort((a, b) => a - b).map(c => ({ id: `c${c}`, label: w.colours[c]!, art: <BlockTool colour={c} />, put: true, size: 13, sound: 'plop' }))
+    return ORDER.filter(o => used.has(o)).map(o => ({ id: o, label: t.tool[o], art: TOOLS[o], tip: TIP[o], size: o === 'brush' ? 42 : 34, rains: o === 'water', ...HEARD[o] }))
   }
   return <Bench play={p} stages={stages} tools={tools} label={t.mouth} table={t.table} helps={round.helps} back={lay => <Chair {...lay} />}
     under={s => <><Head who={round.who} glad={s.all} />{Array.from({ length: 12 }, (_, i) => round.gaps.some(g => g.tooth === i) ? null : <Tooth key={i} i={i} />)}</>}

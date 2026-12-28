@@ -26,16 +26,16 @@ export function useClicks() {
   return useRef({ mark: (el: EventTarget | null) => { last.current = { el, at: performance.now() } }, free: (el: EventTarget | null) => last.current.el !== el || performance.now() - last.current.at > SOON }).current
 }
 
-interface Carried { at: Point; size: number; high?: number | undefined; label: string; onDrop: (at: Point) => void; onTap: () => void; /** While it is carried: where it is; null when it is let go. */ onMove?: (at: Point | null) => void; off?: boolean | undefined; kind?: string; scale?: number; pressed?: boolean | undefined; /** What it is, for who has to find it. */ name?: string; children: ComponentChildren }
+interface Carried { at: Point; size: number; high?: number | undefined; label: string; onDrop: (at: Point) => void; onTap: () => void; /** Instead of `onTap` for a finger that taps: then only carrying it helps. Keys still do it. */ onStill?: () => void; /** While it is carried: where it is; null when it is let go. */ onMove?: (at: Point | null) => void; off?: boolean | undefined; kind?: string; scale?: number; pressed?: boolean | undefined; /** What it is, for who has to find it. */ name?: string; /** Only here it can be seen and touched. */ clip?: string | undefined; children: ComponentChildren }
 /** Something that a finger carries, and that also does something for a tap. It glides back unless it was taken. */
-export function Carry({ at: p, size, high = size, label, onDrop, onTap, onMove, off, kind = '', scale = 1, pressed, name, children }: Carried) {
+export function Carry({ at: p, size, high = size, label, onDrop, onTap, onStill = onTap, onMove, off, kind = '', scale = 1, pressed, name, clip, children }: Carried) {
   const el = useRef<HTMLButtonElement>(null), clicks = useClicks()
   const down = (e: PointerEvent) => {
     const b = el.current!
     if (off) return
-    hold(e, { move: (q, by) => { b.dataset.held = ''; b.style.translate = `${by.x}px ${by.y}px`; onMove?.(q) }, up: (q, moved) => { delete b.dataset.held; b.style.translate = ''; onMove?.(null); clicks.mark(b); if (moved) onDrop(q); else onTap() } })
+    hold(e, { move: (q, by) => { b.dataset.held = ''; b.style.translate = `${by.x}px ${by.y}px`; onMove?.(q) }, up: (q, moved) => { delete b.dataset.held; b.style.translate = ''; onMove?.(null); clicks.mark(b); if (moved) onDrop(q); else onStill() } })
   }
-  return <button ref={el} type="button" class={`act-carry ${kind}`} data-name={name} aria-label={label} aria-pressed={pressed} disabled={off} onPointerDown={down} onClick={e => { if (clicks.free(e.currentTarget)) onTap() }} style={{ left: `${p.x - size / 2}px`, top: `${p.y - high / 2}px`, width: `${size}px`, height: `${high}px`, '--scale': scale }}>{children}</button>
+  return <button ref={el} type="button" class={`act-carry ${kind}`} data-name={name} aria-label={label} aria-pressed={pressed} disabled={off} onPointerDown={down} onClick={e => { if (clicks.free(e.currentTarget)) onTap() }} style={{ left: `${p.x - size / 2}px`, top: `${p.y - high / 2}px`, width: `${size}px`, height: `${high}px`, '--scale': scale, ...(clip && { clipPath: clip }) }}>{children}</button>
 }
 
 /** Something that stays where it is under a finger. A finger that slips a little is a tap as well, one that goes elsewhere is not. */

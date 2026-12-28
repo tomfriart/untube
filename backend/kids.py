@@ -111,7 +111,7 @@ def _row(conn, child):
 
 def of(conn, child):
     row = _row(conn, child)
-    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes', 'films_over')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud', 'wraps')}}
+    return {**{k: row[k] for k in ('look', 'language', 'school', 'weekend', 'opens', 'closes', 'leave_digits', 'games_time', 'games_minutes', 'films_over')}, **{k: bool(row[k]) for k in ('aloud', 'finish', 'may_ask', 'games', 'games_grow', 'games_aloud', 'games_sounds', 'wraps')}}
 
 
 def _minutes(n):
@@ -158,11 +158,11 @@ def _hour(v):
 
 
 _FIT = {'school': _minutes, 'weekend': _minutes, 'aloud': _flag, 'finish': _flag, 'may_ask': _flag, 'language': _language, 'look': _look, 'opens': _hour, 'closes': _hour,
-        'games': _flag, 'games_grow': _flag, 'games_aloud': _flag, 'games_time': _games_time, 'films_over': _films_over, 'wraps': _flag, 'games_minutes': _minutes}
+        'games': _flag, 'games_grow': _flag, 'games_aloud': _flag, 'games_sounds': _flag, 'games_time': _games_time, 'films_over': _films_over, 'wraps': _flag, 'games_minutes': _minutes}
 
 
 def change(conn, child, **values):
-    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes, games_grow, games_aloud, films_over and wraps. Without hours both are ''."""
+    """Any of school, weekend, opens, closes, finish, may_ask, language, look, aloud, games, games_time, games_minutes, games_grow, games_aloud, games_sounds, films_over and wraps. Without hours both are ''."""
     if not values.keys() <= _FIT.keys():
         raise ValueError('There is no such setting.')
     values = {k: _FIT[k](v) for k, v in values.items()}

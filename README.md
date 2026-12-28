@@ -68,7 +68,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels, films and series, and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. Twenty-six games with
+  your own for it, and a sun shows how much time is left. Twenty-nine games with
   sixty levels each, from puzzles and cooking to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
@@ -227,11 +227,11 @@ Images are published for releases only. Each release has its version tag
 (for example `4.1.0`), a tag for its minor version (`4.1`) that moves to the
 newest patch release, and `latest` for the newest release.
 
-**Coming from 1.5, 2.x, 3.x or 4.0?** Your videos, settings, ports and folders stay the
+**Coming from 1.5, 2.x, 3.x or 4.x?** Your videos, settings, ports and folders stay the
 same, and nobody has to sign in who did not before. The first
 start moves the library to a new form, which takes a few
 seconds. Before that it writes a backup,
-`data/backups/db-…-before-v26.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v31.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -239,7 +239,7 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v26.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v31.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
 3. Start the image of that version, for example `ghcr.io/tomfriart/untube:4.0.2`
    or `ghcr.io/tomfriart/untube:1.5`.
@@ -392,20 +392,23 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   more time when the day is over. You get a message and answer with a tap.
   A question for more time has buttons in the message itself: 15 minutes, 30 minutes or No. For
   that, fill in **Address in messages** under Admin → System → Messages about the server.
-- **Games**: twenty-six for ages three and up, with sixty levels each: puzzles, finding differences, drawing,
-  getting dressed for the weather, a hairdresser, animals to care for, a dentist, racing,
-  building with blocks (also whatever one likes), cooking soup and pizza with a
-  cutting board, a shop where one pays with coins, washing toys, sorting waste, shapes, sorting, pairs,
+- **Games**: twenty-nine for ages three and up, with sixty levels each: puzzles, finding differences, drawing,
+  getting dressed for the weather, a hairdresser, an animal doctor, a baby to care for, a dentist, racing,
+  building with blocks (also whatever one likes), cooking with a cutting board, from
+  soup and pizza to ice cream and pancakes, a shop where one pays with coins, washing toys, sorting waste,
+  the planets, dinosaurs, shapes, sorting, pairs,
   counting, adding up, tracing, writing letters, the numbers up to 100
   and one's own name, first letters, patterns, music, and hide and seek. The child does it with
   its own hands, and something happens in the end: the rocket flies to the moon, the soup gets
-  eaten, the letters come to life. Every other puzzle is a picture of one of its own videos.
+  eaten, the letters come to life. Every other puzzle is a picture of one of its own videos,
+  or you choose which videos.
   On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
   themselves. It also shows how it goes: how long each game was played in the last four weeks, and
   which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
-  (public domain).
+  (public domain). The games have sounds too, with a switch of their own.
+- **Its own figure**: a child gives it a colour, a hat, a mouth and a toy, and taps it to make it jump, dance or laugh.
 - **Older children** get a look with more videos at once and a search in what they have.
 - **Who looks after it**: several grown-ups can. An admin lets a member do so under
   Admin → People; that member then adds Kids profiles under Settings → You. Say who is
@@ -579,6 +582,11 @@ is deliberately exempt so container health checks keep working.
 - The web app includes a manifest with 192 and 512 px icons (maskable ones for
   Android home screens) and a service worker that keeps the interface
   available without a connection, for installable PWA use when served over HTTPS.
+- On Android UnTube hides the bars of the browser from the first tap on, and as an app on the home
+  screen from the start. A switch under Settings → Appearance turns that off for one device. Over plain
+  HTTP a phone only opens it in the browser.
+- On an iPad a video in full screen hides the clock too, in Safari. Apple does not give that to an app on the home
+  screen, nor to an iPhone held upright.
 
 ## Reliability Features
 

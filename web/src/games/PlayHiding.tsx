@@ -6,6 +6,7 @@ import type { Game, Playing } from './game'
 import { make, placesOf, type Hiding, type Kind } from './hiding'
 import type { Point } from './lay'
 import { at, Hand, useLater } from './parts'
+import { sound } from './sounds'
 import { Friend, hold, Meadow, Sun, useClicks, useEvery, useNow } from './scene'
 import { Thing } from './Thing'
 
@@ -60,7 +61,7 @@ function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, 
     if (c === upTo) later.after(closed ? 1100 : 1300, () => { setPhase('seek'); if (night) onPaint(NIGHT); onSay(where) })
   }
   // Now and then somebody can not keep still: it rustles, and one sees two eyes.
-  useEvery(signs, () => { const those = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]), f = those[Math.floor(Math.random() * those.length)]; if (!f) return; setSign(f.spot); later.after(900, () => setSign(-1)) }, phase === 'seek')
+  useEvery(signs, () => { const those = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]), f = those[Math.floor(Math.random() * those.length)]; if (!f) return; setSign(f.spot); sound('hehe', { loud: .8, pan: (place[f.spot]!.x / box.w * 2 - 1) * .7 }); later.after(900, () => setSign(-1)) }, phase === 'seek')
   const sneak = () => {
     const f = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]).at(-1), free = spots.map((_, i) => i).filter(i => !now.current.some(q => q.spot === i && q.where !== 'home') && !opens.current[i]), to = free[Math.floor(Math.random() * free.length)]
     if (!f || to === undefined) return

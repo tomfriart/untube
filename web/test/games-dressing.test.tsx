@@ -2,7 +2,7 @@
 import { act, screen, waitFor } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
 import { chance } from '../src/games/chance'
-import { FIRST, layDressing, make, NEVER, SLOT, SUITS, type Garment } from '../src/games/dressing'
+import { FIRST, layDressing, make, NEVER, SLOT, SUITS, unseen, type Garment } from '../src/games/dressing'
 import { buttons, click, games, open, start } from './games'
 
 const LEVELS = Array.from({ length: 60 }, (_, i) => i + 1), SCREENS = { tablet: [1180, 716], upright: [820, 1076], phone: [390, 760], small: [360, 556], sideways: [844, 322] } as const
@@ -21,6 +21,12 @@ describe('the levels', () => {
       if (r.dolls.length === 2) { const [a, b] = r.dolls; expect(a!.who).not.toBe(b!.who); expect(SUITS[a!.weather].filter(g => SUITS[b!.weather].includes(g)), `${a!.weather} and ${b!.weather}`).toEqual([]) }
     }
     const n = (l: number) => Math.max(...rounds.filter(x => x.l === l).map(x => x.r.hangs.length)); expect(n(1)).toBe(2); expect(n(20)).toBeGreaterThan(5); expect(n(60)).toBeGreaterThan(9)
+  })
+  it('a photo only asks for what one sees on it: no socks in boots, no jumper under a coat', () => {
+    expect(unseen(['socks', 'wellies'])).toEqual(['socks']); expect(unseen(['raincoat', 'jumper'])).toEqual(['jumper']); expect(unseen(['trousers', 'wintercoat', 'snowboots'])).toEqual(['trousers']); expect(unseen(['trousers', 'raincoat', 'socks'])).toEqual([]); expect(unseen(['socks', 'sandals'])).toEqual([])
+    for (let l = 41; l <= 60; l++) for (let t = 0; t < 60; t++) { const r = make(l, chance(l * 977 + t)), on = wants(r, 0).map(h => h.name), where = `level ${l}: ${on}`; expect(unseen(on), where).toEqual([]); expect(on.length, where).toBeGreaterThanOrEqual(3) }
+    // It still becomes more to look at.
+    const most = (l: number) => Math.max(...Array.from({ length: 60 }, (_, t) => wants(make(l, chance(t)), 0).length)); expect(most(41)).toBe(3); expect(most(60)).toBe(6)
   })
   it('what never goes with a weather is not among what does', () => { for (const w of Object.keys(SUITS) as (keyof typeof SUITS)[]) { expect(NEVER[w].filter(g => SUITS[w].includes(g))).toEqual([]); expect(NEVER[w].length).toBeGreaterThan(4) } })
   it('on every screen the friends are large, and a finger can take all that hangs there', () => {

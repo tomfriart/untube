@@ -4,7 +4,7 @@ import { forget, read, remove, write } from '../lib/storage'
 import { follow } from '../lib/words'
 import { page } from './update'
 
-export interface Card { id: number; name: string; role: 'admin' | 'member' | 'child'; shape: string; tint: number; /** 0: none. */ photo: number }
+export interface Card { id: number; name: string; role: 'admin' | 'member' | 'child'; shape: string; tint: number; /** 0: none. */ photo: number; /** What the figure of a child has, as in crown/grin/ball. */ wears?: string }
 export interface Me extends Card {
   /** How many digits the PIN has; 0 without one. */
   pin: number; asks: boolean; password_at: string; shared: boolean; others: Card[]

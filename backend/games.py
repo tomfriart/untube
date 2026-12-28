@@ -5,11 +5,13 @@ one that is open, and finishing that one opens the next, unless a grown-up choos
 """
 import re
 from datetime import timedelta
+from urllib.parse import quote
 
 import kids
+import library
 import schema
 
-GAMES = ('puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
+GAMES = ('puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'baby', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'planets', 'dinos', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
 LEVELS = 60  # as in web/src/games/chance.ts
 HANG = 100  # so many drawings are kept; the oldest goes for a new one
 DAYS, RECENT, AT_ONCE = 28, 8, 200  # how far back the time of a game is counted, how many times of a letter are kept, and how many a device tells in one go
@@ -41,11 +43,11 @@ def all_of(conn, child):
 
 
 def how(conn, child, now):
-    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters and numbers."""
+    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters and numbers. `sounds`: tools and animals can be heard. `puzzle`: the pictures a grown-up chose for it."""
     s = kids.of(conn, child)
     if not s['games']:
         return None
-    return {'aloud': s['games_aloud'], 'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}, 'grow': bool(s['games_grow'])}
+    return {'aloud': s['games_aloud'], 'sounds': s['games_sounds'], 'puzzle': [f'/api/kids/videos/{quote(v)}/picture' for v in puzzle(conn, child)], 'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}, 'grow': bool(s['games_grow'])}
 
 
 def _game(name):
@@ -76,6 +78,32 @@ def change(conn, child, name, *, on=None, level=None):
             _set(conn, child, name, 'off', not on)
         if level is not None:
             _set(conn, child, name, 'open', level)
+
+
+# ── The pictures of the puzzle ──
+
+def puzzle(conn, child):
+    """The videos of which a grown-up chose the picture, in that order; only what the child has at this moment."""
+    return [r[0] for r in conn.execute(f'SELECT z.video FROM puzzle_pictures z JOIN library l ON l.person = z.person AND l.video = z.video JOIN videos v ON v.id = z.video WHERE z.person = ? AND {library.SEES} ORDER BY z.rowid', (child,))]
+
+
+def to_puzzle(conn, child):
+    """All one can choose from, what came last first."""
+    chosen = set(puzzle(conn, child))
+    return [{'id': r['id'], 'title': r['title'], 'thumbnail': f"/api/children/{child}/videos/{quote(r['id'])}/thumb", 'chosen': r['id'] in chosen}
+            for r in conn.execute(f'SELECT v.id, v.title FROM library l JOIN videos v ON v.id = l.video WHERE l.person = ? AND {library.SEES} ORDER BY l.placed DESC, v.id', (child,))]
+
+
+def choose_for_puzzle(conn, child, videos):
+    """These, and nothing else of what the child has. A choice of a video that is away for a while stays."""
+    if not isinstance(videos, list) or not all(isinstance(v, str) for v in videos):
+        raise ValueError('Which videos?')
+    with schema.step(conn):
+        there = {v['id'] for v in to_puzzle(conn, child)}
+        if not there.issuperset(videos):
+            raise LookupError(child)
+        conn.executemany('DELETE FROM puzzle_pictures WHERE person = ? AND video = ?', [(child, v) for v in there])
+        conn.executemany('INSERT INTO puzzle_pictures (person, video) VALUES (?,?)', [(child, v) for v in dict.fromkeys(videos)])
 
 
 # ── How it goes ──
@@ -126,5 +154,5 @@ def take_down(conn, child, n):
 def grown(conn, child):
     """A member has no games."""
     with schema.step(conn):
-        for table in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs'):
+        for table in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs', 'puzzle_pictures'):
             conn.execute(f'DELETE FROM {table} WHERE person = ?', (child,))

@@ -1,5 +1,31 @@
 # Changelog
 
+## [4.6.0] - 2026-12-28
+### Added
+- Three games more for Kids, which makes twenty-nine, each with 60 levels, in English and Dutch
+  - Planets: what each looks like, their row from the sun, what is special about each, flying a rocket to them, and which is large or small. At the end they all go round the sun
+  - Dinosaurs: brush them free from the sand, find what is missing, what they eat, whose little one is in the egg and whose bones they are, and dig up a skeleton that comes to life. Each has a voice of its own: growls of alligators, an elephant that rumbles, a horn for Parasaurolophus, and little ones that chirp
+  - Baby: the bottle and a burp, a clean nappy, a bath, what it cries for, porridge, and a song to go to sleep
+- Puzzle: choose the videos of which a child gets the picture, on its Games page. Every level then shows one of them, by turns
+- Sounds in the games: the beep of the till, scissors, water, a hair dryer, brushes, a knife, coins and much more, for as long as a child works with them
+- A festive tune when a level is done, another one each time
+- Who is in a game says something now and then: animals bark, meow or quack, the others call softly like a child: "yay", "hehe", "woohoo"
+- A switch "Sounds" for each child, and the loudspeaker in a game, which a child can use itself, turns off everything there is to hear
+- Cooking: six dishes more. Ice cream, a burger, a smoothie, cookies, pancakes and skewers, each made in its own way: scooping, flipping, mixing, pressing out, decorating, pouring and threading
+- Cooking: the friend who asked for it eats with a sound that fits, and then burps, says "mmm" or "yummy", in turns
+- Kids: a hat, a mouth and a toy for one's own figure. A tap makes it jump, dance, laugh, spin or wave, two quick taps or holding it tickle it, and what it holds plays along
+- Android, in the browser: UnTube fills the screen from the first tap after signing in, in the feed, Cinema and the Kids profile. As an app on the home screen also where one picks who is watching. A switch under Settings, Appearance turns it off for that device
+### Changed
+- Animal care is now Animal doctor: besides brushing, washing and feeding a child listens to the heart, takes the temperature, gives medicine and ear drops, cleans a sore, looks at an X-ray and puts on a bandage
+- iPad: a video in full screen fills the screen for real, so the bar with the clock and the wifi goes away. A swipe down leaves it, as iPadOS wants it
+- Cooking: from level 11 on a tap is not enough any more: a child really cuts, pours, holds and brings the food to the mouth
+### Fixed
+- The buttons under a video no longer make the page wider than an iPad, which let one drag it sideways, most of all in Dutch; with the iPad on its side they ran on under the list beside the video
+- Getting dressed: the photo only asks for clothes a child can see in it. Socks under shoes could not be seen, so it could not be done right
+- Cooking: a slice of pizza stays under the finger that takes it
+- Dentist, Hairdresser, Animal doctor and Washing: Safari cut off most of the tool one holds in the hand, now one sees all of it. Who one works on no longer gets smaller under the finger
+- Android, in the browser: turning the phone fills the whole screen again, without the bars of the browser
+
 ## [4.5.1] - 2026-12-28
 ### Added
 - Eight games for Kids, which makes twenty-six, each with 60 levels, in English and Dutch

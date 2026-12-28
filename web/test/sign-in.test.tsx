@@ -7,6 +7,7 @@ import { refuse, video, type Answer } from './library'
 import { openApp } from './open'
 import { ANSWERS, DEFAULTS, inRow, row, settle } from './settingsServer'
 import type { Settings } from '../src/data/types'
+import { navigatorWith } from './setup'
 
 const ROBIN = { id: 1, name: 'Robin', role: 'admin', shape: '', tint: 0, photo: 0, pin: 0, asks: false, password_at: '', shared: false, others: [] }, PATH = '/api/admin/sign-in'
 const EMPTY = { on: false, issuer: '', client: '', secret: false, name: 'authentik', groups: [{ name: 'untube-admins', role: 'admin' }, { name: 'untube-members', role: 'member' }], others: '', new: true, address: '', heard: '', passwords: true, keeper: '', unconnected: ['Robin', 'Noor', 'Sam'] }
@@ -59,7 +60,7 @@ describe('Admin, Sign-in', () => {
     fine = true; await userEvent.click(sw()); await waitFor(() => expect(sw()).toBeChecked()); expect(inRow('outside_on').queryByText('It signs without a key pair.')).toBeNull(); expect(s.saved()).toHaveLength(2)
   })
   it('gives the addresses to copy, for the one it is open at', async () => {
-    const write = vi.fn(() => Promise.resolve()); vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: write } })); await open()
+    const write = vi.fn(() => Promise.resolve()); vi.stubGlobal('navigator', navigatorWith({ clipboard: { writeText: write } })); await open()
     expect(['Redirect URI', 'Logout URI'].map(n => field(n).value)).toEqual([location.origin + '/signed-in', location.origin + '/signed-out']); expect(field('Redirect URI').readOnly).toBe(true); expect([field('Address for signing in').value, field('Address for signing in').placeholder]).toEqual(['', location.origin])
     screen.getByText('For the address you have open now. Add one for every address you use.'); await press('Copy the redirect URI'); expect(write).toHaveBeenCalledWith(location.origin + '/signed-in'); await screen.findByRole('button', { name: 'Copied' })
     await press('Copy the logout URI'); expect(write).toHaveBeenLastCalledWith(location.origin + '/signed-out'); vi.unstubAllGlobals()

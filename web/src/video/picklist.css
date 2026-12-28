@@ -11,6 +11,14 @@
 .picklist .t2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600 }
 .picklist .what .mut { display: block; font-size: .8125rem }
 .picklist .still .choice { opacity: .7 }
+/* When it is about the pictures: beside each other, with the box in the corner. */
+.picklist.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; max-height: 52dvh; padding: 3px }
+.picklist.pictures li { display: block; padding: 0; border-radius: 14px; overflow: hidden }
+.picklist.pictures li:has(:checked) { box-shadow: 0 0 0 3px var(--p) }
+.picklist.pictures .choice { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0 }
+.picklist.pictures input { position: absolute; top: 8px; left: 8px; z-index: 1 }
+.picklist.pictures .pic { width: 100%; aspect-ratio: 4/3; border-radius: 0 }
+.picklist.pictures .what { padding: 8px 10px 10px; font-size: .8125rem }
 @media (max-width: 760px) {
   .picklist .pic { width: 84px }
   .picklist li { flex-wrap: wrap; gap: 0 }

@@ -17,7 +17,7 @@ const number = (v: unknown) => { if (typeof v !== 'number' || !Number.isFinite(v
 export function kid(w: World, child: number): Kid { const k = w.state.kids[child]; if (!k) throw missing(); return k }
 export const looksAfter = (w: World, person: number, child: number) => { if (!(person in kid(w, child).called)) throw missing(); return kid(w, child) }
 export const childrenOf = (w: World, person: number) => Object.keys(w.state.kids).map(Number).filter(c => person in w.state.kids[c]!.called)
-const card = (w: World, person: number): Card => { const { id, name, photo, role, shape, tint } = w.state.people[person]!; return { id, name, photo, role, shape, tint } }
+export const card = (w: World, person: number): Card => { const { id, name, photo, role, shape, tint, wears } = w.state.people[person]!; return { id, name, photo, role, shape, tint, ...(wears && { wears }) } }
 
 // ── The time ──
 
@@ -214,7 +214,7 @@ export function unwrap(w: World, child: number, some?: Set<string>) { for (const
 const inMenu = (k: Kid, game: string) => { const g = k.games[game]; if (!g) throw missing(); return g }
 export function games(w: World, child: number) {
   const k = kid(w, child)
-  return k.set.games ? { aloud: k.set.games_aloud, left: toPlay(w, child), finish: !!k.set.finish && !today(k, w.now()).stopped, open: Object.fromEntries(Object.entries(k.games).filter(([, g]) => g.on).map(([name, g]) => [name, g.level])), grow: !!k.set.games_grow } : null
+  return k.set.games ? { aloud: k.set.games_aloud, sounds: k.set.games_sounds !== false, puzzle: puzzle(w, child).map(v => w.facts.get(v)!.thumbnail!), left: toPlay(w, child), finish: !!k.set.finish && !today(k, w.now()).stopped, open: Object.fromEntries(Object.entries(k.games).filter(([, g]) => g.on).map(([name, g]) => [name, g.level])), grow: !!k.set.games_grow } : null
 }
 const ofDay = (w: World, k: Kid, game: string) => { const days = k.days[game] ??= {}; return days[dayOf(w.now())] ??= [0, 0] }
 export function played(w: World, child: number, seconds: unknown, game: string) {
@@ -375,6 +375,12 @@ export function send(w: World, person: number, child: number, vid: string, { own
 }
 export function putUnder(w: World, child: number, vid: string, cid: string) { const l = lists.line(w, child, vid), to = cid || 'uncategorized'; if (l.channel !== to) Object.assign(l, { channel: to, was: cid ? 'kept' : '' }) }
 export function shelf(w: World, child: number, n: number) { const s = kid(w, child).shelves.find(x => x.id === n); if (!s) throw missing(); return s }
+/** The videos of which a grown-up chose the picture for the puzzle, and all there is to choose from. */
+const puzzle = (w: World, child: number) => (kid(w, child).puzzle ?? []).filter(v => w.state.lines[child]?.[v]?.state === 'active')
+export function toPuzzle(w: World, child: number) {
+  const chosen = puzzle(w, child)
+  return { pictures: Object.entries(w.state.lines[child] ?? {}).filter(([, l]) => l.state === 'active').sort(down(([, l]) => l.placed)).map(([id]) => ({ id, title: w.facts.get(id)!.title, thumbnail: w.facts.get(id)!.thumbnail, chosen: chosen.includes(id) })) }
+}
 export const inShelf = (w: World, child: number, n: number) => ({ videos: singles(w, child).filter(v => v.own.includes(n)) })
 
 const WORDS: Record<string, RegExp | null> = {

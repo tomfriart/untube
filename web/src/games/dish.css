@@ -1,0 +1,49 @@
+/* The dishes besides soup and pizza. */
+.kids .ck-rub, .kids .ck-tub { position: absolute; z-index: 3; padding: 0; touch-action: none; cursor: grab }
+.ck-rub > svg, .ck-tub > svg, .ck-cone, .ck-stack { display: block; width: 100%; height: 100%; overflow: visible }
+.ck-rub:disabled { pointer-events: none }
+.ck-plate, .ck-pan { position: absolute; z-index: 1; pointer-events: none }
+.ck-new { animation: ck-lands .32s cubic-bezier(.4, 0, .8, .7) }
+@keyframes ck-lands { from { translate: 0 -60px } }
+.kids .ck-jar { z-index: 5 }
+.ck-jar > svg { transition: rotate .2s }
+.ck-pours > svg { rotate: 155deg }
+.ck-turns { animation: ck-turns .45s ease-in-out }
+@keyframes ck-turns { 50% { transform: translateY(-32%) scaleY(.08) } }
+.ck-calls { animation: ck-calls .6s infinite alternate }
+@keyframes ck-calls { to { scale: 1.07 } }
+.ck-puffs { animation: ck-puffs 1.2s infinite ease-in-out alternate }
+@keyframes ck-puffs { to { translate: 0 -7px; opacity: .55 } }
+.g-order > .ck-cone, .g-order > .ck-stack { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px) }
+.ck-fills { display: grid; place-items: center; width: 100%; height: 100% }
+.ck-fills > svg { width: 100%; height: 100%; overflow: visible }
+.kids .ck-hold { position: absolute; z-index: 5; display: grid; place-items: center; padding: 0; border-radius: 50%; touch-action: none; background: radial-gradient(closest-side, #0e2350 80%, transparent 81%), conic-gradient(#ffcb2e calc(var(--part) * 100%), #fff 0) }
+.ck-hold > svg { width: 52%; height: 52%; pointer-events: none }
+.ck-hold:active { animation: none; scale: .94 }
+.ck-dough { position: absolute; z-index: 1; pointer-events: none; transition: scale .12s }
+.ck-spot { position: absolute; z-index: 2 }
+.kids .ck-pressed { scale: 1.12; filter: drop-shadow(0 0 7px #fff) }
+.ck-order { position: absolute; inset: 10px; display: grid; gap: 6px; place-items: center }
+.ck-order > .g-heaps { align-self: center }
+.ck-order > .ck-stack { min-height: 0; max-height: 100% }
+.ck-bakes { animation: ck-bakes 1.4s ease-in-out both }
+@keyframes ck-bakes { 38%, 48% { translate: 0 60vh; scale: .8 } }
+.ck-stick { position: absolute; z-index: 1; display: block; pointer-events: none }
+.ck-wood { position: absolute; left: 47%; right: 47%; top: 0; bottom: 0; border-radius: 99px; background: #c98f4c }
+.ck-wood[data-lies] { left: 0; right: 0; top: 47%; bottom: 47% }
+.ck-stick > b { display: grid; place-items: center; font-weight: 900 }
+.ck-tray { position: absolute; border-radius: 34px; background: #fff; box-shadow: 0 10px 0 #e8a75c }
+.ck-pin { position: absolute; left: 6%; right: 6%; top: 40%; height: 20%; pointer-events: none }
+.ck-pin > svg { overflow: visible; filter: drop-shadow(0 6px 4px rgb(14 35 80 / .25)) }
+.kids .ck-cutter, .kids .ck-bag, .kids .ck-jug { z-index: 5 }
+.ck-jug > svg { transition: rotate .2s }
+.ck-jug.ck-pours > svg { rotate: -70deg }
+.ck-pan > svg { display: block; width: 100%; height: 100%; overflow: visible }
+.ck-mixes { animation: ck-mixes .09s infinite alternate }
+@keyframes ck-mixes { from { translate: -2px 0 } to { translate: 2px 1px } }
+.ck-jug.ck-tips > svg { rotate: 65deg }
+/* Light blue: the white card, a plate and the dough all have to stand out on it. */
+i.ck-cloth { background: #d8e9ff; border-top-color: #7fb0f7 }
+/* What is eaten, all of it on the plate. */
+.ck-whole { position: absolute; inset: 9%; display: block }
+.ck-whole > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }

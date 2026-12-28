@@ -122,7 +122,7 @@ def star(vid):
 @level('child')
 def own_figure():
     child, sent = _child(), _sent()
-    people.draw(g.db, child, sent.get('shape'), sent.get('tint'))
+    people.draw(g.db, child, sent.get('shape'), sent.get('tint'), sent.get('wears') or 'none' if 'wears' in sent else None)
     return _done(child)
 
 
@@ -779,6 +779,21 @@ def change_a_game(child, game):
 def how_the_games_go(child):
     _mine(child)
     return jsonify(games.how_it_goes(g.db, child, kids.now()))
+
+
+@addresses.get('/api/children/<int:child>/puzzle')
+@level('member')
+def pictures_to_puzzle(child):
+    _mine(child)
+    return jsonify({'pictures': games.to_puzzle(g.db, child)})
+
+
+@addresses.put('/api/children/<int:child>/puzzle')
+@level('member')
+def choose_for_puzzle(child):
+    _mine(child)
+    games.choose_for_puzzle(g.db, child, _sent().get('videos'))
+    return pictures_to_puzzle(child)
 
 
 @addresses.get('/api/children/<int:child>/drawings')

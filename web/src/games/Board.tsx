@@ -5,6 +5,7 @@ import { cutAt, groups, LIES, partsFor, type Cooking, type Food, type Kitchen } 
 import { Knife, Whole } from './Food'
 import type { Point } from './lay'
 import { at, type useLater } from './parts'
+import { sound } from './sounds'
 import type { Words } from './words'
 
 /** `pieces`: which of them still lie there, once it is all cut. */
@@ -25,7 +26,7 @@ export function useBoard(round: Cooking, later: ReturnType<typeof useLater>) {
     /** `x`: where the knife went, from the beginning (0) to the end (1). */
     cut: (x: number) => {
       const was = now.current, line = was && cutAt(was.parts, was.cuts, x); if (!was || !line) return
-      const next = { ...was, cuts: [...was.cuts, line] }; show(next)
+      const next = { ...was, cuts: [...was.cuts, line] }; show(next); sound('chop')
       if (next.cuts.length === was.parts - 1) later.after(APART, () => { if (now.current === next) show({ ...next, pieces: Array.from({ length: next.parts }, (_, i) => i) }) })
     },
     /** One piece went to the dish. */
@@ -42,7 +43,7 @@ export const linesOn = ({ board, whole }: Kitchen, { food, parts }: Lying) => {
 /** Where the hand shows to cut. */
 export const nextCut = (k: Kitchen, on: Lying): [Point, Point] => { const { xs, mid } = linesOn(k, on), x = xs[cutAt(on.parts, on.cuts, 0) - 1] ?? mid.x; return [{ x, y: mid.y - k.whole * .42 }, { x, y: mid.y + k.whole * .42 }] }
 
-function Cutting({ k, on, w, cut }: { k: Kitchen; on: Lying; w: Words; cut: OnBoard['cut'] }) {
+function Cutting({ k, on, w, cut, onStill }: { k: Kitchen; on: Lying; w: Words; cut: OnBoard['cut']; onStill: (() => void) | undefined }) {
   const { board, whole } = k, { from, to, turn } = LIES[on.food] ?? { from: 0, to: 100, turn: 0 }, [held, setHeld] = useState(false), [chop, setChop] = useState({ x: 0, n: 0 }), knife = useRef<HTMLSpanElement>(null)
   const hold = useRef<{ id: number; x: number; y: number; far: number; /** Which way it went when it cut: only the way back cuts again. */ way: number; moved: boolean; /** This stroke did cut. */ did: boolean; to: Point } | null>(null), up = useRef(-SOON), left = board.w / 2 - whole / 2, top = board.h / 2 - whole / 2, { xs } = linesOn(k, on), gap = whole * .09
   const place = (e: MouseEvent) => { const b = (e.currentTarget as HTMLElement).closest('.g-field')?.getBoundingClientRect(); return { x: e.clientX - (b?.left ?? 0) - board.x, y: e.clientY - (b?.top ?? 0) - board.y } }
@@ -62,7 +63,7 @@ function Cutting({ k, on, w, cut }: { k: Kitchen; on: Lying; w: Words; cut: OnBo
         if (p.x < left - whole * .12 || p.x > left + whole * 1.12 || p.y < top - whole * .2 || p.y > top + whole * 1.2) return
         h.far += Math.hypot(dx * SIDEWAYS, dy); if (h.far > whole * THROUGH) { h.far = 0; h.way = Math.sign(dy) || 1; h.did = true; cut(along(p.x)) }
       }}
-      onPointerUp={e => { const h = hold.current; if (h?.id !== e.pointerId) return; hold.current = null; setHeld(false); up.current = performance.now(); if (!h.moved || !h.did && h.far) tap(along(h.to.x)) }}
+      onPointerUp={e => { const h = hold.current; if (h?.id !== e.pointerId) return; hold.current = null; setHeld(false); up.current = performance.now(); if (!h.moved && onStill) onStill(); else if (!h.moved || !h.did && h.far) tap(along(h.to.x)) }}
       onPointerCancel={() => { hold.current = null; setHeld(false) }}
       onClick={e => { if (performance.now() - up.current > SOON) tap(e.detail ? along(place(e).x) : 0) }} />
     {held ? <span ref={el => { knife.current = el; follow() }} class="g-knife" data-held aria-hidden="true" style={{ left: `${board.x}px`, top: `${board.y}px`, height: `${whole * .95}px` }}><Knife /></span>
@@ -71,12 +72,12 @@ function Cutting({ k, on, w, cut }: { k: Kitchen; on: Lying; w: Words; cut: OnBo
   </>
 }
 
-/** `children`: the pieces, once it is all cut. */
-export function Board({ k, b: { on, nudge, cut }, w, children }: { k: Kitchen; b: OnBoard; w: Words; children: ComponentChildren }) {
+/** `children`: the pieces, once it is all cut. `onStill`: a tap does not cut, only the knife that goes through it. */
+export function Board({ k, b: { on, nudge, cut }, w, onStill, children }: { k: Kitchen; b: OnBoard; w: Words; onStill?: () => void; children: ComponentChildren }) {
   const { x, y, w: wide, h: high } = k.board
   return <>
     <span class="g-board" aria-hidden="true" style={{ left: `${x}px`, top: `${y}px`, width: `${wide}px`, height: `${high}px`, borderRadius: `${high * .14}px` }}><i /></span>
-    {on && <div key={nudge} class="g-lying" data-nudge={nudge || undefined}>{on.pieces ? children : <Cutting key={on.food} k={k} on={on} w={w} cut={cut} />}</div>}
+    {on && <div key={nudge} class="g-lying" data-nudge={nudge || undefined}>{on.pieces ? children : <Cutting key={on.food} k={k} on={on} w={w} cut={cut} onStill={onStill} />}</div>}
   </>
 }
 /** Where this piece lies. */

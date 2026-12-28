@@ -1,5 +1,6 @@
 /** What comes after the last letter: ducks to count, or a sign for the door with stickers on it. */
 import { read, write } from '../lib/storage'
+import { says } from './chatter'
 import { grid, type Area, type Box, type Point } from './lay'
 import { itemsOf, type Sign } from './letters'
 import { at, Hand, useLater } from './parts'
@@ -16,7 +17,7 @@ const LOOKS = 1500
 export function Ducks({ n, box, w, idle, onGood, onSay, onDone }: { n: number; box: Box; w: Words; idle: boolean; onGood: () => void; onSay: (text: string) => void; onDone: () => void }) {
   const boats = n > 10 ? Math.floor(n / 10) : 0, all = Array.from({ length: boats + (boats ? n % 10 : n) }, (_, i) => i < boats ? 10 : 1), [order, now, set] = useNow<number[]>([]), later = useLater(), clicks = useClicks()
   const top = Math.min(130, box.h * .24), area: Area = { x: 14, y: top, w: box.w - 28, h: box.h - top - 14 }, lay = grid(all.length, area), size = Math.min(lay.size * .92, 170), until = (i: number) => order.slice(0, order.indexOf(i) + 1).reduce((s, k) => s + all[k]!, 0), sum = order.reduce((s, k) => s + all[k]!, 0)
-  const count = (i: number) => { if (now.current.includes(i)) return; set([...now.current, i]); onGood(); if (now.current.length === all.length) { onSay(w.ducks.all(n)); later.after(LOOKS, onDone) } }
+  const count = (i: number) => { if (now.current.includes(i)) return; set([...now.current, i]); says('duck'); onGood(); if (now.current.length === all.length) { onSay(w.ducks.all(n)); later.after(LOOKS, onDone) } }
   const next = all.findIndex((_, i) => !order.includes(i))
   return (
     <div class="act-all">

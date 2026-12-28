@@ -6,6 +6,9 @@ import type { ThingName } from './things'
 
 const L = (d: string, stroke: string, w = 6) => <path d={d} fill="none" stroke={stroke} stroke-width={w} stroke-linecap="round" stroke-linejoin="round" />
 const LEAF = '#3fae5c', DARK = '#2c8a47'
+
+/** Cut through the middle; without that a whole one looks like a potato. */
+const KIWI = <><circle cx="50" cy="50" r="41" fill="#8a6238" /><circle cx="50" cy="50" r="36" fill="#8fce3f" /><ellipse cx="50" cy="50" rx="13" ry="11" fill="#f3f8d0" /><g fill="#26331a">{Array.from({ length: 10 }, (_, i) => <ellipse key={i} cx="50" cy="29" rx="2.400" ry="4.500" transform={`rotate(${i * 36} 50 50)`} />)}</g></>
 const WHOLE: Partial<Record<Food, ComponentChildren>> = {
   carrot: <><path d="M50 30c-6-12-20-18-28-14 2 10 14 18 28 14zM50 30c6-12 20-18 28-14-2 10-14 18-28 14zM50 30c-6-8-4-20 0-26 4 6 6 18 0 26z" fill={LEAF} /><path d="M28 34c4-10 40-10 44 0 4 12-10 62-22 62S24 46 28 34z" fill="#ff8a2b" />{L('M34 46h12M58 58h9M38 70h10', '#c95f0e', 5)}</>,
   tomato: <><circle cx="50" cy="56" r="40" fill="#f2543d" /><path d="M50 26c-5-5-18-6-24 0 6 6 16 7 24 2 8 5 18 4 24-2-6-6-19-5-24 0z" fill={LEAF} />{L('M50 26V12', DARK, 7)}{L('M24 52c-2 8 0 16 5 22', '#fff')}</>,
@@ -22,7 +25,23 @@ const WHOLE: Partial<Record<Food, ComponentChildren>> = {
   pineapple: <><path d="M50 36C36 32 26 22 24 8c8 2 14 6 18 12 0-8 3-14 8-18 5 4 8 10 8 18 4-6 10-10 18-12-2 14-12 24-26 28z" fill={DARK} /><ellipse cx="50" cy="65" rx="28" ry="32" fill="#ffcb2e" />{L('M30 48l38 40M46 35l30 32M70 48 32 88M54 35 24 67', '#e0a400', 4)}</>,
   boot: <><path d="M30 8h34v44c0 8 26 8 28 26v10H28c-6-26 2-52 2-80z" fill="#5b9dff" /><path d="M24 86h70v10H24zM30 8h34v12H30z" fill="#2f6fe0" />{L('M42 32h12M42 44h12', '#d9e8ff', 5)}</>,
 }
+/** Fruit. */
+Object.assign(WHOLE, {
+  strawberry: <><path d="M50 22c22-10 42 2 38 26-4 22-24 40-38 46-14-6-34-24-38-46-4-24 16-36 38-26z" fill="#e8364a" /><path d="M50 26c-10 4-20 2-28-6 8-6 16-8 22-6 0-6 2-10 6-12 4 2 6 6 6 12 6-2 14 0 22 6-8 8-18 10-28 6z" fill={LEAF} /><g fill="#ffd97a"><ellipse cx="32" cy="44" rx="2.500" ry="4" /><ellipse cx="50" cy="48" rx="2.500" ry="4" /><ellipse cx="68" cy="44" rx="2.500" ry="4" /><ellipse cx="41" cy="62" rx="2.500" ry="4" /><ellipse cx="59" cy="62" rx="2.500" ry="4" /><ellipse cx="50" cy="77" rx="2.500" ry="4" /></g></>,
+  banana: <><path d="M14 24c-2 40 26 66 66 60 8-1 10-8 4-12-26-2-46-20-52-52-2-8-16-6-18 4z" fill="#ffd93b" /><path d="M24 26c4 32 24 50 54 52" fill="none" stroke="#e0a800" stroke-width="4" stroke-linecap="round" /><path d="M15 21c2-6 14-8 17-2l-2-11-10 1zM82 84c8 0 10-10 3-13" fill="#6b4a1e" /></>,
+  kiwi: <><ellipse cx="42" cy="42" rx="37" ry="32" fill="#8a6238" />{L('M20 34c3-8 9-13 17-14', '#b98f60')}<g transform="translate(35 34) scale(.62)">{KIWI}</g></>,
+  orange: <><circle cx="50" cy="54" r="40" fill="#ff962e" />{L('M24 48c2-9 8-15 16-18', '#ffd0a0')}<path d="M50 16c8-12 22-14 32-8-6 12-20 16-32 8z" fill={LEAF} /><circle cx="50" cy="17" r="4" fill={DARK} /></>,
+  apple: <><path d="M50 28c14-10 38-4 38 24 0 26-20 44-30 44-4 0-5-2-8-2s-4 2-8 2c-10 0-30-18-30-44 0-28 24-34 38-24z" fill="#e23c3c" />{L('M50 28c0-8 2-14 8-20', '#6b4423')}<path d="M56 18c8-10 20-12 28-6-6 10-18 14-28 6z" fill={LEAF} />{L('M24 46c0-6 4-10 9-12', '#ffb3b3')}</>,
+  grape: <><path d="M50 22V8" stroke="#6b4a1e" stroke-width="6" stroke-linecap="round" /><path d="M54 14c8-10 22-10 30-2-8 10-22 12-30 2z" fill={LEAF} /><g fill="#8a4fc7"><circle cx="28" cy="36" r="14" /><circle cx="50" cy="34" r="14" /><circle cx="72" cy="36" r="14" /><circle cx="39" cy="56" r="14" /><circle cx="61" cy="56" r="14" /><circle cx="50" cy="78" r="14" /></g><g fill="#c39af0"><circle cx="24" cy="31" r="4" /><circle cx="46" cy="29" r="4" /><circle cx="68" cy="31" r="4" /><circle cx="35" cy="51" r="4" /><circle cx="57" cy="51" r="4" /><circle cx="46" cy="73" r="4" /></g></>,
+} satisfies Partial<Record<Food, ComponentChildren>>)
 const SLICE: Partial<Record<Food, ComponentChildren>> = {
+  strawberry: <><path d="M50 14c20-8 40 4 36 28-3 22-20 42-36 50-16-8-33-28-36-50-4-24 16-36 36-28z" fill="#e8364a" /><path d="M50 26c13-6 25 3 22 18-2 14-12 26-22 32-10-6-20-18-22-32-3-15 9-24 22-18z" fill="#ff8f9c" /><path d="M50 36c6 0 10 6 8 14-2 7-5 11-8 14-3-3-6-7-8-14-2-8 2-14 8-14z" fill="#fff" /></>,
+  banana: <><circle cx="50" cy="50" r="40" fill="#f2cf4a" /><circle cx="50" cy="50" r="33" fill="#fff3c4" /><g fill="#b98a2e"><ellipse cx="50" cy="38" rx="3" ry="6" /><ellipse cx="39" cy="57" rx="3" ry="6" transform="rotate(60 39 57)" /><ellipse cx="61" cy="57" rx="3" ry="6" transform="rotate(-60 61 57)" /></g></>,
+  kiwi: KIWI,
+  orange: <><circle cx="50" cy="50" r="42" fill="#f58a1f" /><circle cx="50" cy="50" r="36" fill="#fff0d6" /><g fill="#ffa53a">{Array.from({ length: 8 }, (_, i) => <path key={i} d="M50 46 40 21a32 32 0 0 1 20 0z" transform={`rotate(${i * 45} 50 50)`} />)}</g></>,
+  apple: <><path d="M50 18c14-10 40-4 40 26 0 28-22 48-32 48-4 0-5-2-8-2s-4 2-8 2C32 92 10 72 10 44c0-30 26-36 40-26z" fill="#e23c3c" /><path d="M50 26c12-8 32-3 32 19 0 22-17 39-25 39-3 0-4-2-7-2s-4 2-7 2c-8 0-25-17-25-39 0-22 20-27 32-19z" fill="#fff6dc" /><g fill="#6b4423"><ellipse cx="43" cy="54" rx="4" ry="7" transform="rotate(16 43 54)" /><ellipse cx="57" cy="54" rx="4" ry="7" transform="rotate(-16 57 54)" /></g></>,
+  blueberry: <><g fill="#4b62d1"><circle cx="34" cy="60" r="24" /><circle cx="68" cy="62" r="22" /><circle cx="52" cy="32" r="22" /></g><g fill="#2c3d95"><circle cx="34" cy="54" r="7" /><circle cx="68" cy="56" r="7" /><circle cx="52" cy="26" r="7" /></g></>,
+  grape: <><g fill="#8a4fc7"><circle cx="32" cy="34" r="21" /><circle cx="68" cy="34" r="21" /><circle cx="50" cy="66" r="22" /></g><g fill="#c39af0"><circle cx="26" cy="28" r="6" /><circle cx="62" cy="28" r="6" /><circle cx="43" cy="59" r="6" /></g></>,
   carrot: <><circle cx="50" cy="50" r="40" fill="#f07a1c" /><circle cx="50" cy="50" r="33" fill="#ff9d42" />{L('M50 24v52M24 50h52M32 32l36 36M68 32 32 68', '#ffc27d', 4)}<circle cx="50" cy="50" r="12" fill="#ffd3a1" /></>,
   potato: <><path d="M12 48c2-24 28-36 50-28 22 6 32 28 22 46-10 20-38 24-56 12C17 71 11 60 12 48z" fill="#b98543" /><path d="M20 49c2-18 23-28 40-21 17 5 24 21 17 35-8 15-29 18-43 9-9-5-15-13-14-23z" fill="#f9e6b0" />{L('M36 42c6-5 13-6 20-4', '#fff')}</>,
   corn: <><circle cx="50" cy="50" r="41" fill="#e0a400" /><circle cx="50" cy="50" r="29" fill="none" stroke="#ffcb2e" stroke-width="21" stroke-dasharray="12.7 2.5" /><circle cx="50" cy="50" r="17" fill="#fff3c9" /></>,
@@ -39,7 +58,7 @@ const SLICE: Partial<Record<Food, ComponentChildren>> = {
 }
 /** Only what is drawn of a piece, for in the pan. */
 export const pieceOf = (name: Food) => SLICE[name]
-export const Whole = ({ name }: { name: Food }) => WHOLE[name] ? <svg class="g-thing" viewBox="0 0 100 100" aria-hidden="true">{WHOLE[name]}</svg> : <Thing name={name as ThingName} />
+export const Whole = ({ name }: { name: Food }) => WHOLE[name] ?? (name === 'blueberry' && SLICE[name]) ? <svg class="g-thing" viewBox="0 0 100 100" aria-hidden="true">{WHOLE[name] ?? SLICE[name]}</svg> : <Thing name={name as ThingName} />
 export const Slice = ({ name }: { name: Food }) => <svg class="g-thing" viewBox="0 0 100 100" aria-hidden="true">{SLICE[name]}</svg>
 /** A kitchen knife, its point up. */
 export const Knife = () => <svg class="g-thing" viewBox="0 0 40 150" aria-hidden="true"><path d="M12 98V22C12 12 18 5 28 2c4 28 6 62 4 96z" fill="#e6ecf7" stroke="#8fa0c4" stroke-width="2.5" stroke-linejoin="round" /><path d="M17 90V26" stroke="#fff" stroke-width="4" stroke-linecap="round" /><path d="M10 96h24v8H10z" fill="#5b6b8f" /><path d="M12 104h18l3 34a9 9 0 0 1-9 10h-5a9 9 0 0 1-9-10z" fill="#0e2350" /></svg>

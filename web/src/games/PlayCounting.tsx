@@ -6,6 +6,7 @@ import type { Game, Playing } from './game'
 import { grid, near, sides, type Point } from './lay'
 import { at, Hand, Hills, useLater } from './parts'
 import { Carry, Friend, Tap, useNow } from './scene'
+import { sound } from './sounds'
 
 const RED = '#f2543d', GREEN = '#8ac926', HUES = [RED, GREEN], WANTS = ['red', 'green']
 /** Before the first bite; from bite to bite, sooner when it is a lot; how long one looks at somebody who is glad; the next one walks up. */
@@ -39,7 +40,7 @@ function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle,
     const pace = Math.max(360, 760 - ask.want * 24)
     const eat = () => {
       const l = left(), i = now.current.map((a, k) => ({ ...a, k })).filter(a => a.where === 'basket' && l[a.c]! > 0).sort((a, b) => a.order - b.order)[0]?.k
-      if (i !== undefined) { set(i, 'mouth'); setBite(true); later.after(BITE, () => { set(i, 'gone'); const e = [...eatenNow.current]; e[now.current[i]!.c]!++; setEaten(e); setBite(false); onGood() }); later.after(Math.max(BITE + 20, pace), eat); return }
+      if (i !== undefined) { set(i, 'mouth'); setBite(true); sound('crunch', { loud: .6 }); later.after(BITE, () => { set(i, 'gone'); const e = [...eatenNow.current]; e[now.current[i]!.c]!++; setEaten(e); setBite(false); onGood() }); later.after(Math.max(BITE + 20, pace), eat); return }
       const rest = now.current.some(a => a.where === 'basket'), short = l[0]! + l[1]!
       // Only where it counts by itself, and not a sum: that one is about more than the number.
       if (told.current !== turnNow.current) { told.current = turnNow.current; if (!easy && !hint && ['dots', 'number', 'both'].includes(ask.how)) wantOf(ask).forEach((n, c) => { if (n) onSign(`${n}`, 'know', !l[c] && !now.current.some(a => a.where === 'basket' && a.c === c)) }) }

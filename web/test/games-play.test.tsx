@@ -4,7 +4,7 @@ import { buttons, click, games, IDS, NAMES, open, pass, play, quick, start, unti
 
 afterEach(() => { vi.useRealTimers() })
 /** Of the games that go on in another way every ten levels: one of each. */
-const OTHER: [Id, number[]][] = [['hiding', [12, 25, 33, 47, 58]], ['counting', [5, 14, 24, 31, 40, 52]], ['pairs', [12, 21, 32, 43, 52]], ['sums', [15, 25, 30, 45, 60]], ['dressing', [15, 25, 35, 45, 60]], ['differences', [15, 25, 35, 45, 60]], ['trash', [15, 25, 35, 45, 60]], ['caring', [6, 15, 28, 38, 48, 60]], ['hairdresser', [6, 18, 25, 35, 45, 60]], ['dentist', [6, 15, 25, 35, 45, 60]], ['shop', [6, 15, 23, 28, 35, 45, 60]], ['train', [15, 30, 60]], ['shapes', [22, 43]], ['next', [16, 34, 60]], ['first', [12, 31, 36, 43, 55, 60]], ['puzzle', [2, 3, 5, 7, 41]], ['tracing', [12, 22, 45]], ['music', [12, 33, 60]]]
+const OTHER: [Id, number[]][] = [['hiding', [12, 25, 33, 47, 58]], ['counting', [5, 14, 24, 31, 40, 52]], ['pairs', [12, 21, 32, 43, 52]], ['sums', [15, 25, 30, 45, 60]], ['dressing', [15, 25, 35, 45, 60]], ['differences', [15, 25, 35, 45, 60]], ['trash', [15, 25, 35, 45, 60]], ['dinos', [13, 24, 28, 37, 44, 53, 60]], ['planets', [15, 25, 35, 43, 48, 60]], ['baby', [6, 15, 28, 38, 43, 48, 60]], ['caring', [6, 15, 28, 38, 48, 60]], ['hairdresser', [6, 18, 25, 35, 45, 60]], ['dentist', [6, 15, 25, 35, 45, 60]], ['shop', [6, 15, 23, 28, 35, 45, 60]], ['train', [15, 30, 60]], ['shapes', [22, 43]], ['next', [16, 34, 60]], ['first', [12, 31, 36, 43, 55, 60]], ['puzzle', [2, 3, 5, 7, 41]], ['tracing', [12, 22, 45]], ['music', [12, 33, 60]]]
 
 describe('each game', () => {
   it.each(IDS.filter(id => id !== 'drawing'))('%s: the first level can be won by tapping, is told, and opens the next', async id => {

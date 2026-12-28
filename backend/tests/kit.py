@@ -45,10 +45,14 @@ def alone(conn):
 
 
 def older(version):
-    """A library as version 28, 27, 26, 25 or 24 left it."""
+    """A library as version 30, 29, 28, 27, 26, 25 or 24 left it."""
     conn = sqlite3.connect(':memory:', isolation_level=None)
     schema.create(conn)
-    conn.executescript('DROP TABLE game_days; DROP TABLE game_signs;')
+    conn.execute('ALTER TABLE people DROP COLUMN wears')
+    if version < 30:
+        conn.executescript('DROP TABLE puzzle_pictures; ALTER TABLE kids DROP COLUMN games_sounds;')
+    if version < 29:
+        conn.executescript('DROP TABLE game_days; DROP TABLE game_signs;')
     if version < 28:
         conn.execute('DROP TABLE film_parts')
     if version < 27:

@@ -3,6 +3,7 @@ import type { Game, Playing } from './game'
 import type { Point } from './lay'
 import { Hand, useLater } from './parts'
 import { Carry, useFrames, useNow } from './scene'
+import { sound } from './sounds'
 import { Thing } from './Thing'
 import { BEGINS, BIN_OF, hurry, layTrash, make, type Bin, type Trash } from './trash'
 import './trash.css'
@@ -22,7 +23,7 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn
   const put = (i: number, b: Bin) => {
     setPicked(-1); if (goneNow.current[i]) return
     if (BIN_OF[round.pieces[i]!.what] !== b) { feels(b, 'no'); onSay(t.only[b]); onMiss(); return }
-    setGone({ ...goneNow.current, [i]: b }); feels(b, 'yum'); onSay(''); onGood()
+    setGone({ ...goneNow.current, [i]: b }); sound('plop'); feels(b, 'yum'); onSay(''); onGood()
     if (Object.keys(goneNow.current).length === round.pieces.length) { onEarn(); later.after(SAYS / 2, () => setFull(true)); later.after(SAYS / 2 + HAPPY, () => onDone()) }
   }
   const binAt = (p: Point, right?: Bin) => { const near = round.bins.filter((_, i) => { const a = lay.bins[i]!; return Math.abs(p.x - a.x - a.w / 2) < a.w * .68 && p.y > a.y - a.h * .3 }); return near.find(b => b === right) ?? near.sort((a, b) => Math.abs(p.x - mid(a).x) - Math.abs(p.x - mid(b).x))[0] }
@@ -38,7 +39,7 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn
       {round.belt && <i class="trash-legs" aria-hidden="true" style={{ top: `${lay.belt.y + lay.belt.h * .6}px`, height: `${lay.belt.h * 1.1}px` }} />}
       {round.belt && <span class="trash-belt" aria-hidden="true" style={{ top: `${lay.belt.y}px`, height: `${lay.belt.h}px`, backgroundPositionX: `${run}px` }} />}
       {lay.bins.map((a, i) => { const b = round.bins[i]!, open = held || picked >= 0, m = full ? 'glad' : mood[b] && mood[b] !== 'calm' ? mood[b] : open ? 'wants' : 'calm'; return (
-        <button type="button" key={b} class="trash-bin" data-bin={b} data-open={!full && (open || mood[b] === 'yum') ? '' : undefined} disabled={full} aria-label={t.bin[b]} style={{ left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px` }} onClick={() => tapBin(b)}><BinPicture of={b} mood={m} look={round.look} /></button>
+        <button type="button" key={b} class="trash-bin" data-voice="bin" data-bin={b} data-open={!full && (open || mood[b] === 'yum') ? '' : undefined} disabled={full} aria-label={t.bin[b]} style={{ left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px` }} onClick={() => tapBin(b)}><BinPicture of={b} mood={m} look={round.look} /></button>
       ) })}
       {round.pieces.map(({ what }, i) => {
         const p = at(i), b = gone[i]; if (wholeOf(i) >= 0 || !b && round.belt && !seen(p)) return null

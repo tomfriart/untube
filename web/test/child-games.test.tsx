@@ -7,11 +7,11 @@ import { time } from './kids'
 import type { Answer } from './library'
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
-const GAMES = { games: true, games_time: 'together', games_minutes: 20, games_grow: true, games_aloud: true, play: { played: 480, left: 2400, drawings: 0, games: Object.fromEntries(IDS.map((g, i) => [g, { level: i + 1, on: g !== 'music' }])) } }
+const GAMES = { games: true, games_time: 'together', games_minutes: 20, games_grow: true, games_aloud: true, games_sounds: true, play: { played: 480, left: 2400, drawings: 0, games: Object.fromEntries(IDS.map((g, i) => [g, { level: i + 1, on: g !== 'music' }])) } }
 /** Its level here is its place in the list. */
 const place = (id: typeof IDS[number]) => IDS.indexOf(id) + 1
 const open = async (child: object = {}, answers: Record<string, Answer> = {}) => {
-  const s = await openFinn({ hash: '#child/4/games', child: { ...GAMES, ...child }, answers: { 'GET /api/children/4/drawings': () => ({ drawings: [] }), 'GET /api/children/4/games/how': () => ({ days: 28, games: {}, signs: [] }),
+  const s = await openFinn({ hash: '#child/4/games', child: { ...GAMES, ...child }, answers: { 'GET /api/children/4/drawings': () => ({ drawings: [] }), 'GET /api/children/4/puzzle': () => ({ pictures: [] }), 'GET /api/children/4/games/how': () => ({ days: 28, games: {}, signs: [] }),
     ...Object.fromEntries(IDS.map((g): [string, Answer] => [`PUT /api/children/4/games/${g}`, c => { const now = s.now.child as unknown as typeof GAMES; return (s.now.child = { ...now, play: { ...now.play, games: { ...now.play.games, [g]: { ...now.play.games[g], ...(c.body as object) } } } } as never) }])), ...answers } })
   await screen.findByRole('switch', { name: 'Games' })
   return Object.assign(s, { saves: () => s.sent('PUT', '/api/children/4').map(c => c.body) })
@@ -47,9 +47,10 @@ describe('how it goes', () => {
 
 describe('the page about the games', () => {
   it.each([['en', 'In English', 'N is for nose'], ['nl', 'In Dutch', 'N van neus']])('a voice reads in %s, or not', async (language, words, line) => { const s = await open({ language }); expect(screen.getByRole('switch', { name: 'Read aloud' })).toBeChecked(); screen.getByText(`${words}, a voice names the letter or number when a level begins, and says “${line}” after the right picture. Finn can also turn it off in the game, with the loudspeaker.`); await flip('Read aloud'); expect(s.saves()).toEqual([{ games_aloud: false }]) })
+  it('sounds, or not', async () => { const s = await open(); expect(screen.getByRole('switch', { name: 'Sounds' })).toBeChecked(); screen.getByText(/^A beep at the till, the hair dryer, what the animals and figures say/); await flip('Sounds'); await waitFor(() => expect(s.saves()).toEqual([{ games_sounds: false }])) })
   it('has all of them, each with what it is good for and how far it is', async () => {
     await open(); expect(screen.getByRole('heading', { level: 1, name: 'Games' })).toBeInTheDocument(); const list = within(screen.getByRole('region', { name: 'Which games' }))
-    expect(list.getAllByRole('switch').map(s => s.getAttribute('aria-label'))).toEqual(['Puzzle', 'Differences', 'Drawing', 'Getting dressed', 'Hairdresser', 'Animal care', 'Dentist', 'Racing', 'Building', 'Cooking', 'Shopping', 'Washing', 'Waste', 'Shapes', 'Sorting', 'Pairs', 'Counting', 'Adding up', 'Tracing', 'Writing', 'Numbers', 'My name', 'First letter', 'What’s next?', 'Music', 'Hide and seek'])
+    expect(list.getAllByRole('switch').map(s => s.getAttribute('aria-label'))).toEqual(['Puzzle', 'Differences', 'Drawing', 'Getting dressed', 'Hairdresser', 'Animal doctor', 'Baby', 'Dentist', 'Racing', 'Building', 'Cooking', 'Shopping', 'Washing', 'Waste', 'Planets', 'Dinosaurs', 'Shapes', 'Sorting', 'Pairs', 'Counting', 'Adding up', 'Tracing', 'Writing', 'Numbers', 'My name', 'First letter', 'What’s next?', 'Music', 'Hide and seek'])
     list.getByText('Level 1 of 60. Looking closely, fitting'); list.getByText(`Level ${place('hiding')} of 60. Looking around`); list.getByText(`Level ${place('washing')} of 60. What goes with what, a steady hand`); list.getByText(`Level ${place('numbers')} of 60. Writing 1 to 100`); expect(list.getByRole('switch', { name: 'Music' })).not.toBeChecked(); expect(list.queryByRole('spinbutton')).toBeNull()
   })
   it('switches one off, and all', async () => {
@@ -64,6 +65,32 @@ describe('the page about the games', () => {
   it('level: grows by itself, or who looks after it chooses', async () => {
     const s = await open(); screen.getByText(/A finished level opens the next/); await choose('I choose'); await waitFor(() => expect(s.saves()).toEqual([{ games_grow: false }])); await press('Level of Shapes: more', 'Level of Shapes: more')
     await waitFor(() => expect(s.sent('PUT', '/api/children/4/games/shapes').map(c => c.body)).toEqual([{ level: place('shapes') + 1 }, { level: place('shapes') + 2 }])); await press('Level of Puzzle: less'); expect(s.sent('PUT', '/api/children/4/games/puzzle')).toHaveLength(0)
+  })
+  describe('the pictures in the puzzle', () => {
+    let more: string[] = []
+    beforeEach(() => { more = [] })
+    const videos = (...chosen: string[]) => [...['Kelp train', 'Moon bus', 'Seal song'], ...more].map((title, i) => ({ id: `v${i}`, title, thumbnail: `/api/children/4/videos/v${i}/thumb`, chosen: chosen.includes(`v${i}`) }))
+    const region = async () => within(await screen.findByRole('region', { name: 'Pictures in the puzzle' })), pictured = (at: Awaited<ReturnType<typeof region>>) => at.queryAllByRole('img').map(i => i.getAttribute('alt'))
+    const puzzle = async (...chosen: string[]) => { let now = videos(...chosen); return open({}, { 'GET /api/children/4/puzzle': () => ({ pictures: now }), 'PUT /api/children/4/puzzle': c => { now = videos(...(c.body as { videos: string[] }).videos); return { pictures: now } } }) }
+    it('none chosen: drawings and pictures of the videos by turns; then the chosen ones only', async () => {
+      const s = await puzzle(), at = await region(); await at.findByText('Drawings and videos by turns'); expect(pictured(at)).toEqual([]); await userEvent.click(at.getByRole('button', { name: 'Choose' }))
+      const d = await dialog('Pictures in the puzzle'), all = d.getAllByRole('checkbox'); expect(all.map(c => c.getAttribute('aria-label') ?? (c as HTMLInputElement).labels?.[0]?.textContent?.trim())).toEqual(['Kelp train', 'Moon bus', 'Seal song']); await userEvent.click(all[2]!); await userEvent.click(all[0]!); await userEvent.click(d.getByRole('button', { name: 'Use 2 pictures' }))
+      await waitFor(() => expect(s.sent('PUT', '/api/children/4/puzzle').map(c => c.body)).toEqual([{ videos: ['v0', 'v2'] }])); await at.findByText('Every puzzle shows one of these, another one at each level.'); expect(pictured(at)).toEqual(['Kelp train', 'Seal song'])
+    })
+    it('looks for one, and keeps what was chosen before; none is possible too', async () => {
+      more = Array.from({ length: 10 }, (_, i) => `Snail ${i}`)
+      const s = await puzzle('v1'), at = await region(); await at.findByRole('img', { name: 'Moon bus' }); await userEvent.click(at.getByRole('button', { name: 'Choose' })); const d = await dialog('Pictures in the puzzle')
+      await userEvent.type(d.getByRole('textbox', { name: 'Search the videos of Finn' }), 'seal'); await waitFor(() => expect(d.getAllByRole('checkbox')).toHaveLength(1)); await userEvent.click(d.getByRole('checkbox')); await userEvent.click(d.getByRole('button', { name: 'Use 2 pictures' }))
+      await waitFor(() => expect(s.sent('PUT', '/api/children/4/puzzle').at(-1)!.body).toEqual({ videos: ['v1', 'v2'] })); await waitFor(() => expect(pictured(at)).toEqual(['Moon bus', 'Seal song']))
+      await userEvent.click(at.getByRole('button', { name: 'Choose' })); const again = await dialog('Pictures in the puzzle'); for (const c of again.getAllByRole('checkbox', { checked: true })) await userEvent.click(c); await userEvent.click(again.getByRole('button', { name: 'Use none' })); await at.findByText('Drawings and videos by turns')
+    })
+    it('refused: the choice stays open, and says why', async () => {
+      const s = await open({}, { 'GET /api/children/4/puzzle': () => ({ pictures: videos() }), 'PUT /api/children/4/puzzle': () => new Error('Not found') }), at = await region(); await userEvent.click(await at.findByRole('button', { name: 'Choose' })); const d = await dialog('Pictures in the puzzle'); await userEvent.click(d.getAllByRole('checkbox')[0]!); await userEvent.click(d.getByRole('button', { name: 'Use 1 picture' }))
+      await screen.findByText(/Not saved: Not found/); expect(s.sent('PUT', '/api/children/4/puzzle')).toHaveLength(1); expect(d.getAllByRole('checkbox')[0]).toBeChecked()
+    })
+    it('without videos it says where they come from, and without the puzzle there is nothing about it', async () => {
+      await open(); await (await region()).findByText('Once Finn has videos you choose from their pictures here.'); await flip('Puzzle'); await waitFor(() => expect(screen.queryByRole('region', { name: 'Pictures in the puzzle' })).toBeNull())
+    })
   })
   it('refused: says why and shows what it was', async () => { await open({}, { 'PUT /api/children/4/games/puzzle': () => new Error('No such game.') }); await flip('Puzzle'); await screen.findByText(/Not saved: No such game/); expect(screen.getByRole('switch', { name: 'Puzzle' })).toBeChecked() })
   it('drawings: seen large, and thrown away after a question', async () => {

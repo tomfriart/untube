@@ -1,14 +1,13 @@
-/** The sixty recipes: they can be made, they ask more and more, and there is room for them on every screen. */
+/** The recipes for soup and pizza: they can be made, they ask more and more, and there is room for them on every screen. */
 import { describe, expect, it } from 'vitest'
 import { chance } from '../src/games/chance'
-import { cutAt, groups, heaps, kitchen, LIES, make, partsFor, TOPS, VEG, NOT, spotOn, type Cooking } from '../src/games/cooking'
+import { cutAt, groups, heaps, kitchen, LIES, make, partsFor, pizza, soup, TOPS, VEG, NOT, spotOn, type Cooking } from '../src/games/cooking'
 
 export const SCREENS = { pad: [1180, 716], 'pad-up': [820, 1076], phone: [390, 744], 'phone with bars': [390, 600], sideways: [844, 322], small: [360, 556], 'small, sideways': [640, 290] } as const
-const LEVELS = Array.from({ length: 60 }, (_, i) => i + 1), all = (turn = 0) => LEVELS.map(l => make(l, chance(l * 100 + turn)))
+const LEVELS = Array.from({ length: 60 }, (_, i) => i + 1), /** Soup and pizza by turns, each in thirty steps. */ all = (turn = 0) => LEVELS.map((l): Cooking => ({ ...(l % 2 ? soup : pizza)(Math.ceil(l / 2), chance(l * 100 + turn)), hands: false }))
 const total = (r: Cooking) => r.want.reduce((n, a) => n + a.n, 0), grows = (of: number[]) => { for (let i = 1; i < of.length; i++) expect(of[i], `number ${i + 1}`).toBeGreaterThanOrEqual(of[i - 1]!) }
 
 describe('cooking', () => {
-  it('soup and pizza take turns', () => { expect(all().map(r => r.dish).slice(0, 4)).toEqual(['soup', 'pizza', 'soup', 'pizza']) })
   it('the same number gives the same recipe', () => { for (const l of [1, 8, 45, 60]) expect(make(l, chance(3))).toEqual(make(l, chance(3))); expect(make(9, chance(1))).not.toEqual(make(9, chance(2))) })
   it('what is asked is there, and each thing is asked once for a pizza or a half', () => {
     for (const turn of [0, 1, 2]) for (const r of all(turn)) {
@@ -39,8 +38,8 @@ describe('cutting', () => {
     const soups = all().filter(r => r.dish === 'soup'), parts = soups.map(r => partsFor(r, 1)); grows(parts); expect([parts[0], parts.at(-1)]).toEqual([3, 5])
     for (const r of all()) for (let n = 1; n <= 12; n++) { const p = partsFor(r, n); expect(p).toBeGreaterThanOrEqual(3); expect(p).toBeLessThanOrEqual(5) }
   })
-  it('for a pizza as many as are missing, over more than one when that is too many', () => { const r = make(2, chance(1)); expect([1, 3, 4, 5, 6, 7, 10, 11].map(n => partsFor(r, n))).toEqual([3, 3, 4, 5, 3, 4, 5, 4]) })
-  it('who counts itself gets four of each, however many are asked', () => { const r = make(20, chance(1)); expect(r.alone).toBe(true); expect([1, 4, 6].map(n => partsFor(r, n))).toEqual([4, 4, 4]) })
+  it('for a pizza as many as are missing, over more than one when that is too many', () => { const r = all()[1]!; expect([1, 3, 4, 5, 6, 7, 10, 11].map(n => partsFor(r, n))).toEqual([3, 3, 4, 5, 3, 4, 5, 4]) })
+  it('who counts itself gets four of each, however many are asked', () => { const r = all()[19]!; expect(r.alone).toBe(true); expect([1, 4, 6].map(n => partsFor(r, n))).toEqual([4, 4, 4]) })
   it('the first pizzas ask at least three of each, so that nothing is left over', () => { for (const turn of [0, 1, 2]) for (const r of all(turn).filter(r => r.dish === 'pizza' && !r.alone && r.want[0]!.half === undefined)) for (const a of r.want) { expect(a.n).toBeGreaterThanOrEqual(3); expect(partsFor(r, a.n)).toBe(a.n) } })
   it('the knife cuts at the nearest line that is not cut yet', () => {
     expect(cutAt(4, [], .2)).toBe(1); expect(cutAt(4, [], .55)).toBe(2); expect(cutAt(4, [2], .55)).toBe(3); expect(cutAt(4, [1, 2, 3], .5)).toBe(0); expect(cutAt(3, [], -2)).toBe(1); expect(cutAt(3, [], 9)).toBe(2)

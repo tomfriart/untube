@@ -43,11 +43,11 @@ const touched = (w: World, l: List) => { l.updated_at = iso(w.now()) }
 const listsOf = (w: World, me: number) => w.state.lists.filter(l => l.person === me).sort((a, b) => a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.name < b.name ? -1 : 1)
 
 function me(w: World, person: number) {
-  const { id, name, photo, role, shape, tint } = w.state.people[person]!, kid = w.state.kids[person], card = (p: number) => { const c = w.state.people[p]!; return { id: c.id, name: c.name, photo: c.photo, role: c.role, shape: c.shape, tint: c.tint } }
-  if (kid) return { always: null, asks: false, children: [], id, idle: 30, language: kid.set.language, may_look: false, name, others: [], password_at: '', photo, pin: 0, role, shape, shared: false, tint }
-  return { ...recorded(w, person, '/api/me') as object, id, name, photo, role, shape, tint, others: Object.keys(w.state.people).map(Number).filter(p => p !== person).map(card), children: kids.childrenOf(w, person).map(card) }
+  const own = kids.card(w, person), kid = w.state.kids[person], card = (p: number) => kids.card(w, p)
+  if (kid) return { always: null, asks: false, children: [], idle: 30, language: kid.set.language, may_look: false, others: [], password_at: '', pin: 0, shared: false, ...own }
+  return { ...recorded(w, person, '/api/me') as object, ...own, others: Object.keys(w.state.people).map(Number).filter(p => p !== person).map(card), children: kids.childrenOf(w, person).map(card) }
 }
-const guests = (w: World) => Object.values(w.state.people).filter(p => KNOWN.includes(p.name) || p.role === 'child').map(p => ({ id: p.id, name: p.name, photo: p.photo, pin: p.role === 'child' ? 0 : 4, role: p.role, shape: p.shape, tint: p.tint }))
+const guests = (w: World) => Object.values(w.state.people).filter(p => KNOWN.includes(p.name) || p.role === 'child').map(p => ({ ...kids.card(w, p.id), pin: p.role === 'child' ? 0 : 4 }))
 function enter(w: World, person: number | undefined) {
   if (person === undefined || !guests(w).some(p => p.id === person)) throw missing()
   w.state.who = person
@@ -60,7 +60,7 @@ function browse({ w, me: person, at, q }: Asked, status: (id: string) => string)
   return [...w.facts.values()].filter(v => (cid === 'uncategorized' ? w.state.lines[person]?.[v.id]?.channel === cid : v.channel_id === cid) && words.every(x => bare(v.title).includes(x))).sort((a, b) => a.upload_date < b.upload_date ? 1 : -1).slice(0, most)
     .map(v => ({ id: v.id, title: v.title, duration: v.duration, upload_date: v.upload_date, thumbnail: v.thumbnail, channel_id: v.channel_id, channel_name: v.channel_name, file: v.file_path, status: status(v.id) }))
 }
-const changeCard = (w: World, person: number, sent: Sent) => { const c = w.state.people[person]!; if (text(sent.name).trim()) c.name = text(sent.name).trim(); if (typeof sent.shape === 'string') c.shape = sent.shape; if (typeof sent.tint === 'number') c.tint = sent.tint }
+const changeCard = (w: World, person: number, sent: Sent) => { const c = w.state.people[person]!; if (text(sent.name).trim()) c.name = text(sent.name).trim(); if (typeof sent.shape === 'string') c.shape = sent.shape; if (typeof sent.tint === 'number') c.tint = sent.tint; if (typeof sent.wears === 'string') c.wears = sent.wears === '//' ? '' : sent.wears }
 const childOf = ({ w, me: person, at }: Asked) => { const child = Number(at[0]); kids.looksAfter(w, person, child); return child }
 /** Does something about a child, and answers with all of it. */
 const child = (does: (a: Asked, child: number) => void) => (a: Asked) => { const c = childOf(a); does(a, c); return kids.about(a.w, a.me, c) }
@@ -171,7 +171,7 @@ const ROUTES: Route[] = [
   route('POST', 'kids/present', 'child', ({ w, me: c }) => kids.openPresent(w, c)),
   route('PUT', 'kids/videos/*/star', 'child', ({ w, me: c, at }) => kids.star(w, c, at[0]!, true)),
   route('DELETE', 'kids/videos/*/star', 'child', ({ w, me: c, at }) => kids.star(w, c, at[0]!, false)),
-  route('PUT', 'kids/me', 'child', ({ w, me: c, sent }) => { changeCard(w, c, { shape: sent.shape, tint: sent.tint }); return kids.done(w, c) }),
+  route('PUT', 'kids/me', 'child', ({ w, me: c, sent }) => { changeCard(w, c, { shape: sent.shape, tint: sent.tint, wears: sent.wears }); return kids.done(w, c) }),
   route('POST', 'kids/ask', 'child', ({ w, me: c, sent }) => kids.ask(w, c, sent)),
   route('POST', 'kids/games/playing', 'child', ({ w, me: c, sent }) => kids.played(w, c, sent.seconds, text(sent.game))),
   route('POST', 'kids/games/signs', 'child', ({ w, me: c, sent }) => kids.note(w, c, sent.signs)),
@@ -226,6 +226,8 @@ const ROUTES: Route[] = [
   route('DELETE', 'children/#/own/#/videos/*', 'member', a => { const s = kids.shelf(a.w, childOf(a), Number(a.at[1])); s.videos = s.videos.filter(v => v !== a.at[2]); return ok() }),
   route('GET', 'children/#/films', 'admin', a => kids.filmsToPick(a.w, childOf(a))),
   route('PUT', 'children/#/films/#', 'admin', a => kids.pickFilm(a.w, childOf(a), Number(a.at[1]), a.sent.on === true)),
+  route('GET', 'children/#/puzzle', 'member', a => kids.toPuzzle(a.w, childOf(a))),
+  route('PUT', 'children/#/puzzle', 'member', a => { const c = childOf(a); kids.kid(a.w, c).puzzle = strings(a.sent.videos); return kids.toPuzzle(a.w, c) }),
   route('GET', 'children/#/games/how', 'member', a => kids.howItGoes(a.w, childOf(a))),
   route('PUT', 'children/#/games/*', 'member', child(({ w, at, sent }, c) => kids.changeGame(w, c, at[1]!, sent))),
   route('GET', 'children/#/drawings', 'member', a => kids.drawings(a.w, childOf(a))),

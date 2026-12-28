@@ -18,3 +18,5 @@ export function fakeDevice(dark: boolean, phone = false) {
 fakeDevice(false)
 /** Nothing can be drawn here; jsdom writes a line about it each time. */
 HTMLCanvasElement.prototype.getContext = () => null
+/** The browser itself, with something else in it: it can still be asked everything it knows, which an object made after it refuses. */
+export const navigatorWith = (more: Record<string, unknown>) => new Proxy(navigator, { has: (is, k) => k in more || k in is, get: (is, k) => { if (k in more) return more[k as string]; const v: unknown = Reflect.get(is, k, is); return typeof v === 'function' ? (v.bind(is) as unknown) : v } })

@@ -31,6 +31,9 @@ import { sums } from './PlaySums'
 import { tracing } from './PlayTracing'
 import { train } from './PlayTrain'
 import { trash } from './PlayTrash'
+import { dinos } from './PlayDinos'
+import { planets } from './PlayPlanets'
+import { baby } from './PlayBaby'
 import { caring } from './PlayCaring'
 import { hairdresser } from './PlayHairdresser'
 import { dentist } from './PlayDentist'
@@ -39,7 +42,7 @@ import { washing } from './PlayWashing'
 import type { Words } from './words'
 import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, differences, drawing, dressing, hairdresser, caring, dentist, racing, building, cooking, shop, washing, trash, shapes, train, pairs, counting, sums, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+const ALL = { puzzle, differences, drawing, dressing, hairdresser, caring, baby, dentist, racing, building, cooking, shop, washing, trash, planets, dinos, shapes, train, pairs, counting, sums, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined

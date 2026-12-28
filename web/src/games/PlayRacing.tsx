@@ -7,6 +7,7 @@ import type { Game, Playing } from './game'
 import { Hand, useLater } from './parts'
 import { begin, go, honk, LEAD, lies, make, road, type Racing, type Row, type Sign } from './racing'
 import { Shape, Thing } from './Thing'
+import { sound } from './sounds'
 import type { Words } from './words'
 
 /** Between two lights, and how long it drives off before the end is said. */
@@ -52,7 +53,7 @@ function Play({ round, box, look, w, hint, onGood, onMiss, onDone }: Playing<Rac
     return () => { cancelAnimationFrame(frame); removeEventListener('keydown', keys) }
   }, [runs])
   const start = () => { if (light) return; mine = paint; round_ = wheels; setLight(1); later.after(LIGHT, () => setLight(2)); later.after(LIGHT * 2, () => setLight(3)) }
-  const toot = () => { const t = honk(trip.current, round); setToots(n => n + 1); if (t !== trip.current) { trip.current = t; setNow(t); tell.current.onGood() } }
+  const toot = () => { const t = honk(trip.current, round); setToots(n => n + 1); sound('toot'); if (t !== trip.current) { trip.current = t; setNow(t); tell.current.onGood(); later.after(350, () => sound('duck')) } }
   const under = (e: PointerEvent) => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); drive(Math.floor(((o.up ? e.clientX - b.left : e.clientY - b.top) - o.side) / o.lane)) }
 
   const seen = Math.ceil(round.ahead / round.gap) + 2, end = now.end, ahead = Array.from({ length: seen + 1 }, (_, i) => now.next - 1 + i).filter(i => i >= 0 && (end === null || i + LEAD < end)), next = rows[now.next % rows.length]!, asked = asks && ahead.filter(i => i >= now.next).map(i => rows[i % rows.length]!).find(r => r.gates), long = 3 * o.lane, mid = (l: number) => o.side + (l + .5) * o.lane

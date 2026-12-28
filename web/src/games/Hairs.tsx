@@ -14,7 +14,7 @@ export function Client({ round: { face, own, colours }, look }: { round: Hair; l
   const hair = OWN[own]!, [skin, ink] = COLOURS[face]!, order = [...Array(LOCKS).keys()].sort((a, b) => Math.abs(b - 5) - Math.abs(a - 5))
   return <>
     <path d="M12 112c0-18 14-26 38-26s38 8 38 26z" fill="#8fd3f4" /><path d="M34 88q16 10 32 0" fill="none" stroke="#5bb1dd" stroke-width="3" stroke-linecap="round" />
-    <g class="hair-all" data-blows={look.blows ? '' : undefined}>{order.map(i => { const wild = look.wild(i), long = look.long(i), d = road(i, long, wild), dyed = look.dyed(i), c = colours[i]; return (
+    <g class="hair-all" data-voice="client" data-blows={look.blows ? '' : undefined}>{order.map(i => { const wild = look.wild(i), long = look.long(i), d = road(i, long, wild), dyed = look.dyed(i), c = colours[i]; return (
       <g key={i} class="hair-lock" data-long={long} data-tangled={wild > .5 ? '' : undefined} data-dyed={dyed >= 1 ? '' : undefined}>{L(d, `color-mix(in srgb, ${hair} 76%, #000)`, 14.500)}{L(d, hair, 12.500)}{dyed > 0 && c !== undefined && <g opacity={dyed}>{L(d, `color-mix(in srgb, ${COLOURS[c]![0]} 78%, #0e2350)`, 14.500)}{L(d, COLOURS[c]![0], 12.500)}</g>}{L(d, 'rgb(255 255 255 / .28)', 2)}{wild > .15 && <g opacity={wild}>{((p) => L(`M${p.x - 4} ${p.y - 2}q4-5 7 0t-6 4q-3-4 3-6`, `color-mix(in srgb, ${hair} 55%, #000)`, 1.300))(lockAt(i, long).mid)}</g>}</g>
     ) })}</g>
     <circle cx="50" cy="60" r="28" fill={skin} />{[39, 61].map(x => look.glad ? <g key={x}>{L(`M${x - 6} 58q6-8 12 0`, ink, 3.200)}</g> : <g key={x}><circle cx={x} cy="57" r="7" fill={W} /><circle cx={x} cy="58" r="3.800" fill={INK} /><circle cx={x + 1.400} cy="56.400" r="1.300" fill={W} /></g>)}

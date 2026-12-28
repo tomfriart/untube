@@ -5,3 +5,7 @@
 .pet-plaster > g, .pet-has > g { transform-box: fill-box; transform-origin: 50% 50%; animation: pet-lands .4s cubic-bezier(.3, 1.5, .5, 1) } @keyframes pet-lands { from { transform: scale(.3); opacity: 0 } }
 .pet-thinks { transform-box: fill-box; transform-origin: 0 100%; animation: pet-lands .4s cubic-bezier(.3, 1.4, .5, 1) } .pet-bed { animation: pet-shows .4s } @keyframes pet-shows { from { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .pet-wags { animation: none } }
+.vet-beats { animation: vet-beats .95s infinite } @keyframes vet-beats { 0%, 60%, 100% { scale: .82 } 30% { scale: 1.16 } 44% { scale: .95 } 52% { scale: 1.06 } }
+.vet-film { transition: translate .5s cubic-bezier(.4, 0, .3, 1), scale .5s } .vet-rises { transform-box: fill-box; transform-origin: 50% 100%; transition: scale .5s } .vet-falls { animation: vet-falls .5s infinite ease-in } @keyframes vet-falls { from { translate: 0 -9px; opacity: 0 } 40% { opacity: 1 } to { translate: 0 0 } }
+.vet-note { transform-box: fill-box; transform-origin: 50% 0; animation: pet-lands .4s cubic-bezier(.3, 1.4, .5, 1) }
+@media (prefers-reduced-motion: reduce) { .vet-beats, .vet-falls { animation: none } }

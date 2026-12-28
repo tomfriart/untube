@@ -12,7 +12,7 @@ const EARS: Record<Patient, ComponentChildren> = {
 }
 /** The head with its mouth open; the teeth come on top of it. */
 export const Head = ({ who, glad }: { who: Patient; glad: boolean }) => { const [c, dark, light] = LOOK[who]; return <>
-  {EARS[who]}<rect x="1" y={who === 'croc' ? 4 : 1} width="98" height={who === 'croc' ? 105 : 108} rx="32" fill={c} /><rect x="5" y="25" width="90" height="82" rx="26" fill={light} />
+  {EARS[who]}<rect data-voice={who} x="1" y={who === 'croc' ? 4 : 1} width="98" height={who === 'croc' ? 105 : 108} rx="32" fill={c} /><rect x="5" y="25" width="90" height="82" rx="26" fill={light} />
   {[31, 69].map(x => glad ? <g key={x}>{L(`M${x - 6} 14q6-8 12 0`, INK, 3.5)}</g> : <g key={x}><circle cx={x} cy="12" r="7" fill={W} /><circle cx={x} cy="13" r="3.800" fill={INK} /><circle cx={x + 1.400} cy="11.400" r="1.300" fill={W} /></g>)}
   {who === 'hippo' || who === 'croc' ? <g fill={dark}><ellipse cx="42" cy="26" rx="3" ry="2" /><ellipse cx="58" cy="26" rx="3" ry="2" /></g> : <path d="M43 22h14q-1 6-7 7-6-1-7-7z" fill={INK} />}
   <rect x="10" y="31" width="80" height="65" rx="17" fill="#7a1f35" /><path d="M26 88c0-20 48-20 48 0 0 5-8 7-24 7s-24-2-24-7z" fill="#ff7f96" />{L('M50 78v10', '#e0607a', 2.5)}<path d="M12 40a9 9 0 0 1 9-9h58a9 9 0 0 1 9 9v-2H12zM12 87a9 9 0 0 0 9 9h58a9 9 0 0 0 9-9v3H12z" fill="#ff9db0" />

@@ -6,8 +6,8 @@ import type { Points } from './washing'
 export interface Spot extends Point { r: number; /** Another one than that of the job. */ tool?: string; /** And how much it needs. */ needs?: number }
 /** Something lies on it and is rubbed off. */
 export interface Rub { id: string; how: 'rub'; tool: string; on: (x: number, y: number) => boolean; draw: (pen: CanvasRenderingContext2D, all: Points) => void; /** One sees it from the beginning, not only when it is its turn. */ shows?: boolean; times: number; reach: number; /** Bubbles for that job come where this one was done. */ makes?: string; /** Of those bubbles. */ tint?: string }
-/** Places that each need something: so far to be rubbed over, so many milliseconds to be held on, or so often to be gone into. */
-export interface Touch { id: string; how: 'touch'; tool: string; spots: Spot[]; by: 'rub' | 'hold' | 'enter'; needs: number; reach: number }
+/** Places that each need something: so far to be rubbed over, so many milliseconds to be held on, so often to be gone into, or so far to be pulled down. */
+export interface Touch { id: string; how: 'touch'; tool: string; spots: Spot[]; by: 'rub' | 'hold' | 'enter' | 'down'; needs: number; reach: number }
 /** Places where something is put down. */
 export interface Put { id: string; how: 'put'; tool?: string; spots: Spot[] }
 export type Job = Rub | Touch | Put

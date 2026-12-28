@@ -9,6 +9,7 @@ import { at, Hand, useLater } from './parts'
 import { Carry, useClicks, useNow } from './scene'
 import { Thing } from './Thing'
 import type { ThingName } from './things'
+import { sound } from './sounds'
 import type { Words } from './words'
 
 /** Chewing, and pulling a face; how long the last one is enjoyed. */
@@ -48,7 +49,7 @@ export function Monsters({ feast: { letters, food }, box, w, hint, idle, onGood,
     const l = firstOf(f, w); setMouth(-1); setHeld(null); setSays(f)
     if (letters.includes(l) && !tried.current.includes(f) && !hint) { tried.current.push(f); onSign(l, 'know', l === letters[m]) }
     if (l !== letters[m]) { setBah([m, f]); onMiss(); onSay(t.yuck(nameOf(f, w), l.toUpperCase())); later.after(FACE, () => { if (bahNow.current?.[1] !== f) return; setBah(null); setSays(null); onSay(asks) }); return }
-    setEaten([...now.current, f]); setBah(null); setChews(m); onGood(); onSay(`${l.toUpperCase()}… ${nameOf(f, w)}!`); void say(w.isFor(l, f))
+    setEaten([...now.current, f]); setBah(null); setChews(m); sound('crunch', { loud: .5 }); onGood(); onSay(`${l.toUpperCase()}… ${nameOf(f, w)}!`); void say(w.isFor(l, f))
     const all = now.current.length === need.length
     if (all) onEarn()
     later.after(CHEWS, () => { setChews(-1); setSays(null); if (all) { setFull(true); onSay(t.gone); later.after(BURP, () => onDone()) } })
@@ -57,7 +58,7 @@ export function Monsters({ feast: { letters, food }, box, w, hint, idle, onGood,
   return (
     <>
       {told && <span class="act-word" key={told} style={{ left: `${a.x + a.w / 2}px`, top: `${a.y}px`, fontSize: `${top * .62}px` }}><b>{nameOf(told, w)[0]!.toLowerCase()}</b>{nameOf(told, w).slice(1).toLowerCase()}</span>}
-      {letters.map((l, m) => { const no = bah?.[0] === m, open = mouth === m || (held !== null && !no) || (hint && idle && chews < 0 && !no); return <button type="button" key={l} class={`act-monster ${no ? 'g-no' : ''} ${full ? 'full' : ''}`} aria-label={t.name(l.toUpperCase())} data-open={open ? '' : undefined} data-chews={chews === m ? '' : undefined} style={at(stand.at(m), high * .9, high)} onPointerDown={e => { if (e.button || !held) return; clicks.mark(e.currentTarget); feed(held, m) }} onClick={e => { if (held && clicks.free(e.currentTarget)) feed(held, m) }}><Monster letter={l} hue={HUES[m]!} open={open} no={no} /></button> })}
+      {letters.map((l, m) => { const no = bah?.[0] === m, open = mouth === m || (held !== null && !no) || (hint && idle && chews < 0 && !no); return <button type="button" key={l} data-voice="monster" class={`act-monster ${no ? 'g-no' : ''} ${full ? 'full' : ''}`} aria-label={t.name(l.toUpperCase())} data-open={open ? '' : undefined} data-chews={chews === m ? '' : undefined} style={at(stand.at(m), high * .9, high)} onPointerDown={e => { if (e.button || !held) return; clicks.mark(e.currentTarget); feed(held, m) }} onClick={e => { if (held && clicks.free(e.currentTarget)) feed(held, m) }}><Monster letter={l} hue={HUES[m]!} open={open} no={no} /></button> })}
       {food.map((f, i) => !eaten.includes(f) && <Carry key={f} at={lies.at(i)} size={meal} label={nameOf(f, w)} kind={`meal ${bah?.[1] === f ? 'spat' : ''}`} pressed={held === f} off={full} onTap={() => setHeld(held === f ? null : f)} onMove={p => setMouth(p ? nearest(p, .75) : -1)} onDrop={p => { const m = nearest(p, .68); if (m >= 0) feed(f, m) }}><Thing name={f} /></Carry>)}
       {hint && first && <Hand from={lies.at(food.indexOf(first))} to={stand.at(letters.indexOf(firstOf(first, w)))} />}
     </>

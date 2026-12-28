@@ -18,6 +18,7 @@ import { Button, IconButton } from '../../ui/Button'
 import { Pic } from './Cards'
 import { OfFilm } from './OfFilm'
 import '../watch/watch.css'
+import { current } from '../../player/fullscreen'
 import { msg } from '../../lib/words'
 
 const Head = ({ title, at, of, children }: { title: string; at: Place; of?: number | undefined; children?: ComponentChildren }) => <PageHead title={title} lead={<IconButton icon="arrow_back" label={msg`Back`} onClick={() => back({ ...at, ...(of && { id: String(of) }) })} />}>{children}</PageHead>
@@ -42,7 +43,7 @@ function Playing({ f, at, start, mix, coming }: How & { f: Film; coming: boolean
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return }
     page.current!.closest('.page')!.scrollTop = 0
-    if (!document.fullscreenElement) page.current!.querySelector('h1')?.focus({ preventScroll: true })
+    if (!current()) page.current!.querySelector('h1')?.focus({ preventScroll: true })
   }, [f.id])
   return (
     <div class="film-page" ref={page}>

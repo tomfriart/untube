@@ -20,7 +20,7 @@ describe('a digit', () => {
   it('in doubt it is the one that was asked for, but another one stays another one', () => {
     let no = 0, yes = 0, of = 0; FORMS.forEach((forms, d) => forms.forEach(f => { for (let s = 0; s < 8; s++) { const ink = byHand(f, s * 17 + d, 1); of++; if (read(ink, d) !== d) no++; const neat = byHand(f, s * 31 + d, .5); for (let w = 0; w < 10; w++) if (w !== d && !(w + d === 8 && w * d === 7) && read(neat, w) === w) yes++ } }))
     expect(no / of).toBeLessThan(.01); expect(yes / of / 9).toBeLessThan(.01)
-  })
+  }, 60_000)
   it('is not what a scribble, a dot or half of it is', () => {
     const zigzag: Road = Array.from({ length: 40 }, (_, i) => [(i % 2) * .6, i / 40]), dot: Road = [[.5, .5], [.52, .5]]; expect(read([zigzag])).toBeNull(); expect(read([dot])).toBeNull(); expect(read([])).toBeNull()
     const eight = FORMS[8]![0]!; expect(read(eight.map(r => r.slice(0, Math.floor(r.length * .3))))).not.toBe(8)

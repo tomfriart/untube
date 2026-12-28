@@ -6,6 +6,7 @@ import { startUpdates } from './data/update'
 import { again } from './lib/again'
 import { startSettling } from './lib/settle'
 import { installShapes } from './lib/shapes'
+import { startWhole } from './shell/whole'
 import { initTheme } from './theme/theme'
 
 const themed = initTheme(!!door.peek())
@@ -13,6 +14,7 @@ installShapes()
 startSync()
 startUpdates()
 startSettling()
+startWhole()
 again()
 // Two fingers on an iPhone, which looks at neither index.html nor touch-action for it.
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false })

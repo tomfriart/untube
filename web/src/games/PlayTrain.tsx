@@ -10,6 +10,7 @@ import { Friend, hold, Sun, useClicks, useNow } from './scene'
 import { Shape, Thing } from './Thing'
 import type { ThingName } from './things'
 import { make, type Cargo, type Train, type Wagon } from './train'
+import { sound } from './sounds'
 import type { Words } from './words'
 
 /** Until it stands still; from the whistle until it goes; how long the ride is, and until it is out of sight. So far one pulls the rope. */
@@ -31,7 +32,7 @@ function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, 
   const bumped = (g: string) => setBump({ ...bumps.current, [g]: (bumps.current[g] ?? 0) + 1 })
   useEffect(() => { onSay(t.comes); later.after(COMES, () => { setPhase('load'); onSay('') }) }, [])
   const toot = () => {
-    setToots(toots + 1); onGood()
+    setToots(toots + 1); sound('train'); onGood()
     if (phaseNow.current !== 'whistle') return
     later.after(STARTS, () => { setPhase('ride'); onSay(t.goes) }); later.after(STARTS + RIDE, () => setPhase('gone')); later.after(STARTS + RIDE + AWAY, () => onDone())
   }

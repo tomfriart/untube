@@ -3,9 +3,9 @@ import { act, fireEvent, screen } from '@testing-library/preact'
 import { expect, vi } from 'vitest'
 import { hill, openKids } from './kids'
 
-export const IDS = ['puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
+export const IDS = ['puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'baby', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'planets', 'dinos', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
 export type Id = typeof IDS[number]
-export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], differences: ['Differences', 'Verschillen'], drawing: ['Drawing', 'Tekenen'], dressing: ['Getting dressed', 'Aankleden'], hairdresser: ['Hairdresser', 'Kapper'], caring: ['Animal care', 'Dierenzorg'], dentist: ['Dentist', 'Tandarts'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], shop: ['Shopping', 'Winkelen'], washing: ['Washing', 'Wassen'], trash: ['Waste', 'Afval'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], sums: ['Adding up', 'Optellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
+export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], differences: ['Differences', 'Verschillen'], drawing: ['Drawing', 'Tekenen'], dressing: ['Getting dressed', 'Aankleden'], hairdresser: ['Hairdresser', 'Kapper'], caring: ['Animal doctor', 'Dierendokter'], baby: ['Baby', 'Baby'], dentist: ['Dentist', 'Tandarts'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], shop: ['Shopping', 'Winkelen'], washing: ['Washing', 'Wassen'], trash: ['Waste', 'Afval'], planets: ['Planets', 'Planeten'], dinos: ['Dinosaurs', 'Dino\'s'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], sums: ['Adding up', 'Optellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
 export const games = (more: object = {}, open: Partial<Record<Id, number>> = {}) => ({ left: 1800, finish: true, grow: true, open: { ...Object.fromEntries(IDS.map(g => [g, 1])), ...open }, ...more })
 /** What the server says about the games, which changes as it would there. */
 export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}) {
@@ -56,6 +56,12 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   hairdresser: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
   // Every tool, again and again.
   caring: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
+  // Every tool, again and again.
+  baby: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
+  // Everything to every place, every planet that is asked, and the rocket from one to the next.
+  planets: game => until(() => { const rocket = game.querySelector<HTMLButtonElement>('.sky-rocket:not(:disabled)'); if (rocket) { click(rocket); return } const next = game.querySelector<HTMLElement>('[data-next]')?.dataset.next; if (next) { click(game.querySelector(`button[data-planet=${next}]`)!); return } if (buttons(game, '.g-carry:not([data-placed])').length) void PLAY.carry!(game) }, 300),
+  // The sand away, the eggs open, and everything where it belongs.
+  dinos: game => until(() => { const sand = game.querySelector('.dino-sand'); if (sand) { click(sand); return } const shut = buttons(game, '.g-carry').find(e => e.dataset.cracks && e.dataset.cracks !== '3'); if (shut) { click(shut); return } if (buttons(game, '.g-carry:not([data-placed])').length) void PLAY.carry!(game) }, 400),
   // Every card, or every digit on every slate.
   sums: game => until(() => { if (game.querySelector('.sum-together')) return; for (const c of buttons(game, '.sum-card')) click(c); for (const s of buttons(game, '.sum-slate')) for (let d = 0; d < 10; d++) if (s.isConnected && s.dataset.ready === undefined) fireEvent.keyDown(s, { key: `${d}` }) }),
   // A piece that is upside down is turned by the first tap; when it is whole everything in it can be tapped.
@@ -81,14 +87,14 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   hiding: game => { let i = 0; return until(() => { const count = game.querySelector('.act-count'), spots = buttons(game, '.act-spot'); if (count) click(count); else click(spots[i++ % spots.length]!) }) },
   building: game => { for (let i = 0; i < 16 && buttons(game, '.g-spot').some(b => b.dataset.full === undefined); i++) for (const b of buttons(game, '.g-brick')) for (const s of buttons(game, '.g-spot[data-open]')) { if (b.dataset.placed !== undefined) break; if (b.getAttribute('aria-pressed') !== 'true') click(b); click(s) } return until(() => { for (const b of buttons(game, '.act-home')) if (b.dataset.on === undefined) click(b) }) },
   // Everything on the shelf as often as it goes on the board, cut, into the pan, then stirring.
+  // What has to be done now goes first; of what lies there everything is tried, as the card says no to what is not asked.
   cooking: async game => {
-    for (const till = performance.now() + 12_000; performance.now() < till && !game.querySelector('.g-stir');) {
-      const next = game.querySelector('.g-cut') ?? game.querySelector('.g-slices')
-      if (next) click(next); else for (const t of buttons(game, '.g-take')) if (!t.disabled && !game.querySelector('.g-cut')) { click(t); await act(async () => {}) }
+    for (const till = performance.now() + 25_000; performance.now() < till && !screen.queryByRole('dialog');) {
+      const now = ['.act-bite', '.g-cut', '.g-slices', '.g-slice', '.g-oven[data-calls]', '.ck-hold', '.g-stir'].map(s => game.querySelector<HTMLButtonElement>(s)).find(Boolean)
+      if (now?.matches('.act-bite') && game.dataset.waits) return
+      if (now) click(now); else for (const t of buttons(game, '.ck-rub, .act-carry, .ck-tub, .g-take')) if (t.isConnected && !t.disabled && !game.querySelector('.g-cut')) { click(t); await act(async () => {}) }
       await act(() => new Promise(go => setTimeout(go, 10)))
     }
-    for (let i = 0; i < 8; i++) { const s = game.querySelector('.g-stir'); if (s) click(s) }
-    if (!game.dataset.waits) await until(() => { const b = game.querySelector('.act-bite'); if (b) click(b) }, 400)
   },
   // Everything that can be used, on the toy that stands in the water; the next one comes when it is in the box.
   washing: async game => {

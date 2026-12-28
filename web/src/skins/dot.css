@@ -71,11 +71,11 @@
   input[type=checkbox] { border-radius: 11px }
 
   /* Lists are one card with a gap as thin as a line. */
-  .opts, .list, .lib ul, .picklist, .picks, .figures, .cards.rows, .chan-more { gap: 1px }
-  .opts > *, .list > *, .lib .nv, .picklist li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
+  .opts, .list, .lib ul, .picklist:where(:not(.pictures)), .picks, .figures, .cards.rows, .chan-more { gap: 1px }
+  .opts > *, .list > *, .lib .nv, .picklist:where(:not(.pictures)) li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
   .cards.rows .card { background: var(--c2) }
-  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist li:first-child, .cards.rows .card:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px }
-  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
+  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist:where(:not(.pictures)) li:first-child, .cards.rows .card:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px }
+  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist:where(:not(.pictures)) li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
   .opts > :only-child { border-radius: 20px }
   .list > [data-now] { border-radius: 0 }
   .list > [data-now]:first-child { border-radius: 20px 20px 0 0 }
