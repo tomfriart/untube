@@ -3,6 +3,6 @@ import { MORE, THINGS } from './things'
 import { WORDS } from './words'
 
 export function linesOf(language: 'en' | 'nl') {
-  const { letter, isFor, thing } = WORDS[language]
-  return [...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter), ...Array.from({ length: 100 }, (_, i) => `${i + 1}`), ...[...THINGS, ...MORE].map(t => isFor(thing[t][0]!, t))]
+  const { letter, isFor, thing, planets, dinos } = WORDS[language]
+  return [...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter), ...Array.from({ length: 100 }, (_, i) => `${i + 1}`), ...[...THINGS, ...MORE].map(t => isFor(thing[t][0]!, t)), ...Object.values(planets.is), ...Object.values(dinos.name)]
 }

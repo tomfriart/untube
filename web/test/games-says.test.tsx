@@ -1,4 +1,4 @@
-/** What the voice says in the games: the letter or number when a level or question begins, the letter with its word after the right picture, and nothing else. */
+/** What the voice says in the games: the letter or number when a level or question begins, the letter with its word after the right picture, and nothing else. Which planet or dinosaur it is: games-naming.test.tsx. */
 import { act, screen, waitFor } from '@testing-library/preact'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buttons, click, games, hub, IDS, NAMES, open, play, start, type Id } from './games'
@@ -44,7 +44,7 @@ describe('the voice', () => {
   it.each([['first', 32], ['first', 42], ['first', 52], ['writing', 60], ['name', 1], ['tracing', 1], ['tracing', 16], ['tracing', 26], ['tracing', 41], ['tracing', 45], ['pairs', 60]] as const)('is quiet, without a loudspeaker, where there is no letter to name: %s %i', async (id, level) => { await into(id, level); expect(all()).toEqual([]); expect(loud()).toBeNull() })
   it('is quiet where one chooses, and in every other game', async () => {
     await aloud(); await hub(true); await rest()
-    for (const id of IDS.filter(g => !['writing', 'numbers', 'first'].includes(g))) { click(screen.getByRole('button', { name: NAMES[id][1] })); await screen.findByRole('region', { name: NAMES[id][1] }); await rest(); expect(loud(), id).toBeNull(); click(screen.getByRole('button', { name: 'Terug naar de spelletjes' })); await screen.findByRole('heading', { name: 'Wat gaan we spelen?' }) }
+    for (const id of IDS.filter(g => !['writing', 'numbers', 'first', 'planets', 'dinos'].includes(g))) { click(screen.getByRole('button', { name: NAMES[id][1] })); await screen.findByRole('region', { name: NAMES[id][1] }); await rest(); expect(loud(), id).toBeNull(); click(screen.getByRole('button', { name: 'Terug naar de spelletjes' })); await screen.findByRole('heading', { name: 'Wat gaan we spelen?' }) }
     expect(all()).toEqual([])
   })
   it('stops when one leaves, or looks at all levels', async () => {

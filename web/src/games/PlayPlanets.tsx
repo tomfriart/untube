@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'preact/hooks'
 import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { near, type Point } from './lay'
+import { useNaming } from './naming'
 import { at, Hand, useLater } from './parts'
 import { ANSWER, laySky, make, orbit, PLANETS, SCALE, type Planet, type Sky } from './planets'
 import { Globe, Riddle, Rocket, SunBall } from './Planets'
@@ -10,8 +11,8 @@ import { Carry, useFrames, useNow } from './scene'
 import { sound } from './sounds'
 import './planets.css'
 
-/** So long one hears what is special about it before the next question; how long all go round the sun at the end; and how long the poster stays after it was turned back. */
-const TELLS = 1500, ROUNDS = 4200, AGAIN = 4000
+/** So long one hears what is special about it before the next question; how long all go round the sun at the end; how long the poster stays after it was turned back; and so long the bell rings before a name is said. */
+const TELLS = 1500, ROUNDS = 4200, AGAIN = 4000, RINGS = 600
 const STARS = Array.from({ length: 40 }, (_, i) => ({ x: i * 37 % 100, y: i * 61 % 97, s: 3 + i % 3 * 2, warm: i % 7 === 0 }))
 
 /** At the end, by itself: where they all belong. */
@@ -28,14 +29,14 @@ function Together({ box }: { box: Playing<Sky>['box'] }) {
 }
 
 function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn, onTurn }: Playing<Sky>) {
-  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), lay = laySky(box, round), [end, endNow, setEnd] = useNow(false), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
+  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), naming = useNaming(), lay = laySky(box, round), [end, endNow, setEnd] = useNow(false), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
   const placeOf = (p: Planet) => lay.places[shown.indexOf(p)]!, liesAt = (p: Planet) => lay.tray(tray.indexOf(p))
   /** How large it is drawn within its place: in the row one sees which is large, and where they only have to be known they are all as large. */
   const scale = (p: Planet) => kind === 'match' || kind === 'flight' ? 1 : kind === 'size' ? SCALE[p] : .3 + SCALE[p] * .7
-  const finish = () => { onEarn(); later.after(kind === 'size' ? 1400 : 900, () => { setEnd(true); onSay(t.round) }); later.after(900 + ROUNDS, () => onDone()) }
+  const finish = () => { onEarn(); naming.then(kind === 'size' ? 1400 : 900, () => { setEnd(true); onSay(t.round); later.after(ROUNDS, () => onDone()) }) }
   const { placed, picked, thing, goal } = useBoard({
     goals: shown.map((p, i) => ({ id: p, at: lay.places[i]!, reach: lay.size * .8 })), fits: (a, b) => a === b, count: tray.length,
-    onGood: p => { sound('plop'); onSay(t.about[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
+    onGood: p => { sound('plop'); onSay(t.about[p as Planet]); naming.name(t.is[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
   })
   const shows = () => { setAway(false); later.after(AGAIN, () => { if (!endNow.current) setAway(true) }) }
   useEffect(() => { if (round.away) later.after(round.away * 1000, () => { if (!endNow.current) setAway(true) }) }, [])
@@ -43,10 +44,10 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn
   const answer = (p: Planet) => {
     if (gladNow.current || endNow.current) return
     if (p !== ANSWER[asks[turnNow.current]!]) { onSay(t.that[p]); setNo(p); later.after(450, () => setNo('')); onMiss(); return }
-    setGlad(p); sound('ding'); onSay(t.about[p]); onGood()
-    if (turnNow.current + 1 === asks.length) finish(); else later.after(TELLS, () => { setGlad(''); setTurn(turnNow.current + 1); onSay(''); onTurn(turnNow.current) })
+    setGlad(p); sound('ding'); onSay(t.about[p]); naming.name(t.is[p], RINGS); onGood()
+    if (turnNow.current + 1 === asks.length) finish(); else naming.then(TELLS, () => { setGlad(''); setTurn(turnNow.current + 1); onSay(''); onTurn(turnNow.current) })
   }
-  const visit = () => { const p = list[turnNow.current]; if (!p) return; setTurn(turnNow.current + 1); sound(turnNow.current === list.length ? 'ding' : 'swish'); onSay(t.about[p]); onGood(); if (turnNow.current === list.length) finish() }
+  const visit = () => { const p = list[turnNow.current]; if (!p) return; setTurn(turnNow.current + 1); const last = turnNow.current === list.length; sound(last ? 'ding' : 'swish'); onSay(t.about[p]); naming.name(t.is[p], last ? RINGS : 0); onGood(); if (last) finish() }
   const over = (q: Point) => { const p = list[turnNow.current]; if (p && near(q, placeOf(p)) < lay.size * .52) visit() }
   /** Left on another one: it says who it is, and the rocket goes back to where it was. */
   const lands = (q: Point) => { over(q); const p = shown.find(p => near(q, placeOf(p)) < lay.size * .52); if (p && !list.slice(0, turnNow.current).includes(p)) { onSay(t.that[p]); onMiss() } }
@@ -83,4 +84,4 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn
     </div>
   )
 }
-export const planets: Game<Sky> = { id: 'planets', make, task: (r, w, turn) => r.kind === 'who' ? w.planets.who[r.asks[turn] ?? r.asks[0]!] : w.planets.ask[r.kind], end: w => w.planets.done, back: ['#1c2a5e', '#22336f'], Play }
+export const planets: Game<Sky> = { id: 'planets', make, names: true, task: (r, w, turn) => r.kind === 'who' ? w.planets.who[r.asks[turn] ?? r.asks[0]!] : w.planets.ask[r.kind], end: w => w.planets.done, back: ['#1c2a5e', '#22336f'], Play }

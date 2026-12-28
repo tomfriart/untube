@@ -1,4 +1,4 @@
-/** What a child hears in the games: the voice that names a letter or number, of which every line was made beforehand, and the place where all sounds go. The other sounds are in games/sounds.ts. */
+/** What a child hears in the games: the voice that names a letter, a number, a planet or a dinosaur, of which every line was made beforehand, and the place where all sounds go. The other sounds are in games/sounds.ts. */
 import { computed, signal } from '@preact/signals'
 import english from '../games/voice/en.voice?url'
 import dutch from '../games/voice/nl.voice?url'

@@ -26,7 +26,7 @@ describe('what one works with', () => {
   }, 20_000)
   it('at the dentist: the toothbrush and water', async () => { const { game } = await into('dentist', 1); expect(await work(game, 'brush')).toEqual(['teeth']); if (!over() && tool(game, 'water')) expect(await work(game, 'water')).toEqual(['shower']) }, 20_000)
   it('for an animal: a brush, and what it eats', async () => { quick(); const { game } = await into('caring', 1); await play('caring', game); vi.useRealTimers(); expect(kinds().some(k => ['comb', 'foam', 'crunch', 'nibble', 'plop'].includes(k))).toBe(true) }, 20_000)
-  it('washing toys: the brush, the shower and the towel', async () => { quick(); const { game } = await into('washing', 45); const n = setInterval(() => { clock.now += 2 }, 5); await play('washing', game); clearInterval(n); vi.useRealTimers(); expect(kinds()).toEqual(expect.arrayContaining(['foam', 'shower'])) }, 30_000)
+  it('washing toys: the brush, the sponge, the cloth and the shower, at a level where one toy has every kind of dirt', async () => { quick(); const { game } = await into('washing', 16); const n = setInterval(() => { clock.now += 2 }, 5); await play('washing', game); clearInterval(n); vi.useRealTimers(); expect(kinds()).toEqual(expect.arrayContaining(['comb', 'foam', 'towel', 'shower'])) }, 30_000)
   it('cooking: the knife', async () => { const { game } = await into('cooking', 1); await play('cooking', game); expect(kinds()).toContain('chop') }, 30_000)
 })
 describe('in the shop', () => {

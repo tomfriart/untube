@@ -4,7 +4,7 @@
 // The file is as that of a voice (voice.mjs): 4 bytes with the length of the index, the index as JSON { name: [start, bytes] }, and the clips (MP3) after each other.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { beats, bells, box, crest, swishes } from './voices.mjs'
+import { beats, bells, box, swishes } from './voices.mjs'
 
 const RATE = 44100, folder = process.argv[2], ffmpeg = (process.env.FFMPEG ?? 'ffmpeg').split(' ')
 /** name: [recording, from, to, how]. `turns`: it goes round, without a seam. `low`: nothing below so many Hz. `faster`: and so much higher. */
@@ -31,7 +31,7 @@ const CLIPS = {
 const SLEEP = [[-1, 4], [-.5, 4], [0, 7], [1.5, 4], [2, 4], [3, 7], [5, 4], [5.5, 7], [6, 12], [7, 11], [8, 9], [9, 9], [10, 7], [11, 2], [11.5, 4], [12, 5], [13, 2], [14, 2], [14.5, 4], [15, 5], [17, 2], [17.5, 5], [18, 11], [18.5, 9], [19, 7], [20, 11], [21, 12]], BEAT = .4
 /** Made here: a heart, a music box, a bell, something that flies through the air, the mouse, who squeaks twice, and the drill of the dentist, which has to be a friendly one. */
 const MADE = {
-  para1: crest(1.6, 112, 150), para2: crest(1.3, 138, 118), heart: beats(.95), lulla: box(SLEEP.map(([beat, tone]) => [(beat + 1) * BEAT, tone]), 24 * BEAT),
+  heart: beats(.95), lulla: box(SLEEP.map(([beat, tone]) => [(beat + 1) * BEAT, tone]), 24 * BEAT),
   ding: bells([[0, 0], [.14, 5]]), swish: swishes(.3),
   squeak: [.34, t => { const n = t < .13 ? t / .11 : (t - .17) / .13; if (n < 0 || n > 1 || t > .11 && t < .17) return 0; const f = 2900 + 900 * Math.sin(Math.PI * n); return Math.sin(Math.PI * n) * (Math.sin(2 * Math.PI * f * t) + .35 * Math.sin(4 * Math.PI * f * t)) }],
   drill: [1.2, t => { let s = 0; for (const [f, a] of [[230, 1], [460, .5], [690, .22], [920, .1]]) s += a * Math.sin(2 * Math.PI * f * t); return s * (1 + .25 * Math.sin(2 * Math.PI * 20 * t)) }, { turns: true }],

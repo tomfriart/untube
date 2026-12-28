@@ -2,12 +2,14 @@
 import type { Chance } from './chance'
 import { grid, sides, stacked, type Box, type Point } from './lay'
 
-export const DINOS = ['trex', 'tri', 'stego', 'brachio', 'ankylo', 'para', 'raptor', 'spino'] as const
+export const DINOS = ['trex', 'tri', 'stego', 'brachio', 'ankylo', 'raptor', 'spino'] as const
 export type Dino = typeof DINOS[number]
+/** What a grown-up calls it, where a child knows it by another name. */
+export const REAL: Partial<Record<Dino, string>> = { tri: 'Triceratops', brachio: 'Brachiosaurus', ankylo: 'Ankylosaurus', raptor: 'Velociraptor', spino: 'Spinosaurus' }
 export type Food = 'plants' | 'meat' | 'fish'
-export const FOOD: Record<Dino, Food> = { trex: 'meat', tri: 'plants', stego: 'plants', brachio: 'plants', ankylo: 'plants', para: 'plants', raptor: 'meat', spino: 'fish' }
+export const FOOD: Record<Dino, Food> = { trex: 'meat', tri: 'plants', stego: 'plants', brachio: 'plants', ankylo: 'plants', raptor: 'meat', spino: 'fish' }
 /** What only that one has, and what a child can put on it. */
-export const PART = { tri: 'horns', stego: 'plates', ankylo: 'club', para: 'crest', raptor: 'feathers', spino: 'sail' } as const satisfies Partial<Record<Dino, string>>
+export const PART = { tri: 'horns', stego: 'plates', ankylo: 'club', raptor: 'feathers', spino: 'sail' } as const satisfies Partial<Record<Dino, string>>
 export type Part = typeof PART[keyof typeof PART]
 export type Bone = 'skull' | 'ribs' | 'tail' | 'legs' | 'arms' | 'back'
 /** Only these have something on their back that is no part of the ribs. */

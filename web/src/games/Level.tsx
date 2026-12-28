@@ -30,8 +30,8 @@ export const Bar = ({ w, onHome, children, end }: { w: Words; onHome: () => void
 )
 
 /** What to do. Where the voice names a letter or number a tap says it again, and the loudspeaker turns everything there is to hear off and on. */
-function Task({ text, lines, w, sounds }: { text: string; lines: string[]; w: Words; /** There is something to hear besides the voice. */ sounds: boolean }) {
-  const named = lines.length > 0 && voiceOn.value; if (!named && !(sounds && soundsOn.value)) return <h1 class="g-task">{text}</h1>
+function Task({ text, lines, w, names, sounds }: { text: string; lines: string[]; w: Words; /** The voice says something later on. */ names: boolean; /** There is something to hear besides the voice. */ sounds: boolean }) {
+  const named = lines.length > 0 && voiceOn.value; if (!named && !(names && voiceOn.value) && !(sounds && soundsOn.value)) return <h1 class="g-task">{text}</h1>
   const on = loud.value, again = () => say(...lines)
   return (
     <div class="g-task heard">
@@ -63,7 +63,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   return (
     <section ref={field} class="g-game" style={{ '--back': back, '--deco': paint || game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
       <Roof of={won ? `color-mix(in srgb, #0e2350 50%, ${back})` : back} />
-      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={text || game.task(round, w, asked)} lines={lines} w={w} sounds={game.id !== 'music'} /></Bar>
+      <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={text || game.task(round, w, asked)} lines={lines} w={w} names={!!game.names} sounds={game.id !== 'music'} /></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} who={who.id} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} idle={!won && idle} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onSign={noted} onDone={done} onTurn={setAsked} onSay={setText} onPaint={setPaint} onEarn={earn} onFree={onSheet} />}</div>
       {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
     </section>

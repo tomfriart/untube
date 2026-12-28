@@ -8,8 +8,8 @@ import { buttons, click, games, open, PLAY, start } from './games'
 const LEVELS = Array.from({ length: 60 }, (_, i) => i + 1), rounds = LEVELS.flatMap(l => [0, 1, 2, 3, 4, 5].map(t => ({ l, r: make(l, chance(l * 100 + t)) })))
 const SCREENS = [['tablet', 1180, 716], ['upright', 820, 1076], ['phone', 390, 760], ['small', 360, 556], ['sideways', 844, 322]] as const
 it('what is true: who eats what, and what each has', () => {
-  expect(DINOS.length).toBe(8); expect(DINOS.filter(d => FOOD[d] === 'meat').sort()).toEqual(['raptor', 'trex']); expect(DINOS.filter(d => FOOD[d] === 'fish')).toEqual(['spino'])
-  expect(PART).toEqual({ tri: 'horns', stego: 'plates', ankylo: 'club', para: 'crest', raptor: 'feathers', spino: 'sail' })
+  expect(DINOS.length).toBe(7); expect(DINOS.filter(d => FOOD[d] === 'meat').sort()).toEqual(['raptor', 'trex']); expect(DINOS.filter(d => FOOD[d] === 'fish')).toEqual(['spino'])
+  expect(PART).toEqual({ tri: 'horns', stego: 'plates', ankylo: 'club', raptor: 'feathers', spino: 'sail' })
 })
 describe('the levels', () => {
   it('every ten levels something else, and more of it', () => {
@@ -57,5 +57,10 @@ describe('with the dinosaurs', () => {
     const { s, game } = await at(51); expect(buttons(game, '.g-carry').length).toBe(0); expect(game.querySelectorAll('.dino-sand').length).toBe(4); const one = game.querySelector('.dino-sand')!; for (let i = 0; i < 9 && one.isConnected; i++) click(one); expect(buttons(game, '.g-carry').length).toBe(1)
     for (let i = 0; i < 60 && game.querySelector('.dino-sand'); i++) click(game.querySelector('.dino-sand')!); expect(buttons(game, '.g-carry').length).toBe(4); await PLAY.carry!(game); await waitFor(() => expect(game.querySelector('.dino-one[data-awake]')).toBeTruthy(), { timeout: 3000 }); await ends(s)
   }, 15_000)
+  it('the name a child knows, and where there is room the real one below it in small letters', async () => {
+    const { WORDS: { en, nl } } = await import('../src/games/words'); expect(Object.values(en.dinos.name)).toEqual(['T. rex', 'Three-horn', 'Stegosaurus', 'Long-neck', 'Club-tail', 'Raptor', 'Sail-back']); expect(Object.values(nl.dinos.name)).toEqual(['T. rex', 'Driehoorn', 'Stegosaurus', 'Langnek', 'Knotsstaart', 'Raptor', 'Zeilrug'])
+    for (const w of [en, nl]) for (const [d, told] of Object.entries(w.dinos.about)) expect(told.toLowerCase(), d).toContain(w.dinos.name[d as keyof typeof w.dinos.name].toLowerCase())
+    const { game } = await at(13), names = [...game.querySelectorAll('.dino-name')]; expect(names.length).toBeGreaterThan(1); for (const x of names) { const real = { 'Three-horn': 'Triceratops', 'Club-tail': 'Ankylosaurus', Raptor: 'Velociraptor', 'Sail-back': 'Spinosaurus' }[x.firstChild!.textContent!]; expect(x.querySelector('small')?.textContent).toBe(real) }
+  })
   it('in Dutch', async () => { const { game } = await at(45, { language: 'nl' }); expect(task()).toBe('Van wie zijn deze botten?'); expect(buttons(game, '.g-carry').length).toBe(4); await pause(10) })
 })

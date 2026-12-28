@@ -1043,7 +1043,7 @@ const HERE: Words = {
   Dutch: 'Nederlands',
   English: 'Engels',
   'Read aloud': 'Voorlezen',
-  'In {0}, a voice names the letter or number when a level begins, and says “{1}” after the right picture. {2} can also turn it off in the game, with the loudspeaker.': 'In het {0} noemt een stem de letter of het getal als een level begint, en zegt hij “{1}” na het juiste plaatje. {2} kan dat ook in het spel uitzetten, met de luidspreker.',
+  'In {0}, a voice names the letter or number when a level begins, says “{1}” after the right picture, and which planet or dinosaur it is. {2} can also turn it off in the game, with the loudspeaker.': 'In het {0} noemt een stem de letter of het getal als een level begint, en zegt hij “{1}” na het juiste plaatje, en welke planeet of dinosaurus het is. {2} kan dat ook in het spel uitzetten, met de luidspreker.',
   Sounds: 'Geluiden',
   'A beep at the till, the hair dryer, what the animals and figures say, and a tune when a level is done. The loudspeaker in the game turns these off too.': 'Een piepje aan de kassa, de haardroger, wat de dieren en figuurtjes zeggen, en een deuntje als een level af is. De luidspreker in het spel zet ook deze uit.',
   'Pictures in the puzzle': 'Plaatjes in de puzzel',

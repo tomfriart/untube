@@ -404,7 +404,7 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   or you choose which videos.
   On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
   themselves. It also shows how it goes: how long each game was played in the last four weeks, and
-  which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, in English or Dutch; you and the child
+  which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, and the planet or dinosaur a child got right, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
   (public domain). The games have sounds too, with a switch of their own.

@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.6.1] - 2026-12-29
+### Added
+- Planets and Dinosaurs: the voice says which planet or dinosaur it is once a child got it right, "This is Mars", "Long-neck", in English and Dutch. The switch "Read aloud" and the loudspeaker in the game turn it off
+
+### Changed
+- Dinosaurs have names a small child can say: Three-horn, Long-neck, Club-tail, Raptor, Sail-back. Where there is room, the real name stands below it in small letters. T. rex and Stegosaurus stay as they are
+
+### Removed
+- Parasaurolophus is no longer in the game: its name was too hard
+
 ## [4.6.0] - 2026-12-28
 ### Added
 - Three games more for Kids, which makes twenty-nine, each with 60 levels, in English and Dutch
