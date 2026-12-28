@@ -26,16 +26,23 @@ export function useClicks() {
   return useRef({ mark: (el: EventTarget | null) => { last.current = { el, at: performance.now() } }, free: (el: EventTarget | null) => last.current.el !== el || performance.now() - last.current.at > SOON }).current
 }
 
-interface Carried { at: Point; size: number; high?: number | undefined; label: string; onDrop: (at: Point) => void; onTap: () => void; /** While it is carried: where it is and how far it went; null when it is let go. */ onMove?: (at: Point | null, by: Point) => void; off?: boolean | undefined; kind?: string; scale?: number; pressed?: boolean | undefined; children: ComponentChildren }
+interface Carried { at: Point; size: number; high?: number | undefined; label: string; onDrop: (at: Point) => void; onTap: () => void; /** While it is carried: where it is; null when it is let go. */ onMove?: (at: Point | null) => void; off?: boolean | undefined; kind?: string; scale?: number; pressed?: boolean | undefined; /** What it is, for who has to find it. */ name?: string; children: ComponentChildren }
 /** Something that a finger carries, and that also does something for a tap. It glides back unless it was taken. */
-export function Carry({ at: p, size, high = size, label, onDrop, onTap, onMove, off, kind = '', scale = 1, pressed, children }: Carried) {
+export function Carry({ at: p, size, high = size, label, onDrop, onTap, onMove, off, kind = '', scale = 1, pressed, name, children }: Carried) {
   const el = useRef<HTMLButtonElement>(null), clicks = useClicks()
   const down = (e: PointerEvent) => {
     const b = el.current!
     if (off) return
-    hold(e, { move: (q, by) => { b.dataset.held = ''; b.style.translate = `${by.x}px ${by.y}px`; onMove?.(q, by) }, up: (q, moved) => { delete b.dataset.held; b.style.translate = ''; onMove?.(null, { x: 0, y: 0 }); clicks.mark(b); if (moved) onDrop(q); else onTap() } })
+    hold(e, { move: (q, by) => { b.dataset.held = ''; b.style.translate = `${by.x}px ${by.y}px`; onMove?.(q) }, up: (q, moved) => { delete b.dataset.held; b.style.translate = ''; onMove?.(null); clicks.mark(b); if (moved) onDrop(q); else onTap() } })
   }
-  return <button ref={el} type="button" class={`act-carry ${kind}`} aria-label={label} aria-pressed={pressed} disabled={off} onPointerDown={down} onClick={e => { if (clicks.free(e.currentTarget)) onTap() }} style={{ left: `${p.x - size / 2}px`, top: `${p.y - high / 2}px`, width: `${size}px`, height: `${high}px`, '--scale': scale }}>{children}</button>
+  return <button ref={el} type="button" class={`act-carry ${kind}`} data-name={name} aria-label={label} aria-pressed={pressed} disabled={off} onPointerDown={down} onClick={e => { if (clicks.free(e.currentTarget)) onTap() }} style={{ left: `${p.x - size / 2}px`, top: `${p.y - high / 2}px`, width: `${size}px`, height: `${high}px`, '--scale': scale }}>{children}</button>
+}
+
+/** Something that stays where it is under a finger. A finger that slips a little is a tap as well, one that goes elsewhere is not. */
+export function Tap({ at: p, size, high = size, label, onTap, off, kind = '', children }: Pick<Carried, 'at' | 'size' | 'high' | 'label' | 'onTap' | 'off' | 'kind' | 'children'>) {
+  const el = useRef<HTMLButtonElement>(null), clicks = useClicks()
+  const down = (e: PointerEvent) => { if (!off) hold(e, { up: q => { clicks.mark(el.current); if (Math.abs(q.x - p.x) < size * .6 && Math.abs(q.y - p.y) < high * .7) onTap() } }) }
+  return <button ref={el} type="button" class={`act-tap ${kind}`} aria-label={label} disabled={off} onPointerDown={down} onClick={e => { if (clicks.free(e.currentTarget)) onTap() }} style={{ left: `${p.x - size / 2}px`, top: `${p.y - high / 2}px`, width: `${size}px`, height: `${high}px` }}>{children}</button>
 }
 
 export const Friend = ({ n = 0, look = nth(n), size, glad, mood, children }: { n?: number; look?: Look; size: number; glad?: boolean | undefined; mood?: Mood; children?: ComponentChildren }) => <span class="act-friend" style={{ '--figure': `${size}px` }}><Figure look={look} glad={!!glad} {...(mood && { mood })} on={children} /></span>

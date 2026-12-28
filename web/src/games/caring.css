@@ -1,0 +1,7 @@
+/* Caring for an animal. */
+.pet-room { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.pet-wags { transform-box: view-box; transform-origin: 72px 84px; animation: pet-wags .28s infinite alternate ease-in-out } @keyframes pet-wags { from { transform: rotate(-7deg) } to { transform: rotate(9deg) } }
+.pet-burr > g { transition: translate .5s ease-in, opacity .5s } .pet-burr[data-out] > g { translate: 0 30px; opacity: 0 }
+.pet-plaster > g, .pet-has > g { transform-box: fill-box; transform-origin: 50% 50%; animation: pet-lands .4s cubic-bezier(.3, 1.5, .5, 1) } @keyframes pet-lands { from { transform: scale(.3); opacity: 0 } }
+.pet-thinks { transform-box: fill-box; transform-origin: 0 100%; animation: pet-lands .4s cubic-bezier(.3, 1.4, .5, 1) } .pet-bed { animation: pet-shows .4s } @keyframes pet-shows { from { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .pet-wags { animation: none } }

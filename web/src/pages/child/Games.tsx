@@ -16,6 +16,7 @@ import { Loaded, Some } from '../../ui/Loaded'
 import { Switch } from '../../ui/Switch'
 import { Row, Section } from '../settings/Row'
 import type { Child } from './Child'
+import { HowItGoes } from './HowItGoes'
 import { useKept } from './kept'
 import { language, msg } from '../../lib/words'
 
@@ -25,7 +26,7 @@ const STEP = 5, DAY = 24 * 60, MINUTES: [string, string] = [msg`minute`, msg`min
 const TIME = [['together', msg`With the videos`], ['own', msg`Own minutes`], ['free', msg`No limit`]] as const, GROW = [['grow', msg`Grows by itself`], ['choose', msg`I choose`]] as const
 const GOOD_FOR: Record<GameId, string> = {
   puzzle: msg`Looking closely, fitting`, drawing: msg`Colours, a steady hand`, racing: msg`Reacting, colours, numbers`, building: msg`Looking closely, what comes first`, cooking: msg`Following a recipe, counting`, washing: msg`What goes with what, a steady hand`, shapes: msg`Circle, square, triangle`, train: msg`What belongs together`, pairs: msg`Remembering`,
-  counting: msg`Numbers, small sums`, tracing: msg`Lines, digits, capitals`, writing: msg`Letters, printed and joined-up`, numbers: msg`Writing 1 to 100`, name: msg`Writing their own name`, first: msg`Letters and sounds, first words`, next: msg`Seeing a pattern`, music: msg`Listening, repeating`, hiding: msg`Looking around`,
+  counting: msg`Numbers, small sums`, sums: msg`Adding up to 20, writing the answer`, shop: msg`Reading a list, counting coins`, dentist: msg`A steady hand, brushing teeth`, hairdresser: msg`A steady hand, colours in a row`, caring: msg`Caring for animals, who eats what`, trash: msg`Which waste goes where, taking apart`, differences: msg`Looking closely, remembering`, dressing: msg`Clothes and weather, what goes on first`, tracing: msg`Lines, digits, capitals`, writing: msg`Letters, printed and joined-up`, numbers: msg`Writing 1 to 100`, name: msg`Writing their own name`, first: msg`Letters and sounds, first words`, next: msg`Seeing a pattern`, music: msg`Listening, repeating`, hiding: msg`Looking around`,
 }
 const HOW_LONG = { together: () => msg`together with the videos`, own: (c: Child) => msg`${count(c.games_minutes, ...MINUTES)} a day`, free: () => msg`without a limit` }
 /** In a few words, for the row that leads here. */
@@ -39,6 +40,7 @@ export function ChildGames({ child: got, reload }: { child: Child; reload: () =>
       <div class="opts"><Row title={msg`Games`} text={msg`${child.look === 'younger' ? msg`A button on ${name}’s hill` : msg`A tab at the bottom of ${name}’s screen`}. All in ${child.language === 'nl' ? msg`Dutch` : msg`English`}, the language of the profile.`}><Switch label={msg`Games`} checked={child.games} onChange={games => { void save({ games }) }} /></Row></div>
       {child.games && <>
         <div class="opts"><Row title={msg`Read aloud`} text={msg`In ${child.language === 'nl' ? msg`Dutch` : msg`English`}, a voice names the letter or number when a level begins, and says “${WORDS[child.language].isFor('n', 'nose')}” after the right picture. ${name} can also turn it off in the game, with the loudspeaker.`}><Switch label={msg`Read aloud`} checked={child.games_aloud} onChange={games_aloud => { void save({ games_aloud }) }} /></Row></div>
+        <HowItGoes name={name} at={at} />
         <Section title={msg`Time`}>
           <Row wide title={msg`How long`} text={{ together: msg`Playing uses the same minutes as watching: one sun for both.`, own: msg`When these are used up the games close, and the videos keep theirs.`, free: msg`Also when the watching time is over.` }[time] + (time === 'together' ? '' : msg` “Only between” and “Stop for today” count for games too.`)}><ButtonGroup label={msg`How long`} value={time} options={TIME} onChange={games_time => { void save({ games_time }) }} /></Row>
           {time === 'own' && <Row title={msg`Minutes for games`} text={msg`Every day.`}><Amount label={msg`Minutes for games`} value={child.games_minutes} max={DAY} step={STEP} unit={MINUTES} none={msg`No time`} onChange={games_minutes => { void save({ games_minutes }) }} /></Row>}

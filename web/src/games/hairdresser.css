@@ -1,0 +1,9 @@
+/* The hairdresser. */
+.hair-mirror { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.hair-line { animation: hair-shows .8s infinite alternate } @keyframes hair-shows { from { opacity: .55 } }
+.hair-falls { animation: hair-falls 1s ease-in forwards } @keyframes hair-falls { 60% { opacity: 1 } to { transform: translateY(46px) rotate(8deg); opacity: 0 } }
+.hair-all[data-blows] .hair-lock { transform-box: view-box; transform-origin: 50% 57%; animation: hair-blows .22s infinite alternate ease-in-out } .hair-all[data-blows] .hair-lock:nth-child(even) { animation-delay: -.11s } @keyframes hair-blows { from { transform: rotate(-3deg) } to { transform: rotate(4deg) } }
+.hair-new { animation: hair-grows .4s cubic-bezier(.3, 1.5, .5, 1) } @keyframes hair-grows { from { opacity: 0 } }
+.kids .hair-photo { position: absolute; z-index: 3; display: block; box-sizing: border-box; padding: 0; border: 7px solid #fff; border-radius: 16px; background: #ffeec9; box-shadow: 0 5px 0 rgb(14 35 80 / .16); rotate: 2deg; touch-action: manipulation } .hair-photo > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.hair-back { display: none; position: absolute; inset: 0; place-items: center; color: #ff8a6b; font-size: 3.2rem; font-weight: 850 } .hair-photo[data-over] > svg { visibility: hidden } .hair-photo[data-over] .hair-back { display: grid; animation: g-pops .3s }
+@media (prefers-reduced-motion: reduce) { .hair-line, .hair-all[data-blows] .hair-lock { animation: none } }

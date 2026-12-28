@@ -1,5 +1,24 @@
 # Changelog
 
+## [4.5.1] - 2026-12-28
+### Added
+- Eight games for Kids, which makes twenty-six, each with 60 levels, in English and Dutch
+  - Getting dressed: an animal gets dressed for the weather behind the window. Later in an order that works (socks before shoes), without what does not suit the weather, for two at a time, and just like a photo
+  - Differences: find what is not the same in two pictures. From level 41 it is one picture, and something changes behind a curtain
+  - Waste: into the bin that eats it. Later one takes things apart first, and it comes along on a belt. In English the bins have the colours of most countries, in Dutch those of Belgium
+  - Adding up: with things to count, with dots, and with digits only. From level 30 a child writes the answer itself
+  - Shop: get what is on the list, later so many of each. From level 21 a child pays by counting coins, and from 31 the prices are added up
+  - Dentist: brush and rinse the teeth of an animal, take out what is stuck, drill and fill a hole, find the tooth that fits, and finish the colours of a brace
+  - Hairdresser: comb, cut, wash, blow dry and colour. Later like a photo, or in a pattern
+  - Animal care: brush, wash and dry an animal, pull out burrs, find the plaster that fits, and give it what it eats and what it is thinking of. At the end a whole day, until it sleeps in its basket
+- How it goes, on the page about the games of a child: how long each game was played in the last four weeks, and which letters and numbers go well, are being practised or are still hard
+### Changed
+- Writing letters and numbers: a frame and a starting point that beats show which one it is the turn of. In the levels without help a child begins with whichever it likes, and one that is half finished waits
+- Counting: the basket no longer moves along with a finger. A tap on the basket or on the arrow sends it to the friend
+- Puzzle: a picture that is whole comes to life by itself. A child may tap along, but does not have to any more
+### Fixed
+- Writing: a finger that left a letter and came back at another side drew a line right across it
+
 ## [4.3.2] - 2026-12-27
 ### Fixed
 - A film or an episode in its original quality that never began, or stopped after a few seconds, in Firefox on a Mac. Firefox 154 to 163 throws some HEVC video away there without saying so. UnTube notices it and goes on converted, at the same moment

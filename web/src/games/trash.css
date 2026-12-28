@@ -1,0 +1,13 @@
+/* Sorting waste. */
+.trash-park { position: absolute; inset: 0 0 -60px; width: 100%; height: calc(100% + 60px) } .trash-street { position: absolute; left: 0; right: 0; bottom: -60px; background: #d9d6cf; border-top: 7px solid #bdb9b0 }
+.trash-legs { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(90deg, transparent 0 9%, #5a6a90 9% 11%, transparent 11% 20%) }
+.kids .trash-bin { position: absolute; display: block; padding: 0; border-radius: 14% } .kids .trash-bin:active { transform: none } .kids .trash-bin:disabled { opacity: 1; cursor: default }
+/* The drawing is larger than the bin, for the lid. */
+.trash-face { position: absolute; left: -12%; top: -32.26%; width: 124%; height: 137.1%; transform-origin: 50% 94% }
+.trash-lid { transform-box: fill-box; transform-origin: 0 100%; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1) } .trash-bin[data-open] .trash-lid { transform: rotate(-22deg) }
+.trash-face[data-mood=yum] { animation: trash-yum .4s } @keyframes trash-yum { 40% { transform: scale(1.08, .9) } 70% { transform: scale(.96, 1.06) } } .trash-face[data-mood=no] { animation: g-no .45s } .trash-face[data-mood=glad] { animation: trash-hops .5s infinite } .trash-bin:nth-of-type(even) .trash-face[data-mood=glad] { animation-delay: -.25s } @keyframes trash-hops { 20% { transform: scale(1.06, .93) } 60% { transform: translateY(-7%) scale(.98, 1.03) } } @keyframes trash-calls { 50% { transform: translateY(-5%) } }
+.trash-tree { position: absolute; pointer-events: none }
+.kids .trash-piece.ride, .kids .trash-whole.ride { transition: translate .3s, scale .25s } .kids .trash-piece.in { transition: left .35s ease-in, top .35s ease-in, scale .35s ease-in, translate .35s ease-in, opacity .1s .35s; opacity: 0; z-index: 4 } .trash-piece[aria-pressed=true] { filter: drop-shadow(0 0 0 #0e2350) drop-shadow(0 12px 8px rgb(14 35 80 / .3)) }
+.trash-piece > svg, .trash-whole > svg { filter: drop-shadow(0 5px 0 rgb(14 35 80 / .16)) }
+.trash-piece:not(.in), .kids .trash-whole { animation: g-pops .3s backwards } .trash-whole > svg { animation: trash-calls 2.4s infinite } .kids .trash-nudged.trash-whole { animation: g-no .45s }
+.trash-belt { position: absolute; left: -10px; right: -10px; border-radius: 99px; background: #3a4766 repeating-linear-gradient(100deg, transparent 0 34px, rgb(255 255 255 / .16) 34px 40px); background-size: 40.6px 100%; box-shadow: inset 0 5px 0 #5a6a90, 0 8px 0 rgb(14 35 80 / .14) }

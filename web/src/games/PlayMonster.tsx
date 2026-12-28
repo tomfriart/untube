@@ -1,5 +1,5 @@
 /** The first letter, later on: monsters that only eat what begins with their letter. */
-import { useEffect } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import { COLOURS } from '../kids/looks'
 import { say } from '../kids/sound'
 import type { Feast, First } from './first'
@@ -38,14 +38,15 @@ function Monster({ letter, hue, open, no }: { letter: string; hue: number; open:
 }
 
 const nameOf = (t: ThingName, w: Words) => w.thing[t], firstOf = (t: ThingName, w: Words) => nameOf(t, w)[0]!.toLowerCase()
-export function Monsters({ feast: { letters, food }, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Omit<Playing<First>, 'round'> & { feast: Feast }) {
-  const t = w.monster, later = useLater(), clicks = useClicks(), { a, top, stand, high, lies, meal } = layFeast(box, letters.length, food.length)
+export function Monsters({ feast: { letters, food }, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay, onEarn }: Omit<Playing<First>, 'round'> & { feast: Feast }) {
+  const t = w.monster, later = useLater(), tried = useRef<ThingName[]>([]), clicks = useClicks(), { a, top, stand, high, lies, meal } = layFeast(box, letters.length, food.length)
   const [eaten, now, setEaten] = useNow<ThingName[]>([]), [held, , setHeld] = useNow<ThingName | null>(null), [mouth, , setMouth] = useNow(-1), [chews, , setChews] = useNow(-1), [bah, bahNow, setBah] = useNow<[number, ThingName] | null>(null), [says, , setSays] = useNow<ThingName | null>(null), [full, , setFull] = useNow(false)
   const need = food.filter(f => letters.includes(firstOf(f, w))), one = letters.length === 1, asks = one ? t.only(letters[0]!.toUpperCase()) : t.who
   useEffect(() => { onSay(asks) }, [])
   const feed = (f: ThingName, m: number) => {
     if (now.current.includes(f) || bahNow.current?.[1] === f) return
     const l = firstOf(f, w); setMouth(-1); setHeld(null); setSays(f)
+    if (letters.includes(l) && !tried.current.includes(f) && !hint) { tried.current.push(f); onSign(l, 'know', l === letters[m]) }
     if (l !== letters[m]) { setBah([m, f]); onMiss(); onSay(t.yuck(nameOf(f, w), l.toUpperCase())); later.after(FACE, () => { if (bahNow.current?.[1] !== f) return; setBah(null); setSays(null); onSay(asks) }); return }
     setEaten([...now.current, f]); setBah(null); setChews(m); onGood(); onSay(`${l.toUpperCase()}… ${nameOf(f, w)}!`); void say(w.isFor(l, f))
     const all = now.current.length === need.length

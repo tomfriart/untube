@@ -5,7 +5,7 @@ import { make, type Asked, type Counting } from './counting'
 import type { Game, Playing } from './game'
 import { grid, near, sides, type Point } from './lay'
 import { at, Hand, Hills, useLater } from './parts'
-import { Carry, Friend, useNow } from './scene'
+import { Carry, Friend, Tap, useNow } from './scene'
 
 const RED = '#f2543d', GREEN = '#8ac926', HUES = [RED, GREEN], WANTS = ['red', 'green']
 /** Before the first bite; from bite to bite, sooner when it is a lot; how long one looks at somebody who is glad; the next one walks up. */
@@ -16,8 +16,8 @@ const Apple = ({ c }: { c: string }) => <svg class="g-thing" viewBox="0 0 100 10
 type Where = 'tree' | 'basket' | 'mouth' | 'gone'
 interface Fruit { c: number; where: Where; /** Which came first. */ order: number }
 type MoodOf = 'waits' | 'eats' | 'glad' | 'full' | 'more'
-function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Counting>) {
-  const t = w.counting, later = useLater(), field = useRef<HTMLDivElement>(null), nr = useRef(0), n = reds + greens, wide = box.w > box.h, [tree, side] = sides(box, wide ? .54 : .5)
+function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay, onEarn }: Playing<Counting>) {
+  const t = w.counting, later = useLater(), nr = useRef(0), told = useRef(-1), n = reds + greens, wide = box.w > box.h, [tree, side] = sides(box, wide ? .54 : .5)
   const [apples, now, setApples] = useNow<Fruit[]>(() => Array.from({ length: n }, (_, i) => ({ c: greens && (i % 2 ? Math.floor(i / 2) < greens : i / 2 >= reds) ? 1 : 0, where: 'tree', order: 0 })))
   const [turn, turnNow, setTurn] = useNow(0), [eaten, eatenNow, setEaten] = useNow([0, 0]), [mood, moodNow, setMood] = useNow<MoodOf>('waits'), [given, givenNow, setGiven] = useNow(false), [bite, , setBite] = useNow(false), [walks, , setWalks] = useNow(false)
   const ask = asks[turn]!, wantOf = (a: Asked) => a.how === 'both' ? [a.a!, a.b!] : [a.want, 0], want = wantOf(ask), lay = grid(n, { x: tree.x + tree.w * .08, y: tree.y + tree.h * .07, w: tree.w * .84, h: tree.h * (wide ? .58 : .62) }), size = Math.min(Math.max(lay.size * .88, Math.min(40, lay.size * .97)), 112)
@@ -27,8 +27,6 @@ function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle,
   const has = (c: number) => inside.filter(a => a.c === c).length, enough = [0, 1].every(c => has(c) === want[c]! - eaten[c]!), over = [0, 1].some(c => has(c) > want[c]! - eaten[c]!)
   const first = ask.how === 'both' ? t.two : t.ask
   useEffect(() => { onSay(first) }, [turn])
-  // What is in the basket goes where the basket goes.
-  const along = (by: Point | null) => { const el = field.current!; if (by) el.dataset.brings = ''; else delete el.dataset.brings; el.style.setProperty('--bx', `${by?.x ?? 0}px`); el.style.setProperty('--by', `${by?.y ?? 0}px`) }
   const pick = (i: number, where: 'tree' | 'basket') => {
     if (givenNow.current || moodNow.current === 'glad' || now.current[i]!.where === where) return
     set(i, where); onGood()
@@ -43,6 +41,8 @@ function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle,
       const l = left(), i = now.current.map((a, k) => ({ ...a, k })).filter(a => a.where === 'basket' && l[a.c]! > 0).sort((a, b) => a.order - b.order)[0]?.k
       if (i !== undefined) { set(i, 'mouth'); setBite(true); later.after(BITE, () => { set(i, 'gone'); const e = [...eatenNow.current]; e[now.current[i]!.c]!++; setEaten(e); setBite(false); onGood() }); later.after(Math.max(BITE + 20, pace), eat); return }
       const rest = now.current.some(a => a.where === 'basket'), short = l[0]! + l[1]!
+      // Only where it counts by itself, and not a sum: that one is about more than the number.
+      if (told.current !== turnNow.current) { told.current = turnNow.current; if (!easy && !hint && ['dots', 'number', 'both'].includes(ask.how)) wantOf(ask).forEach((n, c) => { if (n) onSign(`${n}`, 'know', !l[c] && !now.current.some(a => a.where === 'basket' && a.c === c)) }) }
       if (rest) { setMood('full'); onMiss(); onSay(short ? t.others : t.full); later.after(700, () => setApples(now.current.map(a => a.where === 'basket' ? { ...a, where: 'tree' } : a))) }
       later.after(rest ? 1700 : 300, () => {
         setGiven(false)
@@ -57,7 +57,7 @@ function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle,
   const free = apples.findIndex(a => a.where === 'tree' && has(a.c) < want[a.c]! - eaten[a.c]!), waits = !given && mood !== 'glad', ready = waits && inside.length > 0, all = eaten[0]! + eaten[1]!, arrow = Math.min(side.w * .2, side.h * .26, 92), between = { x: (home.x + bw * .5 + guest.x - big * .5) / 2, y: guest.y + big * .06 }, done = mood === 'glad'
   const moves = { left: `${basket.x - bw / 2}px`, top: `${basket.y - bw * .4}px`, width: `${bw}px`, height: `${bw * .8}px` }
   return (
-    <div class="act-all" ref={field}>
+    <div class="act-all">
       <Hills />
       <svg class="g-tree" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ left: `${tree.x}px`, top: `${tree.y}px`, width: `${tree.w}px`, height: `${tree.h}px` }}><path d="M44 100c3-10 3-20 0-34h12c-3 14-3 24 0 34z" fill="#7a4a20" /><path d="M12 14C22-2 38 4 50 2s30-4 39 11c12 6 11 22 8 31 4 17-3 34-19 35-9 8-20 4-28 3-9 3-20 4-29-3C5 79-2 62 3 46-1 32 1 20 12 14z" fill="#1f9a59" /><path d="M16 17c9-13 23-7 34-9s25-3 34 9c10 6 9 18 7 26 3 14-3 28-16 29-8 6-17 3-25 2-8 2-17 3-25-2C11 72 5 58 9 44 6 33 7 23 16 17z" fill="#33bd74" /></svg>
       {asks.slice(turn + 1).map((_, i) => <span key={turn + i} class="act-queue" style={at({ x: box.w - big * .16, y: guest.y + big * .12 - i * big * .1 }, big * .6)}><Friend n={(turn + i + 1) * 3 + 1} size={big * .56} /></span>).reverse()}
@@ -66,11 +66,11 @@ function Play({ round: { asks, tree: [reds, greens], easy }, box, w, hint, idle,
       </div>
       <span class={`act-guest ${mood === 'full' ? 'g-no' : ''}`} data-walks={walks ? '' : undefined} data-mood={mood} data-asks={ready ? '' : undefined} style={at(guest, big)}><Friend look={nth(turn * 3 + 1)} size={big} glad={bite || done || ready} />{all > 0 && <b class="act-number" key={all}>{all}</b>}</span>
       <svg class="act-basket" viewBox="0 0 120 100" aria-hidden="true" style={moves}><path d="M20 44Q60-26 100 44" fill="none" stroke="#a8621f" stroke-width="7" /><path d="M8 46h104v12H8z" fill="#8a4f18" /></svg>
-      {apples.map((a, i) => { const k = inside.findIndex(b => b.i === i), p = a.where === 'basket' ? rack.at(k) : a.where === 'tree' ? lay.at(i) : { x: guest.x, y: guest.y + big * .12 }; return <Carry key={i} at={p} size={size} kind={`apple ${a.where} ${WANTS[a.c]}`} label={a.c ? t.green : w.apple} off={given || done || a.where === 'gone' || a.where === 'mouth'} scale={a.where === 'basket' ? Math.min(.8, rack.size / size) : a.where === 'tree' ? 1 : a.where === 'mouth' ? .5 : 0} onTap={() => pick(i, a.where === 'tree' ? 'basket' : 'tree')} onDrop={q => { const there = near(q, basket) < bw * .8; if (there !== (a.where === 'basket')) pick(i, there ? 'basket' : 'tree') }}><Apple c={HUES[a.c]!} /></Carry> })}
-      <Carry at={basket} size={bw} high={bw * .8} kind={`front ${ready && enough && easy ? 'calls' : ''}`} label={t.basket} off={!ready} onTap={give} onMove={(q, by) => along(q && by)} onDrop={p => { if (near(p, guest) < big * 1.1) give() }}><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M8 48h104l-11 46a7 7 0 0 1-7 5H26a7 7 0 0 1-7-5z" fill="#d98a3d" /><path d="M14 64h92M18 79h84" stroke="#a8621f" stroke-width="3.500" /><rect x="2" y="42" width="116" height="11" rx="5.500" fill="#a8621f" /></svg></Carry>
+      {apples.map((a, i) => { const k = inside.findIndex(b => b.i === i), p = a.where === 'basket' ? rack.at(k) : a.where === 'tree' ? lay.at(i) : { x: guest.x, y: guest.y + big * .12 }; return <Carry key={i} at={p} size={size} kind={`apple ${a.where} ${WANTS[a.c]}`} label={a.c ? t.green : w.apple} off={given || done || a.where === 'gone' || a.where === 'mouth'} scale={a.where === 'basket' ? Math.min(.8, rack.size / size) : a.where === 'tree' ? 1 : a.where === 'mouth' ? .5 : 0} onTap={() => a.where === 'basket' && easy && enough ? give() : pick(i, a.where === 'tree' ? 'basket' : 'tree')} onDrop={q => { const there = near(q, basket) < bw * .8; if (there !== (a.where === 'basket')) pick(i, there ? 'basket' : 'tree') }}><Apple c={HUES[a.c]!} /></Carry> })}
+      <Tap at={basket} size={bw} high={bw * .8} kind={`act-front ${ready && enough && easy ? 'calls' : ''}`} label={t.basket} off={!ready} onTap={give}><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M8 48h104l-11 46a7 7 0 0 1-7 5H26a7 7 0 0 1-7-5z" fill="#d98a3d" /><path d="M14 64h92M18 79h84" stroke="#a8621f" stroke-width="3.500" /><rect x="2" y="42" width="116" height="11" rx="5.500" fill="#a8621f" /></svg></Tap>
       {ready && <b class="act-number basket" key={inside.length} style={{ left: `${basket.x}px`, top: `${basket.y - bw * .66}px` }}>{inside.length}</b>}
       {ready && <button type="button" class="act-bring" aria-label={t.bring} data-calls={(easy ? enough : idle) ? '' : undefined} style={at(between, arrow)} onClick={give}><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 50h56M52 24l28 26-28 26" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" /></svg></button>}
-      {waits && ((ready && enough && (easy || hint || idle)) ? <Hand from={{ x: basket.x, y: basket.y + bw * .12 }} to={guest} /> : hint && (over ? <Hand from={rack.at(inside.findIndex(a => has(a.c) > want[a.c]! - eaten[a.c]!))} /> : free >= 0 && <Hand from={lay.at(free)} to={{ x: basket.x, y: basket.y }} />))}
+      {waits && ((ready && enough && (easy || hint || idle)) ? <Hand from={{ x: basket.x, y: basket.y - bw * .02 }} /> : hint && (over ? <Hand from={rack.at(inside.findIndex(a => has(a.c) > want[a.c]! - eaten[a.c]!))} /> : free >= 0 && <Hand from={lay.at(free)} to={{ x: basket.x, y: basket.y }} />))}
     </div>
   )
 }

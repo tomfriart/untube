@@ -3,12 +3,17 @@
 What a level asks is up to the device (web/src/games). Here a level is a number: a child may play all up to the
 one that is open, and finishing that one opens the next, unless a grown-up chooses. How long it may play is in kids.py.
 """
+import re
+from datetime import timedelta
+
 import kids
 import schema
 
-GAMES = ('puzzle', 'drawing', 'racing', 'building', 'cooking', 'washing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
+GAMES = ('puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding')
 LEVELS = 60  # as in web/src/games/chance.ts
 HANG = 100  # so many drawings are kept; the oldest goes for a new one
+DAYS, RECENT, AT_ONCE = 28, 8, 200  # how far back the time of a game is counted, how many times of a letter are kept, and how many a device tells in one go
+SIGN, SKILLS = re.compile(r'[a-z]|\d|[1-9]\d|100', re.ASCII), ('know', 'write')
 
 
 def played(conn, child, now):
@@ -17,8 +22,15 @@ def played(conn, child, now):
     return found[0] if found else 0
 
 
-def add_seconds(conn, child, n, day):
+def _add_to_day(conn, child, game, day, column, n):
+    conn.execute(f'INSERT INTO game_days (person, game, date, {column}) VALUES (?,?,?,?) ON CONFLICT(person, game, date) DO UPDATE SET {column} = {column} + excluded.{column}', (child, game, day.isoformat(), n))
+
+
+def add_seconds(conn, child, n, day, game=''):
+    """`game`: which one it was. A device of before 4.4 does not say."""
     with schema.step(conn):
+        if game in GAMES and n:
+            _add_to_day(conn, child, game, day, 'seconds', n)
         conn.execute('INSERT INTO play_stats (person, date, seconds) VALUES (?,?,?) ON CONFLICT(person, date) DO UPDATE SET seconds = seconds + excluded.seconds', (child, day.isoformat(), n))
 
 
@@ -45,10 +57,11 @@ def _set(conn, child, name, column, value):
     conn.execute(f'INSERT INTO games (person, game, {column}) VALUES (?,?,?) ON CONFLICT(person, game) DO UPDATE SET {column} = excluded.{column}', (child, name, value))
 
 
-def finished(conn, child, name, level):
+def finished(conn, child, name, level, now):
     """The child finished this level."""
     _game(name)
     with schema.step(conn):
+        _add_to_day(conn, child, name, now.date(), 'levels', 1)
         if level == all_of(conn, child)[name]['level'] <= LEVELS and kids.of(conn, child)['games_grow']:
             _set(conn, child, name, 'open', level + 1)
 
@@ -63,6 +76,26 @@ def change(conn, child, name, *, on=None, level=None):
             _set(conn, child, name, 'off', not on)
         if level is not None:
             _set(conn, child, name, 'open', level)
+
+
+# ── How it goes ──
+
+def note(conn, child, signs, now):
+    """What the child did with letters and numbers: [[sign, skill, whether it was right at once], …], in that order."""
+    if not isinstance(signs, list) or len(signs) > AT_ONCE or not all(isinstance(s, list) and len(s) == 3 and isinstance(s[0], str) and SIGN.fullmatch(s[0]) and s[1] in SKILLS and type(s[2]) is bool for s in signs):
+        raise ValueError('Which letters and numbers?')
+    with schema.step(conn):
+        for sign, skill, good in signs:
+            conn.execute(f'''INSERT INTO game_signs (person, sign, skill, recent, times, at) VALUES (?,?,?,?,1,?)
+                ON CONFLICT(person, sign, skill) DO UPDATE SET recent = substr(recent || excluded.recent, -{RECENT}), times = times + 1, at = excluded.at''', (child, sign, skill, '1' if good else '0', now.date().isoformat()))
+
+
+def how_it_goes(conn, child, now):
+    """For who looks after it: how long it played each game in the last weeks, and how it goes with the letters and numbers."""
+    since = (now.date() - timedelta(days=DAYS - 1)).isoformat()
+    played = {r['game']: {'seconds': r['seconds'], 'levels': r['levels'], 'last': r['last']} for r in conn.execute('''SELECT game, MAX(date) last, SUM(CASE WHEN date >= ? THEN seconds ELSE 0 END) seconds, SUM(CASE WHEN date >= ? THEN levels ELSE 0 END) levels
+        FROM game_days WHERE person = ? GROUP BY game''', (since, since, child)) if r['game'] in GAMES}
+    return {'days': DAYS, 'games': played, 'signs': [dict(r) for r in conn.execute('SELECT sign, skill, recent, times, at FROM game_signs WHERE person = ? ORDER BY sign, skill', (child,))]}
 
 
 # ── Drawings ──
@@ -93,5 +126,5 @@ def take_down(conn, child, n):
 def grown(conn, child):
     """A member has no games."""
     with schema.step(conn):
-        for table in ('games', 'play_stats', 'drawings'):
+        for table in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs'):
             conn.execute(f'DELETE FROM {table} WHERE person = ?', (child,))

@@ -102,7 +102,7 @@ class ThreePeopleTests(unittest.TestCase):
         kit.fill(conn, 'requests', {'person': self.children[x], 'kind': 'subject', 'subject': f'{word} JUNIOR before', 'made': kit.ago(days=2), 'answer': 'no', 'answered': kit.ago(days=1), 'answered_by': who})
         kit.video(conn, x + '-kid', self.children[x], channel_id='uncategorized', title=f'{word} JUNIOR'); watching.set_time(conn, self.children[x], x + '-kid', 50)
         self.own[x] = shelves.make(conn, self.children[x], {'name': f'{word} trains', 'drawing': 'trains'}); shelves.put(conn, self.children[x], self.own[x], x + '-kid')
-        games.change(conn, self.children[x], 'pairs', level=7); games.add_seconds(conn, self.children[x], number, date.today()); games.draw(conn, self.children[x])
+        games.change(conn, self.children[x], 'pairs', level=7); games.add_seconds(conn, self.children[x], number, date.today(), 'pairs'); games.note(conn, self.children[x], [['b', 'know', x == 'Sam']] * (3 + who), datetime.now()); games.draw(conn, self.children[x])
         filmseen.save(conn, who, 'f1', 100 + who, 5000, datetime.now(timezone.utc)); filmseen.mark(conn, self.children[x], ['f2'], True, datetime.now(timezone.utc)); filmkids.give(conn, self.children[x], 2, True)
 
     def theirs(self, x):
@@ -157,7 +157,7 @@ class ThreePeopleTests(unittest.TestCase):
         who, rows = self.who[x], {}
         for (table,) in self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
             columns = {r[1] for r in self.conn.execute(f'PRAGMA table_info({table})')}
-            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress', 'shelves', 'games', 'play_stats', 'drawings') else 'shelf IN (SELECT id FROM shelves WHERE person IN (SELECT child FROM guardians WHERE person = :who))' if table == 'shelf_videos' else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
+            where = ('person IN (SELECT child FROM guardians WHERE person = :who)' if table == 'kids' else 'person = :who OR person IN (SELECT child FROM guardians WHERE person = :who)' if table in ('requests', 'library', 'watch_progress', 'shelves', 'games', 'play_stats', 'drawings', 'game_days', 'game_signs') else 'shelf IN (SELECT id FROM shelves WHERE person IN (SELECT child FROM guardians WHERE person = :who))' if table == 'shelf_videos' else 'person = :who' if 'person' in columns else 'id = :who' if table == 'people' else 'playlist_id IN (SELECT id FROM playlists WHERE person = :who)' if 'playlist_id' in columns else
                      'tag_id IN (SELECT id FROM tags WHERE person = :who)' if 'tag_id' in columns else '')
             if where:
                 rows[table] = sorted(map(repr, map(tuple, self.conn.execute(f'SELECT * FROM {table} WHERE {where}', {'who': who}))))

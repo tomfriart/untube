@@ -97,12 +97,12 @@
   .opts, .list, .lib ul, .picklist, .picks, .figures, .cards.rows, .chan-more { gap: 0 }
   .opts > *, .list > *, .lib .nv, .picklist li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
   .opt, .lib .nv, .picklist li, .list > .row, .chapters li, .cards.rows .card { --line: linear-gradient(var(--ob), var(--ob)); --from: 20px; --face: var(--c2); background: var(--line) 100% 100% / calc(100% - var(--from)) 1px no-repeat, var(--face) }
-  .opts > :last-child:is(.opt), .lib li:last-child .nv, .picklist li:last-child, .list > :last-child, .chapters li:last-child, .cards.rows .card:last-child, .chan > .opt, .chan-more .opt:last-child { --line: none }
+  .opts > :last-child:is(.opt), .lib li:last-child .nv, .picklist li:last-child, .list > :last-child, .chapters li:last-child, .cards.rows .card:last-child, .chan > .opt, .opt .opt, .chan-more .opt:last-child { --line: none }
   .list > .row { --from: 148px }
   .lib .nv { --from: 56px }
   .lib .ch { --from: 60px }
   .cards.rows .card { --from: 226px }
-  .chan > .opt { --face: none }
+  .chan > .opt, .opt .opt { --face: none }
   .chan:not(:last-child) { background: linear-gradient(var(--ob), var(--ob)) 100% 100% / calc(100% - 20px) 1px no-repeat, var(--c2) }
   .chan-more .opt { --face: var(--c4) }
   .chan-more .opt:first-child { border-radius: 18px 18px 0 0 }

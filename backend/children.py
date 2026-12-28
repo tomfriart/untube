@@ -187,10 +187,20 @@ def _plays():
 @addresses.post('/api/kids/games/playing')
 @level('child')
 def playing_a_game():
-    """For how many seconds it played since the last time."""
-    child, now = _plays(), kids.now()
-    kids.played_a_game(g.db, child, _number(_sent(), 'seconds'), now)
+    """For how many seconds it played since the last time, and what."""
+    child, now, sent = _plays(), kids.now(), _sent()
+    if not isinstance(game := sent.get('game', ''), str):
+        raise ValueError('Which game?')
+    kids.played_a_game(g.db, child, _number(sent, 'seconds'), now, game)
     return jsonify(_how_it_is(child, '', now))
+
+
+@addresses.post('/api/kids/games/signs')
+@level('child')
+def letters_and_numbers():
+    """`signs`: [[a letter or number, 'know' or 'write', whether it was right at once], …]"""
+    games.note(g.db, _plays(), _sent().get('signs'), kids.now())
+    return jsonify({'ok': True})
 
 
 @addresses.post('/api/kids/games/<game>')
@@ -199,8 +209,9 @@ def finished_a_level(game):
     child, n = _plays(), _sent().get('level')
     if type(n) is not int:
         raise ValueError('Which level?')
-    games.finished(g.db, child, game, n)
-    return jsonify({'games': games.how(g.db, child, kids.now())})
+    now = kids.now()
+    games.finished(g.db, child, game, n, now)
+    return jsonify({'games': games.how(g.db, child, now)})
 
 
 def _drawings(child, at):
@@ -761,6 +772,13 @@ def change_a_game(child, game):
     sent = _sent()
     games.change(g.db, child, game, on=sent.get('on'), level=sent.get('level'))
     return _about(child)
+
+
+@addresses.get('/api/children/<int:child>/games/how')
+@level('member')
+def how_the_games_go(child):
+    _mine(child)
+    return jsonify(games.how_it_goes(g.db, child, kids.now()))
 
 
 @addresses.get('/api/children/<int:child>/drawings')

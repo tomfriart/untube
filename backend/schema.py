@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 28
+VERSION = 29
 
 TABLES = '''
 CREATE TABLE people (
@@ -502,6 +502,24 @@ CREATE TABLE film_parts (  -- where the intro and the ending of an episode are, 
     end_from REAL NOT NULL DEFAULT 0,
     end_to REAL NOT NULL DEFAULT 0,
     at TEXT NOT NULL
+);
+''', 29: '''
+CREATE TABLE game_days (  -- which games a child played; play_stats has the whole day, also of what no game was said for
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    game TEXT NOT NULL,
+    date TEXT NOT NULL,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    levels INTEGER NOT NULL DEFAULT 0,  -- finished, again too
+    PRIMARY KEY (person, game, date)
+);
+CREATE TABLE game_signs (  -- how it goes with each letter and number
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    sign TEXT NOT NULL,  -- a small letter, or 0 to 100
+    skill TEXT NOT NULL,  -- know: found or counted; write: written by oneself
+    recent TEXT NOT NULL,  -- the last eight times, the newest at the end: 1 was right at once
+    times INTEGER NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (person, sign, skill)
 );
 '''}
 

@@ -39,9 +39,9 @@ function chalk(pen: Pen, s: Spot, i: number) {
 }
 export const DRAW = { mud, jam, chalk }
 
-/** One looks through it: a thin skin, and a light on it. */
-export function bubble(pen: Pen, x: number, y: number, r: number) {
-  pen.fillStyle = 'rgb(255 255 255 / .26)'; dot(pen, x, y, r); pen.strokeStyle = 'rgb(255 255 255 / .85)'; pen.lineWidth = .8; pen.stroke()
+/** One looks through it: a thin skin, and a light on it. `tint`: for on something white. */
+export function bubble(pen: Pen, x: number, y: number, r: number, tint = 'rgb(255 255 255 / .26)') {
+  pen.fillStyle = tint; dot(pen, x, y, r); pen.strokeStyle = 'rgb(255 255 255 / .85)'; pen.lineWidth = .8; pen.stroke()
   pen.fillStyle = 'rgb(255 255 255 / .95)'; dot(pen, x - r * .35, y - r * .38, r * .22)
 }
 export function drop(pen: Pen, x: number, y: number, r: number) {

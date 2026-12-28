@@ -16,9 +16,10 @@ const LOOK = 1100, MOST = 3500, TOP = 20, RED = '#d63a24', PALE = '#c3cfe6'
 const word = (text: string): Item[] => itemsOf([...text].map(sign => ({ sign, mark: '' })), 'print')
 
 const Play = (p: Playing<First>) => p.round.feast ? <Monsters {...p} feast={p.round.feast} /> : <Riddle {...p} />
-function Riddle({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, onTurn }: Playing<First>) {
-  const [turn, setTurn] = useState(0), [filled, setFilled] = useState(0), [right, setRight] = useState(false), [said, setSaid] = useState<ThingName[]>([]), [no, setNo] = useState(''), [used, setUsed] = useState<number[]>([]), later = useLater(), rests = useRef(false)
+function Riddle({ round: { what, asks }, box, w, hint, onGood, onMiss, onSign, onDone, onTurn }: Playing<First>) {
+  const [turn, setTurn] = useState(0), [filled, setFilled] = useState(0), [right, setRight] = useState(false), [said, setSaid] = useState<ThingName[]>([]), [no, setNo] = useState(''), [used, setUsed] = useState<number[]>([]), later = useLater(), rests = useRef(false), told = useRef('')
   const ask: Ask = asks[turn]!, { thing, pictures, letter, gaps = [], choices = [] } = ask, [board, tray] = sides({ w: box.w, h: box.h - TOP }, box.w > box.h ? .4 : pictures ? .34 : .46).map(a => ({ ...a, y: a.y + TOP })) as [Area, Area]
+  const tell = (sign: string, good: boolean) => { const which = `${turn}.${filled}`; if (told.current !== which && !hint) onSign(sign, 'know', good); told.current = which }
   const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo('')); onMiss() }
   const whole = () => {
     rests.current = true; setRight(true); onGood()
@@ -28,9 +29,10 @@ function Riddle({ round: { what, asks }, box, w, hint, onGood, onMiss, onDone, o
     if (!letter) { look(); return }
     later.after(MOST, on); void say(w.isFor(letter, thing)).then(look)
   }
-  const tapPicture = (p: ThingName) => { if (rests.current) return; if (p === thing) { whole(); return } setSaid([...said, p]); wrong(p) }
+  const tapPicture = (p: ThingName) => { if (rests.current) return; if (letter) tell(letter, p === thing); if (p === thing) { whole(); return } setSaid([...said, p]); wrong(p) }
   const tapLetter = (i: number) => {
     if (rests.current || used.includes(i)) return
+    tell(ask.word[gaps[filled]!]!, choices[i] === ask.word[gaps[filled]!])
     if (choices[i] !== ask.word[gaps[filled]!]) { wrong(`${i}`); return }
     // A single letter that is missing may be chosen again in the next word.
     setUsed([...used, i]); setFilled(filled + 1); if (filled + 1 === gaps.length) whole(); else onGood()

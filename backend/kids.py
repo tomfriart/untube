@@ -361,9 +361,9 @@ def stays(conn, child, now):
     return card and {'title': card['title'], 'left': max(1, round((card['duration'] - card['time']) / 60))}
 
 
-def played_a_game(conn, child, seconds, now):
-    """So long since the last time. It also counts while a level is finished after the time is up."""
-    games.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date())
+def played_a_game(conn, child, seconds, now, game=''):
+    """So long since the last time, and which one. It also counts while a level is finished after the time is up."""
+    games.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date(), game)
 
 
 # ── The hill ──

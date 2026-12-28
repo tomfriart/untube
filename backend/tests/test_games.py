@@ -4,7 +4,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import faces
@@ -103,18 +103,18 @@ class LevelTests(Play):
         return games.how(self.conn, self.finn, at('10:00'))['open']
 
     def test_all_start_at_the_first(self):
-        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 18))
+        self.assertEqual((self.open(), len(games.GAMES)), ({g: 1 for g in games.GAMES}, 26))
 
     def test_a_finished_level_opens_the_next(self):
-        done = lambda n: games.finished(self.conn, self.finn, 'pairs', n)  # noqa: E731
+        done = lambda n: games.finished(self.conn, self.finn, 'pairs', n, at('10:00'))  # noqa: E731
         done(1); self.assertEqual((self.open()['pairs'], self.open()['puzzle']), (2, 1))
         done(1); done(2); done(2); self.assertEqual(self.open()['pairs'], 3)  # one again opens nothing
         done(20); self.assertEqual(self.open()['pairs'], 3)  # and none is skipped
         games.change(self.conn, self.finn, 'pairs', level=60); done(60); self.assertEqual(self.open()['pairs'], 61); done(60); done(61); self.assertEqual(self.open()['pairs'], 61)
 
     def test_a_grown_up_chooses(self):
-        self.set(games_grow=False); games.change(self.conn, self.finn, 'music', level=12); games.finished(self.conn, self.finn, 'music', 12); self.assertEqual(self.open()['music'], 12)
-        self.set(games_grow=True); games.finished(self.conn, self.finn, 'music', 12); self.assertEqual(self.open()['music'], 13)
+        self.set(games_grow=False); games.change(self.conn, self.finn, 'music', level=12); games.finished(self.conn, self.finn, 'music', 12, at('10:00')); self.assertEqual(self.open()['music'], 12)
+        self.set(games_grow=True); games.finished(self.conn, self.finn, 'music', 12, at('10:00')); self.assertEqual(self.open()['music'], 13)
 
     def test_one_that_is_off_is_not_there_and_keeps_its_level(self):
         games.change(self.conn, self.finn, 'music', level=7); games.change(self.conn, self.finn, 'music', on=False)
@@ -131,16 +131,60 @@ class LevelTests(Play):
     def test_what_there_is_not(self):
         for no in ({'level': 0}, {'level': 62}, {'level': True}, {'on': 1}, {}):
             with self.assertRaises(ValueError): games.change(self.conn, self.finn, 'music', **no)
-        for f in (lambda: games.change(self.conn, self.finn, 'chess', level=1), lambda: games.finished(self.conn, self.finn, 'chess', 1)):
+        for f in (lambda: games.change(self.conn, self.finn, 'chess', level=1), lambda: games.finished(self.conn, self.finn, 'chess', 1, at('10:00'))):
             with self.assertRaises(LookupError): f()
 
+    def everything(self):
+        now = at('10:00'); games.finished(self.conn, self.finn, 'pairs', 1, now); kids.played_a_game(self.conn, self.finn, 60, now, 'pairs'); games.draw(self.conn, self.finn); games.note(self.conn, self.finn, [['b', 'know', True]], now)
+        self.assertEqual([self.conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs')], [1] * 5)
+
     def test_a_child_that_grew_up_has_none(self):
-        games.finished(self.conn, self.finn, 'pairs', 1); self.play(1, at('10:00')); games.draw(self.conn, self.finn); kids.grown(self.conn, self.finn)
-        self.assertEqual([self.conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('games', 'play_stats', 'drawings')], [0, 0, 0])
+        self.everything(); kids.grown(self.conn, self.finn)
+        self.assertEqual([self.conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs')], [0] * 5)
 
     def test_removed_with_the_child(self):
-        games.finished(self.conn, self.finn, 'pairs', 1); self.play(1, at('10:00')); games.draw(self.conn, self.finn); people.remove(self.conn, self.finn)
-        self.assertEqual([self.conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('games', 'play_stats', 'drawings')], [0, 0, 0])
+        self.everything(); people.remove(self.conn, self.finn)
+        self.assertEqual([self.conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs')], [0] * 5)
+
+
+class HowItGoesTests(Play):
+    def how(self, now=None):
+        return games.how_it_goes(self.conn, self.finn, now or at('10:00'))
+
+    def note(self, sign, *good, skill='know'):
+        games.note(self.conn, self.finn, [[sign, skill, g] for g in good], at('10:00'))
+
+    def test_nothing_was_played(self):
+        self.assertEqual(self.how(), {'days': 28, 'games': {}, 'signs': []})
+
+    def test_the_time_and_the_levels_of_each_game(self):
+        now = at('10:00')
+        for game, seconds in (('pairs', 60), ('pairs', 30), ('train', 15), ('', 60)): kids.played_a_game(self.conn, self.finn, seconds, now, game)
+        for level in (1, 1, 2): games.finished(self.conn, self.finn, 'pairs', level, now)
+        self.assertEqual(self.how()['games'], {'pairs': {'seconds': 90, 'levels': 3, 'last': now.date().isoformat()}, 'train': {'seconds': 15, 'levels': 0, 'last': now.date().isoformat()}})
+        self.assertEqual(games.played(self.conn, self.finn, now), 165)  # the day counts all of it, as it did
+
+    def test_only_the_last_four_weeks_but_when_it_was_played_last(self):
+        now = at('10:00'); kids.played_a_game(self.conn, self.finn, 60, now - timedelta(days=28), 'pairs'); kids.played_a_game(self.conn, self.finn, 45, now - timedelta(days=27), 'train')
+        self.assertEqual(self.how(now)['games'], {'pairs': {'seconds': 0, 'levels': 0, 'last': (now - timedelta(days=28)).date().isoformat()}, 'train': {'seconds': 45, 'levels': 0, 'last': (now - timedelta(days=27)).date().isoformat()}})
+
+    def test_a_game_there_is_not_counts_for_the_day_only(self):
+        kids.played_a_game(self.conn, self.finn, 60, at('10:00'), 'chess'); self.assertEqual((self.how()['games'], games.played(self.conn, self.finn, at('10:00'))), ({}, 60))
+
+    def test_letters_and_numbers_by_what_was_done_with_them(self):
+        self.note('b', True, False); self.note('b', True, skill='write'); self.note('12', False)
+        self.assertEqual([(s['sign'], s['skill'], s['recent'], s['times']) for s in self.how()['signs']], [('12', 'know', '0', 1), ('b', 'know', '10', 2), ('b', 'write', '1', 1)])
+
+    def test_the_last_eight_are_kept_and_all_are_counted(self):
+        self.note('b', *[False] * 5, *[True] * 7); self.assertEqual([(s['recent'], s['times']) for s in self.how()['signs']], [('01111111', 12)])
+
+    def test_what_is_no_letter_or_number(self):
+        for bad in ('x', [['b', 'know']], [['b', 'sing', True]], [['B', 'know', True]], [['bb', 'know', True]], [['', 'know', True]], [['101', 'know', True]], [['07', 'know', True]], [['é', 'know', True]], [['b', 'know', 1]], [[1, 'know', True]], [['b', 'know', True]] * 201):
+            with self.assertRaises(ValueError, msg=str(bad)[:40]): games.note(self.conn, self.finn, bad, at('10:00'))
+        self.assertEqual(self.how()['signs'], []); self.note('0', True); self.note('100', True); self.assertEqual(len(self.how()['signs']), 2)
+
+    def test_of_this_child_only(self):
+        lou = people.add(self.conn, 'Tess', 'child'); self.note('b', True); kids.played_a_game(self.conn, self.finn, 60, at('10:00'), 'pairs'); self.assertEqual(games.how_it_goes(self.conn, lou, at('10:00')), {'days': 28, 'games': {}, 'signs': []})
 
 
 class AddressTests(Home):
@@ -171,6 +215,14 @@ class AddressTests(Home):
         sign = self.t.get('/kids')[1]['sign']; self.assertIs(self.r.put(f'/children/{self.finn}', {'games_aloud': False})[1]['games_aloud'], False); self.assertEqual((self.now()['aloud'], self.t.get('/kids')[1]['sign'] == sign), (False, False)); sign = self.t.get('/kids')[1]['sign']
         self.r.put(f'/children/{self.finn}', {'games': False}); self.assertIsNone(self.now()); self.assertNotEqual(self.t.get('/kids')[1]['sign'], sign)
         self.assertEqual([self.t.post('/kids/games/pairs', {'level': 9})[0], self.t.post('/kids/games/playing', {'seconds': 9})[0]], [404, 404])
+
+    def test_the_tablet_tells_and_the_grown_up_sees(self):
+        self.t.post('/kids/games/playing', {'seconds': 60, 'game': 'pairs'}); self.t.post('/kids/games/pairs', {'level': 1}); self.assertEqual(self.t.post('/kids/games/signs', {'signs': [['b', 'know', True], ['b', 'write', False]]}), (200, {'ok': True}))
+        got = self.r.get(f'/children/{self.finn}/games/how'); self.assertEqual((got[0], got[1]['games']['pairs']['seconds'], got[1]['games']['pairs']['levels'], [(s['sign'], s['skill'], s['recent']) for s in got[1]['signs']]), (200, 60, 1, [('b', 'know', '1'), ('b', 'write', '0')]))
+        self.assertEqual([self.t.post('/kids/games/signs', b)[0] for b in ({}, {'signs': 'b'}, {'signs': [['b', 'know', 'yes']]})], [400, 400, 400])
+        self.assertEqual(self.t.post('/kids/games/playing', {'seconds': 60, 'game': 7})[0], 400)
+        self.assertEqual(self.t.get(f'/children/{self.finn}/games/how'), NOT_FOR_KIDS); self.assertEqual([self.browser(n).get(f'/children/{self.finn}/games/how') for n in ('Noor', 'Sam')], [NOT_FOUND, NOT_FOUND])
+        self.r.put(f'/children/{self.finn}', {'games': False}); self.assertEqual(self.t.post('/kids/games/signs', {'signs': []})[0], 404)
 
     def test_nobody_else(self):
         for name in ('Noor', 'Sam'):
@@ -208,6 +260,12 @@ class OlderTests(unittest.TestCase):
             path = kit.library_12(Path(folder) / 'db.sqlite'); conn = sqlite3.connect(str(path), isolation_level=None); conn.row_factory = sqlite3.Row
             with schema.step(conn): schema.add(conn, 12)
             self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True}); conn.close()
+
+    def test_the_move_to_this_form_of_the_library(self):
+        for version in (24, 25, 26, 27, 28):
+            conn = kit.older(version)
+            with schema.step(conn): schema.add(conn, version)
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs')], [0, 0]); conn.close()
 
 
 if __name__ == '__main__':

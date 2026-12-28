@@ -1,0 +1,4 @@
+/* The dentist. */
+.tooth-chair { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.tooth-new { animation: tooth-grows .4s cubic-bezier(.3, 1.5, .5, 1); transform-origin: 50% 0; transform-box: fill-box } @keyframes tooth-grows { from { transform: scale(.2) } }
+.tooth-bit > g { transition: translate .5s ease-in, opacity .5s } .tooth-bit[data-out] > g { translate: 0 26px; opacity: 0 }

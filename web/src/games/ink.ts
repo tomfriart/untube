@@ -22,9 +22,12 @@ const middle = (way: Road): At => [way.reduce((n, p) => n + p[0], 0) / way.lengt
 const share = (all: Road, on: Road, reach: number) => all.filter(p => on.some(q => far(p, q) < reach)).length / all.length
 const size = (ways: Road[]) => { const all = ways.flat(), of = (j: 0 | 1) => { const n = all.map(p => p[j]), low = Math.min(...n); return [low, Math.max(...n) - low] as const }; return [of(0), of(1)] as const }
 
+/** Whether this stroke of a letter is in what was written. */
+const there = (ink: Road[], w: Road, reach: number) => long(w) < DOT ? ink.some(l => long(l) < DOT * 3 && far(middle(l), middle(w)) < DOT * 1.7) : share(steps(w), ink.flat(), reach) >= THERE
+export const has = (ink: Road[], stroke: Road) => ink.length > 0 && there(ink.map(steps), stroke, REACH)
 function covers(ink: Road[], want: Road[]) {
-  const all = ink.flat(), ways = want.map(steps), [[, w], [, h]] = size(want), reach = REACH * Math.min(1, Math.max(.74, w, h))
-  return want.every((w, i) => long(w) < DOT ? ink.some(l => long(l) < DOT * 3 && far(middle(l), middle(w)) < DOT * 1.7) : share(ways[i]!, all, reach) >= THERE) && share(all, ways.flat(), reach * 1.3) >= BELONGS
+  const [[, w], [, h]] = size(want), reach = REACH * Math.min(1, Math.max(.74, w, h))
+  return want.every(w => there(ink, w, reach)) && share(ink.flat(), want.flatMap(steps), reach * 1.3) >= BELONGS
 }
 /** What was written, moved and made as large as the letter; null when it is far too small to be one. */
 function laid(ink: Road[], want: Road[]): Road[] | null {
@@ -48,11 +51,18 @@ function beside(ink: Road[], want: Road[]): number {
   const moved = laid(ink.map(steps), want)?.flat(), ways = want.map(steps).flat(), mean = (all: Road, on: Road) => all.reduce((n, p) => n + Math.min(...on.map(q => far(p, q))), 0) / all.length
   return moved ? mean(moved, ways) + mean(ways, moved) : Infinity
 }
+/** The same, for a sign one does not know yet: with far more or less ink than it takes, it is not that one. */
+export function apart(ink: Road[], want: Road[]): number {
+  const all = (ways: Road[]) => ways.reduce((n, w) => n + long(steps(w)), 0), moved = laid(ink, want), much = moved ? all(moved) / all(want) : 0
+  return much > .6 && much < 1.6 ? beside(ink, want) : Infinity
+}
 /** It looks clearly more like one of the others. */
 export const rather = (ink: Road[], want: Road[], others: Road[][]) => { const n = beside(ink, want) * CLEARLY; return others.some(o => o !== want && beside(ink, o) < n) }
 /** It was tried, and this does not become the letter any more. */
 export const spent = (ink: Road[], want: Road[]) => ink.length > want.length + 2 || ink.reduce((n, l) => n + long(steps(l)), 0) > 2.4 * want.reduce((n, w) => n + long(w), 0) + .4
 
+/** Whether one can go straight from here to there and stay on the letter. */
+export const joins = (from: At, to: At, roads: Road[], reach: number) => steps([[from[0], from[1]], [to[0], to[1]]]).every(p => roads.some(r => r.some(q => far(p, q) <= reach)))
 /** The same place when it is on the road, or the nearest one that is; null when it is nowhere near. */
 export function keep(p: At, roads: Road[], reach: number): [number, number] | null {
   let best: At = p, d = Infinity

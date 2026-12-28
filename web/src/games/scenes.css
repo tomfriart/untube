@@ -54,15 +54,12 @@
 
 /* Counting. */
 .act-carry.tree:not([data-held]) { animation: act-sways 3s infinite ease-in-out; transform-origin: 50% 0 } @keyframes act-sways { 50% { transform: rotate(5deg) } }
-/* The back of the basket, the apples and the front of it go along with the finger. */
+/* The back of the basket, the apples and the front of it go to the friend together, after a tap. */
 .act-basket { position: absolute; z-index: 2; overflow: visible; pointer-events: none }
-.kids .act-carry.front { z-index: 5; border-radius: 0; clip-path: inset(38% -20% -20%) }
-.act-basket, .act-carry.front, .act-carry.apple.basket, .act-number.basket { transition: left .42s cubic-bezier(.4, 0, .4, 1), top .42s cubic-bezier(.4, 0, .6, 1), scale .3s, translate .3s }
-.act-basket, .act-carry.apple.basket:not([data-held]) { translate: var(--bx, 0) var(--by, 0) }
-.act-number.basket { translate: calc(-50% + var(--bx, 0px)) calc(-50% + var(--by, 0px)) }
-[data-brings] :is(.act-basket, .act-carry.apple.basket, .act-number.basket) { transition: none; z-index: 9 }
-[data-brings] .act-carry.front[data-held] { z-index: 10; filter: none }
-.act-carry.front.calls:not([data-held]) { animation: act-hops3 1s infinite } @keyframes act-hops3 { 20% { transform: translateY(-9px) } 40% { transform: none } 55% { transform: translateY(-5px) } 70% { transform: none } }
+.kids .act-tap { position: absolute; display: grid; place-items: center; touch-action: none } .act-tap:disabled { cursor: default; pointer-events: none } .kids .act-tap:active:not(:disabled) { transform: none } .act-tap > svg { width: 100%; height: 100%; overflow: visible }
+.kids .act-front { z-index: 5; border-radius: 0; clip-path: inset(38% -20% -20%) }
+.act-basket, .kids .act-front, .act-number.basket { transition: left .42s cubic-bezier(.4, 0, .4, 1), top .42s cubic-bezier(.4, 0, .6, 1) }
+.act-front.calls { animation: act-hops3 1s infinite } @keyframes act-hops3 { 20% { transform: translateY(-9px) } 40% { transform: none } 55% { transform: translateY(-5px) } 70% { transform: none } }
 .act-carry.apple.gone { opacity: 0 }
 .kids .act-bring { position: absolute; z-index: 6; display: grid; place-items: center; border-radius: 34%; background: #0e2350; color: #fff; animation: g-pops .3s cubic-bezier(.3, 1.6, .5, 1) }
 .act-bring svg { width: 62% } .act-bring[data-calls] svg { animation: act-points .7s infinite alternate ease-in-out } @keyframes act-points { from { transform: translateX(-10%) } to { transform: translateX(14%) } }

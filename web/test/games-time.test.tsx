@@ -29,7 +29,7 @@ describe('time', () => {
     const s = await open(); await start('hiding'); vi.useFakeTimers(); fireEvent.pointerDown(document.body)
     // The clock of the game began before; what counts is what comes to the server.
     click(screen.getByRole('button', { name: 'Back to the games' })); await pass(1); s.sent.length = 0
-    click(screen.getByRole('button', { name: /^Hide and seek/ })); await pass(31); expect(s.sent.filter(([w]) => w === 'playing').map(([, b]) => b)).toEqual([{ seconds: 15 }, { seconds: 15 }])
+    click(screen.getByRole('button', { name: /^Hide and seek/ })); await pass(31); expect(s.sent.filter(([w]) => w === 'playing').map(([, b]) => b)).toEqual([{ seconds: 15, game: 'hiding' }, { seconds: 15, game: 'hiding' }])
     await pass(120); expect(s.sent.filter(([w]) => w === 'playing').length).toBeLessThanOrEqual(4)
     click(screen.getByRole('button', { name: 'Back to the games' })); await pass(1); const n = s.sent.length; await pass(60); expect(s.sent.length).toBe(n)
   })

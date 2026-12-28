@@ -3,9 +3,9 @@ import { act, fireEvent, screen } from '@testing-library/preact'
 import { expect, vi } from 'vitest'
 import { hill, openKids } from './kids'
 
-export const IDS = ['puzzle', 'drawing', 'racing', 'building', 'cooking', 'washing', 'shapes', 'train', 'pairs', 'counting', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
+export const IDS = ['puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
 export type Id = typeof IDS[number]
-export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], drawing: ['Drawing', 'Tekenen'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], washing: ['Washing', 'Wassen'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
+export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], differences: ['Differences', 'Verschillen'], drawing: ['Drawing', 'Tekenen'], dressing: ['Getting dressed', 'Aankleden'], hairdresser: ['Hairdresser', 'Kapper'], caring: ['Animal care', 'Dierenzorg'], dentist: ['Dentist', 'Tandarts'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], shop: ['Shopping', 'Winkelen'], washing: ['Washing', 'Wassen'], trash: ['Waste', 'Afval'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], sums: ['Adding up', 'Optellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
 export const games = (more: object = {}, open: Partial<Record<Id, number>> = {}) => ({ left: 1800, finish: true, grow: true, open: { ...Object.fromEntries(IDS.map(g => [g, 1])), ...open }, ...more })
 /** What the server says about the games, which changes as it would there. */
 export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}) {
@@ -13,6 +13,7 @@ export async function open(g: ReturnType<typeof games> | null = games(), more: o
   const s = await openKids(what, { answers: {
     'GET /api/kids/now': () => ({ time: what.time, goes_on: true, sign: 'one', coming: null, games: what.games }),
     'POST /api/kids/games/playing': ({ body }) => { sent.push(['playing', body]); if (off.value) throw new Error('down'); const now = what.games as ReturnType<typeof games>; what.games = { ...now, left: now.left === null ? null : Math.max(0, now.left - (body as { seconds: number }).seconds) }; return { time: what.time, goes_on: true, sign: 'one', coming: null, games: what.games } },
+    'POST /api/kids/games/signs': ({ body }) => { sent.push(['signs', body]); if (off.value) throw new Error('down'); return { ok: true } },
     'GET /api/kids/drawings': () => ({ drawings: [{ id: 2, made: '2026-12-25T10:00:00', picture: '/api/kids/drawings/2/picture' }] }),
     ...Object.fromEntries(IDS.map(id => [`POST /api/kids/games/${id}`, ({ body }: { body: unknown }) => { sent.push([id, body]); if (off.value) throw new Error('down'); const now = what.games as ReturnType<typeof games>, l = (body as { level: number }).level; what.games = { ...now, open: { ...now.open, [id]: now.grow ? Math.max(now.open[id]!, l + 1) : now.open[id] } }; return { games: what.games } }])),
   } })
@@ -41,6 +42,22 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   },
   // One after another, and brought each time: too few is not wrong.
   counting: game => until(() => { const guest = game.querySelector<HTMLElement>('.act-guest')!; if (guest.dataset.mood === 'glad' || guest.dataset.mood === 'eats') return; for (const c of ['red', 'green']) { const apple = game.querySelector(`.act-carry.tree.${c}`), wants = game.querySelector(`[data-wants=${c}] i:not([data-on])`) ?? (c === 'red' && !game.querySelector('[data-wants]')); if (apple && wants) click(apple) } const bring = game.querySelector('.act-bring'); if (bring) click(bring) }),
+  // Everything that hangs there, on everybody, and then out.
+  dressing: game => until(() => { const jump = game.querySelector('.dress-jumps'); if (jump) { click(jump); return } for (const d of game.querySelectorAll('.dress-doll').length > 1 ? [0, 1] : [-1]) for (const h of buttons(game, '.dress-hangs')) if (h.isConnected) { if (h.getAttribute('aria-pressed') !== 'true') click(h); if (d >= 0) click(buttons(game, '.dress-doll')[d]!) } }, 500),
+  // Everything there is, and the curtain when there is one.
+  differences: game => until(() => { const c = game.querySelector<HTMLButtonElement>('.diff-curtain'); if (c && c.dataset.calls !== undefined) click(c); else for (const s of buttons(game, '.diff-spot:not([data-found])')) click(s) }, 500),
+  // Apart, and every thing in every bin.
+  trash: game => until(() => { for (const h of buttons(game, '.trash-whole')) click(h); for (const p of buttons(game, '.trash-piece:not(:disabled)')) for (const b of buttons(game, '.trash-bin')) if (p.isConnected && !p.disabled) { if (p.getAttribute('aria-pressed') !== 'true') click(p); click(b) } }),
+  // All there is on the shelves, everything over the beam, and coins until it is right.
+  shop: game => until(() => { const buy = buttons(game, '.shop-buy:not(:disabled)'); if (buy.length) { for (const b of buy) click(b); return } const give = game.querySelector('.shop-give'), pile = game.querySelector('.shop-pile:not(:disabled)'); if (pile) { if (game.querySelectorAll('.shop-coin').length >= 12) { for (const c of buttons(game, '.shop-coin').slice(0, 4)) click(c); click(buttons(game, '.shop-pile').at(-1)!) } else click(pile); if (give) click(give); return } for (const w of buttons(game, '.shop-ware:not(:disabled)')) click(w) }, 400),
+  // Every tool, again and again.
+  dentist: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
+  // Every tool, again and again.
+  hairdresser: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
+  // Every tool, again and again.
+  caring: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
+  // Every card, or every digit on every slate.
+  sums: game => until(() => { if (game.querySelector('.sum-together')) return; for (const c of buttons(game, '.sum-card')) click(c); for (const s of buttons(game, '.sum-slate')) for (let d = 0; d < 10; d++) if (s.isConnected && s.dataset.ready === undefined) fireEvent.keyDown(s, { key: `${d}` }) }),
   // A piece that is upside down is turned by the first tap; when it is whole everything in it can be tapped.
   puzzle: async game => { await until(() => { const alive = buttons(game, '.act-touch'); if (alive.length) { for (const a of alive) click(a); return } for (const p of buttons(game, '.g-carry')) if (p.dataset.placed === undefined && !p.disabled) { if (p.getAttribute('aria-pressed') !== 'true') click(p); for (const g of buttons(game, '.g-goal')) if (!g.disabled && p.dataset.placed === undefined) { if (p.getAttribute('aria-pressed') !== 'true') click(p); if (!g.disabled) click(g) } } }, 400) },
   // The pump, the numbers, and then always to where the next one comes down.

@@ -8,6 +8,8 @@ import { words } from '../kids/state'
 import { building } from './PlayBuilding'
 import { cooking } from './PlayCooking'
 import { counting } from './PlayCounting'
+import { differences } from './PlayDifferences'
+import { dressing } from './PlayDressing'
 import { drawing, Sheet } from './PlayDrawing'
 import { Free } from './Free'
 import type { Game } from './game'
@@ -25,13 +27,19 @@ import { puzzle } from './PlayPuzzle'
 import { racing } from './PlayRacing'
 import { Room } from './Room'
 import { shapes } from './PlayShapes'
+import { sums } from './PlaySums'
 import { tracing } from './PlayTracing'
 import { train } from './PlayTrain'
+import { trash } from './PlayTrash'
+import { caring } from './PlayCaring'
+import { hairdresser } from './PlayHairdresser'
+import { dentist } from './PlayDentist'
+import { shop } from './PlayShop'
 import { washing } from './PlayWashing'
 import type { Words } from './words'
 import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, drawing, racing, building, cooking, washing, shapes, train, pairs, counting, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+const ALL = { puzzle, differences, drawing, dressing, hairdresser, caring, dentist, racing, building, cooking, shop, washing, trash, shapes, train, pairs, counting, sums, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined
@@ -55,9 +63,9 @@ function Row({ there, w, onPick }: { there: GameId[]; w: Words; onPick: (g: Game
 }
 
 export function Games({ onBack }: { onBack: () => void }) {
-  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at !== '' && at !== 'room', home = () => setAt('')
+  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at === 'sheet' ? 'drawing' : at === 'free' ? 'building' : at === 'room' ? '' : at, home = () => setAt('')
   useEffect(() => { for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, true); return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, wake, true) } }, [])
-  useEffect(() => plays ? clock() : undefined, [plays])
+  useEffect(() => plays ? clock(plays) : undefined, [plays])
   // Nothing to play any more: a grown-up switched them off, or the time is up.
   useEffect(() => { if (!there.length || (!plays && seconds === 0)) onBack() }, [there.length, plays, seconds === 0])
   if (at === 'room') return <Room who={who.id} w={w} onBack={home} onSheet={() => setAt('sheet')} />

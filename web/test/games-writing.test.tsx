@@ -29,6 +29,48 @@ describe('numbers', () => {
   })
 })
 
+/** Every line of the ink, and whether it stays on the letter. */
+const stays = (game: Element, letter: P[], reach = 32) => { for (const path of game.querySelectorAll('.g-ink path')) { const p = path.getAttribute('d')!.slice(1).split('L').map(s => s.split(' ').map(parseFloat) as P); for (let i = 1; i < p.length; i++) for (const k of [.25, .5, .75]) { const x = p[i - 1]![0] + (p[i]![0] - p[i - 1]![0]) * k, y = p[i - 1]![1] + (p[i]![1] - p[i - 1]![1]) * k; expect(Math.min(...letter.map(q => Math.hypot(q[0] - x, q[1] - y))), `from ${p[i - 1]} to ${p[i]}`).toBeLessThan(reach) } } }
+const drag = (game: Element, ...to: P[]) => { const at = (p: P) => ({ pointerId: 1, clientX: p[0], clientY: p[1] }); fireEvent.pointerDown(pad(game), at(to[0]!)); for (let i = 1; i < to.length; i++) for (let k = 1; k <= 12; k++) fireEvent.pointerMove(pad(game), at([to[i - 1]![0] + (to[i]![0] - to[i - 1]![0]) * k / 12, to[i - 1]![1] + (to[i]![1] - to[i - 1]![1]) * k / 12])); fireEvent.pointerUp(pad(game), at(to.at(-1)!)) }
+const box = (letter: P[]) => { const x = letter.map(p => p[0]), y = letter.map(p => p[1]); return { l: Math.min(...x), r: Math.max(...x), t: Math.min(...y), b: Math.max(...y) } }
+
+describe('a finger that leaves the letter', () => {
+  it('and comes back on the other side draws no line between the two', async () => {
+    const { game } = await at('writing', 10); expect([now(game), pad(game).getAttribute('data-help')]).toEqual(['O', 'inside']); const o = ways(game).flat(), { l, r, t, b } = box(o), y = (t + b) / 2, far = b - t
+    drag(game, [l, y], [l, y + 30], [l - far, y + 30], [l - far, t - far], [r + far, t - far], [r + far, y], [r, y], [r, y + 30]); expect(game.querySelectorAll('.g-ink path').length).toBeGreaterThan(1); stays(game, o)
+    expect(Math.min(...inked(game).map(p => p[0]))).toBeLessThan(l + 20); expect(Math.max(...inked(game).map(p => p[0])), 'it writes on where it comes back').toBeGreaterThan(r - 20)
+    letter(game); expect(now(game)).toBe('o')
+  })
+  it('also when it goes straight across the hole in the middle', async () => { const { game } = await at('writing', 10), o = ways(game).flat(), { l, r, t, b } = box(o), y = (t + b) / 2; drag(game, [l, y], [r, y], [r, y + 40]); stays(game, o) })
+  it('and a quick finger still draws one line', async () => { const { game } = await at('writing', 10), [o] = ways(game); stroke(game, o!.filter((_, i) => i % 5 === 0)); expect(now(game)).toBe('o') })
+})
+
+describe('which one is to be written', () => {
+  const frames = (game: Element) => [...game.querySelectorAll('.g-turn')]
+  it('with help the first one has a frame, and calls when another one is touched', async () => {
+    for (const level of [1, 4]) {
+      document.body.innerHTML = ''; const { game } = await at('name', level), { r } = box(ways(game).flat()); expect(frames(game).length).toBe(1); expect(frames(game)[0]!.getAttribute('data-calls')).toBeNull()
+      const f = frames(game)[0]!, [x, w] = ['x', 'width'].map(a => Number(f.getAttribute(a))) as [number, number]; expect(x + w).toBeGreaterThan(r)
+      stroke(game, [[r + 130, 200], [r + 130, 240]]); expect(now(game)).toBe('F'); expect(inked(game)).toEqual([]); expect(frames(game)[0]!.getAttribute('data-calls')).toBe('')
+    }
+  })
+  it('by oneself any of them can be the first, and the last one ends the level', async () => {
+    const { s, game } = await at('name', 7); expect(frames(game).length).toBe(4); const plates = frames(game).map(f => Number(f.getAttribute('x')) + Number(f.getAttribute('width')) / 2), on = (n: number) => { drag(game, [plates[n]!, 3], [plates[n]! + 1, 4]); click(within(game).getByRole('button', { name: 'Start again' })) }
+    on(3); expect(now(game)).toBe('N'); const last = ways(game); on(1); expect(now(game)).toBe('I'); letter(game); expect(now(game), 'the first that is left').toBe('F')
+    for (const w of last) stroke(game, w); expect(frames(game).length).toBe(2); expect(now(game)).toBe('F'); letter(game); expect(now(game)).toBe('N'); expect(s.sent.filter(([w]) => w === 'name')).toEqual([]); letter(game)
+    await waitFor(() => expect(s.sent.filter(([w]) => w === 'name')).toEqual([['name', { level: 7 }]]))
+  })
+  it('a letter that is half ready waits for the child to come back', async () => {
+    const { game } = await at('name', 7), f = ways(game); stroke(game, f[0]!); const half = inked(game).length; expect(half).toBeGreaterThan(5)
+    const i = Number(frames(game)[1]!.getAttribute('x')) + Number(frames(game)[1]!.getAttribute('width')) / 2; drag(game, [i, 3], [i + 1, 4]); expect(now(game)).toBe('I'); click(within(game).getByRole('button', { name: 'Start again' })); letter(game)
+    expect(now(game)).toBe('F'); expect(inked(game).length).toBe(half); for (const w of f.slice(1)) stroke(game, w); expect(now(game)).toBe('N')
+  })
+  it('within a letter too: the number of the stroke that was written goes, not the first', async () => {
+    const { game } = await at('name', 7), shown = () => [...game.querySelectorAll('.g-begins[data-of="0"] text')].map(t => t.textContent); expect(shown()).toEqual(['1', '2', '3']); stroke(game, ways(game)[1]!); expect(shown()).toEqual(['1', '3'])
+  })
+  it('the last letter of a sheet stays there until the next one comes', async () => { const { game } = await at('numbers', 22); letter(game); letter(game); expect(game.querySelectorAll('svg [data-ready]').length).toBe(2); await waitFor(() => expect(game.querySelectorAll('svg [data-ready]').length).toBe(0), { timeout: 2000 }) })
+})
+
 describe('its name', () => {
   it('assisted: the pencil only goes along the letters, one after the other, and then the level is done', async () => {
     const { s, game } = await at('name', 1); expect(pad(game).getAttribute('data-help')).toBe('road'); expect(screen.getByRole('heading').textContent).toBe('Write your name'); expect(now(game)).toBe('F')
@@ -49,7 +91,7 @@ describe('its name', () => {
     expect(seen).toEqual([['dots', true, 'Write your name'], ['starts', true, 'Write your name'], ['lines', true, 'Write your name'], ['memory', true, 'Write your name by heart']])
   })
   it('what does not become the letter goes, and there is more help, until it works', async () => {
-    const { game } = await at('name', 18), scribble = () => { for (let i = 0; i < 9 && game.querySelector('.g-write'); i++) { const before = pad(game).getAttribute('data-help'); stroke(game, [[300, 200 + i * 9], [340, 260 + i * 9]]); if (pad(game).getAttribute('data-help') !== before) return } }
+    const { game } = await at('name', 18), f = box(ways(game).flat()).l, scribble = () => { for (let i = 0; i < 9 && game.querySelector('.g-write'); i++) { const before = pad(game).getAttribute('data-help'); stroke(game, [[f + 5, 200 + i * 9], [f + 45, 260 + i * 9]]); if (pad(game).getAttribute('data-help') !== before) return } }
     const seen = [pad(game).getAttribute('data-help')]; for (let i = 0; i < 4; i++) { scribble(); seen.push(pad(game).getAttribute('data-help')); await act(() => new Promise(go => setTimeout(go, 20))) }
     expect(seen.slice(0, 4)).toEqual(['lines', 'starts', 'dots', 'over']); letter(game); expect(now(game)).toBe('I'); expect(pad(game).getAttribute('data-help')).toBe('lines')
   })

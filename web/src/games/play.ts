@@ -27,26 +27,41 @@ export function finished(game: GameId, level: number) {
   const open = openOf(game)
   if (!open) return
   if (open === level && level <= LEVELS && hill.peek()?.games?.grow) opened.value = { ...opened.peek(), [game]: level + 1 }
-  levels.push([game, level]); void tell()
+  levels.push([game, level]); void tell(); void tellSigns()
 }
 
-/** Seconds that were played and not told yet. */
-const untold = signal(0)
+/** Found or counted; or written by oneself. */
+export type Skill = 'know' | 'write'
+/** So many letters and numbers in one go, and so many are kept for when there is a connection again. */
+const AT_ONCE = 200, KEPT = 1000
+let signs: [string, Skill, boolean][] = [], noting = false
+/** How it went with a letter or a number, the first time in a question. */
+export function noted(sign: string, skill: Skill, good: boolean) { if (/^([a-z]|\d|[1-9]\d|100)$/.test(sign)) signs = [...signs, [sign, skill, good] as [string, Skill, boolean]].slice(-KEPT) }
+async function tellSigns() {
+  if (noting || !signs.length) return
+  noting = true
+  const some = signs.slice(0, AT_ONCE)
+  try { await api('/api/kids/games/signs', { method: 'POST', json: { signs: some }, keepalive: true }); signs = signs.filter(s => !some.includes(s)) } catch { lost.value = true; return } finally { noting = false }
+  void tellSigns()
+}
+
+/** Seconds that were played and not told yet, of each game. */
+const untold = signal<Partial<Record<GameId, number>>>({}), all = (n: Partial<Record<GameId, number>>) => Object.values(n).reduce((a, b) => a + b, 0)
 /** What is left of the time, in seconds; null without an end. */
-export const left = () => { const n = hill.value?.games?.left; return n === null || n === undefined ? null : Math.max(0, n - untold.value) }
+export const left = () => { const n = hill.value?.games?.left; return n === null || n === undefined ? null : Math.max(0, n - all(untold.value)) }
 let saying = false
 async function say() {
-  const seconds = Math.min(MOST, untold.peek())
-  if (!seconds || saying) return
+  const [game, n] = (Object.entries(untold.peek()) as [GameId, number][]).find(([, n]) => n) ?? [], seconds = Math.min(MOST, n ?? 0)
+  if (!game || !seconds || saying) return
   saying = true
-  try { const how = await api<Now>('/api/kids/games/playing', { method: 'POST', json: { seconds }, keepalive: true }); untold.value -= seconds; heard(how); if (levels.length) void tell() } catch { lost.value = true } finally { saying = false }
+  try { const how = await api<Now>('/api/kids/games/playing', { method: 'POST', json: { seconds, game }, keepalive: true }); untold.value = { ...untold.peek(), [game]: untold.peek()[game]! - seconds }; heard(how); if (levels.length) void tell() } catch { lost.value = true } finally { saying = false }
 }
 let touched = 0
 const touch = () => { touched = Date.now(); stirred() }
 /** Counts while a game is open, somebody looks and something happens. */
-export function clock(): () => void {
+export function clock(game: GameId): () => void {
   touch()
-  const tick = setInterval(() => { if (document.visibilityState !== 'hidden' && Date.now() - touched < STILL) { untold.value++; if (untold.peek() % REPORT === 0) void say() } }, 1000), hides = () => { if (document.visibilityState === 'hidden') void say() }
+  const tick = setInterval(() => { if (document.visibilityState !== 'hidden' && Date.now() - touched < STILL) { const n = (untold.peek()[game] ?? 0) + 1; untold.value = { ...untold.peek(), [game]: n }; if (n % REPORT === 0) void say() } }, 1000), hides = () => { if (document.visibilityState === 'hidden') { void say(); void tellSigns() } }
   document.addEventListener('visibilitychange', hides); addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true)
-  return () => { clearInterval(tick); document.removeEventListener('visibilitychange', hides); removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); void say() }
+  return () => { clearInterval(tick); document.removeEventListener('visibilitychange', hides); removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); void say(); void tellSigns() }
 }

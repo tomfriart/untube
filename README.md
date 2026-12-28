@@ -50,7 +50,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   [Several People](#several-people).
 - **Kids**: a profile for a child with large pictures and hardly any words, in
   English or Dutch. You choose the channels, films and series, and the minutes a day, make channels of
-  your own for it, and a sun shows how much time is left. Eighteen games with
+  your own for it, and a sun shows how much time is left. Twenty-six games with
   sixty levels each, from puzzles and cooking to writing one's own name. See [Kids](#kids).
 - **Three themes**: Expressive (after Material 3), Glass (after the apps on an
   iPhone, with a slider for how much shows through) and Dot (black, white and red,
@@ -374,14 +374,17 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   more time when the day is over. You get a message and answer with a tap.
   A question for more time has buttons in the message itself: 15 minutes, 30 minutes or No. For
   that, fill in **Address in messages** under Admin → System → Messages about the server.
-- **Games**: eighteen for ages three and up, with sixty levels each: puzzles, drawing,
-  racing, building with blocks (also whatever one likes), cooking soup and pizza with a
-  cutting board, washing toys, shapes, sorting, pairs, counting, tracing, writing letters, the numbers up to 100
+- **Games**: twenty-six for ages three and up, with sixty levels each: puzzles, finding differences, drawing,
+  getting dressed for the weather, a hairdresser, animals to care for, a dentist, racing,
+  building with blocks (also whatever one likes), cooking soup and pizza with a
+  cutting board, a shop where one pays with coins, washing toys, sorting waste, shapes, sorting, pairs,
+  counting, adding up, tracing, writing letters, the numbers up to 100
   and one's own name, first letters, patterns, music, and hide and seek. The child does it with
   its own hands, and something happens in the end: the rocket flies to the moon, the soup gets
   eaten, the letters come to life. Every other puzzle is a picture of one of its own videos.
   On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
-  themselves. A human voice names the letters and numbers, in English or Dutch; you and the child
+  themselves. It also shows how it goes: how long each game was played in the last four weeks, and
+  which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
   (public domain).

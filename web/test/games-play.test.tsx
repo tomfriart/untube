@@ -4,7 +4,7 @@ import { buttons, click, games, IDS, NAMES, open, pass, play, quick, start, unti
 
 afterEach(() => { vi.useRealTimers() })
 /** Of the games that go on in another way every ten levels: one of each. */
-const OTHER: [Id, number[]][] = [['hiding', [12, 25, 33, 47, 58]], ['counting', [5, 14, 24, 31, 40, 52]], ['pairs', [12, 21, 32, 43, 52]], ['train', [15, 30, 60]], ['shapes', [22, 43]], ['next', [16, 34, 60]], ['first', [12, 31, 36, 43, 55, 60]], ['puzzle', [2, 3, 5, 7, 41]], ['tracing', [12, 22, 45]], ['music', [12, 33, 60]]]
+const OTHER: [Id, number[]][] = [['hiding', [12, 25, 33, 47, 58]], ['counting', [5, 14, 24, 31, 40, 52]], ['pairs', [12, 21, 32, 43, 52]], ['sums', [15, 25, 30, 45, 60]], ['dressing', [15, 25, 35, 45, 60]], ['differences', [15, 25, 35, 45, 60]], ['trash', [15, 25, 35, 45, 60]], ['caring', [6, 15, 28, 38, 48, 60]], ['hairdresser', [6, 18, 25, 35, 45, 60]], ['dentist', [6, 15, 25, 35, 45, 60]], ['shop', [6, 15, 23, 28, 35, 45, 60]], ['train', [15, 30, 60]], ['shapes', [22, 43]], ['next', [16, 34, 60]], ['first', [12, 31, 36, 43, 55, 60]], ['puzzle', [2, 3, 5, 7, 41]], ['tracing', [12, 22, 45]], ['music', [12, 33, 60]]]
 
 describe('each game', () => {
   it.each(IDS.filter(id => id !== 'drawing'))('%s: the first level can be won by tapping, is told, and opens the next', async id => {
@@ -76,18 +76,18 @@ describe('the caterpillar', () => {
 })
 
 describe('the puzzle', () => {
-  it('has pieces with knobs; when it is whole it fills the screen and everything in it can be tapped, once or many times', async () => {
+  it('has pieces with knobs; when it is whole it fills the screen and comes to life by itself: one may tap along, but nothing waits for it', async () => {
     quick()
     const s = await open(games({}, { puzzle: 1 })), game = await start('puzzle'); expect(game.querySelectorAll('clipPath path').length).toBe(4); for (const p of game.querySelectorAll('clipPath path')) expect(p.getAttribute('d')).toMatch(/C/)
     for (const p of buttons(game, '.g-carry')) for (const g of buttons(game, '.g-goal')) if (p.dataset.placed === undefined) { if (p.getAttribute('aria-pressed') !== 'true') click(p); click(g) }
     await waitFor(() => expect(s.sent.filter(([w]) => w === 'puzzle')).toEqual([['puzzle', { level: 1 }]])); expect(screen.queryByRole('dialog')).toBeNull()
     await pass(1500); const parts = buttons(game, '.act-touch'); expect(parts.length).toBeGreaterThan(4); expect(new Set(parts.map(p => p.getAttribute('aria-label'))).size).toBe(parts.length)
-    click(parts[0]!); click(parts[0]!); expect(game.querySelectorAll('.act-live[data-go]').length).toBe(1); await pass(6000); expect(screen.queryByRole('dialog')).toBeNull()
+    const last = parts.at(-1)!, live = () => game.querySelectorAll('.act-live[data-go]').length, was = live(); expect(was).toBeLessThan(parts.length); click(last); expect(live()).toBe(was + 1); await waitFor(() => screen.getByRole('dialog'), { timeout: 9000 })
   }, 20_000)
-  it('with the picture of a video the pieces hop', async () => {
+  it('with the picture of a video the pieces hop by themselves, one after another, and then it is done without a tap', async () => {
     quick(); await open(games({}, { puzzle: 2 })); const game = await start('puzzle'); expect(game.querySelectorAll('image').length).toBeGreaterThan(0)
     for (const p of buttons(game, '.g-carry')) for (const g of buttons(game, '.g-goal')) if (p.dataset.placed === undefined) { if (p.getAttribute('aria-pressed') !== 'true') click(p); click(g) }
-    await pass(1500); const parts = buttons(game, '.act-touch'); expect(parts.length).toBe(4); click(parts[2]!); expect(game.querySelectorAll('.act-hop[data-go]').length).toBe(1)
+    await pass(1500); const parts = buttons(game, '.act-touch'); expect(parts.length).toBe(4); expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByRole('heading').textContent).toBe('It is whole!'); await waitFor(() => expect(game.querySelectorAll('.act-hop[data-go]').length).toBe(4), { timeout: 5000 }); await waitFor(() => screen.getByRole('dialog'), { timeout: 9000 })
   }, 20_000)
   it('a piece that lies upside down is turned by a tap, and only fits after that', async () => {
     quick(); await open(games({}, { puzzle: 41 })); const game = await start('puzzle'), first = buttons(game, '.g-carry').find(p => p.dataset.turned !== undefined)!

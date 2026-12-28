@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { chance, type Chance } from '../src/games/chance'
 import type { About } from '../src/games/game'
 import { make as counting } from '../src/games/counting'
+import { make as differences } from '../src/games/differences'
 import { make as drawing } from '../src/games/drawing'
+import { make as dressing } from '../src/games/dressing'
 import { crawl, grid, sides } from '../src/games/lay'
 import { make as makeHiding, placesOf } from '../src/games/hiding'
 import { stage } from '../src/games/list'
@@ -14,7 +16,13 @@ import { lay as layDoors } from '../src/games/PlayPairs'
 import { layRoads } from '../src/games/PlayTracing'
 import { make as puzzle } from '../src/games/puzzle'
 import { fits, make as makeShapes } from '../src/games/shapes'
+import { make as trash } from '../src/games/trash'
+import { make as caring } from '../src/games/caring'
+import { make as hairdresser } from '../src/games/hairdresser'
+import { make as dentist } from '../src/games/dentist'
+import { make as shop } from '../src/games/shop'
 import { make as tracing } from '../src/games/tracing'
+import { make as sums } from '../src/games/sums'
 import { make as train } from '../src/games/train'
 /** All of them are asked in the same way. */
 const pairs = (l: number, c: Chance, _?: About) => makePairs(l, c), hiding = (l: number, c: Chance, _?: About) => makeHiding(l, c), shapes = (l: number, c: Chance, _?: About) => makeShapes(l, c)
@@ -30,7 +38,7 @@ const each = (check: (screen: string, w: number, h: number) => void) => { for (c
 
 it('every ten levels another plant, six in all', () => { expect([1, 10, 11, 20, 21, 31, 41, 51, 60, 61].map(stage)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 5, 5]) })
 it('the same number gives the same level, another one another', () => {
-  for (const make of [puzzle, drawing, shapes, train, pairs, counting, tracing, next, music, hiding] as Make<unknown>[]) for (const l of [1, 17, 60]) expect(make(l, chance(5), ABOUT)).toEqual(make(l, chance(5), ABOUT))
+  for (const make of [puzzle, differences, drawing, dressing, shop, dentist, hairdresser, caring, trash, shapes, train, pairs, counting, sums, tracing, next, music, hiding] as Make<unknown>[]) for (const l of [1, 17, 60]) expect(make(l, chance(5), ABOUT)).toEqual(make(l, chance(5), ABOUT))
   expect(pairs(20, chance(1), ABOUT)).not.toEqual(pairs(20, chance(2), ABOUT))
 })
 it('chance is fair and stays inside', () => {

@@ -1,5 +1,5 @@
 /** What cooking, racing, building and washing do that the other games do not. */
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact'
 import { describe, expect, it } from 'vitest'
 import { chance } from '../src/games/chance'
 import { homesOf, make as building } from '../src/games/building'
@@ -86,6 +86,27 @@ describe('pizza', () => {
     const left = on(game).map(e => middle(e).x), half = parseFloat(game.querySelector<HTMLElement>('.g-pizza')!.style.width) / 2; expect(left.some(x => x < half) && left.some(x => x > half)).toBe(true)
     click(screen.getByRole('button', { name: 'Into the oven' })); await eats(game); await screen.findByRole('dialog', {}, { timeout: 4000 })
   }, 20_000)
+})
+describe('counting', () => {
+  const front = (game: HTMLElement) => game.querySelector<HTMLButtonElement>('.act-front')!, mood = (game: HTMLElement) => game.querySelector<HTMLElement>('.act-guest')!.dataset.mood, guest = (game: HTMLElement) => { const g = game.querySelector<HTMLElement>('.act-guest')!; return { x: parseFloat(g.style.left), y: parseFloat(g.style.top) } }
+  const filled = async (dutch = false) => { const { game } = await at('counting', 1, dutch); click(game.querySelector('.act-carry.tree')!); await pause(0); return game }
+  const e = (x: number, y: number) => ({ pointerId: 1, clientX: x, clientY: y, button: 0 })
+  it('the basket does not go along with a finger, and a finger that goes elsewhere does nothing', async () => {
+    const game = await filled(), b = front(game), m = middle(b), g = guest(game), stood = b.getAttribute('style')
+    fireEvent.pointerDown(b, e(m.x, m.y)); fireEvent.pointerMove(b, e(m.x + 30, m.y)); fireEvent.pointerMove(b, e(g.x, g.y)); expect(b.getAttribute('style')).toBe(stood); expect(b.dataset.held).toBeUndefined(); expect(game.querySelector('[data-brings]')).toBeNull()
+    fireEvent.pointerUp(b, e(g.x, g.y)); await pause(0); expect(mood(game)).toBe('waits'); expect(front(game).getAttribute('style')).toBe(stood)
+  })
+  it('a tap on the basket sends it to the friend, also when the finger slips a little', async () => {
+    const game = await filled(), b = front(game), m = middle(b); fireEvent.pointerDown(b, e(m.x, m.y)); fireEvent.pointerMove(b, e(m.x + 18, m.y - 9)); fireEvent.pointerUp(b, e(m.x + 18, m.y - 9)); fireEvent.click(b); await pause(0)
+    expect(mood(game)).toBe('eats'); expect(middle(front(game)).x).toBeGreaterThan(m.x); await waitFor(() => expect(game.querySelector('.act-guest .act-number')?.textContent).toBe('1'), { timeout: 3000 })
+  })
+  it('the arrow does the same, and so do the keys', async () => { for (const kind of ['.act-bring', '.act-front']) { const game = await filled(); click(game.querySelector(kind)!); await pause(0); expect(mood(game), kind).toBe('eats'); cleanup() } })
+  it('an apple in the basket goes back for a tap, but not when it is just enough and the game helps: then it is a tap on the basket', async () => {
+    const { game } = await at('counting', 4), more = () => click(game.querySelector('.act-carry.tree')!), inside = () => buttons(game, '.act-carry.apple.basket'), want = Number(game.querySelector('.act-wish b')!.textContent); more(); await pause(0); more(); await pause(0); expect(want).toBeGreaterThan(2)
+    click(inside()[0]!); await pause(0); expect(inside().length).toBe(1); expect(mood(game)).toBe('waits'); while (inside().length < want) { more(); await pause(0) }
+    click(inside()[0]!); await pause(0); expect(inside().length).toBe(want); expect(mood(game)).toBe('eats')
+  })
+  it('says to tap, in both languages', async () => { for (const [dutch, words] of [[false, /tap the basket$/], [true, /op de mand$/]] as const) { await filled(dutch); expect(screen.getByRole('heading').textContent).toMatch(words); cleanup() } })
 })
 describe('racing', () => {
   it('one makes the car oneself: its colour, and its wheels, which stay for the next time', async () => {

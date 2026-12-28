@@ -44,7 +44,7 @@ class LaterTests(unittest.TestCase):
         self.assertEqual({kit.contents(db)['version'] for db in dbs}, {schema.VERSION})
         for db in dbs[1:]:
             self.assertEqual(made_of(db), made_of(new), db.stem)
-        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos', 'games', 'play_stats', 'drawings', 'accounts'} <= made_of(new).keys())
+        self.assertTrue({'devices', 'signins', 'requests', 'guardians', 'kids', 'shelves', 'shelf_videos', 'games', 'play_stats', 'drawings', 'game_days', 'game_signs', 'accounts'} <= made_of(new).keys())
 
     def test_everything_is_still_there(self):
         for make, before in ((kit.library_7, 7), (kit.library_8, 8), (kit.library_9, 9), (kit.library_10, 10), (kit.library_11, 11), (kit.library_12, 12)):

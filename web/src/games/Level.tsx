@@ -11,7 +11,7 @@ import { chance, LEVELS } from './chance'
 import type { About, Game } from './game'
 import { Grown } from './list'
 import { useBox, useLater } from './parts'
-import { finished, left, openOf } from './play'
+import { finished, left, noted, openOf } from './play'
 import { Steps } from './Steps'
 import { WORDS, type Words } from './words'
 
@@ -59,7 +59,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
     <section class="g-game" style={{ '--back': back, '--deco': paint || game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
       <Roof of={won ? `color-mix(in srgb, #0e2350 50%, ${back})` : back} />
       <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={text || game.task(round, w, asked)} lines={lines} w={w} /></Bar>
-      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} who={who.id} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} idle={!won && idle} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onDone={done} onTurn={setAsked} onSay={setText} onPaint={setPaint} onEarn={earn} onFree={onSheet} />}</div>
+      <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} who={who.id} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} idle={!won && idle} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onSign={noted} onDone={done} onTurn={setAsked} onSay={setText} onPaint={setPaint} onEarn={earn} onFree={onSheet} />}</div>
       {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
     </section>
   )
