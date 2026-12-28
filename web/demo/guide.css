@@ -1,0 +1,21 @@
+/* The colours are those of the page, whatever its theme. */
+.demo-tab { position: fixed; z-index: 1500; right: env(safe-area-inset-right); top: 38%; display: grid; place-items: center; width: 24px; height: 76px; border-radius: 12px 0 0 12px; background: var(--p); color: var(--op); font-size: .75rem; font-weight: 700; opacity: .85 }
+/* Not on the button itself: Safari lays its text down flat. */
+.demo-tab span { writing-mode: vertical-rl; rotate: 180deg }
+/* A finger needs more room than one sees. */
+.demo-tab::after { content: ''; position: absolute; inset: 0 0 0 -14px }
+.demo-tab:is(:hover, :focus-visible) { opacity: 1 }
+.demo-ask { margin: 8px 0 0; font-size: 1rem; font-weight: 700 }
+.demo-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px }
+.demo-who button { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 64px; padding: 8px 14px 8px 10px; border-radius: 20px; background: var(--c4); text-align: start }
+.demo-who button[aria-current] { box-shadow: inset 0 0 0 2px var(--p) }
+.demo-who button > span:last-child { display: grid; gap: 2px; min-width: 0 }
+.demo-who b { font-size: 1rem }
+.demo-hint { display: none; position: fixed; z-index: 1500; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); translate: -50%; width: max-content; max-width: calc(100vw - 32px); padding: 8px 16px; border-radius: 18px; background: var(--p); color: var(--op); font-weight: 600; pointer-events: none }
+body:has(.pin-dots) .demo-hint[data-of=pin], body:not(:has(.pin-dots)):has(input[autocomplete=current-password]) .demo-hint[data-of=password] { display: block }
+/* As wide as the margin of the page, and below what stands at the top of one: it covers next to nothing. */
+@media (width < 600px) {
+  .demo-tab { top: 62%; width: 18px; font-size: .6875rem }
+  .demo .dlg-in { gap: 12px; padding: 20px }
+  .demo-ask { margin: 0 }
+}

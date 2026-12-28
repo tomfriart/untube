@@ -1,10 +1,28 @@
-# UnTube — Self-Hosted YouTube Channel Downloader & Viewer
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset=".github/header/header-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset=".github/header/header-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/header/header-dark.svg">
+    <img src=".github/header/header-light.svg" alt="UnTube. Your channels, your films, your own server." width="100%">
+  </picture>
+</p>
+
+<h3 align="center">Self-hosted YouTube channel downloader and viewer</h3>
+
+<p align="center">
+  <a href="https://tomfriart.github.io/untube/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/header/demo-dark.svg"><img src=".github/header/demo-light.svg" alt="Try the demo" height="46"></picture></a>
+  <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/header/install-dark.svg"><img src=".github/header/install-light.svg" alt="Install it" height="46"></picture></a>
+  <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/header/new-dark.svg"><img src=".github/header/new-light.svg" alt="What is new" height="46"></picture></a>
+</p>
 
 Follow YouTube channels, let UnTube download their new videos, and watch them
 in a clean, calm interface, next to your own films and series, all on your own hardware. For you alone, or for
 everybody at home with a feed of their own, children included.
 
-<p>
+[The demo](https://tomfriart.github.io/untube/) is the real interface with a made-up library, in your browser: nothing to install, and
+what you change stays with you. Downloading and adding channels need a server, so those are not in it.
+
+<p align="center">
   <img src="screenshots/feed.webp" alt="The feed in a desktop browser" width="61%">
   <img src="screenshots/feed-mobile.webp" alt="The feed on a phone" width="17.5%">
   <img src="screenshots/player-mobile.webp" alt="The player on a phone" width="17.5%">
