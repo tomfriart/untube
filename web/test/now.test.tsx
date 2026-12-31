@@ -22,8 +22,8 @@ afterEach(() => { vi.useRealTimers() })
 
 describe('now playing', () => {
   it('says who watches what, where, and how far', async () => {
-    await open([VIDEO]); const [row] = await rows(); for (const text of ['The night train', 'Slow Rails', '1:05 of 10:00, as it is', 'Noor', 'Phone of Noor']) within(row!).getByText(text)
-    const img = row!.querySelector('img')!; expect(img.getAttribute('src')).toBe(`/api/thumb?url=${encodeURIComponent(VIDEO.thumbnail)}`); act(() => { img.dispatchEvent(new Event('error')) }); expect(img.style.visibility, 'no broken picture').toBe('hidden'); expect(within(await box()).queryByText(/conversions/)).toBeNull()
+    await open([VIDEO]); const [row] = await rows(); for (const text of ['The night train', 'Slow Rails', '1:05 of 10:00, direct play', 'Noor', 'Phone of Noor']) within(row!).getByText(text)
+    const img = row!.querySelector('img')!; expect(img.getAttribute('src')).toBe(`/api/thumb?url=${encodeURIComponent(VIDEO.thumbnail)}&w=360`); act(() => { img.dispatchEvent(new Event('error')) }); expect(img.style.visibility, 'no broken picture').toBe('hidden'); expect(within(await box()).queryByText(/conversions/)).toBeNull()
   })
   it('it comes above all figures, right below the shortcuts', async () => { await open([VIDEO]); expect(document.querySelector('.dash > nav')!.nextElementSibling).toBe(await box()) })
   it('an episode: its series and which one, and what converts it', async () => {
@@ -33,7 +33,7 @@ describe('now playing', () => {
   it('a film: its year', async () => { await open([{ ...VIDEO, film: card('f1', 'The night train'), title: 'The night train', of: 'The night train' }]); const [row] = await rows(); within(row!).getByText('The night train'); within(row!).getByText('Film, 2019') })
   it('by the processor, directly from YouTube, and paused', async () => {
     await open([{ ...VIDEO, made: 480, how: 'made' }, { ...VIDEO, id: 'b', how: 'direct' }, { ...VIDEO, id: 'c', paused: true, device: null }]); const [a, b, c] = await rows()
-    within(a!).getByText('1:05 of 10:00, converted to 480p by the processor'); within(b!).getByText('1:05 of 10:00, directly from YouTube'); within(c!).getByText('Paused at 1:05, as it is'); within(c!).getByText('Paused'); expect(within(await box()).queryByText(/graphics chip:/)).toBeNull()
+    within(a!).getByText('1:05 of 10:00, converted to 480p by the processor'); within(b!).getByText('1:05 of 10:00, directly from YouTube'); within(c!).getByText('Paused at 1:05, direct play'); within(c!).getByText('Paused'); expect(within(await box()).queryByText(/graphics chip:/)).toBeNull()
   })
   it('a child is shown as its own figure', async () => { await open([{ ...VIDEO, who: FINN }]); const [row] = await rows(); within(row!).getByText('Finn'); expect(row!.querySelector('.as-face')).toBeTruthy() })
   it('the time goes on between two answers, but not of one that is paused, and not past the end', async () => {
@@ -48,6 +48,6 @@ describe('now playing', () => {
   })
   it('in Dutch', async () => {
     await open([EPISODE, { ...VIDEO, paused: true }]); await box(); const { speak } = await import('../src/lib/words'), { default: DUTCH } = await import('../src/words/nl'); act(() => speak('nl', DUTCH)); act(() => { document.dispatchEvent(new Event('visibilitychange')) }); const b = await screen.findByRole('region', { name: 'Wordt nu bekeken' }); within(b).getByText('Seizoen 1, aflevering 4: The north side'); within(b).getByText(/^20:0\d van 44:00, omgezet naar 1080p door de grafische chip$/)
-    within(b).getByText('Gepauzeerd op 1:05, zoals hij is'); within(b).getByText('Grafische chip van Intel: 1 van 3 omzettingen tegelijk')
+    within(b).getByText('Gepauzeerd op 1:05, direct afgespeeld'); within(b).getByText('Grafische chip van Intel: 1 van 3 omzettingen tegelijk')
   })
 })

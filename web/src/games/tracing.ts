@@ -22,8 +22,8 @@ export function inCapitals(name: string, language: About['language']) {
 }
 const written = (text: string): Sheet[] => [...text].map(sign => ({ sign, roads: DIGITS[sign] ?? capital(sign) }))
 
-export function make(level: number, _: Chance, { name, language }: About): Tracing {
-  const wide = rise(level, .9, .45), own = level === 41 || level === 60
+export function make(level: number, _: Chance, { name, language, at = level }: About): Tracing {
+  const wide = rise(at, .9, .45), own = level === 41 || level === 60
   if (level < 16) return { what: 'road', wide, sheets: (level < 3 ? [level] : [level - 2, level]).map(n => ({ sign: '', roads: ROADS[n - 1]! })) }
   if (level < 26) return { what: 'digit', wide, sheets: written(ORDER[level - 16]!) }
   if (level < 31) return { what: 'number', wide, sheets: written(NUMBERS[level - 26]!) }

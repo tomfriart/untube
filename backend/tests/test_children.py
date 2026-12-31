@@ -308,6 +308,8 @@ class OwnThingsTests(Post, Home):
             self.assertEqual(self.b.put('/kids/me', {'shape': 'c9', 'tint': 2, 'wears': wrong})[0], 400, wrong)
         self.assertEqual({k: self.b.get('/me')[1][k] for k in ('shape', 'tint', 'wears')}, {'shape': 'c6', 'tint': 1, 'wears': 'crown/grin/ball'})  # nothing of what was wrong
         self.assertEqual(next(c for c in self.browser('Robin').get('/me')[1]['children'] if c['id'] == self.finn)['wears'], 'crown/grin/ball')
+        who = self.b.get('/kids')[1]['who']  # its pages never ask for /me
+        self.assertEqual((who['id'], who['name'], who['shape'], who['tint'], who['wears']), (self.finn, 'Finn', 'c6', 1, 'crown/grin/ball'))
         self.assertEqual(self.b.put('/kids/me', {'shape': 'c6', 'tint': 1, 'wears': '//'})[0], 200); self.assertNotIn('wears', self.b.get('/me')[1])
 
     def test_asking_for_something_to_see(self):

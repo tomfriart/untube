@@ -8,7 +8,7 @@ export { hears }
 export const ROUND = ['shower', 'dryer', 'teeth', 'spray', 'drill', 'fry', 'mixer', 'pour', 'heart', 'lulla'] as const
 /** What a child calls when it is glad. */
 export const CALLS = ['yay', 'hehe', 'haha', 'woohoo', 'wow', 'yes', 'ooh'] as const
-export const ALL = [...ROUND, ...CALLS, 'munch', 'crisp', 'slurp', 'sip', 'gurgle', 'lick', 'burp', 'mmm', 'yum', 'shaker', 'ding', 'swish', 'beep', 'coin', 'snip', 'comb', 'foam', 'towel', 'plop', 'chop', 'crunch', 'nibble', 'coo', 'trex', 'tri', 'stego', 'brachio', 'ankylo', 'raptor', 'spino', 'chirp', 'dog', 'cat', 'purr', 'squeak', 'duck', 'owl', 'frog', 'yeah', 'horn', 'toot', 'train'] as const
+export const ALL = [...ROUND, ...CALLS, 'munch', 'crisp', 'slurp', 'sip', 'gurgle', 'lick', 'burp', 'mmm', 'yum', 'shaker', 'ding', 'swish', 'beep', 'coin', 'snip', 'comb', 'foam', 'towel', 'plop', 'chop', 'crunch', 'nibble', 'coo', 'trex', 'tri', 'stego', 'brachio', 'ankylo', 'raptor', 'spino', 'iguano', 'diplo', 'carno', 'styraco', 'pachy', 'theri', 'dilo', 'compso', 'chirp', 'dog', 'cat', 'purr', 'squeak', 'duck', 'owl', 'frog', 'yeah', 'horn', 'toot', 'train'] as const
 export type Sound = typeof ALL[number]
 /** Those of a kind: `dog1`, `dog2`, … */
 export const of = (names: readonly string[], kind: Sound) => names.filter(n => n.startsWith(kind) && /^\d*$/.test(n.slice(kind.length)))
@@ -16,7 +16,7 @@ export const of = (names: readonly string[], kind: Sound) => names.filter(n => n
 interface How { pitch?: number; pan?: number; loud?: number }
 
 /** In the file all are as loud for an ear. What a child does itself is heard best; who is there talks softly, about half as loud. */
-const LOUD: Partial<Record<Sound, number>> = { heart: .5, lulla: .26, coo: .3, trex: .34, tri: .3, stego: .3, brachio: .34, ankylo: .3, raptor: .2, spino: .3, chirp: .22, yay: .22, hehe: .22, haha: .2, woohoo: .2, wow: .22, yes: .22, ooh: .22, burp: .42, mmm: .4, yum: .42, fry: .22, mixer: .22, pour: .3, dog: .3, cat: .3, purr: .3, duck: .28, owl: .3, frog: .28, squeak: .22, yeah: .34, horn: .22, toot: .3, train: .4, beep: .42, comb: .4, towel: .38, shower: .32, dryer: .28, spray: .3, drill: .25, plop: .6, chop: .95, crunch: .8, nibble: .6, foam: .55 }, OTHERS = .45
+const LOUD: Partial<Record<Sound, number>> = { heart: .5, lulla: .26, coo: .3, trex: .34, tri: .3, stego: .3, brachio: .34, ankylo: .3, raptor: .2, spino: .3, iguano: .3, diplo: .34, carno: .3, styraco: .3, pachy: .28, theri: .22, dilo: .2, compso: .18, chirp: .22, yay: .22, hehe: .22, haha: .2, woohoo: .2, wow: .22, yes: .22, ooh: .22, burp: .42, mmm: .4, yum: .42, fry: .22, mixer: .22, pour: .3, dog: .3, cat: .3, purr: .3, duck: .28, owl: .3, frog: .28, squeak: .22, yeah: .34, horn: .22, toot: .3, train: .4, beep: .42, comb: .4, towel: .38, shower: .32, dryer: .28, spray: .3, drill: .25, plop: .6, chop: .95, crunch: .8, nibble: .6, foam: .55 }, OTHERS = .45
 /** A sound that comes so late (ms) does not belong to anything any more. What works is over so long after it was last said. */
 const LATE = 900, OVER = 280
 /** Of what goes round there is so much more on both sides, in seconds; so long it takes to come and to go; and strokes overlap by so much. */

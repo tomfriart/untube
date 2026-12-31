@@ -59,10 +59,10 @@ describe('on the screen', () => {
 describe('a letter and its word', () => {
   for (const language of ['en', 'nl'] as const) {
     const rounds = LEVELS.map(l => makeFirst(l, chance(l * 7), { ...ABOUT, language })), asks = rounds.flatMap(r => r.asks), wordOf = (a: Ask) => WORDS[language].thing[a.thing].toLowerCase()
-    it(`${language}: first the picture; from level 31 the monsters in turns with the letter that is missing and the whole word`, () => { expect([1, 10, 11, 20, 21, 30].map(l => rounds[l - 1]!.what)).toEqual(['letter', 'letter', 'small', 'small', 'sound', 'sound']); expect([31, 32, 40, 41, 42, 50, 51, 52, 60].map(l => rounds[l - 1]!.what)).toEqual(['monster', 'first', 'first', 'monster', 'inside', 'inside', 'monster', 'word', 'word']); expect(rounds.every((r, i) => (r.what === 'monster') === (i >= 30 && i % 2 === 0) && !!r.feast === (r.what === 'monster'))).toBe(true) })
+    it(`${language}: first the picture, then the monsters, the letter that is missing and the whole word`, () => { expect([1, 10, 11, 20, 21, 30].map(l => rounds[l - 1]!.what)).toEqual(['letter', 'letter', 'small', 'small', 'sound', 'sound']); expect([31, 45, 46, 50, 51, 55, 56, 60].map(l => rounds[l - 1]!.what)).toEqual(['monster', 'monster', 'first', 'first', 'inside', 'inside', 'word', 'word']); expect(rounds.every((r, i) => (r.what === 'monster') === (i >= 30 && i < 45) && !!r.feast === (r.what === 'monster'))).toBe(true) })
     it(`${language}: one monster, then two, then three, and each finds enough to eat`, () => {
-      expect([31, 39, 41, 49, 51, 59].map(l => rounds[l - 1]!.feast!.letters.length)).toEqual([1, 1, 2, 2, 3, 3])
-      for (let seed = 0; seed < 20; seed++) for (let l = 31; l < 60; l += 2) {
+      expect([31, 35, 36, 40, 41, 45].map(l => rounds[l - 1]!.feast!.letters.length)).toEqual([1, 1, 2, 2, 3, 3])
+      for (let seed = 0; seed < 20; seed++) for (let l = 31; l < 46; l++) {
         const { letters, food } = makeFirst(l, chance(seed * 100 + l), { ...ABOUT, language }).feast!, begins = food.map(t => WORDS[language].thing[t][0]!.toLowerCase()), what = `${l}: ${letters} ${food}`
         expect(new Set(food).size, what).toBe(food.length); expect(food.length, what).toBeLessThanOrEqual(10); for (const x of letters) expect(begins.filter(b => b === x).length, what).toBeGreaterThanOrEqual(2)
         for (const x of letters) for (const b of [...begins, ...letters]) if (b !== x) expect(CONFUSED.some(c => c.includes(x) && c.includes(b)), what).toBe(false)
@@ -75,7 +75,7 @@ describe('a letter and its word', () => {
     })
     it(`${language}: the letter that is missing can be chosen once, and it makes the word`, () => { for (const a of asks) if (a.gaps) { const word = wordOf(a); for (const g of a.gaps) expect(a.choices!.filter(c => c === word[g]).length).toBe(a.gaps.filter(x => word[x] === word[g]).length); if (a.gaps.length === 1) expect(new Set(a.choices).size).toBe(a.choices!.length) } })
     it(`${language}: more pictures, more letters and longer words`, () => {
-      const most = (from: number, to: number, f: (a: Ask) => number) => Math.max(...rounds.slice(from - 1, to).flatMap(r => r.asks.map(f))); expect([most(1, 1, a => a.pictures!.length), most(20, 20, a => a.pictures!.length)]).toEqual([3, 6]); expect(most(51, 52, a => wordOf(a).length)).toBeLessThan(5); expect(most(59, 60, a => wordOf(a).length)).toBeGreaterThan(5); expect(rounds[0]!.asks.length).toBe(2); expect(Math.min(...rounds.slice(20).filter(r => !r.feast).map(r => r.asks.length))).toBeGreaterThan(2)
+      const most = (from: number, to: number, f: (a: Ask) => number) => Math.max(...rounds.slice(from - 1, to).flatMap(r => r.asks.map(f))); expect([most(1, 1, a => a.pictures!.length), most(20, 20, a => a.pictures!.length)]).toEqual([3, 6]); expect(most(56, 56, a => wordOf(a).length)).toBeLessThan(5); expect(most(59, 60, a => wordOf(a).length)).toBeGreaterThan(5); expect(rounds[0]!.asks.length).toBe(2); expect(Math.min(...rounds.slice(20).filter(r => !r.feast).map(r => r.asks.length))).toBeGreaterThan(2)
     })
     it(`${language}: another thing each time, and most of the alphabet in the end`, () => { for (const r of rounds) expect(new Set(r.asks.map(a => a.thing)).size).toBe(r.asks.length); expect(new Set(Object.values(WORDS[language].thing).map(w => w[0]!.toLowerCase())).size).toBeGreaterThan(17); for (const w of Object.values(WORDS[language].thing)) for (const l of w.toLowerCase()) expect(known(l), w).toBe(true) })
   }

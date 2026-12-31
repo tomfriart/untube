@@ -1,6 +1,7 @@
 /** Shopping: what is on the list, from the shelves into the basket, over the beam of the till, and then paying by counting coins. */
 import type { Chance } from './chance'
 import type { Food } from './cooking'
+import type { About } from './game'
 import { grid, type Area, type Box, type Point } from './lay'
 import type { ThingName } from './things'
 
@@ -25,13 +26,13 @@ function costs(band: number, on: number): [number, number] {
   if (band === 5) return [4 + Math.floor(on / 3), 7 + Math.floor(on / 3)]
   return [9 + Math.floor(on / 2), 13 + Math.floor(on * .8)]
 }
-export function make(level: number, c: Chance): Shop {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Shop {
   const band = Math.ceil(level / 10), on = (level - 1) % 10, kinds = band < 3 ? 2 + Math.floor(on / 4) : band === 3 ? on > 5 ? 3 : 2 : band === 4 ? on > 3 ? 3 : 2 : band === 5 ? 3 : on > 5 ? 5 : 4
   const toys = c.some(PLAYTHINGS, 6), food = c.some(GROCERIES, 12), wants = c.mix<Ware>([toys.pop()!, food.pop()!, ...c.some<Ware>([...toys, ...food], kinds - 2)]), many = band === 2 || band === 6
   const list: Wish[] = wants.map(what => ({ what, n: 1, price: 1 }))
   // More of some, and of one always just one: with that every price can be made.
   if (many) for (let left = (band === 2 ? 4 + Math.ceil(on * .5) : 6 + Math.floor(on / 4)) - kinds; left > 0; left--) { const more = list.slice(band === 6 ? 1 : 0).filter(x => x.n < (band === 6 ? 2 : 4)); if (!more.length) break; c.pick(more).n++ }
-  const shelf = c.mix<Ware>([...wants, ...c.some<Ware>([...toys, ...food].filter(w => !wants.includes(w)), Math.min(12, 5 + Math.ceil(level / 8)) - kinds)])
+  const shelf = c.mix<Ware>([...wants, ...c.some<Ware>([...toys, ...food].filter(w => !wants.includes(w)), Math.min(12, 5 + Math.ceil(at / 8)) - kinds)])
   if (band < 3) return { list: c.mix(list), shelf, turns: false, pay: null }
   const [low, high] = costs(band, on), total = Math.max(worth(list.map(x => x.n)), between(c, low, high)); let sum = worth(list.map(x => x.n))
   while (sum < total) { const x = c.pick(list.filter(x => sum + x.n <= total)); x.price++; sum += x.n }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Roof } from '../shell/Roof'
+import { LARGE, sized } from '../lib/images'
 import { Gift, Sparkles, type Step } from './Parcel'
 import { calls, initial, landed, ofChannel, opening, words, type Film } from './state'
 
@@ -31,7 +32,7 @@ function Flying({ f, i }: { f: Film; i: number }) {
   const { colour, ink } = ofChannel(f.channel), from = f.sent && calls(f.sent.name)
   return (
     <article class="film flying" aria-hidden="true" style={{ '--d': 0, '--off': 0, '--c': colour, '--ink': ink, zIndex: 9 - i }}>
-      <span class="still"><img src={f.picture} alt="" onError={e => { e.currentTarget.hidden = true }} /></span>{from && <span class="gift"><b>{initial(f.sent!.name)}</b>{words.value.from(from)}</span>}<span class="name"><strong>{f.title}</strong></span>
+      <span class="still"><img src={sized(f.picture, LARGE)} alt="" onError={e => { e.currentTarget.hidden = true }} /></span>{from && <span class="gift"><b>{initial(f.sent!.name)}</b>{words.value.from(from)}</span>}<span class="name"><strong>{f.title}</strong></span>
     </article>
   )
 }

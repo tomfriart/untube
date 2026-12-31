@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const NOOR = { id: 2, name: 'Noor', role: 'member', shape: '', tint: 0, photo: 0, pin: 4, asks: false, password_at: '', shared: false, others: [] }, SAM = { ...NOOR, id: 3, name: 'Sam' }
@@ -70,6 +71,11 @@ describe('change', () => {
   it('whoever signs in here first keeps the address they came for', async () => { history.replaceState(null, '', '#watch/x'); const w = await open(); w.knock('sign-in'); w.change({ id: 3 }); expect([location.hash, localStorage.length, (await open()).door.value]).toEqual(['#watch/x', 0, '']) })
   it('without a name, because another tab changed person', async () => { kept(); const w = await open(NOOR); w.change(); expect(Object.keys(localStorage).sort()).toEqual(['sb_collapsed', 'untube_theme']) })
   it('twice at once: starts over once, for the first', async () => { const w = await open(NOOR); w.change(SAM); w.change(); expect(w.page.reload).toHaveBeenCalledTimes(1); expect(JSON.parse(localStorage.getItem('untube_me')!).name).toBe('Sam') })
+  it('signed out: the pictures that the service worker kept go as well, and not when somebody else has a turn', async () => {
+    const gone = vi.fn(async () => true); vi.stubGlobal('caches', { delete: gone })
+    try { const w = await open(NOOR); w.knock('who'); w.change({ id: 3 }); expect(gone).not.toHaveBeenCalled(); (await open(NOOR)).knock('sign-in'); expect(gone).toHaveBeenCalledExactlyOnceWith('untube-pictures-1') } finally { vi.unstubAllGlobals() }
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("PICTURES = 'untube-pictures-1'")
+  })
   it('signed out: nobody is remembered', async () => { const w = await open(NOOR); w.knock('sign-in'); expect(localStorage.getItem('untube_me')).toBeNull() })
   it('works when nothing can be stored', async () => { vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') }); vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') }); vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked') }); const w = await open(); w.known({ ...NOOR, shared: true } as never); expect(w.door.value).toBe(''); w.change(SAM); expect(w.page.reload).toHaveBeenCalled() })
 })

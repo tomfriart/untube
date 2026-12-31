@@ -4,10 +4,11 @@ import { rights, type Card } from '../../data/me'
 import { linesOf, pictureOf, whichOne, type Card as Film } from '../../films/list'
 import { Portrait } from '../../kids/Portrait'
 import { duration } from '../../lib/format'
-import { pictureUrl } from '../../lib/images'
+import { LINE, pictureUrl, sized } from '../../lib/images'
 import { msg } from '../../lib/words'
 import { Icon } from '../../ui/Icon'
 import { MORE } from '../../ui/more'
+import { CardLoad } from '../admin/CardLoad'
 import './now.css'
 
 interface Play {
@@ -19,7 +20,7 @@ interface Playing { plays: Play[]; /** What the graphics chip is called, '' when
 
 const EVERY = 5000
 const machine = (kind: string) => kind === 'phone' ? MORE.phone_iphone : kind === 'tablet' ? MORE.tablet : MORE.computer
-const how = (p: Play) => p.how === 'direct' ? msg`directly from YouTube` : p.how === 'copy' ? msg`as it is` : p.chip ? msg`converted to ${p.made}p by the graphics chip` : msg`converted to ${p.made}p by the processor`
+const how = (p: Play) => p.how === 'direct' ? msg`directly from YouTube` : p.how === 'copy' ? msg`direct play` : p.chip ? msg`converted to ${p.made}p by the graphics chip` : msg`converted to ${p.made}p by the processor`
 
 /** What it is called, and where it belongs: how far this admin is in it does not matter here. */
 function linesFor({ title, of, film }: Play): [string, string] {
@@ -34,12 +35,12 @@ export function Now() {
   // Between two answers the time goes on by itself.
   useEffect(() => { if (!any) return undefined; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t) }, [any])
   if (!data || !any) return null
-  const { plays, chip, most } = data, gone = (Date.now() - came) / 1000, made = plays.filter(p => p.film && p.how === 'made').length
+  const { plays, chip, most } = data, gone = (Date.now() - came) / 1000, made = plays.filter(p => p.film && p.how === 'made').length, onChip = plays.some(p => p.how === 'made' && p.chip)
   return (
     <section class="now" aria-label={msg`Now playing`}>
       <div class="dash-head"><h2>{msg`Now playing`}</h2><span class="mut">{plays.length}</span></div>
       <ul class="opts">{plays.map(p => {
-        const [title, of] = linesFor(p), at = Math.min(p.at + (p.paused ? 0 : gone), p.duration || Infinity), time = duration(at) || '0:00', src = p.film ? pictureOf(p.film) : pictureUrl(p.thumbnail)
+        const [title, of] = linesFor(p), at = Math.min(p.at + (p.paused ? 0 : gone), p.duration || Infinity), time = duration(at) || '0:00', src = p.film ? pictureOf(p.film) : sized(pictureUrl(p.thumbnail), LINE)
         return (
           <li key={p.id} class="opt">
             <span class="now-still">{src && <img key={src} src={src} alt="" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />}<i style={{ width: `${p.duration ? at / p.duration * 100 : 0}%` }} />{p.paused && <span class="now-rests"><Icon name={MORE.pause} size={22} /><span class="sr">{msg`Paused`}</span></span>}</span>
@@ -48,7 +49,8 @@ export function Now() {
           </li>
         )
       })}</ul>
-      {made > 0 && <p class="mut now-chip"><Icon name={MORE.bolt} size={18} />{chip ? msg`${chip} graphics chip: ${made} of ${most} conversions at once` : chip === null ? msg`Processor: ${made} of ${most} conversions at once` : msg`Graphics chip: ${made} of ${most} conversions at once`}</p>}
+      {(made > 0 || onChip) && <p class="mut now-chip"><Icon name={MORE.bolt} size={18} />{!made ? chip ? msg`${chip} graphics chip` : msg`The graphics chip` : chip ? msg`${chip} graphics chip: ${made} of ${most} conversions at once` : chip === null ? msg`Processor: ${made} of ${most} conversions at once` : msg`Graphics chip: ${made} of ${most} conversions at once`}</p>}
+      {onChip && <CardLoad />}
     </section>
   )
 }

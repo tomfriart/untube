@@ -20,10 +20,14 @@ export const WHOLES = { fulljar: ['jar', 'lid'], parcel: ['box', 'bag'], yoghurt
 export type Whole = keyof typeof WHOLES
 export interface Trash { look: keyof typeof COLOURS; bins: Bin[]; pieces: { what: Waste }[]; /** Which pieces it is made of; the first says where it lies. */ wholes: { what: Whole; pieces: [number, number] }[]; belt: boolean; /** Of its own size in a second. */ speed: number }
 
-const belted = (level: number) => level > 20 && level < 31 || level > 40
+/** At first now and then, for a change. */
+const EACH = 4, PARTS = 7
+const belted = (level: number) => level < 21 ? level % EACH === 0 : level < 31 || level > 40
+const wholesAt = (level: number) => level < 21 ? level >= PARTS && level % EACH === 3 ? 1 : 0 : level < 31 ? 0 : level < 36 ? 1 : level < 46 ? 2 : 3
 export function make(level: number, c: Chance, { language }: About): Trash {
-  const many = level < 6 ? 2 : level < 11 ? 3 : level < 21 ? 4 : level < 26 ? 3 : level < 31 ? 4 : 5, bins = c.some(level < 11 ? BINS.filter(b => b !== 'rest') : BINS, many).sort((a, b) => BINS.indexOf(a) - BINS.indexOf(b)), n = count(level, 4, 15, .9)
-  const wholes = level < 31 ? [] : c.some(Object.keys(WHOLES) as Whole[], level < 36 ? 1 : level < 46 ? 2 : 3), left = Object.fromEntries(bins.map(b => [b, c.mix(EATS[b].filter(w => !wholes.some(h => (WHOLES[h] as readonly Waste[]).includes(w)) && w !== 'sleeve' && w !== 'lid'))])) as Record<Bin, Waste[]>
+  const many = level < 6 ? 2 : level < 11 ? 3 : level < 21 ? 4 : level < 26 ? 3 : level < 31 ? 4 : 5, n = count(level, 4, 15, .9), wholes = c.some(Object.keys(WHOLES) as Whole[], wholesAt(level))
+  // What comes apart needs both its bins.
+  const need = [...new Set(wholes.flatMap(h => WHOLES[h].map(w => BIN_OF[w])))], other = (level < 11 ? BINS.filter(b => b !== 'rest') : BINS).filter(b => !need.includes(b)), bins = [...need, ...c.some(other, many - need.length)].sort((a, b) => BINS.indexOf(a) - BINS.indexOf(b)), left = Object.fromEntries(bins.map(b => [b, c.mix(EATS[b].filter(w => !wholes.some(h => (WHOLES[h] as readonly Waste[]).includes(w)) && w !== 'sleeve' && w !== 'lid'))])) as Record<Bin, Waste[]>
   // One for every bin, and then as it comes; what hangs together lies beside each other.
   const loose: Waste[] = bins.map(b => left[b].pop()!)
   for (let i = c.int(bins.length); loose.length < n - wholes.length * 2; i++) { const w = left[bins[i % bins.length]!].pop(); if (w) loose.push(w); else if (bins.every(b => !left[b].length)) break }

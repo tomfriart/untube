@@ -2,6 +2,7 @@
 import { away, type Job } from './bench'
 import type { Chance } from './chance'
 import { bubble, drop } from './dirt'
+import type { About } from './game'
 import type { Point } from './lay'
 
 export const DECORS = ['bow', 'flower', 'crown', 'star'] as const
@@ -21,13 +22,13 @@ export function lockAt(i: number, long: number): { root: Point; mid: Point; tip:
 export const inHair = (long: number) => { const all = Array.from({ length: LOCKS }, (_, i) => lockAt(i, long)); return (x: number, y: number) => Math.hypot(x - HEAD.x, y - HEAD.y) > ROOT + 6 && all.some(l => away({ x, y }, l.root, l.tip) <= OFF) }
 
 const CLEAR = [0, 1, 2, 3, 5, 6, 7]
-export function make(level: number, c: Chance): Hair {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Hair {
   const band = Math.ceil(level / 10), on = (level - 1) % 10, face = c.int(8), cuts = band === 1 ? on > 2 : band === 2 ? on > 4 : band === 4 || band === 6, want = cuts ? band < 3 ? 2 : 1 + c.int(2) : 0
   const cans = band < 3 ? [] : c.some(CLEAR.filter(x => x !== face), band === 3 ? on < 5 ? 2 : 3 : 4), kinds = band < 5 ? 1 : band === 5 ? on < 5 ? 2 : 3 : 2, decors = band === 4 || band === 6 ? c.some(DECORS, 3) : []
   return {
     // Its own hair is not of the colour of its face.
     face, own: c.pick([0, 1, 2, 3].filter(o => !(o === 2 && face === 7) && !(o === 3 && (face === 1 || face === 4)))), long: cuts ? 3 : 2, want: want || 2, washes: band === 2 || band === 6 && on > 4, cuts,
-    colours: cans.length ? Array.from({ length: LOCKS }, (_, i) => cans[i % kinds]!) : [], given: band === 5 ? kinds * 2 : 0, cans: [...cans].sort((a, b) => a - b), decor: decors[0] ?? null, decors: c.mix(decors), photo: band === 3 || band === 4 ? 'hangs' : band === 6 ? 'turns' : 'none', helps: level < 31,
+    colours: cans.length ? Array.from({ length: LOCKS }, (_, i) => cans[i % kinds]!) : [], given: band === 5 ? kinds * 2 : 0, cans: [...cans].sort((a, b) => a - b), decor: decors[0] ?? null, decors: c.mix(decors), photo: band === 3 || band === 4 ? 'hangs' : band === 6 ? 'turns' : 'none', helps: at < 31,
   }
 }
 const all = (long: number) => Array.from({ length: LOCKS }, (_, i) => ({ ...lockAt(i, long).mid, r: 7 }))

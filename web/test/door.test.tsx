@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refuse, server, type Answer } from './library'
@@ -116,6 +116,11 @@ describe('a device that always opens for one child', () => {
   it('is open when UnTube is opened anew, without a question', async () => { const s = await come(true); await waitFor(() => expect(s.page.reload).toHaveBeenCalledTimes(1)); expect(s.sent('POST', '/api/door/open').map(c => c.body)).toEqual([{ person: 4 }]); expect(screen.queryByText('Who’s watching?')).toBeNull(); expect(JSON.parse(localStorage.getItem('untube_me')!)).toMatchObject({ id: 4, role: 'child', always: 4, shared: true }) })
   it('left with a PIN, closed and opened anew: the child again', async () => { const s = await come(false, {}, true); await waitFor(() => expect(s.sent('POST', '/api/door/open').map(c => c.body)).toEqual([{ person: 4 }])) })
   it('who left it with a PIN chooses', async () => { const s = await come(false); await heading('Who’s watching?'); expect(s.sent('POST', '/api/door/open')).toHaveLength(0) })
+  it('a child brings everything its figure has, however it comes in', async () => {
+    const WORN = { ...FINN, shape: 'sun', tint: 5, wears: 'crown/tongue/wand' }, kept = () => JSON.parse(localStorage.getItem('untube_me')!), door = (at: string) => ({ 'GET /api/door': () => ({ on: true, at, shared: true, always: 4, people: [...PEOPLE, WORN], admin: 'Robin' }) })
+    const a = await come(true, door('in')); await waitFor(() => expect(a.page.reload).toHaveBeenCalledTimes(1)); expect(kept()).toMatchObject({ id: 4, shape: 'sun', tint: 5, wears: 'crown/tongue/wand' })
+    cleanup(); const b = await come(false, door('who')); await heading('Who’s watching?'); await press2('Finn'); await waitFor(() => expect(b.page.reload).toHaveBeenCalledTimes(1)); expect(kept()).toMatchObject({ id: 4, shape: 'sun', tint: 5, wears: 'crown/tongue/wand' })
+  })
   it('it does not open: then one chooses', async () => { await come(true, { 'POST /api/door/open': () => refuse(404, { error: 'Nobody like that signed in on this device.' }) }); await heading('Who’s watching?') })
 })
 

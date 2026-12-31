@@ -26,7 +26,7 @@ function videoSource(v: OfVideo, here: string): Omit<Source, 'keep' | 'stop'> {
 /** As the player knows it. `path`: the address of the seat. `at`: where the others are. */
 export function shown(got: OfFilm | OfVideo, path: string, guest: boolean, at: number): VideoDetails {
   const here = `${path}/${encodeURIComponent(got.id)}`, own = got.mine && !guest, film = got.kind === 'film'
-  const { moved: _, ...source } = film ? filmSource(got, undefined, thisBrowser(), here) : { ...videoSource(got, here), moved: undefined }
+  const { moved: _, board: __, ...source } = film ? filmSource(got, undefined, thisBrowser(), here) : { ...videoSource(got, here), moved: undefined, board: undefined }
   const all: Source = {
     ...source, poster: `${here}/picture`, stop: () => { void talk(`${here}/stop`, {}, true) },
     keep: !own ? () => {} : film ? (time, duration) => keepPlace(got.id, time, got.duration || duration) : time => { void background(`/api/progress/${encodeURIComponent(got.id)}`, { method: 'PUT', json: { time }, keepalive: true }) },

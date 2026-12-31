@@ -23,7 +23,7 @@ export function PuzzlePictures({ name, at }: { name: string; at: string }) {
     <Section title={msg`Pictures in the puzzle`} acts={chosen.length > 0 && <Button onClick={() => setOpen(true)}>{msg`Choose`}</Button>}>
       <Loaded got={got} what={msg`The pictures`}>{() => !all.length ? <Row title={msg`No videos yet`} text={msg`Once ${name} has videos you choose from their pictures here.`} />
         : !chosen.length ? <Row title={msg`Drawings and videos by turns`} text={msg`Choose what ${name} likes best, and every puzzle shows a picture of that.`}><Button onClick={() => setOpen(true)}>{msg`Choose`}</Button></Row>
-          : <div class="opt full"><div class="opt-text"><p class="mut">{chosen.length > 1 ? msg`Every puzzle shows one of these, another one at each level.` : msg`Every puzzle shows this one.`}</p></div><div class="drawn">{chosen.map(p => <img key={p.id} src={p.thumbnail} alt={p.title} loading="lazy" />)}</div></div>}</Loaded>
+          : <div class="opt full"><div class="opt-text"><p class="mut">{chosen.length > 1 ? msg`Every puzzle shows one of these, another one at each level.` : msg`Every puzzle shows this one.`}</p></div><div class="drawn">{chosen.map(p => <img loading="lazy" key={p.id} src={p.thumbnail} alt={p.title} />)}</div></div>}</Loaded>
       {open && <Choosing name={name} all={all} busy={busy('save')} onDone={videos => { void save(videos) }} onClose={() => setOpen(false)} />}
     </Section>
   )

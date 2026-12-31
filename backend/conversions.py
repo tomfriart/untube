@@ -51,6 +51,14 @@ def converts():
         return any(info['proc'].poll() is None for info in running.values())
 
 
+def by_chip(vid, size, person):
+    """Whether the graphics card makes it smaller for this person, or did so last."""
+    info = running.get(key(vid, size, person))
+    if info:
+        return info['ways'][0] != 'processor'
+    return works.get(vid) != 'processor' and filmstream.chip() is not None
+
+
 def begin_anew():
     """Something else may convert from now on. What runs goes on as it is, until somebody jumps."""
     works.clear()

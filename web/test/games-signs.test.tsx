@@ -17,7 +17,7 @@ describe('a letter', () => {
   }, 10_000)
   it('that the hand pointed at says nothing', async () => { const { s, game, told } = await at('first', 1), one = wanted(game); await waitFor(() => expect(game.querySelector('.g-hand')).toBeTruthy()); click(cards(game).find(b => begins(b, one))!); leave(); await pause(60); expect(told()).toEqual([]); expect(s.sent.filter(([w]) => w === 'signs')).toEqual([]) })
   it('that is missing in a word', async () => {
-    const { game, told } = await at('first', 32), word = () => game.querySelector('.g-riddle')!.getAttribute('aria-label')!; expect(word()).toContain('?'); const n = buttons(game, '.g-choice').length; let tries = 0
+    const { game, told } = await at('first', 46), word = () => game.querySelector('.g-riddle')!.getAttribute('aria-label')!; expect(word()).toContain('?'); const n = buttons(game, '.g-choice').length; let tries = 0
     for (; tries < n && word().includes('?'); tries++) click(buttons(game, '.g-choice')[tries]!); const right = buttons(game, '.g-choice')[tries - 1]!.getAttribute('aria-label')!.at(-1)!.toLowerCase(); leave(); await waitFor(() => expect(told()).toEqual([[right, 'know', tries === 1]]))
   })
   it('fed to its monster, or to another one', async () => {

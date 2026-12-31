@@ -10,11 +10,13 @@ import { Roof } from '../shell/Roof'
 import { chance, LEVELS } from './chance'
 import { useChatter } from './chatter'
 import type { About, Game } from './game'
+import { lately, saw } from './lately'
 import { Grown } from './list'
 import { useBox, useLater } from './parts'
 import { finished, left, noted, openOf } from './play'
 import { loadSounds, party, silence, sound } from './sounds'
 import { Steps } from './Steps'
+import { roundOf } from './turns'
 import { WORDS, type Words } from './words'
 
 /** So long without anything that went well, and so often wrong: then the hand comes. */
@@ -45,7 +47,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   const games = hill.value?.games, far = openOf(game.id), open = Math.min(LEVELS, Math.max(1, far)), w = wordsOf(), later = useLater(), [ref, box] = useBox()
   const [level, setLevel] = useState(open), [turn, setTurn] = useState(() => Math.floor(Math.random() * 1e6)), [won, setWon] = useState(false), [but, setBut] = useState(''), [picking, setPicking] = useState(false), [good, setGood] = useState(0), [wrong, setWrong] = useState(0), [slow, setSlow] = useState(false), [asked, setAsked] = useState(0), [text, setText] = useState(''), [paint, setPaint] = useState(''), [idle, setIdle] = useState(false), won_ = useRef(false), earned = useRef(false), field = useRef<HTMLElement>(null)
   const about = useMemo<About>(() => ({ name: who.name, language: hill.peek()?.language ?? 'en', pictures: (hill.peek()?.videos ?? []).map(f => f.picture), chosen: hill.peek()?.games?.puzzle ?? [] }), [])
-  const round = useMemo(() => game.make(level, chance(level * 7919 + turn), about), [level, turn]), out = left() === 0, over = out && !games?.finish
+  const round = useMemo(() => game.make(roundOf(game.id, level), chance(level * 7919 + turn), { ...about, at: level, lately: lately(who.id, game.id) }), [level, turn]), out = left() === 0, over = out && !games?.finish
   useEffect(() => { setSlow(false); if (won) return undefined; const t = setTimeout(() => setSlow(true), SLOW); return () => clearTimeout(t) }, [good, level, turn, won])
   useEffect(() => { setIdle(false); if (won) return undefined; const t = setTimeout(() => setIdle(true), IDLE); return () => clearTimeout(t) }, [good, level, turn, won, text])
   useEffect(() => { if (over) { onHome(); return undefined } if (!out || won) return undefined; const t = setTimeout(onHome, FINISH); return () => clearTimeout(t) }, [out, over, won])
@@ -56,6 +58,7 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   const next = level < LEVELS && level < far, lines = [...new Set(game.says?.(round, asked, w) ?? [])], back = paint || game.back[0]
   useEffect(() => { if (lines.length) say(...lines); return hush }, [level, turn, asked])
   useEffect(() => { if (picking) { hush(); silence() } }, [picking])
+  useEffect(() => { saw(who.id, game.id, game.shows?.(round) ?? []) }, [round])
   // There before it is needed, and gone with the game.
   useEffect(() => { if (hears.peek()) loadSounds().catch(() => { /* asked for again */ }); return silence }, [])
   useChatter(field, !won && !picking)

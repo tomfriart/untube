@@ -6,6 +6,7 @@ import { askForVideo } from '../../data/kept'
 import { refreshNow } from '../../data/sync'
 import { api } from '../../lib/api'
 import { bytes, ofSpace } from '../../lib/format'
+import { LINE } from '../../lib/images'
 import { useAct } from '../../ui/act'
 import { Button, IconButton } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -30,7 +31,7 @@ function Biggest({ videos, changed, onClose }: { videos: Big[]; changed: () => u
   return (
     <Dialog open broad title={msg`What takes most`} onClose={onClose}>
       {videos.length ? <ul class="picklist biggest">{videos.map(v => (
-        <li key={v.id}><div class="choice"><span class="pic"><img src={thumbFor(v)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></span><span class="what"><span class="t2">{v.title}</span> <span class="mut">{[v.channel_name, bytes(v.part)].filter(Boolean).join(', ')}</span></span></div>
+        <li key={v.id}><div class="choice"><span class="pic"><img loading="lazy" src={thumbFor(v, LINE)} alt="" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></span><span class="what"><span class="t2">{v.title}</span> <span class="mut">{[v.channel_name, bytes(v.part)].filter(Boolean).join(', ')}</span></span></div>
           <IconButton icon="delete" label={msg`Remove ${v.title}`} disabled={busy(v.id)} onClick={() => { void remove(v) }} /></li>
       ))}</ul> : <p class="mut">{msg`You have no videos left.`}</p>}
       <div class="dlg-acts"><Button kind="fill" onClick={onClose}>{msg`Done`}</Button></div>

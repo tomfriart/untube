@@ -168,14 +168,14 @@ describe('washing', () => {
     over(game, 12); await pause(20); expect(off(game), 'a brush does not rinse').toBe(1); fireEvent.pointerUp(field, e(0, 0)); await pause(0); expect(chosen(game)).toBe('brush'); expect(game.querySelector('.g-hand'), 'the hand shows it').toBeTruthy()
     await wash(game, /^Shower/); await screen.findByRole('dialog', { name: 'All clean!' }, { timeout: 7000 }); expect(s.sent.filter(([w]) => w === 'washing')).toEqual([['washing', { level: 1 }]])
   }, 15_000)
-  it('to go over it once or twice is not enough: not with the brush, the shower or the towel', async () => {
+  it('to go over it once or twice is not enough: not with the brush, the cloth, the shower or the towel', async () => {
     const { game } = await at('washing', 4)
-    for (const [i, name] of [/^Brush/, /^Shower/, /^Towel/].entries()) { click(tool(game, name)); rub(game); await pause(20); expect(off(game), `${name}`).toBe(i); rub(game, 12); await pause(20); expect(off(game), `${name}, more often`).toBe(i + 1); if (i < 2) expect(task()).toBe(['Rinse off the foam', 'Rub it dry'][i]) }
+    for (const [i, name] of [/^Brush/, /^Cloth/, /^Shower/, /^Towel/].entries()) { click(tool(game, name)); rub(game); await pause(20); expect(off(game), `${name}`).toBe(i); rub(game, 12); await pause(20); expect(off(game), `${name}, more often`).toBe(i + 1); if (i < 3) expect(task()).toBe(['Wash it clean', 'Rinse off the foam', 'Rub it dry'][i]) }
     await screen.findByRole('dialog', {}, { timeout: 7000 })
   }, 15_000)
   it('from the twelfth level nothing calls by itself, only when one goes on with what does not help', async () => {
     const { game } = await at('washing', 14); expect(calls(game)).toEqual([]); await wash(game, /^Brush/); expect(off(game), 'only the mud').toBe(1); fireEvent.pointerUp(on(game).field, on(game).e(0, 0)); expect(chosen(game)).toBe('brush'); expect(game.querySelector('.g-hand')).toBeNull()
-    rub(game, 3); await pause(20); expect(calls(game)).toEqual(['sponge']); expect(off(game)).toBe(1); await wash(game, /^Sponge/); expect(off(game)).toBe(2); expect(tool(game, /^Shower/).disabled).toBe(false)
+    rub(game, 3); await pause(20); expect(calls(game).sort()).toEqual(['cloth', 'sponge']); expect(off(game)).toBe(1); await wash(game, /^Sponge/); expect(off(game)).toBe(2); await wash(game, /^Cloth/); expect(off(game)).toBe(3); expect(tool(game, /^Shower/).disabled).toBe(false)
   })
   it('under all that mud one does not see what it is, and it does not say so either', async () => {
     const { game } = await at('washing', 10); expect(task()).toBe('What is under the mud?'); expect(toy(game).getAttribute('aria-label')).toBe('Something muddy'); click(tool(game, /^Brush/)); expect(toy(game).getAttribute('aria-label')).toBe('Something muddy: Brush, for mud')

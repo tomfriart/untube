@@ -6,6 +6,7 @@ import { coatNow, dress, NOBODY } from '../door/coat'
 import { Person, Title } from '../door/Person'
 import { Scatter } from '../door/Scatter'
 import { Note, useTries } from '../door/tries'
+import { CARD, sized } from '../lib/images'
 import { msg, said } from '../lib/words'
 import { Roof } from '../shell/Roof'
 import { calm } from '../theme/calm'
@@ -94,7 +95,7 @@ function Name({ code, about: { password, video }, host, onIn, onOver }: { code: 
   return (
     <Front at="name">
       <Person who={{ ...host, role: 'member' }} title={msg`${host.name} asks you to watch along`}>
-        {video && <div class="tog-what"><span class="th"><img src={`/together/${code}/picture`} alt="" /><Length s={video.duration} /></span><span>{video.title}</span></div>}
+        {video && <div class="tog-what"><span class="th"><img src={sized(`/together/${code}/picture`, CARD)} alt="" /><Length s={video.duration} /></span><span>{video.title}</span></div>}
       </Person>
       <form class="sign" noValidate onSubmit={e => { void submit(e) }}>
         <label class="lbl" for="tog-name">{msg`Your name`}</label>

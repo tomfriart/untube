@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact'
+import { LINE, sized } from '../lib/images'
 import { SHAPE_OF, type Look } from './looks'
 import { HAT, MOUTH, TOY } from './wear'
 import './figure.css'
@@ -12,7 +13,7 @@ export function Figure({ look: { shape, colour, ink, hat, mouth, toy }, picture,
   return (
     <span class={`fig ${mood}`} style={{ '--c': colour, '--ink': ink }} aria-hidden="true">
       <svg class="feet" viewBox="0 0 120 132"><ellipse cx="43" cy="121" rx="13" ry="7.5" /><ellipse cx="77" cy="121" rx="13" ry="7.5" /></svg>
-      <span class="skin" style={{ clipPath: `var(--x-${shape})`, rotate: `${turn}deg` }}>{picture && <img src={picture} alt="" draggable={false} style={{ rotate: `${-turn}deg` }} onError={e => { e.currentTarget.hidden = true }} />}</span>
+      <span class="skin" style={{ clipPath: `var(--x-${shape})`, rotate: `${turn}deg` }}>{picture && <img src={sized(picture, LINE)} alt="" draggable={false} style={{ rotate: `${-turn}deg` }} onError={e => { e.currentTarget.hidden = true }} />}</span>
       {on && <span class="belly">{on}</span>}
       <svg viewBox="0 0 120 132">
         {hat && <g transform={`translate(0 ${eyes - 4})`}><g class="me-hat" data-hat={hat}>{HAT[hat]}</g></g>}

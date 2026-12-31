@@ -7,6 +7,7 @@ import { Loaded } from '../../ui/Loaded'
 import { MORE } from '../../ui/more'
 import { Select } from '../../ui/Select'
 import { Book, title } from '../settings/fields'
+import { CardLoad } from './CardLoad'
 import { Row, Section, Setting } from '../settings/Row'
 
 type Maker = 'nvidia' | 'intel' | 'amd' | ''
@@ -44,6 +45,7 @@ export function Graphics() {
           <Setting is="convert_with" text={msg`Videos from YouTube, films and series that a screen can not show as they are, or that somebody watches in a smaller size. UnTube converts them while they play, now with ${by}.`} {...(other && { warn: msg`${NAMES[chosen]!} can not be used now, so UnTube goes on with ${by}.` })}>
             <Select label={title('convert_with')} value={chosen} options={['auto', ...there, 'processor'].map(c => [c, NAMES[c]!] as const)} onChange={(convert_with: string) => { void save({ convert_with }).then(kept => { if (kept) void got.reload() }) }} />
           </Setting>
+          {now && <Row wide title={msg`How busy it is`} text={msg`Other apps on the server, such as Plex, can use this chip too.`}><CardLoad says /></Row>}
           {cards.map(c => {
             const text = about(c.state, c.maker)
             return <Row key={c.at} title={c.name || msg`Another graphics card`} {...(WRONG.includes(c.state) ? { warn: text } : { text: c.state === 'works' ? <span class="it-works"><Icon name={MORE.check_circle} size={18} /><span>{text}</span></span> : text })} />

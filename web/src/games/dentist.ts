@@ -2,6 +2,7 @@
 import type { Job } from './bench'
 import { rise, type Chance } from './chance'
 import { bubble } from './dirt'
+import type { About } from './game'
 import type { Point } from './lay'
 
 export const PATIENTS = ['hippo', 'croc', 'lion', 'bear'] as const
@@ -23,7 +24,7 @@ export const bitAt = (after: number): Point => { const p = toothAt(after); retur
 /** Of the eight colours those that nobody takes for each other. */
 const CLEAR = [0, 1, 2, 5, 7, 6]
 
-export function make(level: number, c: Chance): Mouth {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Mouth {
   const band = Math.ceil(level / 10), on = (level - 1) % 10, all = Array.from({ length: TEETH }, (_, i) => i)
   const has = band === 2 ? ['bits'] : band === 3 ? ['holes'] : band === 4 ? ['gaps'] : band === 5 ? ['brace'] : band === 6 ? c.some(['bits', 'holes', 'gaps', 'brace'], on < 5 ? 2 : 3) : [], mixed = c.mix(all)
   const holes = has.includes('holes') ? mixed.splice(0, band === 6 ? 2 : 1 + Math.floor(on / 4)) : [], forms = c.mix(FORMS), gaps = has.includes('gaps') ? mixed.splice(0, on < 5 ? 1 : 2).map((tooth, i) => ({ tooth, form: forms[i]! })) : []
@@ -31,7 +32,7 @@ export function make(level: number, c: Chance): Mouth {
   return {
     who: c.pick(PATIENTS), holes, gaps, tray: gaps.length ? c.mix(forms.slice(0, gaps.length + 2)) : [], stains: c.some(all.filter(i => !gaps.some(g => g.tooth === i)), band === 1 ? 3 + Math.floor(on / 2) : Math.min(5 + band, 10)).sort((a, b) => a - b),
     bits: has.includes('bits') ? c.some(spaces, band === 2 ? 2 + Math.floor(on / 3) : 3).map((after, i) => ({ after, what: i % 3 })) : [], brace: has.includes('brace') ? { colours: Array.from({ length: ROW }, (_, i) => colours[i % unit]!), from: unit + 1, unit } : null,
-    rinses: level > 3, times: band === 1 ? on < 5 ? 3 : 4 : band === 6 ? 3 : 4, reach: rise(level, 10, 7), helps: level < 31,
+    rinses: at > 3, times: band === 1 ? on < 5 ? 3 : 4 : band === 6 ? 3 : 4, reach: rise(at, 10, 7), helps: at < 31,
   }
 }
 export const trayOf = (r: Mouth) => r.tray

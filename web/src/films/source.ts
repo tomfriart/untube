@@ -59,7 +59,7 @@ export function filmSource(f: Plays, tab = Math.random().toString(36).slice(2, 1
   const original = () => !failed.has('copy') && way('original', 0) !== 'convert'
   const qualities = (): [string, string][] => [...(original() ? [['original', msg`${sizeName(f.picture)}, original`] as [string, string]] : []), ...sizes.map(s => [s, `${s}p`] as [string, string])]
   return {
-    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f, path), chapters: f.chapters, skips: f.skips,
+    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f, path), chapters: f.chapters, skips: f.skips, board: `${path}/board`,
     moved: (key, fit) => background(`${path}/subtitles/${key}`, { method: 'PUT', json: fit }),
     at(quality, sound, from) {
       const w = way(quality, sound)

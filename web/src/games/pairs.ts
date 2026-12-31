@@ -1,5 +1,6 @@
 import { count, type Chance } from './chance'
 import type { Form } from './forms'
+import type { About } from './game'
 import { THINGS, type ThingName } from './things'
 
 /** What is behind a door. */
@@ -21,7 +22,7 @@ function two(level: number, n: number, c: Chance): Face[][] {
   if (level < 51) return twice([...friends, ...things])
   return c.some([...Array.from({ length: 12 }, (_, i): Face[] => [{ number: i + 1 }, { dots: i + 1 }]), ...LETTERS.map((l): Face[] => [{ letter: l }, { letter: l.toLowerCase() }])], n)
 }
-export function make(level: number, c: Chance): Pairs {
-  const all = two(level, count(level, 3, 12, 1.1), c)
-  return { cards: c.mix(all.flatMap((faces, pair) => faces.map(face => ({ pair, face })))).map((x, i) => ({ ...x, id: `k${i}` })), together: (level > 20 && level < 31) || level > 50, peek: level < 11 ? 2500 - level * 130 : 0, swaps: level > 40 }
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Pairs {
+  const all = two(level, count(at, 3, 12, 1.1), c)
+  return { cards: c.mix(all.flatMap((faces, pair) => faces.map(face => ({ pair, face })))).map((x, i) => ({ ...x, id: `k${i}` })), together: (level > 20 && level < 31) || level > 50, peek: at < 11 ? 2500 - at * 130 : 0, swaps: at > 40 }
 }

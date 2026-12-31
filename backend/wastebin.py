@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import library
+import pictures
 import schema
 from helpers import subtitle_glob_pattern, subtitle_lang
 
@@ -62,6 +63,7 @@ class Files:
     def forget(self, vid):
         """The picture of a video that is in no list any more."""
         self._drop(self.thumbs, vid, 'jpg')
+        self._drop(self.thumbs / 'small', vid, *(f'{w}.webp' for w in pictures.WIDTHS))
 
     def _drop(self, folder, vid, *kinds):
         for kind in kinds:

@@ -108,7 +108,7 @@ describe('a letter and its word', () => {
     await waitFor(() => expect(game.querySelectorAll('.g-turns [data-on]').length).toBe(1)); await waitFor(() => expect(cards().some(b => b.dataset.right)).toBe(false), { timeout: 3000 })
   })
   it('a word gets its letters in their order', async () => {
-    await open(games({}, { first: 54 })); const game = await start('first'), boxes = () => game.querySelectorAll('.g-boxes [data-empty]').length, n = boxes(), all = buttons(game, '.g-choice'); expect(n).toBe(all.length); expect(n).toBeGreaterThan(2)
+    await open(games({}, { first: 56 })); const game = await start('first'), boxes = () => game.querySelectorAll('.g-boxes [data-empty]').length, n = boxes(), all = buttons(game, '.g-choice'); expect(n).toBe(all.length); expect(n).toBeGreaterThan(2)
     for (let i = 0; i < n * n && boxes(); i++) click(all[i % n]!); expect(boxes()).toBe(0); expect(all.every(b => b.disabled)).toBe(true)
   })
 })

@@ -1,5 +1,6 @@
 /** Adding up: so many and so many, how many is that together? First the answer is chosen, later the child writes it. */
 import type { Chance } from './chance'
+import type { About } from './game'
 import { grid, sides, type Area, type Box, type Point } from './lay'
 import type { ThingName } from './things'
 
@@ -13,6 +14,8 @@ export const WRITES = 30, THREE = 41, TWENTY = 51
 const INSIDE = 5
 const KINDS: Sum['kind'][] = ['friend', 'duck', 'apple', 'fish', 'car', 'friend', 'cat', 'ball', 'strawberry', 'frog', 'balloon'], between = (c: Chance, from: number, to: number) => from + c.int(to - from + 1)
 
+/** From here to there, until the child writes them, there is a box; of a box with only one in it one learns nothing. */
+const BOXES = 21, BOXED = 3
 /** What there can be at most in a level, and at least. */
 function range(level: number): [number, number] {
   if (level < 11) return [2, level < 4 ? 3 : level < 8 ? 4 : 5]
@@ -22,13 +25,14 @@ function range(level: number): [number, number] {
   if (level < TWENTY) return [4, Math.min(9, 5 + Math.ceil((level - 40) / 2.5))]
   return [10, Math.round(12 + (level - TWENTY) * 8 / 9)]
 }
-export function make(level: number, c: Chance): Sums {
-  const writes = level >= WRITES, [low, high] = range(level), boxed = level > 20 && !writes || level > 55, sums: Sum[] = [], n = level < 4 ? 2 : writes || level < 11 ? 3 : 4, kinds = c.some([...new Set(KINDS)], n), most = level >= TWENTY ? 10 : 9
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Sums {
+  // As much as the child is used to, until it writes: then it begins anew with little.
+  const writes = level >= WRITES, boxed = level >= BOXES && !writes || level > 55, [least, high] = range(writes ? level : Math.min(at, WRITES - 1)), low = boxed ? Math.max(BOXED, least) : least, sums: Sum[] = [], n = at < 4 ? 2 : writes || at < 11 ? 3 : 4, kinds = c.some([...new Set(KINDS)], n), most = level >= TWENTY ? 10 : 9
   for (let tries = 0; sums.length < n; tries++) {
     // Mostly in the upper half of what there can be.
     const all = between(c, Math.max(low, c.int(3) ? Math.ceil((low + high) / 2) : low), high), box = boxed && all - most <= INSIDE, parts = level >= THREE && level < TWENTY ? three(c, all) : two(c, all, box, most), before = sums.at(-1)
     if (before && tries < 40 && `${before.parts}` === `${parts}`) continue
-    sums.push({ parts, box: box ? 1 : -1, kind: kinds[sums.length]!, choices: writes ? [] : choices(level, c, all) })
+    sums.push({ parts, box: box ? 1 : -1, kind: kinds[sums.length]!, choices: writes ? [] : choices(at, c, all) })
   }
   return { sums, writes }
 }

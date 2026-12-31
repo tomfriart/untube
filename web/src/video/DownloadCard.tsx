@@ -2,7 +2,7 @@ import { useComputed } from '@preact/signals'
 import { cancelDownload } from '../data/actions'
 import type { Download } from '../data/types'
 import { useGlide } from '../lib/glide'
-import { pictureUrl } from '../lib/images'
+import { CARD, pictureUrl, sized } from '../lib/images'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
@@ -22,7 +22,7 @@ export function DownloadCard({ d }: { d: Download }) {
   return (
     <li class="card loading">
       <div class="th">
-        {d.thumbnail && <img src={pictureUrl(d.thumbnail)} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />}
+        {d.thumbnail && <img loading="lazy" src={sized(pictureUrl(d.thumbnail), CARD)} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />}
         <div class="going"><span class="pct"><Ring value={done} at={at} busy={starts ? 'asks' : ends && 'ends'} size={64} label={msg`Download of ${d.title}`} />{d.status === 'queued' ? <Icon name="schedule" size={22} /> : !starts && <b>{text}</b>}</span>
           {d.speed > 0 && <span>{(d.speed / 1048576).toFixed(1)}{' '}{msg`MB/s`}</span>}</div>
         <Length s={d.duration} />

@@ -20,7 +20,7 @@ export function Room({ who, w, onBack, onSheet }: { who: number; w: Words; onBac
       {sign && <Door sign={sign} label={`${w.plate.name}: ${sign.signs.map(s => s.sign).join('')}`} />}
       {failed ? <div class="g-none" role="alert"><p>{words.value.down}</p><button type="button" class="g-big" onClick={load}>{words.value.again}</button></div>
         : all && !all.length ? <div class="g-none"><p>{w.noDrawings}</p><button type="button" class="g-big" onClick={onSheet}>{w.blank}</button></div>
-        : <div class="g-wall">{all?.map((d, i) => <button type="button" key={d.id} aria-label={`${w.names.drawing} ${all.length - i}`} style={{ '--turn': `${(d.id * 7 % 5 - 2) * .8}deg` }} onClick={() => setOne(d)}><img src={d.picture} alt="" loading="lazy" decoding="async" draggable={false} /></button>)}</div>}
+        : <div class="g-wall">{all?.map((d, i) => <button type="button" key={d.id} aria-label={`${w.names.drawing} ${all.length - i}`} style={{ '--turn': `${(d.id * 7 % 5 - 2) * .8}deg` }} onClick={() => setOne(d)}><img loading="lazy" src={d.picture} alt="" decoding="async" draggable={false} /></button>)}</div>}
       {one && <button type="button" class="g-large" aria-label={words.value.return} ref={el => el?.focus({ preventScroll: true })} onClick={() => setOne(null)}><img src={one.picture} alt="" draggable={false} /></button>}
     </section>
   )

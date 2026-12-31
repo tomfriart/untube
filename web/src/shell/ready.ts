@@ -14,5 +14,9 @@ export async function ready(page: HTMLElement, at: number, longest = LONGEST): P
   // Measuring what the browser skips makes it lay that out after all, one by one: seconds, with a thousand posters.
   const drawnNow = (i: Element) => i.checkVisibility?.({ contentVisibilityAuto: true }) ?? true
   const pictures = [...page.querySelectorAll('img')].filter(drawnNow).filter(i => { const b = i.getBoundingClientRect(); return b.width > 0 && b.bottom > view.top && b.top < view.bottom })
+  // One that waits until it comes near begins only once the page is shown.
+  for (const i of pictures) i.setAttribute('loading', 'eager')
   await Promise.race([Promise.allSettled(pictures.map(i => i.decode?.())), pause(left())])
+  // Its own word that it came (lib/again.ts) can be a moment later than the page.
+  for (const i of pictures) if (i.complete && i.naturalWidth) i.dataset.whole = ''
 }

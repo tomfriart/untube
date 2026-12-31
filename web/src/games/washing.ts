@@ -20,8 +20,12 @@ export const TOYS: readonly ThingName[] = ['duck', 'car', 'ball', 'boat', 'fish'
 export const ENDS: Partial<Record<ThingName, number>> = { duck: 84, car: 90, ball: 92, boat: 91, fish: 76, bus: 90, frog: 90, block: 92, whale: 78, rocket: 96, octopus: 94, yoyo: 95, cup: 88, shoe: 88, jug: 92, zebra: 86 }
 const COLOURED: readonly ThingName[] = ['car', 'ball', 'bus', 'cup', 'shoe']
 /** From these levels on. */
-export const FROM = { towel: 4, jam: 7, chalk: 15, two: 26, three: 46, choose: 12, hidden: 10, heart: 31 }
-const HIDDEN_EACH = 5
+export const FROM = { towel: 4, mixed: 4, all: 8, two: 26, three: 46, choose: 12, hidden: 5, heart: 31 }
+const EACH = 5
+/** One kind of dirt at first, another one every level; then two of them, and then all. */
+const dirtAt = (level: number) => level < FROM.mixed ? [DIRTS[level - 1]!] : level < FROM.all ? DIRTS.filter((_, i) => i !== level % 3) : [...DIRTS]
+/** Now and then there are two before that. */
+const toysAt = (level: number) => level >= FROM.three ? 3 : level >= FROM.two || level > EACH && level % EACH === 1 ? 2 : 1
 /** With one toy, two and three: each has to be washed all over. With one it takes a time more from these levels on. */
 const SOAP = [5, 5, 3], RINSE = [4, 3, 3], TOUGHER = [8, 17]
 /** The shower reaches further than the rest. */
@@ -29,8 +33,8 @@ export const WIDE: Partial<Record<Tool, number>> = { shower: 1.35 }
 export const timesOf = ({ times }: Pick<Washing, 'times'>, t: Tool) => WATER.includes(t) ? times.water : times.soap
 
 export function make(level: number, c: Chance): Washing {
-  const hidden = level >= FROM.hidden && level % HIDDEN_EACH === 0, many = level >= FROM.three ? 3 : level >= FROM.two ? 2 : 1, known = TOYS.slice(0, Math.min(TOYS.length, 4 + Math.floor(level / 3)))
-  const kinds = DIRTS.filter(d => d === 'mud' || level >= FROM[d]), first = level % 2 && level > FROM.jam ? c.mix(kinds) : kinds
+  const hidden = level >= FROM.hidden && level % EACH === 0, many = toysAt(level), known = TOYS.slice(0, Math.min(TOYS.length, 4 + Math.floor(level / 3)))
+  const kinds = dirtAt(level), first = level % 2 && level >= FROM.all ? c.mix(kinds) : kinds
   const toys = c.some(known, many).map((name, i): Toy => {
     // One that is alone has all kinds of dirt there are; of several each has a part of them.
     const has = many === 1 ? kinds : [...new Set([hidden ? 'mud' as const : first[i % first.length]!, ...c.some(kinds, Math.min(2, kinds.length))])], dirt: Toy['dirt'] = {}

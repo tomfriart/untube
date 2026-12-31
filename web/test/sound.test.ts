@@ -48,6 +48,11 @@ describe('the voice', () => {
     say('stopped', 'Appel'); await go(); s.hush(); started[2]!.end(); await go(); expect(over).toEqual(['two', 'stopped'])
     say('unknown', 'Peer'); await go(); s.speak(false); say('off', 'Appel'); await go(); expect(over).toEqual(['two', 'stopped', 'unknown', 'off'])
   })
+  it('knows the lines of the films once their file was asked for, and goes on without it when it does not come', async () => {
+    const all = LINES.splice(0, 3, 'Appel'); s.wake(); s.say('Appel'); await go(); expect(started).toHaveLength(1); LINES.splice(0, 1, 'Van een film'); s.say('Van een film'); await go(); expect(started).toHaveLength(1)
+    await s.loadMore('film'); expect(asked).toHaveLength(2); expect(asked[1]).toMatch(/film-nl.*\.voice/); s.say('Van een film'); await go(); expect(started).toHaveLength(2); s.say('Appel'); await go(); expect(started).toHaveLength(3); LINES.splice(0, 1, ...all)
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('down')))); kid({ language: 'en' }); await s.loadMore('film'); kid(); s.say('Appel'); await go(); expect(started).toHaveLength(4)
+  })
   it('does not say something that comes too late', async () => {
     let come: (v: unknown) => void = () => {}; vi.stubGlobal('fetch', () => new Promise(r => { come = r })); const now = vi.spyOn(Date, 'now'), t = Date.now(); s.wake(); now.mockReturnValue(t); s.say('Appel'); now.mockReturnValue(t + 9000)
     come({ ok: true, arrayBuffer: () => Promise.resolve(file()) }); await go(); expect(started).toHaveLength(0); s.say('Appel'); await go(); expect(started).toHaveLength(1); now.mockRestore()

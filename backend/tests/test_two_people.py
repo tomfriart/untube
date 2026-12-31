@@ -35,7 +35,7 @@ NOT_HERE = {
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
     **{f'/api/direct/<vid>/{rest}': 'comes from YouTube, the same for everybody; see test_direct' for rest in ('subtitles/<lang>', *('<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
     '/api/thumb': 'a picture from YouTube', '/api/channels/<cid>/browse': 'asks YouTube', '/api/channels/<cid>/health': 'asks YouTube',
-    **{f'/api/films/<i>{rest}': 'a film, for admins only; see test_films' for rest in ('', '/file', '/subtitles/<key>.vtt', *('/<tab>/<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
+    **{f'/api/films/<i>{rest}': 'a film, for admins only; see test_films' for rest in ('', '/board', '/board.webp', '/file', '/subtitles/<key>.vtt', *('/<tab>/<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
     **{path: 'a picture; see test_filmkids' for path in ('/api/kids/films/<int:n>/picture', '/api/kids/episodes/<i>/picture', '/api/children/<int:child>/films/<i>/picture')},
     '/api/films/title/<int:n>': 'a film, for admins only; see test_films', '/api/films/pictures/<name>': 'a picture; see test_films', '/api/films/pictures/small/<name>': 'a picture; see test_filmpics', '/api/films/stills/<name>': 'a picture; see test_filmpics',
     '/api/ytdlp/latest': 'asks the internet', '/api/ytdlp/logs': 'technical, about the server',

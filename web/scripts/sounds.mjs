@@ -24,6 +24,8 @@ const CLIPS = {
   coo1: ['f416682', 0, .4], coo2: ['f416682', .45, .88], coo3: ['f416675', .05, 1], coo4: ['0980', 2.82, 3.46],
   // Nobody knows how a dinosaur sounded. These are alligators, an elephant that rumbles, and what people made for one; the young of a crocodile really chirp in their egg.
   trex: ['f643747', .25, 2.3, { ends: .7, low: 60 }], tri: ['f675514', .35, 1.75, { ends: .4 }], stego: ['f675514', 3.75, 5.1, { ends: .4 }], ankylo: ['f527844', 8.1, 9.7, { ends: .5 }], spino: ['f675512', 1.75, 3.5, { ends: .5 }], brachio: ['f819668', 3.9, 5.75, { ends: .4, low: 60 }],
+  iguano: ['f527844', .85, 2.6, { ends: .5 }], diplo: ['f819668', 6.5, 7.6, { faster: .8, ends: .4, low: 60 }], carno: ['f757589', 0, 1.3, { ends: .3, low: 60 }], styraco: ['f675514', 5.5, 6.65, { faster: .88, ends: .4 }],
+  pachy: ['f825609', .02, 1.25, { faster: 1.12, ends: .3 }], theri: ['f770338', .35, 1.75, { faster: .72, ends: .5 }], dilo: ['f622809', .35, 1.9, { ends: .4 }], compso: ['f642548', .4, 1.3, { faster: 1.25, ends: .3 }],
   raptor1: ['f828228', .18, 1.05, { faster: .92, ends: .3 }], raptor2: ['f643850', .15, 1.2, { faster: .9, ends: .3 }], chirp1: ['f814471', 0, .98], chirp2: ['f814471', 1.08, 1.5], chirp3: ['f814471', 1.88, 2.8],
   fry: ['2507', 4, 7, { turns: true, low: 200 }], mixer: ['1752', 3, 5.5, { turns: true, low: 120 }], pour: ['1156', 1.2, 3.7, { turns: true, low: 150 }], shaker1: ['0197', 1.1, 1.31], shaker2: ['0197', 3.58, 3.79], shaker3: ['0197', 5.74, 5.99],
 }

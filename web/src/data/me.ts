@@ -1,5 +1,6 @@
 /** Who has UnTube open here. While nobody has to sign in, `me` is null and nothing of this happens. */
 import { batch, effect, signal } from '@preact/signals'
+import { forgetPictures } from '../lib/images'
 import { forget, read, remove, write } from '../lib/storage'
 import { follow } from '../lib/words'
 import { page } from './update'
@@ -66,7 +67,7 @@ export function knock(at: At, gone = at === 'sign-in') {
   const child = me.peek()?.role === 'child' && !door.peek()
   batch(() => {
     if (gone && me.peek()) {
-      forget(ME, ...OWN)
+      forget(ME, ...OWN); forgetPictures()
       history.replaceState(null, '', '#feed')
       me.value = null
     }

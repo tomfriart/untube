@@ -122,8 +122,8 @@ def _tidy(conn, folder):
     for p in (folder / 'small').glob('*'):
         if p.name not in used:
             p.unlink(missing_ok=True)
-    for p in (folder / 'stills').glob('*'):
-        if p.name not in there or not (st := p.stat()).st_size or st.st_mtime < old:
+    for p in [*(folder / 'stills').glob('*'), *(folder / 'boards').glob('*')]:  # filmboard.py
+        if '.'.join([*p.name.split('.')[:2], 'webp']) not in there or not (st := p.stat()).st_size or st.st_mtime < old:
             p.unlink(missing_ok=True)
 
 

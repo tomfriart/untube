@@ -83,6 +83,6 @@ describe('on the page of a film', () => {
 describe('what it watched', () => {
   it('films have a picture of their own', async () => {
     await openFinn({ answers: { 'GET /api/children/4/watched': () => [{ id: 'f1', title: 'The night train', at: new Date().toISOString(), time: 1200, duration: 5400, film: true }] } }); const r = await region('Watched this week'); await r.findByText('The night train'); expect(r.getByText(/20 of 90 minutes/)).toBeInTheDocument()
-    expect(document.querySelector('.week img')).toHaveAttribute('src', '/api/children/4/films/f1/picture'); expect(CHILD.id).toBe(4)
+    expect(document.querySelector('.week img')).toHaveAttribute('src', '/api/children/4/films/f1/picture?w=360'); expect(CHILD.id).toBe(4)
   })
 })

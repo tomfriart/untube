@@ -56,10 +56,10 @@ describe('who is in the game', () => {
     click(loud()!); await pass(50); heard.length = 0; await pass(40_000); expect(heard).toEqual([]); vi.useRealTimers()
   }, 20_000)
   it('an animal barks, meows, nibbles or squeaks', async () => { quick(); const { game } = await into('caring'); const pet = game.querySelector<SVGElement>('[data-voice]')!.dataset.voice!; heard.length = 0; await pass(30_000); vi.useRealTimers(); expect(kinds().length).toBeGreaterThan(0); expect(kinds().every(k => ({ dog: ['dog'], cat: ['cat', 'purr'], rabbit: ['nibble'], mouse: ['squeak'] })[pet]!.includes(k)), `${pet}: ${kinds().join()}`).toBe(true) }, 20_000)
-  it.each([1, 5, 9])('a dinosaur that is brushed free has the voice of its own kind (level %i)', async level => {
+  it.each([1, 9, 25])('a dinosaur that is brushed free has the voice of its own kind (level %i)', async level => {
     const { game } = await into('dinos', level), { DINOS } = await import('../src/games/dinos'); while (game.querySelector('.dino-sand')) { const before = game.querySelectorAll('.dino-one[data-awake]').length; heard.length = 0; for (let i = 0; i < 24 && game.querySelectorAll('.dino-one[data-awake]').length === before; i++) click(game.querySelector('.dino-sand')!); await pause(); const who = kinds().filter(k => (DINOS as readonly string[]).includes(k)); expect(who).toHaveLength(1); expect([...game.querySelectorAll('.dino-one[data-awake] [data-voice]')].map(e => (e as SVGElement).dataset.voice)).toContain(who[0]) }
   }, 20_000)
-  it('and a little one that comes out of its egg chirps', async () => { const { game } = await into('dinos', 40), egg = game.querySelector<HTMLElement>('.g-carry')!; heard.length = 0; for (let i = 0; i < 3; i++) { click(egg); await pause() } expect(kinds()).toEqual(['chop', 'chirp']) })
+  it('and a little one that comes out of its egg chirps', async () => { const { game } = await into('dinos', 35), egg = game.querySelector<HTMLElement>('.g-carry')!; heard.length = 0; for (let i = 0; i < 3; i++) { click(egg); await pause() } expect(kinds()).toEqual(['chop', 'chirp']) })
   it('nobody once the level is done', async () => { quick(); const { game } = await into('counting'); await play('counting', game); await screen.findByRole('dialog', {}, { timeout: 9000 }); await pass(3000); heard.length = 0; await pass(40_000); vi.useRealTimers(); expect(heard).toEqual([]) }, 30_000)
 })
 describe('who may say something', () => {

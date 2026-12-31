@@ -1,18 +1,21 @@
 /** Learning the planets: what they look like, their row from the sun, what is special about each, flying to them, and how large they are. */
 import { useEffect, useRef } from 'preact/hooks'
+import { loadMore, speaks } from '../kids/sound'
 import { useBoard } from './board'
 import type { Game, Playing } from './game'
+import { lately, longAgo, saw } from './lately'
 import { near, type Point } from './lay'
 import { useNaming } from './naming'
 import { at, Hand, useLater } from './parts'
 import { ANSWER, laySky, make, orbit, PLANETS, SCALE, type Planet, type Sky } from './planets'
+import { ofLevel, PlanetFilm } from './PlanetFilm'
 import { Globe, Riddle, Rocket, SunBall } from './Planets'
 import { Carry, useFrames, useNow } from './scene'
 import { sound } from './sounds'
 import './planets.css'
 
-/** So long one hears what is special about it before the next question; how long all go round the sun at the end; how long the poster stays after it was turned back; and so long the bell rings before a name is said. */
-const TELLS = 1500, ROUNDS = 4200, AGAIN = 4000, RINGS = 600
+/** So long one hears what is special about it before the next question; how long the poster stays after it was turned back; and so long the bell rings before a name is said. */
+const TELLS = 1500, AGAIN = 4000, RINGS = 600
 const STARS = Array.from({ length: 40 }, (_, i) => ({ x: i * 37 % 100, y: i * 61 % 97, s: 3 + i % 3 * 2, warm: i % 7 === 0 }))
 
 /** At the end, by itself: where they all belong. */
@@ -28,26 +31,28 @@ function Together({ box }: { box: Playing<Sky>['box'] }) {
   )
 }
 
-function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn, onTurn }: Playing<Sky>) {
-  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), naming = useNaming(), lay = laySky(box, round), [end, endNow, setEnd] = useNow(false), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
+function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, onSay, onEarn, onTurn }: Playing<Sky>) {
+  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), naming = useNaming(), lay = laySky(box, round), [star, starNow, setStar] = useNow<Planet | ''>(''), end = !!star, had = useRef<Planet[]>([]), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
   const placeOf = (p: Planet) => lay.places[shown.indexOf(p)]!, liesAt = (p: Planet) => lay.tray(tray.indexOf(p))
   /** How large it is drawn within its place: in the row one sees which is large, and where they only have to be known they are all as large. */
   const scale = (p: Planet) => kind === 'match' || kind === 'flight' ? 1 : kind === 'size' ? SCALE[p] : .3 + SCALE[p] * .7
-  const finish = () => { onEarn(); naming.then(kind === 'size' ? 1400 : 900, () => { setEnd(true); onSay(t.round); later.after(ROUNDS, () => onDone()) }) }
+  /** After the last name comes a short film about one of them: of which it was not there for the longest time. */
+  const finish = () => { onEarn(); const [of] = longAgo(ofLevel(had.current), lately(who, 'planets.film'), 1); saw(who, 'planets.film', [of!]); naming.then(kind === 'size' ? 1400 : 900, () => setStar(of!)) }
+  useEffect(() => { if (speaks.peek()) void loadMore('sky') }, [])
   const { placed, picked, thing, goal } = useBoard({
     goals: shown.map((p, i) => ({ id: p, at: lay.places[i]!, reach: lay.size * .8 })), fits: (a, b) => a === b, count: tray.length,
-    onGood: p => { sound('plop'); onSay(t.about[p as Planet]); naming.name(t.is[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
+    onGood: p => { had.current.push(p as Planet); sound('plop'); onSay(t.about[p as Planet]); naming.name(t.is[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
   })
-  const shows = () => { setAway(false); later.after(AGAIN, () => { if (!endNow.current) setAway(true) }) }
-  useEffect(() => { if (round.away) later.after(round.away * 1000, () => { if (!endNow.current) setAway(true) }) }, [])
+  const shows = () => { setAway(false); later.after(AGAIN, () => { if (!starNow.current) setAway(true) }) }
+  useEffect(() => { if (round.away) later.after(round.away * 1000, () => { if (!starNow.current) setAway(true) }) }, [])
   const next: Planet | undefined = kind === 'who' ? (glad ? undefined : asks[turn] && ANSWER[asks[turn]!]) : kind === 'flight' ? list[turn] : undefined
   const answer = (p: Planet) => {
-    if (gladNow.current || endNow.current) return
+    if (gladNow.current || starNow.current) return
     if (p !== ANSWER[asks[turnNow.current]!]) { onSay(t.that[p]); setNo(p); later.after(450, () => setNo('')); onMiss(); return }
-    setGlad(p); sound('ding'); onSay(t.about[p]); naming.name(t.is[p], RINGS); onGood()
+    had.current.push(p); setGlad(p); sound('ding'); onSay(t.about[p]); naming.name(t.is[p], RINGS); onGood()
     if (turnNow.current + 1 === asks.length) finish(); else naming.then(TELLS, () => { setGlad(''); setTurn(turnNow.current + 1); onSay(''); onTurn(turnNow.current) })
   }
-  const visit = () => { const p = list[turnNow.current]; if (!p) return; setTurn(turnNow.current + 1); const last = turnNow.current === list.length; sound(last ? 'ding' : 'swish'); onSay(t.about[p]); naming.name(t.is[p], last ? RINGS : 0); onGood(); if (last) finish() }
+  const visit = () => { const p = list[turnNow.current]; if (!p) return; had.current.push(p); setTurn(turnNow.current + 1); const last = turnNow.current === list.length; sound(last ? 'ding' : 'swish'); onSay(t.about[p]); naming.name(t.is[p], last ? RINGS : 0); onGood(); if (last) finish() }
   const over = (q: Point) => { const p = list[turnNow.current]; if (p && near(q, placeOf(p)) < lay.size * .52) visit() }
   /** Left on another one: it says who it is, and the rocket goes back to where it was. */
   const lands = (q: Point) => { over(q); const p = shown.find(p => near(q, placeOf(p)) < lay.size * .52); if (p && !list.slice(0, turnNow.current).includes(p)) { onSay(t.that[p]); onMiss() } }
@@ -60,8 +65,9 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn
   const face = (p: Planet, more: { pale?: boolean; glad?: boolean } = {}) => <span class="sky-place" style={{ width: `${Math.round(100 * scale(p))}%` }}><Globe of={p} {...more} /></span>, strip = { left: `${lay.strip.x}px`, top: `${lay.strip.y}px`, width: `${lay.strip.w}px`, height: `${lay.strip.h}px` }
   return (
     <div class="act-all" data-next={end ? undefined : next} style={{ '--sky': `${lay.size}px` }}>
+      {star && <div class="sky-dark" />}
       <div class="sky-stars" aria-hidden="true">{STARS.map((s, i) => <i key={i} style={{ left: `${s.x}%`, top: `${s.y}%`, '--s': `${s.s}px`, '--d': `${i % 5 * .7}s` }} data-warm={s.warm ? '' : undefined} />)}</div>
-      {end ? <Together box={box} /> : <>
+      {star ? <PlanetFilm of={star} who={who} box={box} look={look} w={w} onSay={onSay} onDone={onDone} end={() => <Together box={box} />} /> : <>
         {(kind === 'row' || kind === 'all') && <div class="sky-strip" style={strip}><button type="button" class="sky-poster" aria-label={t.poster} data-away={away ? '' : undefined} disabled={!round.away} onClick={shows}>{away ? <svg class="sky-look" viewBox="0 0 100 60" aria-hidden="true"><path d="M6 30Q50-14 94 30 50 74 6 30z" fill="#fff" /><circle cx="50" cy="30" r="15" fill="#3f8cff" /><circle cx="50" cy="30" r="7" fill="#12224f" /></svg> : <><span class="sky-mini" style={stamp(9, 6)}><SunBall /></span>{PLANETS.map(p => <span key={p} class="sky-mini" style={stamp(9, 6)} data-of={p}><Globe of={p} plain /></span>)}</>}</button></div>}
         {kind === 'who' && asks[turn] && <div class="sky-strip" style={strip}><span class="sky-card" key={turn}><Riddle of={asks[turn]!} /></span></div>}
         {kind === 'flight' && <div class="sky-strip" style={strip}><span class="sky-list" role="img" aria-label={t.list}>{list.map((p, i) => <span key={p} class="sky-mini" style={stamp(list.length, 14)} data-of={p} data-done={i < turn ? '' : undefined} data-now={i === turn ? '' : undefined}><Globe of={p} plain /></span>)}</span></div>}

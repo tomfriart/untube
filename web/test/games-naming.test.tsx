@@ -1,6 +1,8 @@
 /** The voice says which planet or dinosaur it is once a child got it right, and nothing else in those games. */
 import { act, screen, waitFor } from '@testing-library/preact'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { KINDS, type Kind } from '../src/games/dinos'
+import { WORDS } from '../src/games/words'
 import { buttons, click, games, open, PLAY, start } from './games'
 
 const said: string[] = []
@@ -29,22 +31,28 @@ describe('a planet', () => {
   it('to which the rocket comes', async () => { const game = await into('planets', 35), both = []; for (let i = 0; i < 2; i++) { both.push(planet(nameOf(on(game)))); click(game.querySelector('.sky-rocket')!) } expect(said).toEqual(both) })
 })
 
-describe('a dinosaur: only its name, one a child can say', () => {
-  const NL = ['T. rex', 'Driehoorn', 'Langnek', 'Raptor', 'Stegosaurus', 'Knotsstaart', 'Zeilrug'], labelOf = (game: Element) => game.querySelector('.dino-name')!.firstChild!.textContent!
-  it('that comes from under the sand', async () => { const game = await into('dinos'); expect(said).toEqual([]); brushed(game); expect(said).toEqual([labelOf(game)]) })
-  it.each([13, 31, 43])('that got a part, its little one or its bones: level %i', async level => { const n = await carried(await into('dinos', level)); expect(said).toHaveLength(n); expect(new Set(said).size).toBe(n); for (const l of said) expect(NL).toContain(l) })
-  it('that has had enough to eat, so once, and not with its mouth full', async () => { const game = await into('dinos', 28); expect(buttons(game, '.g-carry').length).toBe(2 * buttons(game, '.g-goal').length); const n = await carried(game); expect(said).toEqual([]); await waitFor(() => expect(said).toHaveLength(n), { timeout: 2000 }); expect(new Set(said).size).toBe(n) })
-  it('whose bones were put together, when it is alive again', async () => { const game = await into('dinos', 51); brushed(game); await wait(30); await carried(game); expect(said).toEqual([]); await waitFor(() => expect(said).toEqual([labelOf(game)]), { timeout: 2000 }) })
-  it('in English', async () => { await open(games({ aloud: true }, { dinos: 50 })); await carried(await start('dinos')); expect(said.length).toBe(6); for (const l of said) expect(['T. rex', 'Three-horn', 'Long-neck', 'Raptor', 'Stegosaurus', 'Club-tail', 'Sail-back']).toContain(l) })
+describe('a dinosaur: its name, and of the last one what stands at the top', () => {
+  const { name, about, eats } = WORDS.nl.dinos, NAMES = Object.values(name) as string[], task = () => screen.getByRole('heading').textContent!, last = () => said.at(-1)!
+  /** At which level a kind comes for the n-th time. */
+  const levelOf = (kind: Kind, nth = 1) => (nth - 1) * KINDS.length + KINDS.indexOf(kind) + 1
+  it('that comes from under the sand', async () => { const game = await into('dinos', levelOf('sand', 2)); expect(said).toEqual([]); brushed(game); expect(said).toHaveLength(2); expect(NAMES).toContain(said[0]); expect(Object.values(about)).toContain(said[1]); expect(said[1]).not.toContain(said[0]) })
+  it.each(['shadow', 'eggs', 'part', 'half', 'bones'] as const)('of each that was right: %s', async kind => { const n = await carried(await into('dinos', levelOf(kind, 2))); await waitFor(() => expect(said).toHaveLength(n)); for (const l of said.slice(0, -1)) expect(NAMES).toContain(l); expect(new Set(said).size).toBe(n); expect(Object.values(about)).toContain(last()); expect(task()).toContain(last()) })
+  it('that has had enough to eat, so once, and not with its mouth full', async () => { const game = await into('dinos', levelOf('eat', 5)); expect(buttons(game, '.g-carry').length).toBe(2 * buttons(game, '.g-goal').length); const n = await carried(game); expect(said).toEqual([]); await waitFor(() => expect(said).toHaveLength(n), { timeout: 2000 }); expect(new Set(said).size).toBe(n); expect(Object.values(eats)).toContain(last()) })
+  it('whose bones were put together, when it is alive again', async () => { const game = await into('dinos', levelOf('build')); brushed(game); await wait(30); await carried(game); expect(said).toEqual([]); await waitFor(() => expect(said).toEqual([Object.values(about).find(a => a.includes(labelOf(game)))]), { timeout: 2000 }) })
+  it('in English', async () => { await open(games({ aloud: true }, { dinos: levelOf('bones', 7) })); await carried(await start('dinos')); expect(said.length).toBe(5); for (const l of said.slice(0, -1)) expect(Object.values(WORDS.en.dinos.name)).toContain(l); expect(Object.values(WORDS.en.dinos.about)).toContain(last()) })
+  it('and it is said to its end before the film, but nobody waits for ever', async () => {
+    let end = () => {}; const game = await into('dinos', levelOf('shadow')); takes = new Promise(r => { end = r }); await PLAY.carry!(game); await wait(4200); expect(document.querySelector('.film-on')).toBeNull(); expect(Object.values(about)).toContain(last()); end(); await waitFor(() => expect(document.querySelector('.film-on')).toBeTruthy(), { timeout: 4000 })
+  }, 12_000)
+  const labelOf = (game: Element) => game.querySelector('.dino-name')!.firstChild!.textContent!
 })
 
 describe('both', () => {
-  // Without a voice the planets go round after 0.9 s, and with the dinosaurs the end is there after 3.7 s.
-  it.each([['planets', 1, 2400, '.sky-orbit'], ['dinos', 13, 4400, '[role=dialog]']] as const)('a level is over only after the last name: %s', async (id, level, ms, over) => {
+  // Without a voice the film of the planets is there after 0.9 s, and that of the dinosaurs after some 4 s.
+  it.each([['planets', 1, 2400, '.g-film'], ['dinos', 5, 5200, '.film-on']] as const)('a level is over only after the last name: %s', async (id, level, ms, over) => {
     let end = () => {}; const game = await into(id, level); takes = new Promise(r => { end = r }); await PLAY.carry!(game); await wait(ms); expect(document.querySelector(over)).toBeNull(); end(); await waitFor(() => expect(document.querySelector(over)).toBeTruthy(), { timeout: 4000 })
   }, 12_000)
-  it.each([['planets', 1], ['dinos', 13]] as const)('the loudspeaker turns it off, also for a child without sounds: %s', async (id, level) => {
+  it.each([['planets', 1], ['dinos', 5]] as const)('the loudspeaker turns it off, also for a child without sounds: %s', async (id, level) => {
     const game = await into(id, level); expect(loud()).toHaveAttribute('aria-pressed', 'true'); click(loud()!); await waitFor(() => expect(loud()).toHaveAttribute('aria-pressed', 'false')); await carried(game); expect(said).toEqual([])
   })
-  it.each([['planets', 1], ['dinos', 13]] as const)('and a grown-up, and then there is no loudspeaker: %s', async (id, level) => { const game = await into(id, level, false); expect(loud()).toBeNull(); await carried(game); expect(said).toEqual([]) })
+  it.each([['planets', 1], ['dinos', 5]] as const)('and a grown-up, and then there is no loudspeaker: %s', async (id, level) => { const game = await into(id, level, false); expect(loud()).toBeNull(); await carried(game); expect(said).toEqual([]) })
 })

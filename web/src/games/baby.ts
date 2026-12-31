@@ -3,6 +3,7 @@ import type { Job, Spot } from './bench'
 import { standOf } from './caring'
 import { rise, type Chance } from './chance'
 import { bubble, drop } from './dirt'
+import type { About } from './game'
 import type { Point } from './lay'
 
 export const BABIES = 5
@@ -33,7 +34,7 @@ export const MESSES = MESS.length
 /** Its hair and its shoulders above the water, or all of it in a towel; never the face. */
 export const toWash = (all: boolean) => (x: number, y: number) => { const p = standOf(1, 0), u = (x - p.x) / p.s, v = (y - p.y) / p.s; return Math.hypot(u - 50, v - 35) < 25 && ((u - 50) / 19) ** 2 + ((v - 39) / 16) ** 2 > 1 || ((u - 50) / 25) ** 2 + ((v - 73) / 23) ** 2 < 1 && (all || v < 64) }
 
-export function make(level: number, c: Chance): Nursing {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Nursing {
   const band = Math.ceil(level / 10), on = (level - 1) % 10, later = on > 4, two = band === 5 && later, dresses = band === 3 || band === 6
   const pics = c.mix(PICS), nappy: Nappy = `${pics[0]!}${c.pick(TINTS)}`, tint = nappy.slice(-1) as Tint, weaves = c.mix(WEAVES), suit: Suit = `${weaves[0]!}${c.pick(TINTS)}`, dye = suit.slice(-1) as Tint, other = (not: Tint) => c.pick(TINTS.filter(t => t !== not))
   // First another picture, then also the same one in another colour.
@@ -43,7 +44,7 @@ export function make(level: number, c: Chance): Nursing {
   return {
     babies: c.some(Array.from({ length: BABIES }, (_, i) => i), two ? 2 : 1), suit, suits, nappy, nappies, smears: band === 2 ? (n => [...c.some([0, 1, 2, 3, 4], Math.min(5, n)), ...n > 5 ? [5] : []])(3 + Math.floor(on / 3)) : [],
     baths: dresses, milk: band === 1 || band === 6 || band === 2 && later || band === 3 && later || two, burp: band === 1 || band === 6 || band === 3 && later || two, eats: band === 5 && !two, cries: band === 4, bed: band === 6,
-    wishes, tray: wishes.length ? c.mix([...wishes, ...c.mix([...WORN, ...LIES].filter(x => !wishes.includes(x))).slice(0, many - wishes.length)]) : [], times: later ? 4 : 3, reach: rise(level, 12, 9), helps: level < 31,
+    wishes, tray: wishes.length ? c.mix([...wishes, ...c.mix([...WORN, ...LIES].filter(x => !wishes.includes(x))).slice(0, many - wishes.length)]) : [], times: later ? 4 : 3, reach: rise(at, 12, 9), helps: at < 31,
   }
 }
 const anywhere = (two: boolean, i: number, tool: string): Spot => two ? { x: i ? 77 : 23, y: 70, r: 14, tool } : { x: 40, y: 66, r: 32, tool }

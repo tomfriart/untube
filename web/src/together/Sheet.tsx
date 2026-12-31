@@ -2,6 +2,7 @@
 import { useRef, useState } from 'preact/hooks'
 import { me } from '../data/me'
 import { api } from '../lib/api'
+import { LINE, sized } from '../lib/images'
 import { read, write } from '../lib/storage'
 import { msg } from '../lib/words'
 import { Button } from '../ui/Button'
@@ -67,7 +68,7 @@ function Choosing({ plan }: { plan: Plan }) {
   return (
     <Dialog open title={msg`Watch together`} onClose={close}>
       <form class="stack" noValidate onSubmit={start} style={{ gap: '16px' }}>
-        <div class="with picked"><span class="th"><img src={plan.picture} alt="" /><Length s={plan.duration} /></span><strong>{plan.title}</strong></div>
+        <div class="with picked"><span class="th"><img src={sized(plan.picture, LINE)} alt="" /><Length s={plan.duration} /></span><strong>{plan.title}</strong></div>
         {nameless && <label class="stack"><span class="lbl">{msg`Your name`}</span><input ref={field} class="field" value={name} maxLength={40} autocomplete="given-name" enterkeyhint="done" onInput={e => { setName(e.currentTarget.value); setError('') }} /></label>}
         {people.length > 0 && <div class="stack" style={{ gap: '8px' }}><span class="lbl" id="tog-ask">{msg`Ask`}</span>
           <div class="pick-who" role="group" aria-labelledby="tog-ask">{people.map(p => <button key={p.id} type="button" role="checkbox" aria-checked={asked.includes(p.id)} onClick={() => turn(p.id)}><Face who={p} size={56} /><span>{p.name}</span></button>)}</div>

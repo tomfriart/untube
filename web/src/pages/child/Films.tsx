@@ -57,7 +57,7 @@ function Picks({ may, titles, child: { name, look }, at, reload }: { may: boolea
       void reload()
     })
   }
-  const line = (t: Item) => <Row key={t.id} lead={<span class="of-film">{t.poster && <img src={small(t.poster)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}</span>} title={t.title} text={about(t)}>{!may ? <span class={`has-it ${is(t) ? '' : 'mut'}`}>{is(t) && <Icon name="check" size={20} />}{is(t) ? msg`Chosen` : msg`Not chosen`}</span> : <Switch label={t.title} checked={is(t)} disabled={busy(`${t.id}`)} onChange={on => change(t, on)} />}</Row>
+  const line = (t: Item) => <Row key={t.id} lead={<span class="of-film">{t.poster && <img loading="lazy" src={small(t.poster)} alt="" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}</span>} title={t.title} text={about(t)}>{!may ? <span class={`has-it ${is(t) ? '' : 'mut'}`}>{is(t) && <Icon name="check" size={20} />}{is(t) ? msg`Chosen` : msg`Not chosen`}</span> : <Switch label={t.title} checked={is(t)} disabled={busy(`${t.id}`)} onChange={on => change(t, on)} />}</Row>
   return (
     <Section title={msg`What ${name} may see`} note={msg`${num(given)} of ${num(titles.length)}`} bare>
       <p class="mut">{may ? msg`Only what you switch on. New ones stay hidden until you switch them on.` : msg`An admin who looks after ${name} chooses these.`}</p>

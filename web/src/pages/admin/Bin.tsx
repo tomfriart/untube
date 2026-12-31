@@ -3,6 +3,7 @@ import { useGet } from '../../data/get'
 import { refreshNow } from '../../data/sync'
 import { api } from '../../lib/api'
 import { bytes, count, leaves } from '../../lib/format'
+import { LINE, sized } from '../../lib/images'
 import { useAct } from '../../ui/act'
 import { Button, IconButton } from '../../ui/Button'
 import { confirm } from '../../ui/Confirm'
@@ -15,7 +16,7 @@ interface InBin { id: string; title: string; channel: string; size: number; goes
 interface Deleted { deleted: number; /** Still in there. */ left: number }
 
 /** A picture that admins may see here although the video is not in their own list. */
-export const Picture = ({ of }: { of: { id: string } }) => <span class="pic small-pic"><img src={`/api/admin/videos/${encodeURIComponent(of.id)}/thumb`} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></span>
+export const Picture = ({ of }: { of: { id: string } }) => <span class="pic small-pic"><img loading="lazy" src={sized(`/api/admin/videos/${encodeURIComponent(of.id)}/thumb`, LINE)} alt="" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></span>
 
 export function Bin({ changed, onClose }: { changed: () => unknown; onClose: () => void }) {
   const got = useGet<InBin[]>('/api/admin/bin'), { act, busy } = useAct(() => { void got.reload(); void changed() }), all = got.data.value ?? [], at = (v: InBin) => `/api/admin/bin/${encodeURIComponent(v.id)}`

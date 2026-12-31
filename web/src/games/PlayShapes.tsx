@@ -27,14 +27,17 @@ export function lay(half: Area, n: number) {
   const tries = [[1, Math.min(1.12, .62 + .02 * n)] as const, ...ROCKETS].map(([slim, wide]) => { const board = inside(half, Math.min(half.w / half.h, wide)), { body } = rocketIn(board, slim); return { board, slim, in_: grid(n, { x: body.x + 6, y: body.y + 6, w: body.w - 12, h: body.h - 12 }) } })
   return tries.find(t => t.in_.size >= ROOM) ?? tries.slice(-2).find(t => t.in_.size >= LEAST) ?? tries.at(-1)!
 }
-function Rocket({ area, slim, flies, burns }: { area: Area; slim: number; flies: boolean; burns: boolean }) {
+/** Its fins and its nose, for each paint. */
+const PAINTED = [['#f2543d', '#b394ff'], ['#2f6bff', '#ffcb2e'], ['#8b5cf6', '#ff8ccb'], ['#0fa88f', '#ff9e3d']] as const
+function Rocket({ area, slim, flies, burns, paint }: { area: Area; slim: number; flies: boolean; burns: boolean; paint: number }) {
+  const [fins, tip] = PAINTED[paint]!
   const { w: wide, h: long } = area, { nose, tail, fin } = rocketIn(area, slim), l = fin, r = wide - fin, end = long - tail, m = wide / 2, fire = tail * (flies ? 2.4 : 1), hull = `M${m} 4C${m + (r - m) * .5} ${nose * .28} ${r} ${nose * .7} ${r} ${nose * 1.25}V${end - 22}a22 22 0 0 1-22 22H${l + 22}a22 22 0 0 1-22-22V${nose * 1.25}C${l} ${nose * .7} ${m - (m - l) * .5} ${nose * .28} ${m} 4z`
   return (
     <svg class="g-rocket" viewBox={`0 0 ${area.w} ${area.h}`} style={{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.w}px`, height: `${area.h}px` }} aria-hidden="true">
       {burns && <path class="g-flame" d={`M${m - wide * .2} ${end - 4}h${wide * .4}q${wide * .02} ${fire * .6}-${wide * .2} ${fire}q-${wide * .22}-${fire * .4}-${wide * .2}-${fire}z`} fill="#ff8a2b" />}
-      <path d={`M${l + 2} ${end * .62} 0 ${end * .84}v${long * .1}l${l + 14}-${long * .03}zM${r - 2} ${end * .62} ${wide} ${end * .84}v${long * .1}l-${l + 14}-${long * .03}z`} fill="#f2543d" stroke="#f2543d" stroke-width="8" stroke-linejoin="round" />
+      <path d={`M${l + 2} ${end * .62} 0 ${end * .84}v${long * .1}l${l + 14}-${long * .03}zM${r - 2} ${end * .62} ${wide} ${end * .84}v${long * .1}l-${l + 14}-${long * .03}z`} fill={fins} stroke={fins} stroke-width="8" stroke-linejoin="round" />
       <path d={hull} fill="#fff" />
-      <clipPath id="g-hull"><path d={hull} /></clipPath><path clip-path="url(#g-hull)" d={`M0 0h${wide}v${nose * .8}Q${m} ${nose * .96} 0 ${nose * .8}z`} fill="#b394ff" />
+      <clipPath id="g-hull"><path d={hull} /></clipPath><path clip-path="url(#g-hull)" d={`M0 0h${wide}v${nose * .8}Q${m} ${nose * .96} 0 ${nose * .8}z`} fill={tip} />
     </svg>
   )
 }
@@ -78,7 +81,7 @@ const Land = ({ to, box, high, x }: { to: number; box: Box; high: number; x: num
 
 type Phase = 'build' | 'fuel' | 'count' | 'up' | 'fly' | 'land'
 function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onPaint, onEarn }: Playing<Shapes>) {
-  const { holes, pieces, hues, flight } = round, t = w.fly, later = useLater(), clicks = useClicks(), [phase, phaseNow, setPhase] = useNow<Phase>('build'), [fuel, fuelNow, setFuel] = useNow(0), [pumps, , setPumps] = useNow(false), [count, countNow, setCount] = useNow(flight.from), ship = useRef<HTMLDivElement>(null)
+  const { holes, pieces, hues, flight, paint } = round, t = w.fly, later = useLater(), clicks = useClicks(), [phase, phaseNow, setPhase] = useNow<Phase>('build'), [fuel, fuelNow, setFuel] = useNow(0), [pumps, , setPumps] = useNow(false), [count, countNow, setCount] = useNow(flight.from), ship = useRef<HTMLDivElement>(null)
   const [half, tray] = sides(box, box.w > box.h ? .58 : holes.length > 24 ? .6 : .56), { board, slim, in_ } = lay(half, holes.length), lies = grid(pieces.length, tray), unit = Math.min(in_.size * .9, 170), small = Math.min(1.300, lies.size * (lies.size < 46 ? .97 : .92) / unit)
   const byId = <T extends { id: string }>(list: T[], id: string) => list.find(x => x.id === id)!, there = (id: string) => in_.at(holes.findIndex(h => h.id === id)), home = (id: string) => lies.at(pieces.findIndex(p => p.id === id))
   const { placed, picked, thing, goal } = useBoard({ goals: holes.map(h => ({ id: h.id, at: there(h.id), reach: in_.size * .7 })), fits: (p, h) => fits(byId(pieces, p), byId(holes, h)), count: pieces.length, onGood, onMiss, onDone: () => { onEarn(); later.after(800, () => { setPhase('fuel'); onSay(t.pump) }) } })
@@ -101,7 +104,7 @@ function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onPain
       {phase === 'build' && <div class="g-tray" style={{ left: `${tray.x}px`, top: `${tray.y}px`, width: `${tray.w}px`, height: `${tray.h}px` }} />}
       {phase === 'land' && <Land to={flight.to} box={box} high={high} x={wide * .8} />}
       <div ref={ship} key={high_ ? phase : 'ground'} class={`act-ship ${phase === 'count' ? 'trembles' : ''} ${phase === 'land' ? 'lands' : ''}`} data-up={phase === 'up' ? '' : undefined} style={{ '--near': `${near}`, transformOrigin: `${mid.x}px ${mid.y}px`, transform: phase === 'fly' ? to(box.w / 2, box.h - high * .68) : phase === 'land' ? to(box.w / 2, box.h * .66 - high / 2) : undefined }}>
-        <Rocket area={board} slim={slim} flies={phase === 'up' || phase === 'fly'} burns={phase !== 'build' && phase !== 'fuel' && phase !== 'land'} />
+        <Rocket paint={paint} area={board} slim={slim} flies={phase === 'up' || phase === 'fly'} burns={phase !== 'build' && phase !== 'fuel' && phase !== 'land'} />
         {holes.map(h => <button type="button" key={h.id} class="g-goal" aria-label={w.hole(name(h))} style={at(there(h.id), in_.size)} {...goal(h.id)}><svg viewBox="0 0 100 100" aria-hidden="true" style={{ width: `${unit * h.size}px`, height: `${unit * h.size}px` }}><path d={FORM[h.form]} transform={h.turn ? `rotate(${h.turn} 50 50)` : undefined} fill="#1c2468" stroke={hues ? COLOURS[h.colour]![0] : '#8f9bd6'} stroke-width="6" stroke-linejoin="round" /></svg></button>)}
         {pieces.map(p => { const hole = placed[p.id]; return <button type="button" key={p.id} class="g-carry" aria-label={name(p)} {...thing(p.id, home(p.id))} style={{ ...at(hole ? there(hole) : home(p.id), unit), '--scale': hole ? 1 : picked === p.id ? Math.max(1, small) : small }}><span class="g-what" style={{ width: `${p.size * 100}%` }}><Shape form={p.form} colour={p.colour} turn={hole ? byId(holes, hole).turn : 0} /></span></button> })}
       </div>

@@ -1,5 +1,5 @@
 /** A film from a folder of the server, in the player. */
-import { act, render, screen, waitFor, within } from '@testing-library/preact'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { film } from './film'
@@ -49,6 +49,35 @@ describe('a film', () => {
     s.media.fail(); expect(await screen.findByRole('alert')).toHaveTextContent('This film could not be played.'); expect(within(screen.getByRole('alert')).queryByRole('button', { name: /Convert/ })).toBeNull(); await userEvent.click(button('Try again')); expect(screen.queryByRole('alert')).toBeNull()
   })
   it('its own chapters', async () => { const s = await play(film({ chapters: [{ time: 0, label: 'Cast off' }, { time: 600, label: 'Open water' }] })); s.media.ready(); await pick('Chapters', '10:00 Open water'); expect(s.media.el().currentTime).toBe(600) })
+})
+
+describe('pictures while one looks for a moment', () => {
+  const sheet = (step: number, more: boolean) => ({ url: `/api/films/f1/board.webp?step=${step}`, cols: 10, tile_w: 160, tile_h: 66, interval: 18 * step, count: 300 / step, more })
+  /** Every picture that is asked for beforehand, and how it comes. */
+  const loads = () => { const all: { src: string; onload?: () => void }[] = []; vi.stubGlobal('Image', class { src = ''; constructor() { all.push(this) } }); return all }
+  const answers = (...all: object[]) => { const was = fetch; vi.stubGlobal('fetch', async (url: string, how: RequestInit = {}) => url.endsWith('/board') ? (asked.push(['GET', url]), new Response(JSON.stringify(all.length > 1 ? all.shift() : all[0]))) : was(url, how)) }
+  const point = (x: number) => { const bar = screen.getByRole('slider', { name: 'Position' }); vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 5400, width: 5400 } as DOMRect); fireEvent(bar, Object.assign(new MouseEvent('pointermove', { clientX: x, bubbles: true }), { pointerType: 'mouse' })) }
+  const frame = () => document.querySelector<HTMLElement>('.frame'), wanted = () => asked.filter(([, u]) => u.endsWith('/board')).length
+
+  it('of the moment under the finger', async () => {
+    answers(sheet(1, false)); const s = await play(film()); s.media.ready(); await waitFor(() => expect(s.p.storyboard.value).not.toBeNull()); point(18 * 23 + 5)
+    await waitFor(() => expect(frame()!.style.backgroundPosition).toBe('-480px -132px')); expect(frame()!.style.backgroundImage).toContain('/api/films/f1/board.webp?step=1'); expect(wanted()).toBe(1); expect(frame()!.style.backgroundSize).toBe('')
+  })
+  it('sharper than the place it is shown in', async () => {
+    answers({ ...sheet(1, false), rows: 30 }); const s = await play(film()); s.media.ready(); await waitFor(() => expect(s.p.storyboard.value).not.toBeNull()); point(18 * 23 + 5)
+    await waitFor(() => expect(frame()!.style.backgroundSize).toBe('1600px 1980px')); expect(frame()!.style.backgroundPosition).toBe('-480px -132px')
+  })
+  it('a few at first, and the finer ones only once they are here', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true }); const all = loads(); answers({ more: true }, sheet(12, true), sheet(1, false)); const s = await play(film()); s.media.ready(); expect(s.p.storyboard.value).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(5100) }); expect(s.p.storyboard.value!.count).toBe(25); await act(async () => { await vi.advanceTimersByTimeAsync(5100) }); expect(s.p.storyboard.value!.count).toBe(25)
+    expect(all.at(-1)!.src).toContain('step=1'); act(() => all.at(-1)!.onload!()); expect(s.p.storyboard.value!.count).toBe(300)
+    const before = wanted(); await act(async () => { await vi.advanceTimersByTimeAsync(20_000) }); expect(wanted()).toBe(before)
+  })
+  it('asks as long as they are being made, and no longer than the film is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true }); answers({ more: true }); const s = await play(film()); s.media.ready(); await act(async () => { await vi.advanceTimersByTimeAsync(90_000) }); expect(wanted()).toBeGreaterThan(15)
+    s.shown.unmount(); const before = wanted(); await act(async () => { await vi.advanceTimersByTimeAsync(20_000) }); expect(wanted()).toBe(before)
+  })
+  it('none when the server has none: only the time', async () => { answers({ more: false }); const s = await play(film()); s.media.ready(); await waitFor(() => expect(screen.getByRole('slider', { name: 'Position' })).toHaveAttribute('aria-valuemax', '5400')); point(414.5); await waitFor(() => expect(document.querySelector('.tip')).toHaveTextContent('6:54')); expect(frame()).toBeNull(); expect(wanted()).toBe(1) })
 })
 
 describe('subtitles of a film', () => {

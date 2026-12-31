@@ -47,7 +47,7 @@ describe('who uses how much', () => {
 describe('what several people have', () => {
   it('on a computer a table, without names', async () => {
     await open(); const table = screen.getByRole('table', { name: 'Videos that several people have' }); expect([...table.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent))).toEqual([['Video', 'Who has it', 'Size'], ['The night trainSlow Rails', '3 people', '1.4 GB'], ['A kelp forestTidewatch', '2 people', '640 MB']])
-    expect(table.querySelector('img')).toHaveAttribute('src', '/api/admin/videos/train/thumb'); inRow('several_have').getByText('Names stay private')
+    expect(table.querySelector('img')).toHaveAttribute('src', '/api/admin/videos/train/thumb?w=360'); inRow('several_have').getByText('Names stay private')
   })
   it('on a phone rows', async () => { await open(STORED, {}, true); expect(screen.queryByRole('table')).toBeNull(); expect([...row('several_have').querySelectorAll('.opt-text')].map(e => [...e.children].map(c => c.textContent))).toEqual([['The night train', 'Slow Rails, 3 people, 1.4 GB'], ['A kelp forest', 'Tidewatch, 2 people, 640 MB']]) })
   it.each([true, false])('five at first, and the rest when asked (phone: %s)', async phone => {

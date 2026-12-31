@@ -124,6 +124,10 @@ describe('one can look around', () => {
     expect(demo(structuredClone(base), { now: () => now, language: () => 'nl' }).answer('POST', '/api/channels', {}).body).toMatchObject({ error: expect.stringMatching(/server/) })
     expect(d.answer('GET', '/api/nobody/knows').status).toBe(404)
   })
+  test('the graphics chip is at work, and pictures of a film stand along its line', () => {
+    const { points, n } = get('/api/now/card'); expect(points).toHaveLength(64); expect(points.every(([all, own]: [number, number]) => all >= own && own >= 0 && all <= 100)).toBe(true); expect(points.some(([, own]: [number, number]) => own > 20)).toBe(true); expect(n).toBe(Math.floor(NOW / 2000))
+    expect(get('/api/films/f1/board')).toMatchObject({ more: false, cols: 5, tile_w: 160, tile_h: 90 })
+  })
   test('a member sees nothing of an admin', () => {
     send('POST', '/api/door/open', { person: 3 })
     expect(d.answer('GET', '/api/admin/settings').status).toBe(403); expect(d.answer('GET', '/api/films/home').status).toBe(403)
@@ -144,6 +148,7 @@ describe('a child', () => {
     expect(get('/api/me')).toMatchObject({ name: 'Finn', role: 'child', language: 'nl' })
     expect(get('/api/kids').videos.map((v: { id: string }) => v.id)).toEqual(['v2', 'v1', 'v4', 'v3'])
     expect(get('/api/kids').channels.map((c: { name: string }) => c.name)).toEqual(['TV', 'Boats', 'Trains'])
+    expect(get('/api/kids').who).toEqual({ id: 4, name: 'Finn', role: 'child', shape: 'sun', tint: 6, photo: 0 })
     expect(get('/api/kids/videos?channel=cinema-tv')).toMatchObject([{ id: 'cinema-tv-2', series: true, many: 2 }])
     expect(get('/api/kids/videos?channel=cinema-tv-2').map((v: { title: string }) => v.title)).toEqual(['Dig', 'Dig on'])
     expect(d.answer('GET', '/api/feed').status).toBe(403)

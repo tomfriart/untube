@@ -57,7 +57,7 @@ describe('watched this week', () => {
     try {
       await openChild('#child/4', { answers: { 'GET /api/children/4/watched': () => [seen('a', 'Kelp', new Date('2026-12-24T16:00:00').toISOString(), { time: 3100 }), seen('b', 'Night train', new Date('2026-12-23T16:00:00').toISOString()), seen('c', 'Walnut', new Date('2026-12-21T10:00:00').toISOString(), { time: 20 })] } })
       const rows = await waitFor(async () => { const all = [...document.querySelectorAll('.week .opt-text')]; expect(all).toHaveLength(3); return all }); expect(rows.map(r => [...r.children].map(c => c.textContent))).toEqual([['Kelp', 'Today, watched to the end'], ['Night train', 'Yesterday, 22 of 52 minutes'], ['Walnut', 'Monday, less than a minute']])
-      expect(document.querySelector('.week img')).toHaveAttribute('src', '/api/children/4/videos/a/thumb')
+      expect(document.querySelector('.week img')).toHaveAttribute('src', '/api/children/4/videos/a/thumb?w=360')
     } finally { vi.useRealTimers() }
   })
   it('nothing yet', async () => { await openChild(); await screen.findByText('What Finn watches stands here for a week.') })
@@ -70,7 +70,7 @@ describe('single videos', () => {
   it('what it has, and where it stands', async () => {
     await open({ 'GET /api/children/4/videos': () => ({ videos: [single('a', 'The last steam depot'), single('b', 'Kelp', { watched: true }), single('c', 'New one', { state: 'wanted', channel: '', thumbnail: 'https://i.ytimg.com/vi/c/mqdefault.jpg' }), single('d', 'Old one', { state: 'waiting' })] }) })
     await screen.findByText('The last steam depot'); expect([...document.querySelectorAll('.picklist .what .mut')].map(e => e.textContent)).toEqual(['Slow Rails, 38:20', 'Slow Rails, 38:20, watched to the end', '38:20, on its way', 'Slow Rails, 38:20, for 18 and over, so not shown'])
-    expect([...document.querySelectorAll('.picklist img')].map(i => i.getAttribute('src')).slice(1, 3)).toEqual(['/api/children/4/videos/b/thumb', '/api/thumb?url=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fc%2Fmqdefault.jpg'])
+    expect([...document.querySelectorAll('.picklist img')].map(i => i.getAttribute('src')).slice(1, 3)).toEqual(['/api/children/4/videos/b/thumb?w=360', '/api/thumb?url=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fc%2Fmqdefault.jpg&w=360'])
   })
   it('nothing yet', async () => { await open(); await screen.findByText('No single videos yet'); await screen.findByText('Look for something above, or choose Send with one of your own videos.') })
   it('taken back, after a question', async () => {
@@ -81,7 +81,7 @@ describe('single videos', () => {
   const FOUND: Record<string, Answer> = { 'GET /api/children/4/find': () => [found('a', 'Night train'), found('b', 'Train museum', true)], 'GET /api/children/4/find/youtube': () => [found('yyyyyyyyyyy', 'Trains in the snow')] }
   it('typing looks in the own videos first, then on YouTube', async () => {
     const s = await open(FOUND); await userEvent.type(await field(), 'train'); const own = await region('In your videos'); await own.findByText('Night train'); expect(s.sent('GET', '/api/children/4/find').at(-1)!.query).toEqual({ q: 'train' }); own.getByText('Finn has it'); expect(own.queryByRole('button', { name: 'Send Train museum' })).toBeNull()
-    const tube = await region('On YouTube'); await tube.findByText('Trains in the snow', undefined, { timeout: 2500 }); expect(s.sent('GET', '/api/children/4/find/youtube').map(c => c.query)).toEqual([{ q: 'train' }]); expect(screen.queryByText('No single videos yet')).toBeNull(); expect(document.querySelector('.picklist img')).toHaveAttribute('src', '/api/videos/a/thumb')
+    const tube = await region('On YouTube'); await tube.findByText('Trains in the snow', undefined, { timeout: 2500 }); expect(s.sent('GET', '/api/children/4/find/youtube').map(c => c.query)).toEqual([{ q: 'train' }]); expect(screen.queryByText('No single videos yet')).toBeNull(); expect(document.querySelector('.picklist img')).toHaveAttribute('src', '/api/videos/a/thumb?w=360')
     await userEvent.clear(await field()); await screen.findByText('No single videos yet')
   })
   it('Enter does not wait', async () => { const s = await open(FOUND); await userEvent.type(await field(), 'train{Enter}'); await waitFor(() => expect(s.sent('GET', '/api/children/4/find/youtube')).toHaveLength(1), { timeout: 300 }) })

@@ -23,13 +23,12 @@ const kinds = (r: Washing) => [...new Set(r.toys.flatMap(t => Object.keys(t.dirt
 
 describe('what there is to wash', () => {
   it('the same number gives the same toys, another one others', () => { for (const l of [1, 17, 60]) expect(make(l, chance(5))).toEqual(make(l, chance(5))); expect(make(30, chance(1))).not.toEqual(make(30, chance(2))) })
-  it('mud first, then jam, then chalk; and in the end two toys, and three', () => {
+  it('one kind of dirt at first, then two, then all; now and then two toys, and in the end three', () => {
     for (const turn of [0, 1, 2]) for (const [i, r] of all(turn).entries()) {
-      const l = i + 1; expect(kinds(r).every(d => l >= ({ mud: 1, jam: FROM.jam, chalk: FROM.chalk })[d]), `level ${l}`).toBe(true)
-      expect(r.toys.length, `level ${l}`).toBe(l >= FROM.three ? 3 : l >= FROM.two ? 2 : 1)
-      if (r.toys.length === 1) expect(kinds(r).length, `level ${l}`).toBe(l >= FROM.chalk ? 3 : l >= FROM.jam ? 2 : 1)
+      const l = i + 1; expect(r.toys.length, `level ${l}`).toBe(l >= FROM.three ? 3 : l >= FROM.two || [6, 11, 16, 21].includes(l) ? 2 : 1)
+      const n = l >= FROM.all ? 3 : l >= FROM.mixed ? 2 : 1; if (r.toys.length === 1) expect(kinds(r).length, `level ${l}`).toBe(n); else expect(kinds(r).length, `level ${l}`).toBeLessThanOrEqual(n)
     }
-    expect([FROM.towel, FROM.jam, FROM.chalk, FROM.two, FROM.three]).toEqual([4, 7, 15, 26, 46])
+    expect([FROM.towel, FROM.mixed, FROM.all, FROM.two, FROM.three]).toEqual([4, 4, 8, 26, 46])
   })
   it('for each kind of dirt its thing lies there, then the shower, and from the fourth level a towel', () => {
     for (const turn of [0, 1, 2]) for (const [i, r] of all(turn).entries()) {
@@ -48,14 +47,14 @@ describe('what there is to wash', () => {
     for (const t of TOYS) { expect(ENDS[t], t).toBeGreaterThan(70); for (const l of ['en', 'nl'] as const) expect(WORDS[l].thing[t], `${l} ${t}`).toMatch(/\S/) }
     for (const r of all()) { expect(new Set(r.toys.map(t => t.name)).size).toBe(r.toys.length); for (const t of r.toys) expect(TOYS).toContain(t.name) }
   })
-  it('every fifth level from the tenth one can not see what it is: mud all over it', () => {
-    expect(all().flatMap((r, i) => r.toys.every(t => t.hidden) ? [i + 1] : [])).toEqual([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60])
+  it('every fifth level one can not see what it is: mud all over it', () => {
+    expect(all().flatMap((r, i) => r.toys.every(t => t.hidden) ? [i + 1] : [])).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60])
     for (const r of all()) for (const t of r.toys) if (t.hidden) expect(t.dirt.mud).toEqual([{ x: 50, y: 50, r: 54 }]); else expect(t.dirt.mud?.length ?? 9).toBeGreaterThan(2)
   })
 })
 describe('it asks more and more', () => {
   it('one goes over the same place several times from the first level on, also with water; less for each when there are more toys', () => {
-    const one = all().slice(0, FROM.two - 1); grows(one.map(r => r.times.soap)); expect(one[0]!.times).toEqual({ soap: 5, water: 4 }); expect(one.at(-1)!.times.soap).toBeGreaterThan(5)
+    const one = all().filter(r => r.toys.length === 1); grows(one.map(r => r.times.soap)); expect(one[0]!.times).toEqual({ soap: 5, water: 4 }); expect(one.at(-1)!.times.soap).toBeGreaterThan(5)
     for (const r of all()) { expect(r.times.soap).toBeGreaterThan(2); expect(r.times.water).toBeGreaterThan(2); expect([timesOf(r, 'brush'), timesOf(r, 'cloth'), timesOf(r, 'shower'), timesOf(r, 'towel')]).toEqual([r.times.soap, r.times.soap, r.times.water, r.times.water]) }
   })
   it('it takes a while, and longer in later levels', () => {

@@ -21,9 +21,9 @@ const frame = () => [...Array.from({ length: COLS }, (_, x) => [x, 0]), ...Array
 /** From here on the dots say which colour. */
 const DOTS = 8
 export function make(level: number, c: Chance): Drawing {
-  const n = PICTURES.length, part = Math.floor((level - 1) / n), k = (level - 1) % n, picture = PICTURES[k]!, how = level < DOTS ? 'free' : part < 2 ? 'dots' : 'like', framed = part === 3
-  const behind = level < DOTS ? [box(0, 0, W, H)] : part < 2 ? bands(part ? 3 + Math.floor(k / 4) : 2) : part === 2 ? rays(9 + Math.floor(k / 3)) : [...rays(4), ...frame()]
-  const colours = how === 'free' ? FREE : Array.from({ length: 3 + Math.floor((level - DOTS) * 7 / (LEVELS - DOTS)) }, (_, i) => i), areas: Place[] = [...behind.map((path, i) => ({ id: `back${i}`, path, of: false })), ...picture.areas.map(([id, path]) => ({ id, path, of: true }))]
+  const n = PICTURES.length, part = Math.floor((level - 1) / n), k = (level - 1) % n, picture = PICTURES[k]!, free = level < DOTS && level % 3 > 0, how = free ? 'free' : part < 2 ? 'dots' : 'like', framed = part === 3
+  const behind = free ? [box(0, 0, W, H)] : part < 2 ? bands(part ? 3 + Math.floor(k / 4) : 2) : part === 2 ? rays(9 + Math.floor(k / 3)) : [...rays(4), ...frame()]
+  const colours = how === 'free' ? FREE : Array.from({ length: 3 + Math.floor(Math.max(0, level - DOTS) * 7 / (LEVELS - DOTS)) }, (_, i) => i), areas: Place[] = [...behind.map((path, i) => ({ id: `back${i}`, path, of: false })), ...picture.areas.map(([id, path]) => ({ id, path, of: true }))]
   if (how !== 'free') {
     // Each colour as often as the others, and none beside itself.
     let bag: number[] = []

@@ -1,0 +1,13 @@
+/* The short film after a level: what every one of them has. */
+.g-film { position: absolute; inset: 0; z-index: 8 } .film-shot { position: absolute; inset: 0; animation: film-fades .35s both } @keyframes film-fades { from { opacity: 0 } }
+.kids .film-on { position: absolute; right: 14px; bottom: 14px; width: 60px; height: 60px; background: #2f6bff; color: #fff; box-shadow: 0 4px 12px rgb(14 35 80 / .25) }
+/* From nearby, as a photo. */
+.film-near { position: absolute; overflow: hidden; border-radius: 1.75rem; background: linear-gradient(#bfe7fb, #e6f6d2 62%, #a5dd8c 63%); box-shadow: 0 0 0 7px #fff, 0 10px 24px rgb(14 35 80 / .25) }
+.film-near > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; color: #12323a; font-size: .875rem; font-weight: 800; animation: film-closer 4.500s both ease-out; -webkit-user-drag: none; user-select: none } @keyframes film-closer { from { transform: scale(1.010) } to { transform: scale(1.220) } }
+.film-near > img[data-swings] { animation: film-swings .8s infinite alternate ease-in-out } @keyframes film-swings { from { transform: scale(1.120) rotate(7deg) } to { transform: scale(1.120) rotate(-7deg) } }
+.film-near[data-kind=hits] > img { animation: film-hits .8s infinite alternate cubic-bezier(.6, 0, .9, .5) } @keyframes film-hits { from { transform: scale(1.120) rotate(5deg) } to { transform: scale(1.120) rotate(-11deg) } }
+.film-near[data-kind=legs] > img, .film-near[data-kind=sail] > img { animation: none }
+@keyframes film-pops { from { scale: 0 } }
+/* What it is likened to, beside it. */
+.film-pair { position: absolute; right: 3%; bottom: 4%; display: flex; gap: 4%; width: 36%; height: 44%; padding: 1.500%; box-sizing: border-box; border-radius: 1.25rem; background: rgb(255 255 255 / .94); animation: film-pops .5s .7s both cubic-bezier(.3, 1.500, .5, 1) } .film-pair > svg { flex: 1; min-width: 0; height: 100% } .film-one { width: 26% }
+@media (prefers-reduced-motion: reduce) { .g-film * { animation: none !important } }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
 import { duration } from '../lib/format'
+import { CARD, sized } from '../lib/images'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
 import { Maker } from './Maker'
@@ -20,7 +21,7 @@ const Card = ({ f }: { f: Film }) => {
   return (
     <button type="button" class="o-card" aria-label={f.series ? w.series(f.title, f.many!) : w.play(f.title)} style={{ '--c': colour, '--ink': ink }} onClick={() => watch(f)}>
       <span class="o-still">
-        <img src={f.picture} alt="" loading="lazy" decoding="async" draggable={false} onError={e => { e.currentTarget.hidden = true }} />
+        <img loading="lazy" src={sized(f.picture, CARD)} alt="" decoding="async" draggable={false} onError={e => { e.currentTarget.hidden = true }} />
         {f.sent && <span class="o-from">{w.from(calls(f.sent.name))}</span>}
         {f.star && <span class="o-star"><Pic name="star" size={16} /></span>}
         {f.series && <span class="o-long">{w.episodes(f.many!)}</span>}

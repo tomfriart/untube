@@ -1,5 +1,6 @@
 import { count, rise, type Chance } from './chance'
 import { ALIKE, FORMS, type Form } from './forms'
+import type { About } from './game'
 import type { Box } from './lay'
 
 /** What is on a gate: one of the eight colours, a number, or a shape. */
@@ -7,7 +8,10 @@ export type Sign = number | Form
 export type Asks = 'colour' | 'shape' | 'number' | 'sum'
 /** What comes at once: a star in one lane with puddles in others, or a gate in each lane, of which one opens. */
 export interface Row { star: number | null; puddles: number[]; gates: Sign[] | null; asks: Sign | null; /** A sum, as it is written. */ says: string | null; right: number | null; /** Ducks that walk over the road, in every lane. */ ducks: boolean; /** Here the car jumps. */ bump: number | null }
-export interface Racing { asks: Asks | null; /** After so many stars the finish comes. */ need: number; /** Seconds from one row to the next. */ gap: number; /** So many seconds one sees something coming. */ ahead: number; /** They begin anew at the end. */ rows: Row[] }
+/** Where it goes through: somewhere else at every level. */
+export const LANDS = ['meadow', 'desert', 'snow', 'evening'] as const
+export type Land = typeof LANDS[number]
+export interface Racing { land: Land; asks: Asks | null; /** After so many stars the finish comes. */ need: number; /** Seconds from one row to the next. */ gap: number; /** So many seconds one sees something coming. */ ahead: number; /** They begin anew at the end. */ rows: Row[] }
 
 const ROWS = 48, GATE = 4, DUCKS = 12, FIRST = 5, BUMPS = 4
 const EMPTY: Row = { star: null, puddles: [], gates: null, asks: null, says: null, right: null, ducks: false, bump: null }
@@ -23,16 +27,16 @@ const three = (c: Chance, level: number, asks: Asks): { gates: Sign[]; says: str
 /** Each lane as often as the others. */
 const lanes = (c: Chance) => { let bag: number[] = []; return () => { if (!bag.length) bag = c.mix([0, 1, 2]); return bag.pop()! } }
 
-export function make(level: number, c: Chance): Racing {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Racing {
   const asks: Asks | null = level < 15 ? null : level < 27 ? 'colour' : level < 39 ? 'shape' : level < 51 ? 'number' : 'sum', star = lanes(c), gate = lanes(c)
   const rows = Array.from({ length: ROWS }, (_, i): Row => {
     if (asks && i % GATE === GATE - 1) { const right = gate(), { gates: [good, ...others], says } = three(c, level, asks), gates = [...others]; gates.splice(right, 0, good!); return { ...EMPTY, gates, asks: good!, says, right } }
     if (i % DUCKS === FIRST) return { ...EMPTY, ducks: true }
-    const lane = star(), wet = level < 7 ? 0 : level < 20 ? c.int(2) : 1 + (c() < rise(level, 0, .5) ? 1 : 0)
+    const lane = star(), wet = at < 7 ? 0 : at < 20 ? c.int(2) : 1 + (c() < rise(at, 0, .5) ? 1 : 0)
     const puddles = c.some([0, 1, 2].filter(l => l !== lane), wet), dry = [0, 1, 2].filter(l => l !== lane && !puddles.includes(l))
-    return { ...EMPTY, star: lane, puddles, bump: level >= BUMPS && dry.length && c() < .6 ? dry[c.int(dry.length - 1)]! : null }
+    return { ...EMPTY, star: lane, puddles, bump: at >= BUMPS && dry.length && c() < .6 ? dry[c.int(dry.length - 1)]! : null }
   })
-  return { asks, need: count(level, 12, 40), gap: rise(level, 1.5, 1), ahead: rise(level, 3, 1.7), rows }
+  return { land: LANDS[(at - 1) % LANDS.length]!, asks, need: count(at, 12, 40), gap: rise(at, 1.5, 1), ahead: rise(at, 3, 1.7), rows }
 }
 
 // ── On the way ──

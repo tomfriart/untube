@@ -25,7 +25,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 describe('asked', () => {
   const invite = () => screen.findByRole('region', { name: 'Robin asks you to watch along' })
   it('stands on top of the feed, and leads there', async () => {
-    await open(); await ask(); const box = within(await invite()); expect(box.getByText('Restoring a rowing boat')).toBeTruthy(); expect(box.getByText('Started 5 min ago')).toBeTruthy(); expect(document.querySelector('.tog-ask img')!.getAttribute('src')).toBe('/api/together/CODE/picture')
+    await open(); await ask(); const box = within(await invite()); expect(box.getByText('Restoring a rowing boat')).toBeTruthy(); expect(box.getByText('Started 5 min ago')).toBeTruthy(); expect(document.querySelector('.tog-ask img')!.getAttribute('src')).toBe('/api/together/CODE/picture?w=720')
     await userEvent.click(box.getByRole('button', { name: 'Watch along' })); expect(location.hash).toBe('#together/CODE'); expect(await title('Restoring a rowing boat')).toBeTruthy()
   })
   it('not now', async () => { const s = await open(); await ask(); await userEvent.click(within(await invite()).getByRole('button', { name: 'Not now' })); await waitFor(() => expect(screen.queryByRole('region', { name: 'Robin asks you to watch along' })).toBeNull()); expect(s.sent('DELETE', '/api/together/CODE')).toHaveLength(1) })

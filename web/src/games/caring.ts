@@ -2,6 +2,7 @@
 import type { Job, Spot } from './bench'
 import { rise, type Chance } from './chance'
 import { bubble, drop } from './dirt'
+import type { About } from './game'
 import type { Point } from './lay'
 
 export const EATS = { dog: 'bone', cat: 'fish', rabbit: 'carrot', mouse: 'cheese' } as const
@@ -37,13 +38,13 @@ export const earAt = (pet: Pet, k: number) => { const [x, y] = EARS[pet]; return
 /** The fur, without the face. */
 export const onFur = (many: number) => (x: number, y: number) => Array.from({ length: many }, (_, i) => standOf(many, i)).some(p => { const u = (x - p.x) / p.s, v = (y - p.y) / p.s; return Math.hypot(u - 50, v - 35) < 25 && ((u - 50) / 18) ** 2 + ((v - 37) / 14) ** 2 > 1 || ((u - 50) / 25) ** 2 + ((v - 73) / 23) ** 2 < 1 })
 
-export function make(level: number, c: Chance): Stay {
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Stay {
   const band = Math.ceil(level / 10), on = (level - 1) % 10, all = c.mix(PETS), two = band === 5 && on > 4, pets = all.slice(0, two ? 2 : 1), own = EATS[pets[0]!], meals = all.slice(pets.length).map(p => EATS[p]), burrs = band === 4 && (on < 3 || on > 4), sore = band === 4 && on > 2, ill = band === 3 || band === 6 && on < 5, broken = band === 5 && !two || band === 6 && on > 4
   const forms = c.mix(PATCHES), sores = sore ? c.some([0, 1, 2], band === 4 && on > 6 ? 2 : 1).map((at, i) => ({ at, patch: forms[i]! })) : [], wishes: Item[] = band === 3 ? c.some([own, 'water', 'ball'] as const, on < 4 ? 2 : 3) : two ? c.mix(['water', 'ball'] as const) : [], bed = band === 6
   const need: Item[] = [...pets.map(p => EATS[p]), ...band === 3 || two ? ['water', 'ball'] as const : [], ...bed ? ['blanket'] as const : []], drugs = ill ? c.some(DRUGS, on < 5 && band === 3 ? 3 : 4) : [], many = band === 1 ? on < 3 ? 2 : on < 6 ? 3 : 4 : Math.max(need.length, 4)
   return {
     pets, tufts: c.some(TUFTS.map((_, i) => i), band === 1 ? 4 + Math.floor(on / 3) : two ? 4 : 5), burrs: burrs ? c.some(BURRS.map((_, i) => i), 3 + Math.floor(on / 3)) : [], sores, patches: sore ? c.mix(PATCHES) : [], washes: band === 2 || bed,
-    meal: band !== 3, wishes, shows: band === 1 ? on < 5 : two ? on < 8 : band === 2 ? on < 3 : false, tray: c.mix([...need, ...meals.slice(0, Math.max(0, many - need.length))]), bed, times: band === 2 ? on < 5 ? 3 : 4 : 3, reach: rise(level, 12, 9), helps: level < 31,
+    meal: band !== 3, wishes, shows: band === 1 ? on < 5 : two ? on < 8 : band === 2 ? on < 3 : false, tray: c.mix([...need, ...meals.slice(0, Math.max(0, many - need.length))]), bed, times: band === 2 ? on < 5 ? 3 : 4 : 3, reach: rise(at, 12, 9), helps: at < 31,
     heart: band === 1 || two, ill, drug: ill ? c.pick(drugs) : 'syrup', drugs, ears: band === 2, leg: broken ? c.int(2) : -1,
   }
 }

@@ -273,7 +273,7 @@
 .g-race { margin: 0 calc(env(safe-area-inset-right) * -1) calc(env(safe-area-inset-bottom) * -1) calc(env(safe-area-inset-left) * -1) }
 .g-far { position: absolute; inset: 0 auto auto 0; overflow: visible; will-change: transform }
 .g-far svg { position: absolute; left: 0; bottom: 0 }
-.g-grass { position: absolute; background: #5dd88b }
+.g-grass { position: absolute }
 .g-verge, .g-road > div, .g-course { position: absolute; will-change: transform }
 .g-verge svg { position: absolute; top: 0; bottom: 0 }
 .g-road { position: absolute; overflow: hidden; background: #56628a; box-shadow: 0 0 0 10px #fff }

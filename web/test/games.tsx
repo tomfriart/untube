@@ -3,14 +3,15 @@ import { act, fireEvent, screen } from '@testing-library/preact'
 import { expect, vi } from 'vitest'
 import { hill, openKids } from './kids'
 
+
 export const IDS = ['puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring', 'baby', 'dentist', 'racing', 'building', 'cooking', 'shop', 'washing', 'trash', 'planets', 'dinos', 'shapes', 'train', 'pairs', 'counting', 'sums', 'tracing', 'writing', 'numbers', 'name', 'first', 'next', 'music', 'hiding'] as const
 export type Id = typeof IDS[number]
 export const NAMES: Record<Id, [string, string]> = { puzzle: ['Puzzle', 'Puzzel'], differences: ['Differences', 'Verschillen'], drawing: ['Drawing', 'Tekenen'], dressing: ['Getting dressed', 'Aankleden'], hairdresser: ['Hairdresser', 'Kapper'], caring: ['Animal doctor', 'Dierendokter'], baby: ['Baby', 'Baby'], dentist: ['Dentist', 'Tandarts'], racing: ['Racing', 'Racen'], building: ['Building', 'Bouwen'], cooking: ['Cooking', 'Koken'], shop: ['Shopping', 'Winkelen'], washing: ['Washing', 'Wassen'], trash: ['Waste', 'Afval'], planets: ['Planets', 'Planeten'], dinos: ['Dinosaurs', 'Dino\'s'], shapes: ['Shapes', 'Vormen'], train: ['Sorting', 'Sorteren'], pairs: ['Pairs', 'Memory'], counting: ['Counting', 'Tellen'], sums: ['Adding up', 'Optellen'], tracing: ['Tracing', 'Overtrekken'], writing: ['Writing', 'Schrijven'], numbers: ['Numbers', 'Cijfers'], name: ['My name', 'Mijn naam'], first: ['First letter', 'Beginletter'], next: ['What’s next?', 'Wat volgt?'], music: ['Music', 'Muziek'], hiding: ['Hide and seek', 'Verstoppertje'] }
 export const games = (more: object = {}, open: Partial<Record<Id, number>> = {}) => ({ left: 1800, finish: true, grow: true, open: { ...Object.fromEntries(IDS.map(g => [g, 1])), ...open }, ...more })
 /** What the server says about the games, which changes as it would there. */
-export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}) {
+export async function open(g: ReturnType<typeof games> | null = games(), more: object = {}, turns = false) {
   const what: Record<string, unknown> = hill({ games: g, ...more }), sent: [string, unknown][] = [], off = { value: false }
-  const s = await openKids(what, { answers: {
+  const s = await openKids(what, { turns, answers: {
     'GET /api/kids/now': () => ({ time: what.time, goes_on: true, sign: 'one', coming: null, games: what.games }),
     'POST /api/kids/games/playing': ({ body }) => { sent.push(['playing', body]); if (off.value) throw new Error('down'); const now = what.games as ReturnType<typeof games>; what.games = { ...now, left: now.left === null ? null : Math.max(0, now.left - (body as { seconds: number }).seconds) }; return { time: what.time, goes_on: true, sign: 'one', coming: null, games: what.games } },
     'POST /api/kids/games/signs': ({ body }) => { sent.push(['signs', body]); if (off.value) throw new Error('down'); return { ok: true } },
@@ -60,8 +61,8 @@ export const PLAY: Record<string, (game: HTMLElement) => Promise<void> | void> =
   baby: game => until(() => { const thing = game.querySelector('.bench-thing')!; for (const b of buttons(game, '.bench-tool:not(:disabled)')) if (b.isConnected) { click(b); for (let i = 0; i < 6; i++) click(thing) } }, 60, 900),
   // Everything to every place, every planet that is asked, and the rocket from one to the next.
   planets: game => until(() => { const rocket = game.querySelector<HTMLButtonElement>('.sky-rocket:not(:disabled)'); if (rocket) { click(rocket); return } const next = game.querySelector<HTMLElement>('[data-next]')?.dataset.next; if (next) { click(game.querySelector(`button[data-planet=${next}]`)!); return } if (buttons(game, '.g-carry:not([data-placed])').length) void PLAY.carry!(game) }, 300),
-  // The sand away, the eggs open, and everything where it belongs.
-  dinos: game => until(() => { const sand = game.querySelector('.dino-sand'); if (sand) { click(sand); return } const shut = buttons(game, '.g-carry').find(e => e.dataset.cracks && e.dataset.cracks !== '3'); if (shut) { click(shut); return } if (buttons(game, '.g-carry:not([data-placed])').length) void PLAY.carry!(game) }, 400),
+  // The sand away, the eggs open, everything where it belongs, and past the film.
+  dinos: game => until(() => { const on = game.querySelector('.film-on'); if (on) { click(on); return } const sand = game.querySelector('.dino-sand'); if (sand) { click(sand); return } const shut = buttons(game, '.g-carry').find(e => e.dataset.cracks && e.dataset.cracks !== '3'); if (shut) { click(shut); return } if (buttons(game, '.g-carry:not([data-placed])').length) void PLAY.carry!(game) }, 400),
   // Every card, or every digit on every slate.
   sums: game => until(() => { if (game.querySelector('.sum-together')) return; for (const c of buttons(game, '.sum-card')) click(c); for (const s of buttons(game, '.sum-slate')) for (let d = 0; d < 10; d++) if (s.isConnected && s.dataset.ready === undefined) fireEvent.keyDown(s, { key: `${d}` }) }),
   // A piece that is upside down is turned by the first tap; when it is whole everything in it can be tapped.

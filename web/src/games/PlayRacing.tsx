@@ -5,7 +5,7 @@ import { Bump, Car, Flag, Horn, OneWheel, PAINTS, Puddle, Star, WHEELS } from '.
 import type { Form } from './forms'
 import type { Game, Playing } from './game'
 import { Hand, useLater } from './parts'
-import { begin, go, honk, LEAD, lies, make, road, type Racing, type Row, type Sign } from './racing'
+import { begin, go, honk, LEAD, lies, make, road, type Land, type Racing, type Row, type Sign } from './racing'
 import { Shape, Thing } from './Thing'
 import { sound } from './sounds'
 import type { Words } from './words'
@@ -14,6 +14,13 @@ import type { Words } from './words'
 const LIGHT = 650, AWAY = 900
 /** After so many pixels the lines on the road and what grows beside it look the same again, and the hills. */
 const TILE = 280, FAR = 1180
+/** Of each land the sky, the hills, the ground, and what lies beside the road: a flower with its middle, a stone, or a bit of snow. */
+const LOOKS: Record<Land, { sky: string; hill: string; ground: string; beside: readonly (readonly [string, string])[] }> = {
+  meadow: { sky: '#8edcff', hill: '#33bd74', ground: '#5dd88b', beside: [['#fff', '#ffcb2e'], ['#ff8ccb', '#fff'], ['#ffcb2e', '#f2543d'], ['#b394ff', '#ffcb2e'], ['#ff8ccb', '#fff'], ['#fff', '#ffcb2e']] },
+  desert: { sky: '#aee6f2', hill: '#e3a552', ground: '#f3cd83', beside: [['#d9a85c', '#c48f45'], ['#c9955a', '#b07d43'], ['#e0b46c', '#cb9750']] },
+  snow: { sky: '#b9dcf2', hill: '#d6e7f5', ground: '#f1f8ff', beside: [['#fff', '#dbeaf7'], ['#dceaf7', '#fff']] },
+  evening: { sky: '#54479b', hill: '#27407c', ground: '#38599a', beside: [['#8f9be8', '#ffe08a'], ['#c08ad8', '#ffe08a']] },
+}
 /** The car of the last time. */
 let mine = 0, round_ = 0
 const nameOf = (s: Sign, asks: Racing['asks'], w: Words) => asks === 'colour' ? w.colours[s as number]! : asks === 'shape' ? w.form[s as Form] : `${s}`
@@ -23,10 +30,11 @@ const Shows = ({ of, asks }: { of: Sign; asks: Racing['asks'] }) => asks === 'co
 const Dots = ({ n }: { n: number }) => <span class="g-pips" style={{ '--n': n < 5 ? 2 : n < 7 ? 3 : 4 }}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>
 const Asked = ({ row, asks, w }: { row: Row; asks: Racing['asks']; w: Words }) => <span class="g-asked" role="img" aria-label={row.says ?? nameOf(row.asks!, asks, w)} style={{ '--long': row.says?.length ?? 1 }}>{row.says ? <b>{row.says}</b> : asks === 'number' ? <Dots n={row.asks as number} /> : <Shows of={row.asks!} asks={asks} />}</span>
 
-function Play({ round, box, look, w, hint, onGood, onMiss, onDone }: Playing<Racing>) {
+function Play({ round, box, look, w, hint, onGood, onMiss, onDone, onPaint }: Playing<Racing>) {
   const { rows, asks, need } = round, o = road(box), later = useLater(), each = lies(round, o), nose = o.from + o.car / 2
   const [light, setLight] = useState(0), [paint, setPaint] = useState(mine), [wheels, setWheels] = useState(round_), [jumps, setJumps] = useState(false), [toots, setToots] = useState(0), [lane, setLane] = useState(1), [now, setNow] = useState(begin), [got, setGot] = useState<readonly number[]>([]), [wet, setWet] = useState(false), [gone, setGone] = useState(false)
   const trip = useRef(now), steer = useRef(lane), course = useRef<HTMLDivElement>(null), dash = useRef<HTMLDivElement>(null), verge = useRef<HTMLDivElement>(null), hills = useRef<HTMLDivElement>(null), size = useRef({ each, up: o.up, far: FAR }), presses = useRef(false), tell = useRef({ onGood, onMiss, onDone }), runs = light === 3
+  const looks = LOOKS[round.land]; useEffect(() => onPaint(looks.sky), [])
   const grown = o.side < 90 ? 1 : Math.min(1, o.side / 234) // the trees stay below the bar
   size.current = { each, up: o.up, far: FAR * grown }; tell.current = { onGood, onMiss, onDone }
   /** Only these four move all the time; everything else is drawn again when something happens. */
@@ -62,10 +70,10 @@ function Play({ round, box, look, w, hint, onGood, onMiss, onDone }: Playing<Rac
   // On a screen that stands all of it goes between the question and the car.
   const above = asks ? 134 : 72, below = nose + 10, tight = o.up ? Math.min(1, (box.h - above - below) / 335) : 1, lamp = Math.min(92, o.up ? box.w * .2 : box.h * .22) * tight, gate = { '--gate': `${o.lane * .9}px`, '--post': `${Math.min(o.lane * .5, each * .36)}px` }
   return (
-    <div class="g-race" data-up={o.up || undefined}>
-      {!o.up && <div class="g-far" ref={hills} aria-hidden="true" style={{ height: `${o.side}px` }}><Scenery size={grown} wide={box.w} /></div>}
-      <i class="g-grass" aria-hidden="true" style={o.up ? { inset: 0 } : { left: 0, right: 0, top: `${o.side - 8}px`, bottom: 0 }} />
-      <div class="g-verge" ref={verge} aria-hidden="true" style={o.up ? { inset: `${-TILE}px 0 0` } : { inset: `${o.side + long}px ${-TILE}px 0 0` }}>{o.up ? <><Verge style={{ left: 0, width: `${o.side}px`, height: '100%' }} /><Verge style={{ right: 0, width: `${o.side}px`, height: '100%' }} /></> : <Verge style={{ left: 0, width: '100%', height: '100%' }} />}</div>
+    <div class="g-race" data-up={o.up || undefined} data-land={round.land}>
+      {!o.up && <div class="g-far" ref={hills} aria-hidden="true" style={{ height: `${o.side}px` }}><Scenery land={round.land} size={grown} wide={box.w} /></div>}
+      <i class="g-grass" aria-hidden="true" style={{ background: looks.ground, ...(o.up ? { inset: 0 } : { left: 0, right: 0, top: `${o.side - 8}px`, bottom: 0 }) }} />
+      <div class="g-verge" ref={verge} aria-hidden="true" style={o.up ? { inset: `${-TILE}px 0 0` } : { inset: `${o.side + long}px ${-TILE}px 0 0` }}>{o.up ? <><Verge of={looks.beside} style={{ left: 0, width: `${o.side}px`, height: '100%' }} /><Verge of={looks.beside} style={{ right: 0, width: `${o.side}px`, height: '100%' }} /></> : <Verge of={looks.beside} style={{ left: 0, width: '100%', height: '100%' }} />}</div>
       <div class="g-road" aria-hidden="true" style={o.up ? { left: `${o.side}px`, width: `${long}px`, top: 0, bottom: 0 } : { left: 0, right: 0, top: `${o.side}px`, height: `${long}px` }}><div ref={dash} style={{ inset: o.up ? `${-TILE}px 0 0` : `0 ${-TILE}px 0 0` }}>{[1, 2].map(n => <i key={n} style={o.up ? { left: `${n * o.lane - 4}px` } : { top: `${n * o.lane - 4}px` }} />)}</div></div>
       <div class="g-course" ref={course} style={o.up ? { top: `${box.h - nose}px`, left: 0 } : { left: `${nose}px`, top: 0 }}>
         {ahead.map(i => { const r = rows[i % rows.length]!, along = (i + LEAD) * each, has = got.includes(i); return r.ducks ? [0, 1, 2].map(l => <span key={`${i}.${l}`} class="act-ducks" data-away={now.away === i || i < now.next || undefined} aria-hidden="true" style={{ ...place(along, l), '--s': `${o.thing * .86}px`, '--late': `${l * .09}s`, '--off': `${(3.4 - l) * o.lane}px` }}><Thing name="duck" /></span>) : r.gates
@@ -93,6 +101,13 @@ function Play({ round, box, look, w, hint, onGood, onMiss, onDone }: Playing<Rac
   )
 }
 /** What grows beside the road, the same again every so many pixels. */
-const Verge = ({ style }: { style: Record<string, string | number> }) => <svg style={style} aria-hidden="true"><defs><pattern id="g-verge" width={TILE} height={TILE} patternUnits="userSpaceOnUse">{([[24, 40, '#fff', '#ffcb2e'], [150, 96, '#ff8ccb', '#fff'], [88, 170, '#ffcb2e', '#f2543d'], [226, 30, '#b394ff', '#ffcb2e'], [20, 236, '#ff8ccb', '#fff'], [204, 216, '#fff', '#ffcb2e']] as const).map(([x, y, a, b]) => <g key={`${x}.${y}`} fill={a}>{[0, 1, 2, 3, 4].map(i => <circle key={i} cx={x + 8 * Math.sin(i * 1.2566)} cy={y - 8 * Math.cos(i * 1.2566)} r="6" />)}<circle cx={x} cy={y} r="5" fill={b} /></g>)}</pattern></defs><rect width="100%" height="100%" fill="url(#g-verge)" /></svg>
-const Scenery = ({ size, wide, n = Math.ceil(wide / FAR / size) + 1 }: { size: number; wide: number; n?: number }) => <svg width={FAR * n * size} height={300 * size} viewBox={`0 0 ${FAR * n} 300`}>{Array.from({ length: n }, (_, i) => i * FAR).map(x => <g key={x} transform={`translate(${x} 0)`}><path d="M-2 300V170h2q150-70 330-20t330-10 260 10 260 20h2v130z" fill="#33bd74" /><g stroke="#7a4a20" stroke-width="12"><path d="M120 160v44M420 158v44M820 158v44M1060 168v44" /></g><g fill="#1f9a59"><circle cx="120" cy="128" r="34" /><circle cx="420" cy="116" r="42" /><circle cx="820" cy="122" r="36" /><circle cx="1060" cy="128" r="40" /></g><g fill="#fff"><circle cx="250" cy="40" r="24" /><circle cx="286" cy="44" r="30" /><circle cx="322" cy="50" r="20" /><circle cx="930" cy="28" r="20" /><circle cx="960" cy="32" r="26" /></g></g>)}</svg>
+const Verge = ({ of, style }: { of: readonly (readonly [string, string])[]; style: Record<string, string | number> }) => <svg style={style} aria-hidden="true"><defs><pattern id="g-verge" width={TILE} height={TILE} patternUnits="userSpaceOnUse">{([[24, 40], [150, 96], [88, 170], [226, 30], [20, 236], [204, 216]] as const).map(([x, y], i) => [x, y, ...of[i % of.length]!] as const).map(([x, y, a, b]) => <g key={`${x}.${y}`} fill={a}>{[0, 1, 2, 3, 4].map(i => <circle key={i} cx={x + 8 * Math.sin(i * 1.2566)} cy={y - 8 * Math.cos(i * 1.2566)} r="6" />)}<circle cx={x} cy={y} r="5" fill={b} /></g>)}</pattern></defs><rect width="100%" height="100%" fill="url(#g-verge)" /></svg>
+/** Where something grows on the hills: from the left, where its middle is, and how large. */
+const GROWS = [[120, 128, 34], [420, 116, 42], [820, 122, 36], [1060, 128, 40]] as const
+const Growing = ({ land }: { land: Land }) => land === 'desert' ? <g fill="none" stroke="#3f9a63" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">{GROWS.map(([x, y, r]) => <path key={x} d={`M${x} 200V${y - r + 8}M${x} ${y + 34}h-${r - 8}v-${r - 12}M${x} ${y + 20}h${r - 6}v-${r - 16}`} />)}</g>
+  : land === 'snow' ? <>{GROWS.map(([x, y, r]) => <g key={x}><path d={`M${x} 206V${y + 40}`} stroke="#7a4a20" stroke-width="12" /><path d={`M${x} ${y - r - 14}l${r} ${r + 24}h-${r * .3}l${r * .5} ${r * .8}H${x - r * 1.2}l${r * .5}-${r * .8}h-${r * .3}z`} fill="#2f8a6b" /><path d={`M${x} ${y - r - 14}l${r * .5} ${(r + 24) / 2}q-${r * .25} 8-${r * .5} 0t-${r * .5} 0z`} fill="#fff" /></g>)}</>
+  : <><g stroke="#7a4a20" stroke-width="12"><path d="M120 160v44M420 158v44M820 158v44M1060 168v44" /></g><g fill={land === 'evening' ? '#1b2d5e' : '#1f9a59'}>{GROWS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g></>
+/** The clouds; in the evening the moon and the stars. */
+const Above = ({ land }: { land: Land }) => land === 'evening' ? <><path d="M300 16a34 34 0 1 0 24 56 28 28 0 0 1-24-56z" fill="#ffe9a8" /><g fill="#ffe9a8">{[[80, 40, 4], [190, 70, 3], [480, 30, 4], [600, 64, 3], [720, 26, 4], [900, 50, 3], [1020, 30, 4], [1130, 66, 3]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} />)}</g></> : <g fill="#fff"><circle cx="250" cy="40" r="24" /><circle cx="286" cy="44" r="30" /><circle cx="322" cy="50" r="20" /><circle cx="930" cy="28" r="20" /><circle cx="960" cy="32" r="26" /></g>
+const Scenery = ({ land, size, wide, n = Math.ceil(wide / FAR / size) + 1 }: { land: Land; size: number; wide: number; n?: number }) => <svg width={FAR * n * size} height={300 * size} viewBox={`0 0 ${FAR * n} 300`}>{Array.from({ length: n }, (_, i) => i * FAR).map(x => <g key={x} transform={`translate(${x} 0)`}><path d="M-2 300V170h2q150-70 330-20t330-10 260 10 260 20h2v130z" fill={LOOKS[land].hill} /><Growing land={land} /><Above land={land} /></g>)}</svg>
 export const racing: Game<Racing> = { id: 'racing', make, task: (r, w) => r.asks ? w.racing[r.asks] : w.racing.catch, end: w => w.racing.cup, back: ['#8edcff', '#8edcff'], Play }

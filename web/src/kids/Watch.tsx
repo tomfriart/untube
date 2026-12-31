@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
+import { LARGE, sized } from '../lib/images'
 import { bare } from '../lib/roof'
 import { upright } from '../lib/screen'
 import { Roof } from '../shell/Roof'
@@ -39,7 +40,7 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
       {lies && <Roof of="#000" />}<Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
-        <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />
+        <video ref={el} playsInline disableRemotePlayback preload="auto" poster={sized(film.picture, LARGE)} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />
         {reel?.broken.value && <div class="broken" role="alert"><p>{w.broken}</p><button type="button" class="big" onClick={reel.retry}>{w.again}</button></div>}
       </div>
       <div class="knobs">

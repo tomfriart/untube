@@ -44,7 +44,7 @@ describe('among the stars', () => {
     const { s, game } = await at(1); expect(task()).toBe('Bring each planet to its picture'); const things = buttons(game, '.g-carry'); expect(things.length).toBe(3)
     const first = things[0]!, name = first.getAttribute('aria-label')!; click(first); click(buttons(game, '.g-goal').find(g => !g.getAttribute('aria-label')!.endsWith(name))!); expect(first.dataset.placed).toBeUndefined()
     if (first.getAttribute('aria-pressed') !== 'true') click(first); click(buttons(game, '.g-goal').find(g => g.getAttribute('aria-label')!.endsWith(name))!); expect(first.dataset.placed).toBe(''); expect(task()).toContain(name === 'Earth' ? 'live' : name)
-    PLAY.carry!(game); await waitFor(() => expect(told(s)).toBe(1)); await waitFor(() => expect(game.querySelectorAll('.sky-orbit').length).toBe(8), { timeout: 3000 }); await waitFor(() => screen.getByRole('dialog'), { timeout: 7000 })
+    PLAY.carry!(game); await waitFor(() => expect(told(s)).toBe(1)); await waitFor(() => expect(game.querySelectorAll('.g-film').length).toBe(1), { timeout: 3000 }); click(screen.getByRole('button', { name: 'Go on' })); await waitFor(() => screen.getByRole('dialog'), { timeout: 3000 })
   }, 15_000)
   it('their row: the poster shows how it goes, and later it turns over and back again', async () => {
     const { game } = await at(12); expect(task()).toBe('Which planets are missing?'); expect(game.querySelectorAll('.sky-poster [data-of]').length).toBe(8); PLAY.carry!(game); document.body.innerHTML = ''

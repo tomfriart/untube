@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useState } from 'preact/hooks'
-import { pictureUrl } from '../lib/images'
+import { LINE, pictureUrl, sized } from '../lib/images'
 import { shapeFor, tintFor, type ShapeName } from '../lib/shapes'
 
 const firstLetter = (name: string) => {
@@ -15,7 +15,7 @@ export function Cut({ shape, tint, name, src, size, children }: { shape: ShapeNa
   const [broken, setBroken] = useState<string>()
   return (
     <span class="av" aria-hidden="true" data-tint={tint} style={{ width: `${size}px`, height: `${size}px`, fontSize: `${Math.round(size * 0.42)}px`, clipPath: `var(--x-${shape})` }}>
-      {src && broken !== src ? <img src={pictureUrl(src)} alt="" loading="lazy" decoding="async" width={size} height={size} onError={() => setBroken(src)} /> : children ?? firstLetter(name)}
+      {src && broken !== src ? <img loading="lazy" src={sized(pictureUrl(src), LINE)} alt="" decoding="async" width={size} height={size} onError={() => setBroken(src)} /> : children ?? firstLetter(name)}
     </span>
   )
 }

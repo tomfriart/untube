@@ -7,6 +7,7 @@ import { others } from '../data/me'
 import type { Child } from '../pages/child/Child'
 import type { Video } from '../data/types'
 import { api } from '../lib/api'
+import { LINE } from '../lib/images'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { Face } from '../ui/Face'
@@ -42,7 +43,7 @@ function Send({ v }: { v: Video }) {
   return (
     <Dialog open title={msg`Send to`} onClose={close}>
       <form class="stack" onSubmit={send} style={{ gap: '16px' }}>
-        <div class="with picked"><span class="th"><Thumb v={v} /><Length s={v.duration} /></span><strong>{titleFor(v)}</strong></div>
+        <div class="with picked"><span class="th"><Thumb v={v} w={LINE} /><Length s={v.duration} /></span><strong>{titleFor(v)}</strong></div>
         <div class="pick-who" role="radiogroup" aria-label={msg`Send to`}>{people.map((p, i) => <button key={p.id} {...radio(p.id, i)} data-first={p.id === to ? '' : undefined}><Face who={p} size={56} /><span>{p.name}</span></button>)}</div>
         {!child && <label class="stack"><span class="lbl">{msg`A note (optional)`}</span><input class="field" value={note} maxLength={200} autocomplete="off" aria-describedby="send-hint" onInput={e => setNote(e.currentTarget.value)} /></label>}
         {own.length > 0 && <div class="send-into"><span class="lbl">{msg`In a channel`}</span><Select label={msg`In a channel`} value={into ? put : ''} options={[['', msg`None`], ...own.map(o => [String(o.id), o.name] as const)]} onChange={setPut} /></div>}

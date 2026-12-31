@@ -23,7 +23,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('coming in', () => {
   it('asks for a name, and plays what plays there', async () => {
-    const s = await open(); await heading('Robin asks you to watch along'); expect(screen.getByText('Restoring a rowing boat')).toBeTruthy(); expect(screen.getByText('Robin sees your name.')).toBeTruthy(); expect(screen.queryByLabelText('Password')).toBeNull(); expect(document.querySelector('.tog-what img')!.getAttribute('src')).toBe('/together/CODE/picture')
+    const s = await open(); await heading('Robin asks you to watch along'); expect(screen.getByText('Restoring a rowing boat')).toBeTruthy(); expect(screen.getByText('Robin sees your name.')).toBeTruthy(); expect(screen.queryByLabelText('Password')).toBeNull(); expect(document.querySelector('.tog-what img')!.getAttribute('src')).toBe('/together/CODE/picture?w=720')
     room.now = { ...room.now, at: 90, paused: false }; await go(' Mila '); await heading('Restoring a rowing boat'); expect(s.sent('POST', '/together/CODE/in').map(c => c.body)).toEqual([{ name: 'Mila' }])
     await waitFor(() => expect(media.el()?.getAttribute('src')).toBe('/together/CODE/SEAT/boat/file')); media.ready(); await waitFor(() => expect([Math.round(media.el().currentTime), media.el().paused]).toEqual([90, false])); expect(within(await strip()).getByText('Watching with Robin and Sam')).toBeTruthy(); expect(screen.getByText('Harbour Workshop')).toBeTruthy(); expect(document.title).toBe('Restoring a rowing boat - UnTube')
   })

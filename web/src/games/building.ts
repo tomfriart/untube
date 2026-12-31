@@ -1,4 +1,5 @@
 import { count, type Chance } from './chance'
+import type { About } from './game'
 import { grid, type Area, type Box, type Point } from './lay'
 
 export type Kind = 'block' | 'window' | 'door' | 'roof' | 'arch' | 'dome' | 'flag'
@@ -48,8 +49,8 @@ const under = (all: Stone[], s: Stone) => all.filter(o => o.y + o.h === s.y && o
 /** Whether what it rests on is there. */
 export const stands = ({ stones }: Pick<Building, 'stones'>, id: string, there: readonly string[]) => under(stones, stones.find(s => s.id === id)!).every(o => there.includes(o.id))
 
-export function make(level: number, c: Chance): Building {
-  const part = Math.floor((level - 1) / 20), at = (level - 1) % 20 / 19, n = Math.round([4 + 6 * at, 6 + 7 * at, 8 + 8 * at][part]!), choice = count(level, 4, 8), all = waysTo(n), even = all.filter(w => twin(w) !== undefined)
+export function make(level: number, c: Chance, { at: far = level }: Partial<About> = {}): Building {
+  const part = Math.floor((level - 1) / 20), at = (level - 1) % 20 / 19, n = Math.round([4 + 6 * at, 6 + 7 * at, 8 + 8 * at][part]!), choice = count(far, 4, 8), all = waysTo(n), even = all.filter(w => twin(w) !== undefined)
   // Two of the same stand on both sides: that looks like a castle.
   const parts = c.pick(even.length && c() < .6 ? even : all), t = twin(parts), row = t === undefined ? c.mix(parts) : [t, ...c.mix(parts.filter(p => p !== t)), t], hues = new Map<number, number[]>()
   const plan: Stone[] = []; let x = 0

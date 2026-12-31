@@ -22,7 +22,7 @@ import '../../video/video.css'
 /** The first picture that is there; without any, the name. */
 export function Pic({ of, name }: { of: string[]; name: string }) {
   const all = of.filter(Boolean), [bad, setBad] = useState<string[]>([]), src = all.find(s => !bad.includes(s))
-  return src ? <img key={src} src={src} alt="" loading="lazy" decoding="async" onError={() => setBad([...bad, src])} /> : <b class="ci-name" aria-hidden="true">{name}</b>
+  return src ? <img loading="lazy" key={src} src={src} alt="" decoding="async" onError={() => setBad([...bad, src])} /> : <b class="ci-name" aria-hidden="true">{name}</b>
 }
 const Check = () => <span class="ci-seen"><Icon name="check" size={18} /><span class="sr">{msg`Seen`}</span></span>
 export const Reach = ({ time, duration }: { time: number; duration: number }) => time > 0 && duration > 0 ? <span class="at"><Wave value={time / duration * 100} /></span> : null

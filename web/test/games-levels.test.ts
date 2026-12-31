@@ -79,14 +79,14 @@ describe('shapes', () => {
   const rounds = all(shapes), n = rounds.map(r => r.holes.length)
   it('from 4 holes to 30', () => { expect([n[0], n[59]]).toEqual([4, 30]); grows(n) })
   it('every shape has its hole', () => { for (const r of rounds) { const free = [...r.holes]; for (const p of r.pieces) { const i = free.findIndex(h => fits(p, h)); expect(i).toBeGreaterThan(-1); free.splice(i, 1) } expect(free).toEqual([]) } })
-  it('the first ones are all different', () => { for (const r of rounds.slice(0, 17)) expect(new Set(r.holes.map(h => h.form)).size).toBe(r.holes.length) })
+  it('the first ones are all different, unless there are two sizes', () => { for (const r of rounds.slice(0, 17)) if (new Set(r.holes.map(h => h.size)).size === 1) expect(new Set(r.holes.map(h => h.form)).size).toBe(r.holes.length) })
   it('then one flies it: first stars, then only one shape, then only one in one colour; to four places in turns', () => {
     const at = (l: number) => { const f = rounds[l - 1]!.flight; return [f.only, f.colour !== null, f.from] }
     expect([at(1), at(20), at(21), at(40), at(41), at(60)]).toEqual([[false, false, 3], [false, false, 3], [true, false, 5], [true, false, 5], [true, true, 10], [true, true, 10]]); grows(rounds.map(r => r.flight.need)); grows(rounds.map(r => r.flight.speed)); expect(new Set(rounds.slice(0, 4).map(r => r.flight.to)).size).toBe(4)
     for (const r of rounds) for (const o of r.flight.others) expect(o.form === r.flight.form && (r.flight.colour === null || o.colour === r.flight.colour)).toBe(false)
     for (const r of rounds) expect(r.flight.others.length > 0).toBe(r.flight.only)
   })
-  it('then without colours to go by, in two sizes, and turned', () => {
+  it('later always without colours to go by, in two sizes, and turned', () => {
     const has = (l: number) => { const r = rounds[l - 1]!; return [new Set(r.pieces.map(p => p.colour)).size > 1, new Set(r.holes.map(h => h.size)).size > 1, r.holes.some(h => h.turn)] }
     expect([has(1), has(13), has(22), has(36)]).toEqual([[true, false, false], [false, false, false], [false, true, false], [false, true, true]])
   })

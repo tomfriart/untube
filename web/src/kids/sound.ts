@@ -1,7 +1,11 @@
 /** What a child hears in the games: the voice that names a letter, a number, a planet or a dinosaur, of which every line was made beforehand, and the place where all sounds go. The other sounds are in games/sounds.ts. */
 import { computed, signal } from '@preact/signals'
 import english from '../games/voice/en.voice?url'
+import englishFilms from '../games/voice/film-en.voice?url'
+import dutchFilms from '../games/voice/film-nl.voice?url'
 import dutch from '../games/voice/nl.voice?url'
+import englishSky from '../games/voice/sky-en.voice?url'
+import dutchSky from '../games/voice/sky-nl.voice?url'
 import { me } from '../data/me'
 import { read, write } from '../lib/storage'
 import { hill } from './state'
@@ -38,9 +42,10 @@ export function speak(on: boolean) {
   quiet.value = on ? others : [...others, id]; write(KEY, quiet.peek())
 }
 const voices = new Map<string, Promise<Voice>>()
-/** The whole voice at once: after that nothing has to be fetched. */
-export function loadVoice(): Promise<Voice> {
-  const url = hill.peek()?.language === 'nl' ? dutch : english
+const inDutch = () => hill.peek()?.language === 'nl'
+/** What only one game says is in a file of its own: `film` the dinosaurs, `sky` the films of the planets. */
+const MORE = { film: [englishFilms, dutchFilms], sky: [englishSky, dutchSky] } as const, ofMore = (what: keyof typeof MORE) => MORE[what][inDutch() ? 1 : 0]
+function load(url: string): Promise<Voice> {
   let got = voices.get(url)
   if (!got) {
     got = fetch(url).then(async r => { if (!r.ok) throw new Error('no voice'); const all = await r.arrayBuffer(), long = new DataView(all).getUint32(0, true); return { index: JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, long))) as Voice['index'], clips: all.slice(4 + long) } })
@@ -48,6 +53,10 @@ export function loadVoice(): Promise<Voice> {
   }
   return got
 }
+/** The whole voice at once: after that nothing has to be fetched. */
+export const loadVoice = () => load(inDutch() ? dutch : english)
+/** From here on those lines are known too. */
+export const loadMore = (what: keyof typeof MORE): Promise<unknown> => load(ofMore(what)).catch(() => { /* then without: one sees what it is about */ })
 
 let turn = 0, plays: AudioBufferSourceNode | undefined
 export function hush() { turn++; try { plays?.stop() } catch { /* it was over */ } plays = undefined }
@@ -60,12 +69,12 @@ export function say(...lines: string[]): Promise<void> {
   if (!to || !speaks.peek()) return Promise.resolve()
   const mine = turn, since = Date.now()
   return (async () => {
-    const [{ index, clips }] = await Promise.all([loadVoice(), to.state === 'running' || to.resume()])
+    const [spoken] = await Promise.all([Promise.all([loadVoice(), ...(['film', 'sky'] as const).map(what => voices.get(ofMore(what))?.catch(() => undefined))]), to.state === 'running' || to.resume()])
     if (mine !== turn || Date.now() - since > LATE) return
     for (const line of lines) {
-      const at = index[line]
+      const from = spoken.find(v => v?.index[line]), at = from?.index[line]
       if (!at) continue
-      const buffer = await to.decodeAudioData(clips.slice(at[0], at[0] + at[1]))
+      const buffer = await to.decodeAudioData(from!.clips.slice(at[0], at[0] + at[1]))
       if (mine !== turn) return
       await new Promise<void>(over => { const s = to.createBufferSource(); plays = s; s.buffer = buffer; s.connect(to.destination); s.onended = () => over(); s.start() })
       if (mine !== turn) return

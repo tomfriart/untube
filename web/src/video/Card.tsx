@@ -8,6 +8,7 @@ import { launch, playArrival } from '../data/motion'
 import type { Video } from '../data/types'
 import { memo } from '../lib/memo'
 import { ago, duration } from '../lib/format'
+import { CARD, LINE } from '../lib/images'
 import { shapeFor, tintFor } from '../lib/shapes'
 import { linesOf, placeFor } from '../films/list'
 import { go, href } from '../shell/router'
@@ -56,10 +57,10 @@ export const gone = () => rights().several ? msg`Removed` : msg`Deleted`
 export const byFor = (v: Video) => v.film ? linesOf(v.film)[1] : v.channel_name
 
 /** The picture of a video; one that is missing leaves its frame empty. */
-export function Thumb({ v }: { v: Pick<Video, 'id' | 'film'> }) {
+export function Thumb({ v, w = CARD }: { v: Pick<Video, 'id' | 'film'>; w?: typeof CARD | typeof LINE }) {
   const picture = useRef<HTMLImageElement>(null)
   useEffect(() => loadAhead(picture.current!), [v.id])
-  return <img ref={picture} key={v.id} src={thumbFor(v)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+  return <img loading="lazy" ref={picture} key={v.id} src={thumbFor(v, w)} alt="" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
 }
 export const Length = ({ s }: { s: number }) => s > 0 ? <span class="len"><span class="sr">{msg`Length`}{' '}</span>{duration(s)}</span> : null
 

@@ -186,7 +186,7 @@ export const howItIs = (w: World, child: number, vid: string) => ({ time: time(w
 export function hill(w: World, child: number) {
   const k = kid(w, child), names = Object.entries(k.called).map(([p, word]) => [w.state.people[p]!.name, word] as const)
   return {
-    language: k.set.language, look: k.set.look, aloud: k.set.aloud, time: time(w, child), sign: sign(w, child), coming: null, present: present(w, child), games: games(w, child), asks: asks(w, child), guardians: names.map(([name]) => name),
+    who: card(w, child), language: k.set.language, look: k.set.look, aloud: k.set.aloud, time: time(w, child), sign: sign(w, child), coming: null, present: present(w, child), games: games(w, child), asks: asks(w, child), guardians: names.map(([name]) => name),
     called: Object.fromEntries(names.filter(([, word]) => word)), stays: stays(w, child), channels: channels(w, child), videos: cards(w, child), leave: { pin: true, people: [] },
   }
 }

@@ -8,7 +8,7 @@ const SAYS: Record<string, readonly [readonly Sound[], number?]> = {
   dog: [['dog']], cat: [['cat', 'cat', 'purr']], rabbit: [['nibble']], mouse: [['squeak']], duck: [['duck']], frog: [['frog']], owl: [['owl']],
   bear: [CALLS, .84], lion: [CALLS, .86], hippo: [CALLS, .8], croc: [CALLS, .82], monster: [CALLS, .8], bin: [CALLS, .88], client: [CALLS],
   baby: [['coo']], twin: [['coo'], 1.12], little: [['chirp']],
-  trex: [['trex']], tri: [['tri']], stego: [['stego']], brachio: [['brachio']], ankylo: [['ankylo']], raptor: [['raptor']], spino: [['spino']],
+  trex: [['trex']], tri: [['tri']], stego: [['stego']], brachio: [['brachio']], ankylo: [['ankylo']], raptor: [['raptor']], spino: [['spino']], iguano: [['iguano']], diplo: [['diplo']], carno: [['carno']], styraco: [['styraco']], pachy: [['pachy']], theri: [['theri']], dilo: [['dilo']], compso: [['compso']],
   car: [['toot']], bus: [['toot'], .82],
 }
 export type Voice = keyof typeof SAYS & string

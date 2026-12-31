@@ -9,6 +9,7 @@ import type { Video, VideoPage } from '../data/types'
 import { linesOf, pictureOf, placeFor, small, type Found as Films } from '../films/list'
 import { api } from '../lib/api'
 import { duration } from '../lib/format'
+import { LINE } from '../lib/images'
 import { plain } from '../lib/text'
 import { search } from '../pages/settings/catalog'
 import { go, type Route } from '../shell/router'
@@ -56,7 +57,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
     ...found.films.titles.slice(0, FILMS).map(t => ({ key: `t ${t.id}`, label: t.title, hint: inWords(t), icon: 'movie' as const, picture: small(t.backdrop || t.poster), run: to({ ...placeFor(t), id: String(t.id) }) })),
     ...found.films.videos.slice(0, FILMS).map(v => ({ key: `f ${v.id}`, label: linesOf(v)[0], hint: linesOf(v)[1], picture: pictureOf(v), run: to({ ...placeFor(v), id: v.id }) })),
     ...search(q, rights(), []).filter(h => 'at' in h.to).slice(0, SETTINGS).map(h => ({ key: `s ${h.key}`, label: h.title, hint: msg`Setting`, icon: 'settings' as const, run: to(h.to) })),
-    ...found.videos.map(v => ({ key: `v ${v.id}`, label: v.title || v.id, hint: duration(v.duration) || msg`Video`, picture: thumbFor(v), run: to({ page: 'watch', id: v.id }) })),
+    ...found.videos.map(v => ({ key: `v ${v.id}`, label: v.title || v.id, hint: duration(v.duration) || msg`Video`, picture: thumbFor(v, LINE), run: to({ page: 'watch', id: v.id }) })),
   ]
   const now = Math.min(at, items.length - 1)
   useLayoutEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView?.({ block: 'nearest' }) }, [now, items.length])

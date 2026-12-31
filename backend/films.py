@@ -16,6 +16,7 @@ from flask import Blueprint, Response, abort, g, jsonify, request, send_file
 import cards
 import conversions
 import faces
+import filmboard
 import filmcare
 import filmcut
 import filmdb
@@ -368,10 +369,14 @@ def frame(v):
 
 
 def picture_of(n):
-    """A wide picture of a film or series, for a child and for who looks after it: under one address, whatever is known of it."""
+    """A wide picture of a film or series, for a child and for who looks after it: under one address, whatever is known of it. Small when ?w= asks for no more."""
     f = g.db.execute('SELECT backdrop FROM films WHERE id = ?', (n,)).fetchone()
     if f and f['backdrop']:
-        return _shown(pictures() / f['backdrop'], 'private, max-age=86400')
+        path = pictures() / f['backdrop']
+        try:
+            return _shown(filmpics.small(pictures(), f['backdrop'])[0] if request.args.get('w') in ('360', '720') else path, 'private, max-age=86400')
+        except FileNotFoundError:
+            abort(404)
     v = g.db.execute(f'SELECT * FROM film_videos v WHERE v.film = ? AND {HERE} ORDER BY {filmseen.ORDER} LIMIT 1', (n,)).fetchone()
     return frame(v) if v else abort(404)
 
@@ -566,6 +571,36 @@ def sent(f):
         answer = send_file(path, conditional=True)
     answer.headers['Cache-Control'] = 'private, no-cache'
     return answer
+
+
+# ── Small pictures of all of it ──
+
+def _changed(f):
+    try:
+        return os.stat(f.path).st_mtime_ns
+    except OSError:
+        abort(404)
+
+
+@addresses.get('/api/films/<i>/board')
+@level('child')
+def board(i):
+    """What to show beside the line while somebody drags along it. `more`: it is still being made, and this question keeps that going."""
+    f = film(i)
+    got, more = filmboard.of(pictures(), f, _changed(f))
+    if not got:
+        return jsonify({'more': more})
+    step = got.pop('step')
+    return jsonify({**got, 'url': f'/api/films/{i}/board.webp?step={step}&of={_changed(f)}', 'more': more})
+
+
+@addresses.get('/api/films/<i>/board.webp')
+@level('child')
+def board_picture(i):
+    f = film(i)
+    step = request.args.get('step', 1, int)
+    path = filmboard.file(pictures(), f, _changed(f), step if step in filmboard.STEPS else 1)
+    return _shown(path) if path.is_file() and path.stat().st_size else abort(404)
 
 
 # ── In pieces ──

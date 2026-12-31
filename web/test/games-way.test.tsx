@@ -31,7 +31,7 @@ describe('the way there', () => {
 it('the drawings hang in a room, and one can be seen large', async () => { await open(); await hub(); click(screen.getByRole('button', { name: 'My drawings' })); click(await screen.findByRole('button', { name: 'Drawing 1' })); click(screen.getByRole('button', { name: 'Back' })); expect(screen.queryByRole('button', { name: 'Back' })).toBeNull(); click(screen.getByRole('button', { name: 'Back to the games' })); await screen.findByRole('heading', { name: 'What shall we play?' }) })
 
 it('says the same things in both languages, and nothing was left in the other one', async () => {
-  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Baby', 'Venus', 'Mars', 'Jupiter', 'Uranus', 'T. rex', 'Stegosaurus', 'Raptor', 'Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus', 'Broccoli', 'Kiwi', 'Start', 'Sticker', 'Monster 3', 'Bravo!']) // the same word in both
+  const { WORDS: { en, nl } } = await import('../src/games/words'), same = new Set(['Baby', 'Venus', 'Mars', 'Jupiter', 'Uranus', 'Tyrannosaurus rex', 'Triceratops', 'Stegosaurus', 'Brachiosaurus', 'Ankylosaurus', 'Velociraptor', 'Spinosaurus', 'Iguanodon', 'Diplodocus', 'Carnotaurus', 'Styracosaurus', 'Pachycephalosaurus', 'Therizinosaurus', 'Dilophosaurus', 'Compsognathus', 'Pan', 'Bus', 'Lamp', 'Tent', 'Zebra', 'Cactus', 'Ring', 'plus', 'Broccoli', 'Kiwi', 'Start', 'Sticker', 'Monster 3', 'Bravo!']) // the same word in both
   const look = (a: unknown, b: unknown, path: string) => {
     expect(typeof b, path).toBe(typeof a)
     if (typeof a === 'string') { if (!same.has(a)) expect(b, path).not.toBe(a) }

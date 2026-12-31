@@ -1,5 +1,6 @@
 /** Hide and seek: who hides where, and how one looks for them. */
 import { count, type Chance } from './chance'
+import type { About } from './game'
 import type { Box } from './lay'
 import type { ThingName } from './things'
 
@@ -32,12 +33,12 @@ export interface Hiding {
   /** So far one counts, and so often somebody can not keep still, in milliseconds. */
   upTo: number; signs: number
 }
-export function make(level: number, c: Chance): Hiding {
-  const part = Math.floor((level - 1) / 10), last = part === 5, without = level % 3, scene = ORDER[(level - 1) % 3]!, n = count(level, 3, 5), spots = SCENES[scene].slice(0, count(level, 4, 7)), closed = part > 0
+export function make(level: number, c: Chance, { at = level }: Partial<About> = {}): Hiding {
+  const part = Math.floor((level - 1) / 10), last = part === 5, without = level % 3, scene = ORDER[(at - 1) % 3]!, n = count(at, 3, 5), spots = SCENES[scene].slice(0, count(at, 4, 7)), closed = part > 0
   const places = c.some(spots.map((_, i) => i), n)
   return {
     scene, spots, friends: c.some([0, 1, 2, 3, 4, 5, 6], n).map((look, i) => ({ look, spot: places[i]! })), others: c.some(OTHERS, spots.length), closed,
-    order: part === 2 || (last && without !== 0), sneaks: part === 3 || (last && without !== 1), night: part === 4 || (last && without !== 2), upTo: !closed ? n : level < 31 ? 5 : 10, signs: 2300 + part * 300,
+    order: part === 2 || (last && without !== 0), sneaks: part === 3 || (last && without !== 1), night: part === 4 || (last && without !== 2), upTo: !closed ? n : at < 31 ? 5 : 10, signs: 2300 + part * 300,
   }
 }
 /** Where they stand and how large: `y` is the foot. What stands lower stands in front. */

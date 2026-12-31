@@ -115,10 +115,10 @@ class WhoseFileTests(FileCase):
 
     def test_pictures_are_not_kept_for_others(self):
         noor = kit.client('Noor')
-        for what in ('picture', 'preview picture'):
+        for what, seconds in (('picture', 7 * 86400), ('preview picture', 86400)):
             with noor.get(self.addresses(HERS)[what]) as r:
                 kept = r.headers['Cache-Control']
-            self.assertEqual(('private' in kept, 'public' in kept, 'max-age=86400' in kept), (True, False, True))
+            self.assertEqual(('private' in kept, 'public' in kept, f'max-age={seconds}' in kept), (True, False, True), what)
         access.turn(self.conn, False)
         with noor.get(self.addresses(HERS)['picture']) as r:
             self.assertIn('public', r.headers['Cache-Control'])

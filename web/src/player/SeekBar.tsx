@@ -21,7 +21,7 @@ function Tip({ p, t, pct }: { p: Playback; t: number; pct: number }) {
 }
 function Frame({ board: b, t }: { board: Storyboard; t: number }) {
   const n = Math.max(0, Math.min(b.count - 1, Math.floor(t / b.interval)))
-  return <i class="frame" style={{ width: `${b.tile_w}px`, height: `${b.tile_h}px`, backgroundImage: `url(${b.url})`, backgroundPosition: `-${n % b.cols * b.tile_w}px -${Math.floor(n / b.cols) * b.tile_h}px` }} />
+  return <i class="frame" style={{ width: `${b.tile_w}px`, height: `${b.tile_h}px`, backgroundImage: `url(${b.url})`, backgroundSize: b.rows && `${b.cols * b.tile_w}px ${b.rows * b.tile_h}px`, backgroundPosition: `-${n % b.cols * b.tile_w}px -${Math.floor(n / b.cols) * b.tile_h}px` }} />
 }
 
 export function SeekBar({ p, scrub, onUse }: { p: Playback; /** Where the viewer is dragging to, or null. */ scrub: Signal<number | null>; onUse: () => void }) {

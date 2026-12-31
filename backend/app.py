@@ -38,6 +38,7 @@ import messages
 import mine
 import nowplaying
 import people
+import pictures
 import pieces
 import playlists
 import rules
@@ -164,7 +165,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.7.0'
+APP_VERSION = '4.8.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -198,6 +199,7 @@ def _cleanup_thumb_cache():
                 removed += 1
         except Exception:
             pass
+    pictures.tidy(THUMB_CACHE_DIR, 30)
     if removed:
         logger.info(f"Cleaned {removed} stale thumbnails from cache")
 
@@ -4139,10 +4141,19 @@ def r_thumb():
     return _remote_picture(request.args.get('url', '').strip())
 
 
+def _in_size(path):
+    """A picture as wide as was asked, or as it is. A browser keeps it for a week."""
+    w = pictures.wide(request.args.get('w'))
+    shown = pictures.small(path, w) if w else path
+    with open(shown, 'rb') as f:
+        begins = f.read(12)
+    kind = 'image/webp' if begins[8:] == b'WEBP' else 'image/png' if begins[:4] == b'\x89PNG' else 'image/jpeg'
+    return send_file(shown, mimetype=kind, max_age=3600 if w and shown == path else 7 * 86400)
+
+
 def _remote_picture(url):
     """A picture of YouTube, from UnTube's own copy when there is one."""
     import urllib.error
-    from flask import send_file
     if not url or not url.startswith('http'):
         abort(400)
     if not _thumb_host_allowed(url):
@@ -4155,7 +4166,7 @@ def _remote_picture(url):
     try:
         if cache_file.exists() and cache_file.stat().st_size > 0:
             if (time.time() - cache_file.stat().st_mtime) < ttl:
-                return send_file(cache_file, mimetype='image/jpeg', max_age=86400)
+                return _in_size(cache_file)
     except Exception:
         pass
 
@@ -4169,7 +4180,8 @@ def _remote_picture(url):
         logger.error(f"Thumb proxy error: {e}")
         abort(502)
     try:
-        cache_file.write_bytes(data)
+        pictures.keep(cache_file, data)
+        return _in_size(cache_file)
     except Exception as e:
         logger.warning(f"Thumb cache write failed: {e}")
     return Response(data, mimetype=ct, headers={
@@ -4223,6 +4235,15 @@ def _thumb_image_bytes(url):
 
 
 def ensure_thumbnail(video):
+    """Its own picture of a video, and that in the sizes of a card and a line. See _own_thumbnail."""
+    dest = _own_thumbnail(video)
+    if dest:
+        for w in (pictures.CARD, pictures.LINE):
+            pictures.small(dest, w, nice=19)
+    return dest
+
+
+def _own_thumbnail(video):
     """Make sure UnTube has its own JPEG thumbnail for a video.
 
     Tries the proxy cache and YouTube first, then a frame from the video file
@@ -4526,15 +4547,15 @@ def r_video_thumb(vid):
 
 
 def _picture(vid, to_child=False):
-    from flask import send_file, redirect, url_for
+    from flask import redirect, url_for
     p = _local_thumb_path(vid)
     if p and p.is_file():
-        return send_file(p, mimetype='image/jpeg', max_age=86400)
+        return _in_size(p)
     video = library.facts(_get_conn(), vid) if p else None
     if to_child and video and video.get('thumbnail'):  # which may not open the other address
         return _remote_picture(video['thumbnail'])
     if video and video.get('thumbnail'):
-        return redirect(url_for('r_thumb', url=video['thumbnail']))
+        return redirect(url_for('r_thumb', url=video['thumbnail'], w=pictures.wide(request.args.get('w'))))
     abort(404)
 
 
@@ -5216,6 +5237,7 @@ if __name__ == '__main__':
     scheduler.add_job(lambda: films.intros_soon(_get_conn), 'interval', minutes=10, id='intros', replace_existing=True)
     if filmcare.new_ones(_get_conn(), films.MEDIA):
         films.look_soon(_get_conn)
+    scheduler.add_job(lambda: pictures.make_all(THUMBS_DIR, _shutting_down.is_set), 'interval', days=1, id='small_pictures', replace_existing=True, next_run_time=datetime.now() + timedelta(minutes=1))
     scheduler.add_job(_learn_codecs, 'date', run_date=datetime.now(timezone.utc) + timedelta(seconds=20), id='codecs', replace_existing=True)
     _every('part_cleanup', _auto_cleanup_parts, hours=6)
     from waitress import serve as waitress_serve

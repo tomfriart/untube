@@ -41,13 +41,15 @@ export interface Source {
   poster?: string
   /** What to say when a piece of it does not come, where another quality would not help. */
   lost?: string
+  /** Where its pictures for dragging along the line are asked for. */
+  board?: string
 }
 
 /** Hears what the player does, while several people watch together. */
 export interface Tied { paused: () => void; played: () => void; jumped: () => void; /** It can be played and moved. */ ready: () => void }
 
-const KEEP_AFTER = 500, SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
-export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number }
+const KEEP_AFTER = 500, SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10, FILM_TRIES = 120
+export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number; /** Of a film: how many rows there are, as its sheet is larger than it is shown. */ rows?: number; /** Of a film: finer ones are being made. */ more?: boolean }
 const at = encodeURIComponent
 /** The pass opens it for a TV, which plays by itself and is not signed in. */
 const withPass = (url: string, v: VideoDetails) => v.pass ? `${url}?pass=${at(v.pass)}` : url
@@ -375,18 +377,31 @@ export class Playback {
   }
 
   #extras(v: VideoDetails) {
-    if (v.source) { this.tracks.value = v.source.tracks; return }
+    if (v.source) { this.tracks.value = v.source.tracks; if (v.source.board) this.#pictures(v, v.source.board, FILM_TRIES); return }
     const current = () => this.video.peek()?.id === v.id && !!this.el, path = `/api/videos/${at(v.id)}`
     api<Track[]>(`${path}/subtitles`).then(got => { if (current() && Array.isArray(got)) this.tracks.value = got }, () => {})
     if (!v.height) api<{ height: number }>(`${path}/resolution`).then(got => { if (current()) this.height.value = got.height || 0 }, () => {})
-    let tries = 0
-    const board = async () => {
-      const got = await api<Partial<Storyboard>>(`${path}/storyboard`).catch(() => null)
+    this.#pictures(v, `${path}/storyboard`, STORYBOARD_TRIES)
+  }
+  /** For who drags along the line. They are made when somebody asks: those of a film a few at first, and then finer. */
+  #pictures(v: VideoDetails, path: string, tries: number) {
+    const current = () => this.video.peek()?.id === v.id && !!this.el
+    const ask = async () => {
+      const got = await api<Partial<Storyboard>>(path).catch(() => null)
       if (!got || !current()) return
-      if (got.url) this.storyboard.value = got as Storyboard
-      else if (tries++ < STORYBOARD_TRIES) this.#board = setTimeout(board, STORYBOARD_AGAIN) // still being made
+      if (got.url) this.#show(got as Storyboard, current)
+      if ((got.more ?? !got.url) && tries-- > 0) this.#board = setTimeout(ask, STORYBOARD_AGAIN)
     }
-    void board()
+    void ask()
+  }
+  /** Finer ones take the place of the others once they are here, so there is never nothing to see. */
+  #show(board: Storyboard, current: () => boolean) {
+    const had = this.storyboard.peek()
+    if (!had) { this.storyboard.value = board; return }
+    if (had.url === board.url) return
+    const image = new Image()
+    image.onload = () => { if (current()) this.storyboard.value = board }
+    image.src = board.url
   }
 
   #go() { this.el?.play()?.catch(() => { this.waiting.value = false }) }

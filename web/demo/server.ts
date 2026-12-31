@@ -163,6 +163,7 @@ const ROUTES: Route[] = [
   route('DELETE', 'films/going/#', 'admin', ({ w, me: person, at }) => { cinema.leaveOut(w, person, Number(at[0])); return ok() }),
   route('PUT', 'films/*/progress', 'child', ({ w, me: person, at, sent }) => { cinema.save(w, person, at[0]!, sent.time, sent.duration); return ok() }),
   route('PUT', 'films/*/subtitles/*', 'admin', ok),
+  route('GET', 'films/*/board', 'child', ({ w, at }) => { const v = w.parts.find(p => p.id === at[0]); if (!v) throw missing(); return { ...board(v.seconds), more: false } }),
   route('GET', 'films/*', 'child', ({ w, me: person, at, language: l }) => { if (w.state.kids[person] ? !kids.theirs(w, person, at[0]!) : w.state.people[person]!.role !== 'admin') throw missing(); return cinema.plays(w, person, at[0]!, l) }),
 
   // ── A child ──
@@ -243,10 +244,20 @@ const ROUTES: Route[] = [
     Object.assign(p, sent); changeCard(w, p.id, sent)
     return p
   }),
+  route('GET', 'now/card', 'admin', ({ w }) => chip(w.now())),
   // What plays says so, for Now playing; and what is converted stops. Nothing of that is here.
   route('(?:PUT|POST|DELETE)', 'now/*', 'child', ok),
   route('POST', '(?:hls|films)/.*stop.*', 'child', ok),
 ]
+
+/** How busy a made-up graphics chip is: every two minutes UnTube converts for a while, and now and then another app does. */
+function chip(now: number) {
+  const n = Math.floor(now / 2000), at = (i: number): [number, number] => {
+    const t = i % 60, own = t < 34 ? Math.round(26 + 7 * Math.sin(i / 2.3) + (t < 3 ? 34 : 0)) : 0, other = i % 97 > 78 ? 30 + i * 7 % 11 : 2 + i % 3
+    return [Math.min(100, own + other), own]
+  }
+  return { name: 'Intel', every: 2, n, points: Array.from({ length: 64 }, (_, i) => at(n - 63 + i)) }
+}
 
 function board(seconds: number) {
   const scene = sceneOf(seconds), [, interval, count] = SCENES[scene]

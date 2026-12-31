@@ -36,7 +36,7 @@ function Which({ at, o, busy, send }: Of) {
     <Loaded key={`${asked.name} ${asked.year}`} got={got} what={msg`What themoviedb.org has`}>{hits => hits.length ? (
       <ul class="co-hits" aria-label={msg`What themoviedb.org has`}>{hits.map(h => (
         <li key={h.id}><button type="button" disabled={busy} aria-label={[h.title, h.year].filter(Boolean).join(', ')} onClick={() => { void send({ which: h.id }, msg`${h.title} it is`) }}>
-          <span class="co-pic">{h.poster && <img src={there(h.poster)} alt="" loading="lazy" />}</span>
+          <span class="co-pic">{h.poster && <img loading="lazy" src={there(h.poster)} alt="" />}</span>
           <span class="co-what"><span class="t2">{h.title}</span>{h.year && <span class="mut">{h.year}</span>}{h.text && <span class="co-text">{h.text}</span>}</span>
         </button></li>
       ))}</ul>
@@ -74,7 +74,7 @@ function Poster({ at, o, busy, send }: Of) {
       {o.poster && <Button disabled={busy} onClick={() => { void send({ poster: '' }, done) }}>{msg`The usual poster`}</Button>}
     </div>
     {got.path !== null && <Loaded got={got} what={msg`The posters of themoviedb.org`}>{all => all.length > 0 && (
-      <ul class="co-posters" aria-label={msg`The posters of themoviedb.org`}>{all.map((name, i) => <li key={name}><button type="button" class="co-pic" disabled={busy} aria-label={msg`Poster ${i + 1}`} onClick={() => { void send({ poster: name }, done) }}><img src={there(name)} alt="" loading="lazy" /></button></li>)}</ul>
+      <ul class="co-posters" aria-label={msg`The posters of themoviedb.org`}>{all.map((name, i) => <li key={name}><button type="button" class="co-pic" disabled={busy} aria-label={msg`Poster ${i + 1}`} onClick={() => { void send({ poster: name }, done) }}><img loading="lazy" src={there(name)} alt="" /></button></li>)}</ul>
     )}</Loaded>}
   </>
 }

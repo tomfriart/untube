@@ -82,7 +82,7 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   shows what needs attention first, with the way to solve it, and shows admins what is
   playing at this moment.
 - **Player**: UnTube's own, or that of your browser. UnTube's has chapters and
-  SponsorBlock segments on the seek bar, storyboard previews, subtitles with a
+  SponsorBlock segments on the seek bar, small pictures while you look for a moment, subtitles with a
   language menu, playback speed, picture-in-picture, keyboard shortcuts and
   touch controls. For slow connections it can make a smaller version while you
   watch.
@@ -412,7 +412,8 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   and one's own name, first letters, patterns, music, and hide and seek. The child does it with
   its own hands, and something happens in the end: the rocket flies to the moon, the soup gets
   eaten, the letters come to life. Every other puzzle is a picture of one of its own videos,
-  or you choose which videos.
+  or you choose which videos. A level with the dinosaurs or the planets ends with a short film about
+  one of them, with real pictures, read aloud.
   On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
   themselves. It also shows how it goes: how long each game was played in the last four weeks, and
   which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, and the planet or dinosaur a child got right, in English or Dutch; you and the child
@@ -451,6 +452,8 @@ reads those folders: it never changes, moves or deletes a file in them.
   both are converted while you watch, and HDR is made fit for an ordinary screen. A
   [graphics card](#graphics-cards) does that with little effort. Without one the processor
   does, which is a lot of work for a film in 4K. At most three are converted at once.
+- **Looking for a moment**: small pictures above the line show where you are. UnTube makes them
+  when somebody opens a film for the first time, and keeps them for everybody.
 - **Folder for converting**: the pieces are kept for minutes, in `data` or in the folder you
   give the container as `/transcode`. Admin → Storage can choose another one.
 - **Subtitles**: those beside the film and the written ones in the file. UnTube moves
@@ -533,6 +536,10 @@ graphics card of the server, says whether UnTube supports it, and what is missin
 not be used yet. **Convert with** chooses one, or the processor. By itself UnTube takes NVIDIA,
 Intel or AMD, in that order, and the processor when none of them works. A card that can not
 convert one video leaves that one to the processor.
+
+**How busy it is** draws the last two minutes, live: one line for the whole card, with what
+other apps ask of it, and one for UnTube. The dashboard shows the same while something is
+converted. NVIDIA only tells the first.
 
 With a card of NVIDIA the processor still does the colours of HDR, so that takes more of it.
 

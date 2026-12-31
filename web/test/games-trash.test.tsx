@@ -13,7 +13,7 @@ describe('the levels', () => {
   })
   it('more and more things, a belt from 21 to 30 and from 41 on, and from 31 on some that come apart', () => {
     const n = (l: number) => rounds.find(r => r.l === l)!.r.pieces.length; expect(n(1)).toBe(4); expect(n(10)).toBeGreaterThan(5); expect(n(60)).toBe(15)
-    for (const { l, r } of rounds) { expect(r.belt, `level ${l}`).toBe(l > 20 && l < 31 || l > 40); expect(r.wholes.length > 0, `level ${l}`).toBe(l > 30); for (const h of r.wholes) { expect(h.pieces.map(i => r.pieces[i]!.what)).toEqual(WHOLES[h.what]); expect(h.pieces[1]).toBe(h.pieces[0]! + 1); const [a, b] = WHOLES[h.what]; expect(BIN_OF[a]).not.toBe(BIN_OF[b]) } expect(new Set(r.wholes.flatMap(h => h.pieces)).size).toBe(r.wholes.length * 2) }
+    for (const { l, r } of rounds) { expect(r.belt, `level ${l}`).toBe(l < 21 ? l % 4 === 0 : l < 31 || l > 40); expect(r.wholes.length > 0, `level ${l}`).toBe(l < 21 ? l > 6 && l % 4 === 3 : l > 30); for (const h of r.wholes) { expect(h.pieces.map(i => r.pieces[i]!.what)).toEqual(WHOLES[h.what]); expect(h.pieces[1]).toBe(h.pieces[0]! + 1); const [a, b] = WHOLES[h.what]; expect(BIN_OF[a]).not.toBe(BIN_OF[b]) } expect(new Set(r.wholes.flatMap(h => h.pieces)).size).toBe(r.wholes.length * 2) }
   })
   it('on every screen the bins stand beside each other, below what lies there', () => {
     for (const [name, [w, h]] of Object.entries(SCREENS)) for (const { l, r } of rounds) {

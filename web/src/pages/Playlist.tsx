@@ -8,6 +8,7 @@ import { changeCard } from '../data/motion'
 import type { Playlist as List, Video } from '../data/types'
 import { inShort, linesOf, pictureOf, small, type Found } from '../films/list'
 import { count } from '../lib/format'
+import { LINE } from '../lib/images'
 import { useLast } from '../lib/last'
 import { phone } from '../lib/screen'
 import type { Page } from '../shell/pages'
@@ -117,7 +118,7 @@ function Add({ id, name, within, close }: { id: string; name: string; within: Se
   const rows: { ids: string[]; title: string; by: string; picture: string }[] = [
     ...(films?.titles ?? []).filter(t => t.plays?.length).slice(0, FILMS).map(t => ({ ids: t.plays!, title: t.title, by: inShort(t), picture: small(t.backdrop || t.poster) })),
     ...(films?.videos ?? []).slice(0, FILMS).map(v => ({ ids: [v.id], title: linesOf(v)[0], by: linesOf(v)[1], picture: pictureOf(v) })),
-    ...list.videos.value.slice(0, 50).map(v => ({ ids: [v.id], title: v.title, by: v.channel_name, picture: thumbFor(v) })),
+    ...list.videos.value.slice(0, 50).map(v => ({ ids: [v.id], title: v.title, by: v.channel_name, picture: thumbFor(v, LINE) })),
   ]
   const add = async (ids: string[]) => { if (await putInPlaylist({ id }, ...ids)) setAdded(a => new Set([...a, ...ids])) }
   return (
@@ -125,7 +126,7 @@ function Add({ id, name, within, close }: { id: string; name: string; within: Se
       <Search label={msg`Search your videos`} value={q} onChange={setQ} focus />
       <ul class="list found" aria-label={msg`Videos`}>{rows.map(r => {
         const done = r.ids.every(x => within.has(x) || added.has(x))
-        return <li key={r.ids[0]} class="found-row"><img src={r.picture} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /><span><b>{r.title}</b><span class="by">{r.by}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? msg`Already in the playlist: ${r.title}` : msg`Add ${r.title}`} disabled={done} onClick={() => { void add(r.ids) }} /></li>
+        return <li key={r.ids[0]} class="found-row"><img loading="lazy" src={r.picture} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden' }} /><span><b>{r.title}</b><span class="by">{r.by}</span></span><IconButton kind={done ? 'plain' : 'soft'} icon={done ? 'check' : 'add'} label={done ? msg`Already in the playlist: ${r.title}` : msg`Add ${r.title}`} disabled={done} onClick={() => { void add(r.ids) }} /></li>
       })}</ul>
       {list.state.value === 'ready' && !rows.length && <p class="mut">{msg`No videos match.`}</p>}
       {list.state.value === 'failed' && <p class="bad">{msg`The search did not work. Check the connection to UnTube.`}</p>}

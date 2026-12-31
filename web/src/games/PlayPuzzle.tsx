@@ -1,5 +1,6 @@
 /** Puzzle: a drawing or the picture of an own video; when it is whole it fills the screen and comes to life. */
 import { useEffect, useState } from 'preact/hooks'
+import { LARGE, sized } from '../lib/images'
 import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { grid, inside, sides } from './lay'
@@ -12,9 +13,9 @@ import { useNow } from './scene'
 /** From the last piece until it is large; then everything in it comes to life by itself, one after another, within this time, and it goes on for a while. A child may tap along, and never has to. */
 const GROWS = 650, WAVE = 2400, AT_MOST = 380, PLAYS = 2400
 function Play({ round, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Playing<Puzzle>) {
-  const { cols, rows, order, faint, scene } = round, n = cols * rows, t = w.whole, later = useLater(), [picture, setPicture] = useState(round.picture), [whole, wholeNow, setWhole] = useNow(false), [turned, over, setTurned] = useNow(round.turned), [go, goes, setGo] = useNow<Readonly<Record<number, number>>>({})
+  const { cols, rows, order, faint, scene } = round, n = cols * rows, t = w.whole, later = useLater(), [picture, setPicture] = useState(round.picture && sized(round.picture, LARGE)), [whole, wholeNow, setWhole] = useNow(false), [turned, over, setTurned] = useNow(round.turned), [go, goes, setGo] = useNow<Readonly<Record<number, number>>>({})
   // One that can not be had is not a riddle.
-  useEffect(() => { if (!round.picture) return; const i = new Image(); i.onerror = () => setPicture(''); i.src = round.picture }, [])
+  useEffect(() => { if (!round.picture) return; const i = new Image(); i.onerror = () => setPicture(''); i.src = picture! }, [])
   const [half, tray] = sides(box, box.w > box.h ? .6 : .48), pic = inside(whole ? { x: 0, y: 0, ...box } : half, WIDE), cw = pic.w / cols, ch = pic.h / rows, edge = Math.min(cw, ch) * KNOB, pw = cw + 2 * edge, ph = ch + 2 * edge
   const lies = grid(n, tray, pw / ph), scale = Math.min(1, lies.size * .98 / ph), there = (i: number) => ({ x: pic.x + (i % cols + .5) * cw, y: pic.y + (Math.floor(i / cols) + .5) * ch }), home = (i: number) => lies.at(order.indexOf(i)), all = Array.from({ length: n }, (_, i) => i)
   const { placed, picked, thing, goal } = useBoard({

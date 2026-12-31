@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { LARGE, sized } from '../lib/images'
 import { Pic } from './Pic'
 import { at as middle, calls, cards, hill, initial, move as moveTo, ofChannel, only, STARS, watch, words } from './state'
 import { say, voice } from './voice'
@@ -50,7 +51,7 @@ export function Cards() {
         const i = all.indexOf(f), d = i - at, lies = i - there, { colour, ink } = ofChannel(f.channel), here = d === 0
         return (
           <article key={f.id} class={`film ${f.series ? 'many' : ''}`} style={{ '--d': lies, '--off': Math.abs(lies), zIndex: 3 - Math.min(3, Math.round(Math.abs(lies))), '--c': colour, '--ink': ink }}>
-            <span class="still"><img src={f.picture} alt="" draggable={false} decoding="async" onError={e => { e.currentTarget.hidden = true }} />{f.film && f.time > 0 && f.duration > 0 && <i class="so-far" style={{ '--at': Math.min(1, f.time / f.duration) }} />}</span>
+            <span class="still"><img src={sized(f.picture, LARGE)} alt="" draggable={false} decoding="async" onError={e => { e.currentTarget.hidden = true }} />{f.film && f.time > 0 && f.duration > 0 && <i class="so-far" style={{ '--at': Math.min(1, f.time / f.duration) }} />}</span>
             {f.sent && <span class="gift"><b aria-hidden="true">{initial(f.sent.name)}</b>{w.from(calls(f.sent.name))}</span>}
             <span class="name">
               {voice.value && (here ? <button type="button" class="loud" aria-label={w.aloud} onClick={() => say(f.title)}><Pic name="loud" size={26} /></button> : <span class="loud"><Pic name="loud" size={26} /></span>)}

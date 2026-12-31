@@ -14,7 +14,7 @@ describe('what waits in the present', () => {
   it('stands on the page of the child, with who sent it', async () => {
     await openFinn({ child: { present: [...TWO, inIt('old', 'Boats', { by: null })], wraps: true, guardians } }); const all = await region(TITLE), rows = [...document.querySelectorAll('.coming')].map(r => [r.querySelector('strong')!.textContent, r.querySelector('p')!.textContent])
     expect(rows).toEqual([['What lives under a kelp forest', 'From you, 2 hours ago'], ['The night train', `From Noor, ${since(ago(26))}. Finn asked for it.`], ['Boats', '2 hours ago']]); expect(all.getByRole('button', { name: 'Show now' })).toBeInTheDocument()
-    expect(document.querySelector('.coming img')).toHaveAttribute('src', `${AT}/videos/kelp/thumb`)
+    expect(document.querySelector('.coming img')).toHaveAttribute('src', `${AT}/videos/kelp/thumb?w=360`)
   })
   it('nothing in it: nothing about it', async () => { await openFinn({ child: { present: [], wraps: true } }); await region('Watching time'); expect(screen.queryByRole('region', { name: TITLE })).toBeNull() })
   it('can be shown now', async () => {

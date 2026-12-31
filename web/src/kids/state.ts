@@ -1,6 +1,6 @@
 /** What the Kids look shows. The server says how much time is left and whether something changed; then all of it is asked again. */
 import { batch, computed, effect, signal } from '@preact/signals'
-import { me } from '../data/me'
+import { known, me, type Card } from '../data/me'
 import { spent } from '../lib/roof'
 import { left, loadAnew } from './anew'
 import { limit } from '../data/sync'
@@ -28,7 +28,7 @@ interface Present { videos: number; later: number; from: string[] }
 interface Asks { time: '' | 'may' | 'asked' | 'no'; subjects: string[]; /** In its own words, only in the older look. */ words?: string[] }
 /** The games: how many seconds there are for them, null without an end; whether a level may be finished once those are over; of each game the child has the level that is open, 41 when all are done; whether finishing one opens the next, and whether the voice reads. */
 export interface GamesNow { left: number | null; finish: boolean; open: Partial<Record<GameId, number>>; grow: boolean; aloud?: boolean; /** What one does can be heard. */ sounds?: boolean; /** Pictures that a grown-up chose for the puzzle. */ puzzle?: string[] }
-interface Hill { language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; /** The film that the end of the day stopped, and the minutes it still takes. */ stays?: { title: string; left: number } | null; /** What the child calls some of them, by their name. */ called?: Record<string, string>; coming?: Coming | null; present?: Present | null; games?: GamesNow | null }
+interface Hill { /** The child itself, as it looks now: maybe it changed that on another device. */ who?: Card; language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; time: Time; sign: string; channels: KidsChannel[]; videos: Film[]; leave: { pin: boolean; people: { id: number; name: string }[] }; asks: Asks; guardians: string[]; /** The film that the end of the day stopped, and the minutes it still takes. */ stays?: { title: string; left: number } | null; /** What the child calls some of them, by their name. */ called?: Record<string, string>; coming?: Coming | null; present?: Present | null; games?: GamesNow | null }
 export interface Now { time: Time; goes_on: boolean; sign: string; coming?: Coming | null; present?: Present | null; games?: GamesNow | null }
 
 export const hill = signal<Hill | null>(null)
@@ -90,7 +90,8 @@ export async function load(seen = false) {
   const some = await read(here, so, here ? undefined : got.videos)
   if (isSeries(here) && !some.films.length) { if (mine === turn) { only.value = TV; await load() } return } // it was taken away
   if (mine === turn) batch(() => {
-    const anew = !same || here !== was
+    const anew = !same || here !== was, { wears: _, ...rest } = me.peek()!
+    if (got.who) known({ ...rest, ...got.who })
     hill.value = got; only.value = here; cards.value = anew || isSeries(here) ? some.films : inPlace(some.films); more.value = some.more; pages = so; lost.value = failed.value = false
     if (anew) { move(0); fresh.value++ } else if (seen && isSeries(here)) move(0) // where it is in the series: the next episode
   })

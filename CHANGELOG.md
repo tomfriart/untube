@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.8.0] - 2026-12-31
+### Added
+- Dinosaurs: after every level a short film about one of them. It walks in, and three things about it are shown and read aloud: how long it was, what its horns or its claw were for. A button goes on at once
+- Eight more dinosaurs, fifteen in all: Iguanodon, Diplodocus, Carnotaurus, Styracosaurus, Pachycephalosaurus, Therizinosaurus, Dilophosaurus and Compsognathus. The next level brings those a child has not seen for the longest time, and so do the films
+- Planets: the same kind of film after every level, with real photos of NASA: how many Earths fit in Jupiter, what the rings of Saturn are made of, why Neptune needs 165 years for one round
+- Films and series show small pictures while you look for a moment, as videos already did. They are made the first time somebody watches a film, a few within seconds and the rest behind it, and are kept for everybody
+- How busy the graphics card is, live: on the dashboard while it converts, and under Admin → System. One line for all of it, one for what UnTube takes. NVIDIA only tells the first
+
+### Changed
+- Pictures of videos load much lighter: about a tenth of the size in lists, only what comes near, and they stay on the device for a week instead of coming in again each time UnTube is opened. That last needs an https address
+- Dinosaurs shows real pictures and skeletons instead of drawings, with the official names. The makers stand in THIRD-PARTY.md. What stands at the top at the end of a level is read aloud before the party
+- More variation in the first levels of every game for Kids: no two of the same kind after each other, and what makes a game hard follows the child
+- The dashboard says "direct play" for what is not converted
+
+### Fixed
+- On a slow line pictures stood there half, or not at all. Now a place keeps its colour until its picture is whole, and what broke off is asked for again
+- A child's own figure lost its hat, mouth and toy in the profile when the child came in by the login screen
+- The dashboard said that the processor converted a video of YouTube, also when the graphics card did
+- On the page "Who’s watching?" in light Expressive every face had a white edge
+
 ## [4.7.0] - 2026-12-31
 ### Added
 - Watch together: "Together" below a video, a film or an episode asks people of your UnTube to watch along, or makes a link for somebody without it, with a password if you like. Everybody sees the same moment, and can pause and jump unless you switch that off. Volume, subtitles and quality are up to each person. Open another video and everybody comes along; stop, or close the page, and it is over, the link too

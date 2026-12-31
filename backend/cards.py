@@ -140,5 +140,5 @@ def using():
     for maker in sorted(ORDER, key=lambda m: m != _chosen):
         for card in found:
             if card['maker'] == maker and _state(card) == 'works':
-                return {'maker': maker, 'name': NAMES[maker], 'node': card['node']}
+                return {'maker': maker, 'name': NAMES[maker], 'node': card['node'], 'at': card['at']}
     return None

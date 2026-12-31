@@ -10,6 +10,8 @@ import time
 
 from flask import Blueprint, abort, g, jsonify, request
 
+import cardload
+import conversions
 import direct
 import filmrows
 import filmstream
@@ -92,13 +94,13 @@ def stopped(tab):
 
 # ── What the admins see ──
 
-def _what(conn, p):
+def _what(conn, person, p):
     """Its title and picture, and how it gets there; None when there is no such video."""
     how = {'how': 'made' if p['made'] else 'copy', 'chip': False}
     if v := library.facts(conn, p['video']):
-        return {**how, 'title': v['title'], 'of': v['channel_name'], 'thumbnail': v['thumbnail']}
+        return {**how, 'chip': bool(p['made']) and conversions.by_chip(p['video'], p['made'], person), 'title': v['title'], 'of': v['channel_name'], 'thumbnail': v['thumbnail']}
     if film := filmrows.one(conn, p['video']):
-        return {**how, 'title': film['title'], 'of': film['name'], 'thumbnail': '', 'film': film, 'chip': bool(p['made'] and filmstream.chip())}
+        return {**how, 'title': film['title'], 'of': film['name'], 'thumbnail': '', 'film': film, 'chip': bool(p['made'] and filmstream.works.get(p['video']) != 'processor' and filmstream.chip())}
     if v := direct.told(p['video']):
         return {**how, 'how': 'direct', 'title': v['title'], 'of': v['channel_name'], 'thumbnail': v['thumbnail']}
     return None
@@ -107,6 +109,14 @@ def _what(conn, p):
 def _at(p, now):
     at = p['at'] if p['paused'] else p['at'] + now - p['heard']
     return min(at, p['duration']) if p['duration'] else at
+
+
+@addresses.get('/api/now/card')
+@level('admin', again=False)
+def card():
+    """How busy the graphics card is that converts, while somebody looks at it."""
+    chip = filmstream.chip()
+    return jsonify(cardload.of(chip) if chip else {'name': None, 'every': cardload.EVERY, 'n': 0, 'points': []})
 
 
 @addresses.get('/api/now')
@@ -118,7 +128,7 @@ def everybody():
         found = sorted(_plays.items(), key=lambda kept: kept[1]['since'])
     there, shown = set(people.everyone(g.db)), []
     for (person, tab), p in found:
-        if person not in there or people.settings(g.db, person)['incognito'] or not (what := _what(g.db, p)):
+        if person not in there or people.settings(g.db, person)['incognito'] or not (what := _what(g.db, person, p)):
             continue
         shown.append({'id': f'{person}-{tab}', 'who': people.card(g.db, person), 'at': _at(p, now), **{k: p[k] for k in ('duration', 'made', 'paused', 'device')}, **what})
     chip = filmstream.chip() if any(w['chip'] for w in shown) else None

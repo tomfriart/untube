@@ -2,6 +2,7 @@
 import unittest
 from unittest import mock
 
+import conversions
 import direct
 import filmstream
 import nowplaying
@@ -62,9 +63,20 @@ class HowTests(Playing):
     def test_converted_by_the_chip_or_not(self):
         self.tell(self.robin, 'f1', made=720); self.tell(self.noor, 'boat', made=480); self.tell(self.sam)
         with mock.patch.object(filmstream, 'chip', return_value={'name': 'Intel'}):
-            got = self.now(); self.assertEqual(({w['who']['name']: (w['how'], w['made'], w['chip']) for w in got['plays']}, got['chip']), ({'Robin': ('made', 720, True), 'Noor': ('made', 480, False), 'Sam': ('copy', 0, False)}, 'Intel'))
+            got = self.now(); self.assertEqual(({w['who']['name']: (w['how'], w['made'], w['chip']) for w in got['plays']}, got['chip']), ({'Robin': ('made', 720, True), 'Noor': ('made', 480, True), 'Sam': ('copy', 0, False)}, 'Intel'))
         with mock.patch.object(filmstream, 'chip', return_value=None):
             got = self.now(); self.assertEqual(([w['chip'] for w in got['plays']], got['chip']), ([False] * 3, None))
+
+    def test_what_really_converted_it_and_not_what_was_chosen(self):
+        self.tell(self.robin, 'f1', made=720); self.tell(self.noor, 'boat', made=480); told = lambda: {w['who']['name']: w['chip'] for w in self.now()['plays']}
+        going = lambda way: mock.patch.dict(conversions.running, {conversions.key('boat', 480, self.who['Noor']): {'ways': [way, 'processor']}}, clear=True)
+        with mock.patch.object(filmstream, 'chip', return_value={'name': 'Intel'}):
+            with mock.patch.dict(conversions.works, {'boat': 'processor'}, clear=True), mock.patch.dict(filmstream.works, {'f1': 'processor'}, clear=True):
+                self.assertEqual(told(), {'Robin': False, 'Noor': False})  # the chip could not do these
+            with going('processor'):
+                self.assertEqual(told(), {'Robin': True, 'Noor': False})
+        with mock.patch.object(filmstream, 'chip', return_value=None), going('half'):
+            self.assertEqual(told(), {'Robin': False, 'Noor': True})  # the processor was chosen meanwhile, and what runs goes on
 
     def test_the_chip_is_not_tried_for_nothing(self):
         self.tell(self.noor)
