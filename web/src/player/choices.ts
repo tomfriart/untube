@@ -15,5 +15,5 @@ export const sounds = (p: Playback): MenuItem[] => { const all = p.video.value?.
 export const languages = (p: Playback): MenuItem[] => [
   { label: msg`Off`, checked: !p.track.value, onSelect: () => p.setSubtitles(false) },
   ...p.tracks.value.map(t => ({ label: languageName(t.lang), checked: p.track.value?.lang === t.lang, onSelect: () => p.setSubtitles(t.lang) })),
-  ...(p.track.value?.fit ? [{ label: msg`Timing`, icon: ICONS.speed, onSelect: () => { p.timing.value = true } }] : []),
+  ...(p.track.value?.fit && p.video.value?.source?.moved ? [{ label: msg`Timing`, icon: ICONS.speed, onSelect: () => { p.timing.value = true } }] : []),
 ]

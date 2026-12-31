@@ -11,7 +11,7 @@ const tube = (id: string, title: string, status: string, more: object = {}) => (
 const TUBE = [tube('a', 'Moon', 'downloaded', { file: 'Low Orbit/Moon [a].mp4' }), tube('b', 'Mars', 'available'), tube('c', 'Dust', 'downloading'), tube('d', 'Rings', 'single'), tube('e', 'Tides', 'available', { file: 'Low Orbit/Tides [e].mp4' })]
 const HAS = [{ id: 'a', title: 'Moon', duration: 600, thumbnail: '', adult: false, there: true, waits: false, file: 'Low Orbit/Moon [a].mp4' }, { id: 'z', title: 'An old one', duration: 60, thumbnail: '', adult: false, there: true, waits: false, file: 'Low Orbit/old [z].mp4' }, { id: 'e', title: 'Tides', duration: 600, thumbnail: '', adult: false, there: false, waits: false, file: 'Low Orbit/Tides [e].mp4' }]
 const open = async (answers: Record<string, Answer> = {}, me: object = ROBIN, hash = '#child/4/channel/UCc') => {
-  const has = { now: HAS }, s = await openFinn({ hash, me, child: { channels: [...CHILD.channels.filter(c => c.id !== 'UCc'), ONLY] }, answers: { [`GET ${AT}/browse`]: () => TUBE, [`GET ${AT}/videos`]: () => has.now, [`POST ${AT}/picked`]: () => ({ given: 1, coming: 1, too_long: 0 }), ...answers } })
+  const has = { now: HAS }, s = await openFinn({ hash, me, child: { channels: [...CHILD.channels.filter(c => c.id !== 'UCc'), ONLY] }, answers: { [`GET ${AT}/videos`]: () => has.now, [`POST ${AT}/picked`]: () => ({ given: 1, coming: 1, too_long: 0 }), ...answers, [`GET ${AT}/browse`]: c => c.query.shorts ? answers.shorts?.(c) ?? [] : (answers[`GET ${AT}/browse`] ?? (() => TUBE))(c) } })
   return Object.assign(s, { has })
 }
 const tube_ = () => screen.findByRole('list', { name: 'Videos on YouTube' }), rows = async () => [...(await tube_()).querySelectorAll('li')].map(l => [l.querySelector('.t2')!.textContent, l.querySelector('.browse-tag')?.textContent ?? '', !!l.querySelector('input')])
@@ -37,6 +37,9 @@ describe('everything the channel has', () => {
   it('gives what is ticked', async () => {
     const s = await open(); await tube_(); await userEvent.click(screen.getByRole('checkbox', { name: /Mars/ })); await userEvent.click(screen.getByRole('checkbox', { name: /Tides/ })); await press('Give Finn 2 videos')
     await waitFor(() => expect(s.sent('POST', `${AT}/picked`).map(c => c.body)).toEqual([{ videos: [{ id: 'b', title: 'Mars', duration: 600 }, { id: 'e', title: 'Tides', duration: 600 }] }])); await toast('Finn has 1 video more, and 1 video is on its way'); await waitFor(() => expect(screen.queryByRole('button', { name: /^Give Finn/ })).toBeNull())
+  })
+  it('a Short goes along as one, so that YouTube is not asked how long it is', async () => {
+    const s = await open({ shorts: () => [tube('q', 'Moon dust', 'available', { duration: null, short: true })] }); await userEvent.click(await screen.findByRole('checkbox', { name: /Moon dust/ })); await press('Give Finn 1 video'); await waitFor(() => expect(s.sent('POST', `${AT}/picked`).map(c => c.body)).toEqual([{ videos: [{ id: 'q', title: 'Moon dust', duration: null, short: true }] }]))
   })
   it.each([[{ given: 2, coming: 0, too_long: 0 }, 'Finn has 2 videos more'], [{ given: 0, coming: 3, too_long: 0 }, '3 videos are on their way'], [{ given: 0, coming: 1, too_long: 2 }, '1 video is on its way. 2 videos are longer than you allow'], [{ given: 0, coming: 0, too_long: 1 }, '1 video is longer than you allow']])('says what came of it: %j', async (answer, said) => {
     await open({ [`POST ${AT}/picked`]: () => answer }); await tube_(); await userEvent.click(screen.getByRole('checkbox', { name: /Mars/ })); await press('Give Finn 1 video'); await toast(said)

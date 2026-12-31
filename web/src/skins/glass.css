@@ -94,10 +94,10 @@
   input[type=checkbox]:checked { background: var(--fl); box-shadow: none }
 
   /* Lists are one card with thin lines between the rows. */
-  .opts, .list, .lib ul, .picklist:where(:not(.pictures)), .picks, .figures, .cards.rows, .chan-more { gap: 0 }
-  .opts > *, .list > *, .lib .nv, .picklist:where(:not(.pictures)) li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
-  .opt, .lib .nv, .picklist:where(:not(.pictures)) li, .list > .row, .chapters li, .cards.rows .card { --line: linear-gradient(var(--ob), var(--ob)); --from: 20px; --face: var(--c2); background: var(--line) 100% 100% / calc(100% - var(--from)) 1px no-repeat, var(--face) }
-  .opts > :last-child:is(.opt), .lib li:last-child .nv, .picklist:where(:not(.pictures)) li:last-child, .list > :last-child, .chapters li:last-child, .cards.rows .card:last-child, .chan > .opt, .opt .opt, .chan-more .opt:last-child { --line: none }
+  .opts, .list, .lib ul, .picklist:where(:not(.pictures, .upright)), .picks, .figures, .cards.rows, .chan-more { gap: 0 }
+  .opts > *, .list > *, .lib .nv, .picklist:where(:not(.pictures, .upright)) li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
+  .opt, .lib .nv, .picklist:where(:not(.pictures, .upright)) li, .list > .row, .chapters li, .cards.rows .card { --line: linear-gradient(var(--ob), var(--ob)); --from: 20px; --face: var(--c2); background: var(--line) 100% 100% / calc(100% - var(--from)) 1px no-repeat, var(--face) }
+  .opts > :last-child:is(.opt), .lib li:last-child .nv, .picklist:where(:not(.pictures, .upright)) li:last-child, .list > :last-child, .chapters li:last-child, .cards.rows .card:last-child, .chan > .opt, .opt .opt, .chan-more .opt:last-child { --line: none }
   .list > .row { --from: 148px }
   .lib .nv { --from: 56px }
   .lib .ch { --from: 60px }
@@ -111,8 +111,8 @@
   .chan-more .step { background: none }
   .dlg .picklist li, .dlg .pick, .dlg .opt, .found-row { --face: var(--c4) }
   .dlg .picklist, .picks { border-radius: 18px }
-  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist:where(:not(.pictures)) li:first-child, .cards.rows .card:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px }
-  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist:where(:not(.pictures)) li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px }
+  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist:where(:not(.pictures, .upright)) li:first-child, .cards.rows .card:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px }
+  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist:where(:not(.pictures, .upright)) li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px }
   .opts > :only-child, .panel, .t, .ask { border-radius: 24px }
   .opt strong { font-size: 1rem; font-weight: 600 }
   .list > [data-now], .chapters [data-now] { background: var(--sc) }
@@ -228,6 +228,7 @@
   :root[data-skin=glass] {
     .app-row { position: relative; --side: 304px }
     .app-row:has(> .mini) { --side: 132px }
+    .app-row:not(:has(> .rail)) { --side: 28px }
     .rail { position: absolute; z-index: 6; left: 12px; top: 12px; bottom: 12px; padding: 14px 10px; border-radius: 28px; background: rgb(var(--tone) / calc(.42 + var(--tint, 55) * .005)); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shine), var(--shade); --ov: #cdcdd4 !important }
     &[data-theme=light] .rail { --ov: #3a3a40 !important }
     .rail.mini { width: 96px; padding: 14px 6px }

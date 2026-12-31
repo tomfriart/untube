@@ -1,11 +1,11 @@
 /** The strip along the top of an iPhone or iPad: it only names the colour that iOS paints behind the clock.
     An iPad looks for it until the first touch, and from then on lays its blur over the app as soon as that one element is gone. */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/preact'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hub, open, start } from './games'
 import { colour, offIOS, onIOS, strip } from './ios'
-import { film, hill, openKids, time } from './kids'
+import { film, FILMS, hill, openKids, time } from './kids'
 
 const asked = () => document.querySelectorAll('.knock')
 beforeEach(() => onIOS())
@@ -87,6 +87,45 @@ describe('in Kids', () => {
   it('each game has its own, and the way of its levels', async () => {
     await open(); const only = strip(); await hub(); expect(colour()).toBe(document.querySelector<HTMLElement>('.own-page')!.style.getPropertyValue('--sf')); fireEvent.click(screen.getByRole('button', { name: 'Puzzle' })); const game = await screen.findByRole('region', { name: 'Puzzle' })
     expect(colour()).toBe(game.style.getPropertyValue('--back')); fireEvent.click(document.querySelector('.g-step')!); expect(document.querySelector('.g-steps')).toBeInTheDocument(); expect(colour()).toBe('#5dd88b'); expect(strip()).toBe(only)
+  })
+  describe('on an iPad, which keeps the colour of the first touch', () => {
+    const SKY = 'rgb(142, 220, 255)', html = () => document.documentElement.style.background, there = () => document.querySelector('.roof')
+    /** The hill, touched: from then on the sky is what the iPad keeps. */
+    async function touched(...o: Parameters<typeof openKids>) {
+      onIOS('iPad'); const s = await openKids(...o); await button('Watch The night train'); strip().style.backgroundColor = SKY; fireEvent.pointerDown(document.body); expect(strip().style.backgroundColor).toBe(SKY); return s
+    }
+    const watching = async () => { fireEvent.click(await button('Watch The night train')); await waitFor(() => expect(document.querySelector('.viewing')).toBeInTheDocument()) }
+    it('the strip goes while a child watches, so that the black of the video shows behind the clock', async () => {
+      await touched(); expect(html()).toBe(SKY); await watching(); expect(there()).toBeNull(); expect(html()).toBe('rgb(0, 0, 0)')
+      expect(document.querySelector('.viewing')).toHaveClass('bare') // where the blur lies there is black, and not the picture
+    })
+    it('on a device that stands up the sky is along the top, so it stays; it goes when the iPad is turned', async () => {
+      await touched(); const { upright } = await import('../src/lib/screen'); act(() => { upright.value = true }); await watching(); const viewing = document.querySelector('.viewing')!; expect(there()).not.toBeNull(); expect(html()).toBe(SKY); expect(viewing).not.toHaveClass('bare')
+      act(() => { upright.value = false }); expect(there()).toBeNull(); expect(html()).toBe('rgb(0, 0, 0)'); expect(viewing).toHaveClass('bare'); act(() => { upright.value = true }); expect(html()).toBe(SKY); expect(viewing).not.toHaveClass('bare')
+    })
+    it('going home loads the page anew, as only that brings the strip back, below a page in the colour of the sky', async () => {
+      const s = await touched(); await watching(); fireEvent.click(await button('Back to all videos')); await waitFor(() => expect(s.page.reload).toHaveBeenCalledTimes(1))
+      expect(location.hash).toBe('#feed'); expect(JSON.parse(sessionStorage.getItem('untube_curtain')!)).toMatchObject({ face: '', back: '#8edcff', fade: true, things: [] })
+      expect(document.querySelector('.film, .viewing')).toBeNull(); expect(document.querySelector('.land')).not.toBeNull() // nothing one could tap that is gone a moment later
+    })
+    it('and the hill is as it was: what was chosen, the cards in their order, and the video in the middle', async () => {
+      const s = await touched(); fireEvent.click(await button('Next video')); fireEvent.click(await button('Watch What lives under a kelp forest')); await waitFor(() => expect(document.querySelector('.viewing')).toBeInTheDocument())
+      fireEvent.click(await button('Back to all videos')); await waitFor(() => expect(s.page.reload).toHaveBeenCalled()); cleanup()
+      const [a, b, c] = FILMS; onIOS('iPad'); await openKids(hill({ videos: [b, c, a] })); await button('Watch What lives under a kelp forest'); const { at, cards } = await import('../src/kids/state')
+      expect(cards.value.map(f => f.id)).toEqual(['train', 'kelp', 'depot']); expect(at.value).toBe(1)
+      cleanup(); await openKids(hill({ videos: [b, c, a] })); await button('Watch What lives under a kelp forest'); expect((await import('../src/kids/state')).at.value).toBe(0) // only once
+    })
+    it('no answer from UnTube: it does not go to a page that may not come', async () => {
+      const s = await touched(hill(), { answers: { 'GET /api/kids/now': () => { throw new TypeError('no network') } } }); await watching(); fireEvent.click(await button('Back to all videos')); await button('Watch The night train'); expect(s.page.reload).not.toHaveBeenCalled(); expect(sessionStorage.getItem('untube_curtain')).toBeNull()
+    })
+    it('opened while watching, black is what it keeps: that needs a new page as well', async () => {
+      onIOS('iPad'); const s = await openKids(hill(), { hash: '#watch/train' }); await waitFor(() => expect(document.querySelector('.viewing')).toBeInTheDocument()); strip().style.backgroundColor = 'rgb(0, 0, 0)'; fireEvent.pointerDown(document.body); expect(there()).not.toBeNull()
+      fireEvent.click(await button('Back to all videos')); await waitFor(() => expect(s.page.reload).toHaveBeenCalledTimes(1))
+    })
+    it('an iPhone and a device that stands up need none of it', async () => {
+      const s = await openKids(); fireEvent.pointerDown(document.body); await watching(); expect(there()).not.toBeNull(); fireEvent.click(await button('Back to all videos')); await button('Watch The night train'); expect(s.page.reload).not.toHaveBeenCalled(); cleanup()
+      const p = await touched(); const { upright } = await import('../src/lib/screen'); act(() => { upright.value = true }); await watching(); fireEvent.click(await button('Back to all videos')); await button('Watch The night train'); expect(p.page.reload).not.toHaveBeenCalled()
+    })
   })
   it('is not there on other devices', async () => { offIOS(); await open(); await start('puzzle'); expect(document.querySelector('.roof, .knock')).toBeNull() })
 })

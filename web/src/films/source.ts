@@ -18,6 +18,8 @@ export interface Film {
   sounds: Sound[]; subtitles: Subtitles[]; chapters: Chapter[]; /** Its intro and its ending, as far as UnTube found them. */ skips?: Part[] | undefined; /** Worth converting to. */ sizes: number[]
   /** The picture can be sent as it is, in pieces. */ copies: boolean; /** A graphics chip does the converting. */ chip: boolean
 }
+/** What the player has to know of it. */
+export type Plays = Pick<Film, 'id' | 'duration' | 'box' | 'picture' | 'sounds' | 'subtitles' | 'chapters' | 'skips' | 'sizes' | 'copies' | 'chip'>
 export type Way = 'file' | 'copy' | 'convert'
 /** What this browser plays, on this screen. */
 export interface Can { file: (type: string) => boolean; stream: (type: string) => boolean; hdr: boolean }
@@ -28,7 +30,7 @@ export function thisBrowser(): Can {
 }
 
 const AAC = 'mp4a.40.2', FILES: Record<string, string> = { mp4: 'mp4', m4v: 'mp4', webm: 'webm' }
-export function wayFor({ box, picture: p, sounds, copies }: Film, sound: number, can: Can): Way {
+export function wayFor({ box, picture: p, sounds, copies }: Pick<Film, 'box' | 'picture' | 'sounds' | 'copies'>, sound: number, can: Can): Way {
   // HDR looks grey where the screen has none, and Dolby Vision 5 green without a player of its own.
   if (!p.says || p.dolby === 5 || (p.hdr && !can.hdr)) return 'convert'
   const kind = FILES[box], first = sounds[0]
@@ -41,15 +43,15 @@ const CHANNELS: Record<number, string> = { 1: 'mono', 6: '5.1', 7: '6.1', 8: '7.
 const soundName = (s: Sound) => [languageName(s.lang), s.title || CHANNELS[s.channels]].filter(Boolean).join(', ')
 
 /** One for each language: what is said, not only the signs, and what stands beside the film before what has to be taken out of it. */
-function tracksOf(f: Film): Track[] {
+function tracksOf(f: Plays, path: string): Track[] {
   const best = new Map<string, Subtitles>(), rank = (s: Subtitles) => (s.key[0] === 'i' ? 2 : 0) + (s.kind ? 1 : 0)
   for (const s of f.subtitles) { const had = best.get(s.lang); if (s.kind !== 'forced' && (!had || rank(s) < rank(had))) best.set(s.lang, s) }
-  return [...best.values()].map(s => ({ lang: s.lang || 'und', url: `/api/films/${f.id}/subtitles/${s.key}.vtt`, key: s.key, fit: { by: s.by ?? 0, speed: s.speed ?? '' }, ...(s.key[0] === 'i' && { later: true }) }))
+  return [...best.values()].map(s => ({ lang: s.lang || 'und', url: `${path}/subtitles/${s.key}.vtt`, key: s.key, fit: { by: s.by ?? 0, speed: s.speed ?? '' }, ...(s.key[0] === 'i' && { later: true }) }))
 }
 
-/** `tab`: tells the server which screen it is, as each watches at its own place. */
-export function filmSource(f: Film, tab = Math.random().toString(36).slice(2, 12).padEnd(8, '0'), can = thisBrowser()): Source & { way: (quality: string, sound: number) => Way } {
-  const failed = new Set<Way>(), sizes = f.sizes.map(String), path = `/api/films/${f.id}`
+/** `tab`: tells the server which screen it is, as each watches at its own place. `path`: where it comes from. */
+export function filmSource(f: Plays, tab = Math.random().toString(36).slice(2, 12).padEnd(8, '0'), can = thisBrowser(), path = `/api/films/${f.id}`): Source & { way: (quality: string, sound: number) => Way } {
+  const failed = new Set<Way>(), sizes = f.sizes.map(String)
   const way = (quality: string, sound: number): Way => {
     const best = quality === 'original' ? wayFor(f, sound, can) : 'convert'
     return best === 'file' && failed.has('file') ? (f.copies ? 'copy' : 'convert') : best
@@ -57,7 +59,7 @@ export function filmSource(f: Film, tab = Math.random().toString(36).slice(2, 12
   const original = () => !failed.has('copy') && way('original', 0) !== 'convert'
   const qualities = (): [string, string][] => [...(original() ? [['original', msg`${sizeName(f.picture)}, original`] as [string, string]] : []), ...sizes.map(s => [s, `${s}p`] as [string, string])]
   return {
-    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f), chapters: f.chapters, skips: f.skips,
+    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f, path), chapters: f.chapters, skips: f.skips,
     moved: (key, fit) => background(`${path}/subtitles/${key}`, { method: 'PUT', json: fit }),
     at(quality, sound, from) {
       const w = way(quality, sound)

@@ -7,6 +7,7 @@ import { num } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
+import { Icon } from '../../ui/Icon'
 import { Loaded } from '../../ui/Loaded'
 import { Search } from '../../ui/Search'
 import { Switch } from '../../ui/Switch'
@@ -27,7 +28,7 @@ const about = (t: Item) => [t.age === 0 ? msg`all ages` : t.age && msg`${t.age} 
 export const howMany = (n: number) => n ? msg`${num(n)} chosen` : msg`Nothing chosen yet`
 
 export function ChildFilms({ child: got, reload }: { child: Child; reload: () => Promise<unknown> }) {
-  const { at, child, save } = useKept(got, reload), { name, films_over: over } = child, list = useGet<{ titles: Item[] }>(`${at}/films`)
+  const { at, child, save } = useKept(got, reload), { name, films_over: over } = child, list = useGet<{ /** Whether who asks picks them; that is for an admin. */ may: boolean; titles: Item[] }>(`${at}/films`)
   return (
     <div class="about-child">
       <Section title={msg`When the time is over`}>
@@ -36,12 +37,12 @@ export function ChildFilms({ child: got, reload }: { child: Child; reload: () =>
           ask: msg`You get the question, with how long it still takes. Until you answer, the film waits.`,
         }[over]}><ButtonGroup label={msg`In the middle of a film`} value={over} options={OVER} onChange={films_over => { void save({ films_over }) }} /></Row>
       </Section>
-      <Loaded got={list} what={msg`The list`}>{({ titles }) => <Picks titles={titles} child={child} at={`${at}/films`} reload={reload} />}</Loaded>
+      <Loaded got={list} what={msg`The list`}>{({ may, titles }) => <Picks may={may} titles={titles} child={child} at={`${at}/films`} reload={reload} />}</Loaded>
     </div>
   )
 }
 
-function Picks({ titles, child: { name, look }, at, reload }: { titles: Item[]; child: Child; at: string; reload: () => Promise<unknown> }) {
+function Picks({ may, titles, child: { name, look }, at, reload }: { may: boolean; titles: Item[]; child: Child; at: string; reload: () => Promise<unknown> }) {
   const { act, busy } = useAct(), [put, setPut] = useState<Record<number, boolean>>({}), [q, setQ] = useState(''), [what, setWhat] = useState<string>(''), [age, setAge] = useState<string>(look === 'older' ? '9' : '6'), [parts, setParts] = useState(1)
   const is = (t: Item) => put[t.id] ?? t.on, given = titles.filter(is).length, first = <T,>(set: (v: T) => void) => (v: T) => { set(v); setParts(1) }
   // What was on when the list was made stays in it, so nothing moves away under a finger.
@@ -56,10 +57,10 @@ function Picks({ titles, child: { name, look }, at, reload }: { titles: Item[]; 
       void reload()
     })
   }
-  const line = (t: Item) => <Row key={t.id} lead={<span class="of-film">{t.poster && <img src={small(t.poster)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}</span>} title={t.title} text={about(t)}><Switch label={t.title} checked={is(t)} disabled={busy(`${t.id}`)} onChange={on => change(t, on)} /></Row>
+  const line = (t: Item) => <Row key={t.id} lead={<span class="of-film">{t.poster && <img src={small(t.poster)} alt="" loading="lazy" decoding="async" onError={e => { e.currentTarget.hidden = true }} />}</span>} title={t.title} text={about(t)}>{!may ? <span class={`has-it ${is(t) ? '' : 'mut'}`}>{is(t) && <Icon name="check" size={20} />}{is(t) ? msg`Chosen` : msg`Not chosen`}</span> : <Switch label={t.title} checked={is(t)} disabled={busy(`${t.id}`)} onChange={on => change(t, on)} />}</Row>
   return (
     <Section title={msg`What ${name} may see`} note={msg`${num(given)} of ${num(titles.length)}`} bare>
-      <p class="mut">{msg`Only what you switch on. New ones stay hidden until you switch them on.`}</p>
+      <p class="mut">{may ? msg`Only what you switch on. New ones stay hidden until you switch them on.` : msg`An admin who looks after ${name} chooses these.`}</p>
       <div class="finder may-find">
         <Search label={msg`Find a film or series`} value={q} onChange={first(setQ)} wait={120} />
         <ButtonGroup label={msg`What`} value={what} options={WHAT} onChange={first((v: string) => { if (v === 'on') setChosen(new Set(titles.filter(is).map(t => t.id))); setWhat(v) })} />

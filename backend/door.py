@@ -94,7 +94,7 @@ def look_at_the_door():
     service = outside.conf(g.db) if g.on else {'on': False}
     keeper = outside.keeper(g.db) if g.on else None
     own = lambda p: {'outside': outside.account(g.db, p) is not None, 'password': signing.has_password(g.db, p) and keeper in (None, p)} if service['on'] else {}  # noqa: E731
-    fixed = {k: s['door_' + k] for k in ('skin', 'theme', 'accent')} if g.on and s['door_skin'] else None
+    fixed = people.door_look(s) if g.on else None
     return jsonify({**({'look': fixed} if fixed else {}), **({'outside': {'name': service['name'], **({'only': True} if keeper else {})}} if service['on'] else {}), **({'arrived': back} if service['on'] and (back := _arrived(service)) else {}), 'on': g.on, 'at': 'in' if g.person else 'who' if known else 'sign-in', 'shared': bool(known and g.device['shared']),
                     'always': g.device['always'] if known else None,
                     'people': [{**people.card(g.db, p), 'pin': _digits(p), **own(p)} for p in signing.opens_here(g.db, g.device)] if known else [],

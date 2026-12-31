@@ -88,6 +88,8 @@ You are free to modify, improve, and adapt this project in any way you like. **U
   watch.
 - **Watching without downloading**: play a video directly from YouTube, and keep it if
   you like it. See [Watching Without Downloading](#watching-without-downloading).
+- **Watching together**: ask people of your UnTube, or send a link to somebody without it,
+  and everybody sees the same moment. See [Watching Together](#watching-together).
 - **SponsorBlock and DeArrow**: skip sponsors, self-promotion, intros, outros and
   more, with a notice that lets you undo a skip, and replace clickbait titles and
   thumbnails with what the users of DeArrow suggest. Both are optional.
@@ -201,6 +203,13 @@ docker run -d --name untube -p 3987:80 \
 
 ### Unraid
 
+UnTube is in Community Applications: open **Apps**, search for **UnTube** and click
+**Install**. Choose a folder for **Downloads**, check the other paths and click **Apply**.
+The template runs UnTube as `99:100` (nobody:users), in the time zone of the server.
+
+<details>
+<summary>Without the Apps tab</summary>
+
 Save the template to the flash drive:
 
 ```bash
@@ -208,13 +217,12 @@ wget -O /boot/config/plugins/dockerMan/templates-user/my-UnTube.xml \
   https://raw.githubusercontent.com/tomfriart/untube/main/unraid/untube.xml
 ```
 
-Then go to **Docker → Add Container**, pick **UnTube** under *Template*, choose a
-folder for **Downloads**, check the other paths and click **Apply**. The template runs
-UnTube as `99:100` (nobody:users), in the time zone of the server.
+Then go to **Docker → Add Container** and pick **UnTube** under *Template*.
 
-For films, the graphics chip of an Intel processor can help with converting: choose **Add
-another Path, Port, Variable, Label or Device**, then **Device**, and fill in `/dev/dri`.
-Leave it out on a server without one, or UnTube does not start.
+</details>
+
+A graphics card can help with converting films. What to fill in for one of Intel, AMD or
+NVIDIA is under [Graphics Cards](#graphics-cards).
 
 ### Updating
 
@@ -231,7 +239,7 @@ newest patch release, and `latest` for the newest release.
 same, and nobody has to sign in who did not before. The first
 start moves the library to a new form, which takes a few
 seconds. Before that it writes a backup,
-`data/backups/db-…-before-v31.sqlite`, which stays until you delete it. When the
+`data/backups/db-…-before-v33.sqlite`, which stays until you delete it. When the
 move is not possible (no room for the backup, for example), nothing is changed and
 the log says what to do.
 
@@ -239,7 +247,7 @@ the log says what to do.
 <summary>Going back to the version you had</summary>
 
 1. Stop UnTube.
-2. Copy `data/backups/db-…-before-v31.sqlite` over `data/db.sqlite`, and delete
+2. Copy `data/backups/db-…-before-v33.sqlite` over `data/db.sqlite`, and delete
    `data/db.sqlite-wal` and `data/db.sqlite-shm` if they are there.
 3. Start the image of that version, for example `ghcr.io/tomfriart/untube:4.0.2`
    or `ghcr.io/tomfriart/untube:1.5`.
@@ -309,6 +317,9 @@ Let everything under `/api/answer/` through as well, if you want to answer a chi
 message on your phone (see [Kids](#kids)). In Pangolin that is the path `/api/answer/*`, with the
 star: without it the answers still end at the sign-in. Such an answer carries a code that is worth something once, and only
 for that question.
+
+The same goes for `/together/`, if people without UnTube may watch along with a link: in Pangolin
+that is the path `/together/*` (see [Watching Together](#watching-together)).
 
 ### Signing in with authentik
 
@@ -437,9 +448,9 @@ reads those folders: it never changes, moves or deletes a file in them.
 - **Names**: `The night train (2019).mkv`, and `Tidewatch/Season 01/Tidewatch - S01E02.mkv`,
   as most programs name them.
 - **Playing**: a file the browser can play comes as it is. Otherwise its picture, its sound or
-  both are converted while you watch, and HDR is made fit for an ordinary screen. Give the
-  container `/dev/dri` to let the graphics chip of an Intel processor do that. Without it the
-  processor does, which is a lot of work for a film in 4K. At most three are converted at once.
+  both are converted while you watch, and HDR is made fit for an ordinary screen. A
+  [graphics card](#graphics-cards) does that with little effort. Without one the processor
+  does, which is a lot of work for a film in 4K. At most three are converted at once.
 - **Folder for converting**: the pieces are kept for minutes, in `data` or in the folder you
   give the container as `/transcode`. Admin → Storage can choose another one.
 - **Subtitles**: those beside the film and the written ones in the file. UnTube moves
@@ -460,9 +471,74 @@ reads those folders: it never changes, moves or deletes a file in them.
 - **Shuffle** plays every episode of a series once, in a random order.
 - **Playlists and search**: films and episodes stand in your playlists among the videos, and
   the search of the feed finds them.
-- **For whom**: admins, for now, and the children for whom you choose a film or series.
+- **For whom**: admins, the members to whom an admin gives it under Admin → People, each with
+  what they watched themselves, and the children for whom you choose a film or series. A member
+  with Cinema who looks after a child sees what that child was given; choosing stays with admins.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Graphics Cards
+
+A video or a film that a screen can not show as it is, or that somebody watches in a smaller
+size, is converted while it plays. The
+processor can do that, but a graphics card (GPU) does it with much less effort. One image of
+UnTube works with all three makers.
+
+| Card | On the server | For the container |
+| --- | --- | --- |
+| Intel, in the processor or as a card | Its driver, which most systems start by themselves | The device `/dev/dri` |
+| AMD, in the processor or as a card | Its driver, which most systems start by themselves | The device `/dev/dri` |
+| NVIDIA | Its driver, 530.41 or newer, and the NVIDIA Container Toolkit | `--runtime=nvidia` |
+
+### Intel and AMD
+
+- **Docker Compose**: take the `#` away before the two lines with `devices` and `/dev/dri` in
+  `docker-compose.yml`, and run `docker compose up -d`.
+- **Docker run**: add `--device /dev/dri`.
+- **Unraid**: edit the container, choose **Add another Path, Port, Variable, Label or
+  Device**, then **Device**, and fill in `/dev/dri`. When the server has no `/dev/dri`, the
+  plugin **Intel GPU TOP** or **Radeon TOP** starts the driver.
+
+Leave the device out on a server that has no `/dev/dri`, or the container does not start. That
+is also why it is not in the template for Unraid.
+
+### NVIDIA
+
+- **Docker Compose** and **Docker run**: install the driver and the
+  [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html),
+  and tell Docker about it:
+
+  ```bash
+  sudo nvidia-ctk runtime configure --runtime=docker
+  sudo systemctl restart docker
+  ```
+
+  Then take the `#` away before `runtime: nvidia` in `docker-compose.yml`, or add
+  `--runtime=nvidia` to `docker run`.
+- **Unraid**: install the plugin **Nvidia Driver** from Apps and restart the server. Edit the
+  container, turn on **Advanced View**, and add `--runtime=nvidia` to **Extra Parameters**,
+  behind what is there. Without the plugin the container does not start with it.
+
+Two variables decide what UnTube gets. They are right already, also in the template for Unraid:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NVIDIA_VISIBLE_DEVICES` | `all` | Which cards. With more than one, fill in the UUID of the one for UnTube, as `nvidia-smi -L` shows it |
+| `NVIDIA_DRIVER_CAPABILITIES` | `video,compute,utility` | What UnTube may do with it. Without `video` it can not convert |
+
+### Does it work?
+
+Admin → System → **Converting** (Settings → System while nobody signs in) lists every
+graphics card of the server, says whether UnTube supports it, and what is missing when it can
+not be used yet. **Convert with** chooses one, or the processor. By itself UnTube takes NVIDIA,
+Intel or AMD, in that order, and the processor when none of them works. A card that can not
+convert one video leaves that one to the processor.
+
+With a card of NVIDIA the processor still does the colours of HDR, so that takes more of it.
+
+UnTube was tried with a chip of Intel. What it does with AMD and NVIDIA follows their
+documentation, without a card here to try it on. Please
+[tell how it went](https://github.com/tomfriart/untube/issues) when you have one.
 
 ## Environment Variables
 
@@ -479,11 +555,13 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 | `UNTube_YTDLP_AUTOUPDATE` | `1` | Try `pip install --user -U yt-dlp[default]` at container start |
 | `UNTube_YTDLP_VERSION` | empty | Pin a specific yt-dlp version instead of auto-updating |
 | `UNTube_METRICS` | `0` | Set to `1` to expose Prometheus metrics at `/metrics` |
+| `NVIDIA_VISIBLE_DEVICES` / `NVIDIA_DRIVER_CAPABILITIES` | `all` / `video,compute,utility` | Only for a graphics card of NVIDIA, see [Graphics Cards](#graphics-cards) |
 | `PUID` / `PGID` | `0` / `0` | User and group the app runs as; they own new files in data and downloads. Unraid uses `99` / `100` (nobody:users) |
 | `UMASK` | `0022` | Umask used for new files/directories |
 
 The optional Basic Auth prompt protects the web UI, API, and media. `/healthz`
-is deliberately exempt so container health checks keep working.
+is deliberately exempt so container health checks keep working, and `/together/` for
+whoever got a link to [watch along](#watching-together).
 
 ## Dashboard and Navigation
 
@@ -550,6 +628,31 @@ is deliberately exempt so container health checks keep working.
   profile never can, and neither can somebody who asks an admin before downloading.
 - YouTube may refuse a server that asks for a lot. UnTube asks one thing at a time and
   remembers the answer for up to six hours.
+
+## Watching Together
+
+Watch a video, a film or an episode at the same moment as somebody else. Press **Together**
+below a video, or the button with the people below a film. On a phone it stands in the menu
+of the video.
+
+- **Ask people of your UnTube.** They get a message and a card on top of their feed, and are
+  in with one tap.
+- **Or send a link** to somebody without UnTube. They fill in a name and see what you play,
+  and nothing else of your server. You can set a password.
+- Everybody can pause and jump, unless you switch that off; you always can. Volume,
+  subtitles, quality and full screen are up to each person.
+- Open another video and everybody comes along. While you look for one, a bar takes you back.
+- It is over when you stop it or close the page, and the link no longer works. Nothing of it is
+  kept. When your connection drops, the others wait half a minute for you.
+
+At most eight people watch together. Kids profiles can not, nor can a video that you watch
+directly from YouTube. An admin can switch the links off under Admin → System.
+
+A link only works outside your home when UnTube can be reached there, through https: fill in
+that address at **Address in messages**. If a proxy before UnTube asks for a sign-in of its own,
+let everything under `/together/` through, in Pangolin the path `/together/*`. Nothing opens
+there without a link. UnTube tells you when such a sign-in stops your link.
+`UNTube_WEB_USER` and `UNTube_WEB_PASSWORD` do not: a link works without them.
 
 ## Library and Storage
 

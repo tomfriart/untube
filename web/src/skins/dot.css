@@ -52,6 +52,7 @@
   .btn.soft { background: none; box-shadow: inset 0 0 0 1px var(--ob) }
   .ib.soft { background: var(--c4) }
   .btn.tonal { background: var(--c4); color: var(--on) }
+  .tog-ask { background: var(--c2); color: var(--on) } /* its buttons have the colour that it has elsewhere */
   .opt .btn.soft, .dlg .btn.soft, .found-row .ib.soft { background: var(--c4); box-shadow: none }
   .over-all .btn.soft { background: rgb(255 255 255 / .2); box-shadow: none }
   .btn.text, .desc a, .desc button, .files summary, .ci-how summary { color: var(--on); text-decoration: underline 1px; text-underline-offset: 4px }
@@ -71,11 +72,11 @@
   input[type=checkbox] { border-radius: 11px }
 
   /* Lists are one card with a gap as thin as a line. */
-  .opts, .list, .lib ul, .picklist:where(:not(.pictures)), .picks, .figures, .cards.rows, .chan-more { gap: 1px }
-  .opts > *, .list > *, .lib .nv, .picklist:where(:not(.pictures)) li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
+  .opts, .list, .lib ul, .picklist:where(:not(.pictures, .upright)), .picks, .figures, .cards.rows, .chan-more { gap: 1px }
+  .opts > *, .list > *, .lib .nv, .picklist:where(:not(.pictures, .upright)) li, .pick, .chan-more .opt, .cards.rows .card, .found-row, .chapters li { border-radius: 0 }
   .cards.rows .card { background: var(--c2) }
-  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist:where(:not(.pictures)) li:first-child, .cards.rows .card:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px }
-  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist:where(:not(.pictures)) li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
+  .opts > :first-child, .list > :first-child, .lib li:first-child .nv, .picklist:where(:not(.pictures, .upright)) li:first-child, .cards.rows .card:first-child { border-top-left-radius: 20px; border-top-right-radius: 20px }
+  .opts > :last-child, .list > :last-child, .lib li:last-child .nv, .picklist:where(:not(.pictures, .upright)) li:last-child, .cards.rows .card:last-child { border-bottom-left-radius: 20px; border-bottom-right-radius: 20px }
   .opts > :only-child { border-radius: 20px }
   .list > [data-now] { border-radius: 0 }
   .list > [data-now]:first-child { border-radius: 20px 20px 0 0 }

@@ -33,7 +33,7 @@ export function FromChannel({ child, channel, reload }: { child: Child; channel:
   const { look, box } = useLook((v: { id: string; title: string; file?: string }) => ({ title: v.title, picture: picture(v), ...(v.file ? { id: v.id, file: v.file } : { tube: v.id }) })), { asks } = rights()
   const now = (v: Found): Found => { const h = of.get(v.id); return { ...v, file: h?.file ?? v.file ?? '', status: way.includes(v.id) ? 'downloading' : h?.there ? 'downloaded' : h?.waits ? 'waiting' : here.data.value && (v.status === 'downloaded' || v.status === 'waiting') ? 'available' : v.status } }
   const send = async (chosen: Found[]) => {
-    const { given, coming: later, too_long: long } = await api<{ given: number; coming: number; too_long: number }>(`${at}/picked`, { method: 'POST', json: { videos: chosen.map(({ id: vid, title, duration: seconds }) => ({ id: vid, title, duration: seconds })) } })
+    const { given, coming: later, too_long: long } = await api<{ given: number; coming: number; too_long: number }>(`${at}/picked`, { method: 'POST', json: { videos: chosen.map(({ id: vid, title, duration: seconds, short }) => ({ id: vid, title, duration: seconds, ...(short && { short }) })) } })
     const more = given && msg`${name} has ${count(given, ...VIDEOS)} more`, comes = later && (later === 1 ? msg`${count(later, ...VIDEOS)} is on its way` : msg`${count(later, ...VIDEOS)} are on their way`), not = long && (long === 1 ? msg`${count(long, ...VIDEOS)} is longer than you allow` : msg`${count(long, ...VIDEOS)} are longer than you allow`)
     toast([more && comes ? msg`${more}, and ${comes}` : more || comes, not].filter(Boolean).join('. ')); refreshNow(); await Promise.all([here.reload(), reload()])
   }

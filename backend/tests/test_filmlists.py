@@ -2,6 +2,7 @@
 import unittest
 
 import feed
+import people
 import playlists
 import takeout
 from tests import kit
@@ -98,7 +99,7 @@ class InListsTests(Lists):
 
 
 class WhoseTests(Lists):
-    """Cinema is for admins."""
+    """Cinema is for admins, and for whom they let in."""
     def setUp(self):
         super().setUp(); self.addCleanup(self.role, 'admin')
 
@@ -110,6 +111,9 @@ class WhoseTests(Lists):
 
     def test_who_is_no_admin_any_more(self):
         self.put('v1', 'Kelp'); self.role('member'); self.assertEqual((self.inside(), self.page()['total'], self.many()), (['v1'], 1, [1])); self.role('admin'); self.assertEqual((self.inside(), self.many()), (['v1', 'Kelp'], [2]))
+
+    def test_a_member_who_was_let_in(self):
+        self.role('member'); people.change(self.conn, self.me, cinema=True); self.put('v1', 'Kelp'); self.assertEqual((self.inside(), self.many()), (['v1', 'Kelp'], [2])); people.change(self.conn, self.me, cinema=False); self.assertEqual((self.inside(), self.many()), (['v1'], [1]))
 
     def test_a_playlist_of_somebody_else(self):
         r = self.sam.post(f'{self.at_list}/videos', json={'video_ids': [self.id('Kelp')]}); self.assertEqual(r.status_code, 404); self.put('Kelp'); self.assertEqual(self.sam.get(f"/api/playlists/for-video/{self.id('Kelp')}").get_json(), [])

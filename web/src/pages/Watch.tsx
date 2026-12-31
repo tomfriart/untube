@@ -20,6 +20,11 @@ import { Icon, type IconSource } from '../ui/Icon'
 import { Menu } from '../ui/Menu'
 import { About, Chapters, SponsorBox } from './watch/About'
 import { By } from './watch/By'
+import { mayShare } from '../together/may'
+import { party, planning } from '../together/now'
+import { Later } from '../shell/Later'
+import { loadNotice, loadStrip } from '../shell/rest'
+import { MORE } from '../ui/more'
 import { Again, gone } from '../video/Card'
 import { More, Queue } from './watch/Side'
 import { OfFilm } from './films/OfFilm'
@@ -53,6 +58,7 @@ export const Watch: Page = ({ route }) => {
   }, [id])
   useEffect(() => { if (video && !film && !video.ghost) { markSeen(video); if (video.sent) opened(video); lookUp(video.id) } }, [video?.id, video?.ghost])
 
+  const shared = party.value
   if (gone) return <Gone id={id} video={video} failed={trouble === 'failed'} again={again} title={title} />
   /** After rejecting or deleting: on with the playlist, or back to the feed. */
   const leave = () => { left.current = id; if (next) open(next); else go({ page: 'feed' }, { replace: true }) }
@@ -60,11 +66,12 @@ export const Watch: Page = ({ route }) => {
   return (
     <div class="watch">
       <div class="stage" ref={stage} style={{ backgroundImage: `url("${picture}")`, ...(settings.value.player_rounded === false && { borderRadius: 0 }) }}>
-        {playable && <Player p={p} video={playable} leaving={playable.id !== id} next={next} onNext={onNext} onPrev={onPrev} />}
+        {playable && <Player p={p} video={playable} leaving={playable.id !== id} next={next} onNext={onNext} onPrev={onPrev} over={shared && <Later key={shared.at.code} from={loadNotice} or={None} s={shared} p={p} />} />}
       </div>
       <div class="w-main">
         <h1 tabIndex={-1} ref={title}>{name}</h1>
         {now && !now.film && <By v={{ ...now, like_count: video?.like_count }} to={href({ page: 'feed', channel: now.channel_id })}>{video && !film && <Actions v={video} p={p} leave={leave} />}</By>}
+        {shared && <Later key={shared.at.code} from={loadStrip} or={None} s={shared} p={p} at={href(route)} />}
         {tabs}
         {film && shown('about') && <OfFilm f={film} p={p} source={film.source} at={now?.film ? placeFor(now.film) : { page: film.series ? 'series' : 'films' }} />}
         {video && !film && shown('about') && <div class="boxes"><About key={id} v={video} p={p} /><SponsorBox p={p} /></div>}
@@ -78,10 +85,13 @@ export const Watch: Page = ({ route }) => {
   )
 }
 
+const None = () => null
+
 function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => void }) {
   const rejected = v.status === 'rejected', own = settings.value.player_mode !== 'default', out = rights().several ? msg`Remove` : msg`Delete`
   const later = () => { void setLater(v, !v.later) }, watched = () => { p.hold(!v.watched); void setWatched(v, !v.watched) }
   const away = () => { void reject(v, leave) }, back = () => { void restore(v) }, del = () => { p.hold(true); void remove(v, leave).then(done => { if (!done) p.hold(v.watched) }) }
+  const together = () => { planning.value = { id: v.id, title: titleFor(v), picture: thumbFor(v), duration: v.duration, rest: p.pause } }
   const native = !own && <Menu label={msg`Quality`} items={qualities(p)} trigger={t => <Button {...t}>{msg`Quality: ${qualityLabel(p)}`}</Button>} />
   // On a phone these are rarely needed while watching: one button holds them all.
   if (phone.value) return (
@@ -91,6 +101,7 @@ function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => v
         { label: v.later ? msg`Remove from Watch Later` : msg`Watch later`, icon: 'schedule', onSelect: later },
         { label: msg`Add to playlist`, icon: 'playlist_add', onSelect: () => addTo(v) },
         ...(others().length ? [{ label: msg`Send`, icon: 'send' as const, onSelect: () => { sending.value = v } }] : []),
+        ...(mayShare() ? [{ label: msg`Watch together`, icon: MORE.group, onSelect: together }] : []),
         { label: v.watched ? msg`Mark as unwatched` : msg`Mark as watched`, icon: v.watched ? 'undo' : 'check', onSelect: watched },
         rejected ? { label: msg`Restore to feed`, icon: 'undo', onSelect: back } : { label: msg`Reject`, icon: 'archive', onSelect: away },
         { label: out, icon: 'delete', danger: true, onSelect: del },
@@ -106,6 +117,7 @@ function Actions({ v, p, leave }: { v: VideoDetails; p: Playback; leave: () => v
         {act(v.later ? 'schedule_fill' : 'schedule', msg`Later`, later, v.later)}
         {act('playlist_add', msg`Playlist`, () => addTo(v))}
         {others().length > 0 && act('send', msg`Send`, () => { sending.value = v })}
+        {mayShare() && act(MORE.group, msg`Together`, together)}
         {act('check', msg`Watched`, watched, v.watched)}
         {rejected ? act('undo', msg`Restore`, back) : act('archive', msg`Reject`, away)}
         {act('delete', out, del)}

@@ -1,5 +1,5 @@
 /** Which channels a child has, and the new videos that a grown-up looks at first. */
-import { screen, waitFor, within } from '@testing-library/preact'
+import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { choices, choose } from './choose'
@@ -47,8 +47,15 @@ describe('the options of a channel', () => {
   })
   it('how many to keep, and how much space', async () => {
     const s = await openFinn(); await press('Options for Slow Rails'); const d = await dialog('Slow Rails'), type = async (name: string, text: string) => { const f = d.getByRole('spinbutton', { name }); await userEvent.clear(f); await userEvent.type(f, `${text}{Enter}`) }
-    expect(d.getByRole('spinbutton', { name: 'Keep the newest' })).toHaveValue('All'); await type('Keep the newest', '20'); await type('Most space', '5'); await waitFor(() => expect(sent(s, 'PUT', 'UCa/options')).toEqual([{ keep_last_n: 20 }, { max_storage_gb: 5 }])); await userEvent.click(d.getByRole('button', { name: 'Done' })); await gone('Slow Rails'); await screen.findByText('38 videos, keeps 20')
+    expect(d.queryByRole('switch', { name: 'Skip Shorts' })).toBeNull(); expect(d.getByRole('spinbutton', { name: 'Keep the newest' })).toHaveValue('All'); await type('Keep the newest', '20'); await type('Most space', '5'); await waitFor(() => expect(sent(s, 'PUT', 'UCa/options')).toEqual([{ keep_last_n: 20 }, { max_storage_gb: 5 }])); await userEvent.click(d.getByRole('button', { name: 'Done' })); await gone('Slow Rails'); await screen.findByText('38 videos, keeps 20')
   })
+})
+
+describe('the Shorts of a channel', () => {
+  it('the child can go without them, when they are not skipped for everybody', async () => {
+    const s = await openFinn(); await press('Options for Slow Rails'); const d = await dialog('Slow Rails'); act(() => { s.lib.settings.value = { ...s.lib.settings.value, skip_shorts: false } }); const flip = d.getByRole('switch', { name: 'Skip Shorts' }); expect(flip).not.toBeChecked(); await userEvent.click(flip); await waitFor(() => expect(sent(s, 'PUT', 'UCa/options')).toEqual([{ skip_shorts: true }]))
+  })
+  it('not where one picks each video', async () => { const s = await openFinn({ child: { channels: [{ ...CHILD.channels[0]!, how: 'only' }] } }); act(() => { s.lib.settings.value = { ...s.lib.settings.value, skip_shorts: false } }); await press('Options for Slow Rails'); expect((await dialog('Slow Rails')).queryByRole('switch', { name: 'Skip Shorts' })).toBeNull() })
 })
 
 describe('the space of the child', () => {

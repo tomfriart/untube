@@ -22,6 +22,9 @@
 .head { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 20px }
 .head h1 { font-size: 2.75rem; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere }
 .head .mut { font-weight: 500; margin-top: 10px }
+/* Beside an arrow back a long name goes on below itself, not under the arrow, which stays at the middle of its first line. */
+.with-back { align-items: flex-start }
+.with-back > h1 { flex: 1 1 0; min-width: 50%; padding-top: max(0px, 22px - .5lh); margin-top: min(0px, 22px - .5lh) }
 .head-acts { display: flex; gap: 8px; margin-left: auto }
 .head-acts > .find { width: 300px }
 .after { margin-top: 20px }

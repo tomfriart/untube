@@ -162,7 +162,7 @@ class AskTests(AskingCase):
         """Eight chosen videos took half a minute, and were lost when the page was left."""
         following.follow(self.conn, self.who['Robin'], {**CHANNEL, 'download_mode': 'latest'}); following.follow(self.conn, self.who['Sam'], {**CHANNEL, 'download_mode': 'latest'})
         ids = [f'browse{n:05}' for n in range(8)]; shown = [{'id': vid, 'title': f'Ride {n}', 'url': f'https://www.youtube.com/watch?v={vid}', 'duration': 60 + n, 'thumbnail': ''} for n, vid in enumerate(ids)]
-        with mock.patch.object(backend, 'fetch_channel_videos', return_value=(shown[:5], '')), mock.patch.object(backend, 'search_channel', return_value=shown[5:]):
+        with mock.patch.object(backend._pages, 'page', return_value=shown[:5]), mock.patch.object(backend, 'search_channel', return_value=shown[5:]):
             self.robin.get(f'/api/channels/{B}/browse'); self.robin.get(f'/api/channels/{B}/browse?q=ride')
         with mock.patch.object(backend, 'fetch_video_stub', side_effect=AssertionError('asks YouTube')), mock.patch.object(backend, '_wake'):
             self.assertEqual(self.post(self.robin, '/api/videos/download', video_ids=ids, channel_id=B), (200, {'ok': True, 'queued': 8}))
@@ -182,7 +182,7 @@ class AskTests(AskingCase):
         self.video(ids[0], 'Robin')
         library.give(self.conn, self.who['Sam'], ids[0], B)
         self.post(self.sam, '/api/videos/download', video_ids=ids[1:2], channel_id=B)
-        with mock.patch.object(backend, 'fetch_channel_videos', return_value=([{'id': vid, 'title': vid} for vid in ids], '')):
+        with mock.patch.object(backend._pages, 'page', return_value=[{'id': vid, 'title': vid} for vid in ids]):
             seen = lambda: [v['status'] for v in self.sam.get(f'/api/channels/{B}/browse').get_json()]
             self.assertEqual(seen(), ['downloaded', 'asked', 'available'])
             self.say('no')

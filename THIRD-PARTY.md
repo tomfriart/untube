@@ -38,6 +38,7 @@ stand in the image, under `/usr/share/doc` and beside each Python package.
 | [nginx](https://nginx.org/) | BSD 2-Clause |
 | [Supervisor](https://github.com/Supervisor/supervisor) | BSD-derived |
 | Media driver for Intel graphics chips | MIT and BSD |
+| [Mesa](https://www.mesa3d.org/), its driver for AMD graphics cards | MIT |
 | [Flask](https://github.com/pallets/flask), Werkzeug, Jinja, Click | BSD 3-Clause |
 | [Waitress](https://github.com/Pylons/waitress) | Zope Public License 2.1 |
 | [APScheduler](https://github.com/agronholm/apscheduler), [Flask-CORS](https://github.com/corydolphin/flask-cors), [PyJWT](https://github.com/jpadilla/pyjwt) | MIT |

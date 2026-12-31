@@ -77,3 +77,5 @@
 .telling li { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 14px; border-radius: 18px; background: color-mix(in srgb, var(--on) 14%, var(--sf)); font-size: 1.0714rem; font-weight: 650; overflow-wrap: anywhere }
 .telling svg { flex: none }
 .sees { grid-column: 1 / -1; justify-self: center; max-width: 26em; color: var(--ov); font-size: 1.1429rem; font-weight: 650; line-height: 1.35; text-wrap: balance }
+/* Below the figure, beside the way out: a line of its own is too much for a phone on its side. */
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) { .sees { grid-column: 1; max-width: 16em } }

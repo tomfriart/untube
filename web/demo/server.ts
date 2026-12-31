@@ -54,11 +54,12 @@ function enter(w: World, person: number | undefined) {
   return { ok: true, person, look: {} }
 }
 
-/** Everything of a channel, as if YouTube said it. */
+/** Everything of a channel, as if YouTube said it. It has no Shorts. */
 function browse({ w, me: person, at, q }: Asked, status: (id: string) => string) {
-  const cid = at.at(-1)!, words = bare(q.get('q') ?? '').split(/\s+/).filter(Boolean), most = Number(q.get('max')) || 50
-  return [...w.facts.values()].filter(v => (cid === 'uncategorized' ? w.state.lines[person]?.[v.id]?.channel === cid : v.channel_id === cid) && words.every(x => bare(v.title).includes(x))).sort((a, b) => a.upload_date < b.upload_date ? 1 : -1).slice(0, most)
-    .map(v => ({ id: v.id, title: v.title, duration: v.duration, upload_date: v.upload_date, thumbnail: v.thumbnail, channel_id: v.channel_id, channel_name: v.channel_name, file: v.file_path, status: status(v.id) }))
+  if (q.get('shorts')) return []
+  const cid = at.at(-1)!, words = bare(q.get('q') ?? '').split(/\s+/).filter(Boolean), from = Number(q.get('from')) || 0, most = Number(q.get('max')) || 50
+  return [...w.facts.values()].filter(v => (cid === 'uncategorized' ? w.state.lines[person]?.[v.id]?.channel === cid : v.channel_id === cid) && words.every(x => bare(v.title).includes(x))).sort((a, b) => a.upload_date < b.upload_date ? 1 : -1).slice(from, from + most)
+    .map(v => ({ id: v.id, short: false, title: v.title, duration: v.duration, upload_date: v.upload_date, thumbnail: v.thumbnail, channel_id: v.channel_id, channel_name: v.channel_name, file: v.file_path, status: status(v.id) }))
 }
 const changeCard = (w: World, person: number, sent: Sent) => { const c = w.state.people[person]!; if (text(sent.name).trim()) c.name = text(sent.name).trim(); if (typeof sent.shape === 'string') c.shape = sent.shape; if (typeof sent.tint === 'number') c.tint = sent.tint; if (typeof sent.wears === 'string') c.wears = sent.wears === '//' ? '' : sent.wears }
 const childOf = ({ w, me: person, at }: Asked) => { const child = Number(at[0]); kids.looksAfter(w, person, child); return child }
@@ -84,11 +85,12 @@ const ROUTES: Route[] = [
   route('PUT', 'me/pin', 'member', ({ w, me: person, sent }) => { own<Sent>(w, person, '/api/me').pin = text(sent.pin).length; return me(w, person) }),
   route('PUT', 'me/password', 'member', ok),
   route('GET', 'me/outside', 'member', () => ({ back: false, bad: '' })),
+  route('GET', 'together/way', 'member', () => ({ links: 'unknown', at: '' })),
 
   // ── The lists ──
   route('GET', 'changes', 'member', ({ w, me: person }) => {
     const waits = kids.waiting(w, person), admin = w.state.people[person]!.role === 'admin'
-    return { topics: { ...lists.topics(w, person), me: mark(me(w, person)), asked: mark([waits, kids.answered(w, person)]) }, counts: { ...lists.counts(w, person), requests: admin ? (recorded(w, person, '/api/admin/requests') as { waiting?: unknown[] } | undefined)?.waiting?.length ?? 0 : 0, wishes: kids.wishesOf(w, person) }, downloads: [], coming: [] }
+    return { topics: { ...lists.topics(w, person), me: mark(me(w, person)), asked: mark([waits, kids.answered(w, person)]) }, counts: { ...lists.counts(w, person), requests: admin ? (recorded(w, person, '/api/admin/requests') as { waiting?: unknown[] } | undefined)?.waiting?.length ?? 0 : 0, wishes: kids.wishesOf(w, person) }, downloads: [], coming: [], together: [] }
   }),
   route('GET', 'feed', 'member', ({ w, me: person, q }) => lists.feed(w, person, q)),
   route('POST', 'feed/watched', 'member', ({ w, me: person, sent }) => lists.allWatched(w, person, sent)),

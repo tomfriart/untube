@@ -2,14 +2,15 @@
     the server has a newer interface, that one is loaded, once it disturbs nothing. */
 import { effect, signal } from '@preact/signals'
 import { playsFilm, playsVideo, route } from '../shell/router'
+import { party } from '../together/now'
 
 const AT_MOST_EVERY = 30_000
 const NAME = /\/assets\/index-[\w-]+\.js/
 const newer = signal(false)
 export const page = { reload: () => location.reload(), /** To another website. */ leave: (to: string) => { location.assign(to) } }
 
-/** Not over a video, an open dialog or half-typed text. */
-const busy = () => playsVideo(route.peek()) || playsFilm(route.peek()) || !!document.querySelector('dialog[open]') || [...document.querySelectorAll<HTMLInputElement>('input:not([type=checkbox],[type=range],[type=radio],[type=file]), textarea')].some(e => e === document.activeElement && !!e.value)
+/** Not over a video, an open dialog or half-typed text, nor while somebody shares what they watch. */
+const busy = () => !!party.peek() || playsVideo(route.peek()) || playsFilm(route.peek()) || !!document.querySelector('dialog[open]') || [...document.querySelectorAll<HTMLInputElement>('input:not([type=checkbox],[type=range],[type=radio],[type=file]), textarea')].some(e => e === document.activeElement && !!e.value)
 const go = () => { if (newer.peek() && !busy()) { newer.value = false; page.reload() } }
 
 export function startUpdates(mine = NAME.exec(document.querySelector<HTMLScriptElement>('script[src*="/assets/index-"]')?.src ?? '')?.[0]): () => void {

@@ -22,14 +22,14 @@ import { msg } from '../lib/words'
 
 const HIDE_AFTER = 3000, NOTICE_FOR = 6000, DOUBLE_TAP = 300
 interface Neighbours { next?: Video | undefined; onNext?: (() => void) | undefined; onPrev?: (() => void) | undefined }
-interface Props extends Neighbours { p: Playback; video: VideoDetails; /** Another video is on its way. */ leaving?: boolean }
+interface Props extends Neighbours { p: Playback; video: VideoDetails; /** Another video is on its way. */ leaving?: boolean; /** Lies over the picture, also when it fills the screen. */ over?: ComponentChildren }
 
-export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
-  const own = settings.value.player_mode !== 'default'
+export function Player({ p, video, leaving, next, onNext, onPrev, over }: Props) {
+  const led = p.led.value, own = led || settings.value.player_mode !== 'default'
   const root = useRef<HTMLDivElement>(null), el = useRef<HTMLVideoElement>(null), full = useMemo(() => new Fullscreen(), [])
   useLayoutEffect(() => p.attach(el.current!), [])
   useLayoutEffect(() => p.open(video), [video])
-  useEffect(() => { if (leaving) p.pause() }, [leaving])
+  useEffect(() => { p.leaving = !!leaving; if (leaving) p.pause() }, [leaving])
   useEffect(() => full.attach(own ? root.current! : el.current!, el.current!), [own])
   useEffect(() => mediaSession(p), [])
   useEffect(() => mediaKeys({ next: onNext, prev: onPrev }), [onNext, onPrev])
@@ -37,16 +37,16 @@ export function Player({ p, video, leaving, next, onNext, onPrev }: Props) {
   useEffect(() => p.followSubtitles(own), [own, tracks, track])
   const s = settings.value
   const video_ = (
-    <video ref={el} playsInline controls={!own} loop={s.loop_video === true} poster={video.source ? video.source.poster : thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
+    <video ref={el} playsInline controls={!own} loop={!led && s.loop_video === true} poster={video.source ? video.source.poster : thumbFor(video)} aria-label={titleFor(video)} {...{ 'webkit-playsinline': 'true', 'x-webkit-airplay': 'allow' }}>
       {tracks.filter(t => !t.later).map(t => <track key={`${video.id} ${t.lang}`} kind="subtitles" src={t.url} srcLang={t.lang} label={languageName(t.lang)} />)}
     </video>
   )
   return (
-    <Frame p={p} own={own} full={full} root={root} picture={video_} next={next} onNext={onNext} onPrev={onPrev} />
+    <Frame p={p} own={own} full={full} root={root} picture={video_} next={next} onNext={onNext} onPrev={onPrev} over={over} />
   )
 }
 
-function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours & { p: Playback; own: boolean; full: Fullscreen; root: { current: HTMLDivElement | null }; picture: ComponentChildren }) {
+function Frame({ p, own, full, root, picture, next, onNext, onPrev, over }: Neighbours & { over: ComponentChildren; p: Playback; own: boolean; full: Fullscreen; root: { current: HTMLDivElement | null }; picture: ComponentChildren }) {
   const [idle, setIdle] = useState(false), scrub = useSignal<number | null>(null), taps = useRef({ at: 0, x: 0, sum: 0 }), [tapped, setTapped] = useState(0)
   const hide = useRef<ReturnType<typeof setTimeout>>(undefined), menuWasOpen = useRef(false), s = settings.value
   const menuOpen = () => !!root.current?.querySelector('[aria-expanded=true]')
@@ -106,6 +106,7 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev }: Neighbours
       {own && <Middle p={p} />}
       {own && <Controls p={p} full={full} scrub={scrub} wake={wake} onNext={onNext} onPrev={onPrev} />}
       {own && <Timing p={p} />}
+      {over}
       <Skipped p={p} />
       <SkipPart p={p} />
       {p.broken.value && <Broken p={p} />}
@@ -154,7 +155,7 @@ function Controls({ p, full, scrub, wake, onNext, onPrev }: Neighbours & { p: Pl
           ? <Menu label={msg`Subtitles`} items={languages(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} />} />
           : <Control class="wide" icon={ICONS.closed_caption} label={msg`Subtitles`} keys="c" aria-pressed={!!p.track.value} onClick={() => toggleSubtitles(p)} />)}
         {sounds(p).length > 0 && <Menu label={msg`Sound`} items={sounds(p)} trigger={t => <Control {...t} class="wide" icon={ICONS.graphic_eq} label={msg`Sound: ${soundLabel(p)}`} />} />}
-        <Menu label={msg`Speed`} items={speeds(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={msg`Speed: ${speedLabel(p.rate.value)}`} title={msg`Speed (< and >)`}>{p.rate.value}×</button>} />
+        {!p.led.value && <Menu label={msg`Speed`} items={speeds(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={msg`Speed: ${speedLabel(p.rate.value)}`} title={msg`Speed (< and >)`}>{p.rate.value}×</button>} />}
         <Menu label={msg`Quality`} items={qualities(p)} trigger={t => <button {...t} type="button" class="pb pill wide" aria-label={msg`Quality: ${qualityLabel(p)}`} title={msg`Quality`}>{qualityLabel(p).split(',')[0]}</button>} />
         <Chapters p={p} />
         {p.canPip.value && <Control class="wide" icon={ICONS.picture_in_picture_alt} label={msg`Picture in picture`} onClick={p.pictureInPicture} />}
@@ -178,7 +179,7 @@ function All({ p }: { p: Playback }) {
   const items: MenuItem[] = view ? [{ label: msg`Back from ${names[view].toLowerCase()}`, icon: 'arrow_back', stays: true, onSelect: () => setView('') }, ...lists[view](p)] : [
     ...(sounds(p).length ? [open('Sound', ICONS.graphic_eq, soundLabel(p))] : []),
     ...(p.tracks.value.length ? [open('Subtitles', ICONS.closed_caption, track ? languageName(track.lang) : msg`Off`)] : []),
-    open('Speed', ICONS.speed, speedLabel(p.rate.value)), open('Quality', ICONS.high_quality, qualityLabel(p)),
+    ...(p.led.value ? [] : [open('Speed', ICONS.speed, speedLabel(p.rate.value))]), open('Quality', ICONS.high_quality, qualityLabel(p)),
     ...(p.chapters.value.length ? [open('Chapters', ICONS.toc)] : []),
     ...(p.canPip.value ? [{ label: msg`Picture in picture`, icon: ICONS.picture_in_picture_alt, onSelect: p.pictureInPicture }] : []),
   ]

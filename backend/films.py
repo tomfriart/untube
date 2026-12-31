@@ -1,4 +1,4 @@
-"""Films and series from folders of the server, which are only ever read. For now for admins only, and for a child what an admin picked for it."""
+"""Films and series from folders of the server, which are only ever read. For admins, for the members they let in, and for a child what an admin picked for it."""
 import hashlib
 import json
 import os
@@ -13,6 +13,8 @@ from urllib.parse import quote
 
 from flask import Blueprint, Response, abort, g, jsonify, request, send_file
 
+import cards
+import conversions
 import faces
 import filmcare
 import filmcut
@@ -31,7 +33,7 @@ import people
 import pieces
 import schema
 import speaking
-from access import level, no, server
+from access import level, no, no_cinema, server
 
 addresses = Blueprint('films', __name__)
 MEDIA = Path('/media')  # each folder in it is one that the container was given
@@ -71,7 +73,7 @@ def _now():
 
 
 @addresses.get('/api/films/titles')  # nginx sends /api/films itself on to /api/films/
-@level('admin', again=False)
+@level('member', cinema=True)
 def listed():
     """All films or all series, or what is in a folder with a place of its own. That is not among the others."""
     own = [p['folder'] for p in filmlist.places(g.db)]
@@ -82,7 +84,7 @@ def listed():
 
 
 @addresses.get('/api/films/home')
-@level('admin', again=False)
+@level('member', cinema=True)
 def home():
     """The rows of a page of Cinema: `tab` is home, films or series, or `folder` one with a place of its own."""
     if 'folder' in request.args:
@@ -91,13 +93,13 @@ def home():
 
 
 @addresses.get('/api/films/find')
-@level('admin', again=False)
+@level('member', cinema=True)
 def find():
     return jsonify(filmrows.find(g.db, g.person, request.args.get('q', '')[:200]))
 
 
 @addresses.get('/api/films/any')
-@level('admin', again=False)
+@level('member', cinema=True)
 def any_one():
     """For who can not choose: something one did not see yet."""
     return jsonify(filmrows.any_one(g.db, g.person, 'series' if request.args.get('kind') == 'series' else 'film', request.args.get('folder')) or abort(404))
@@ -147,7 +149,7 @@ def _about(says):
 
 
 @addresses.get('/api/films/title/<int:n>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def title(n):
     r = next(iter(filmrows.titles(g.db, g.person, 'f.id = ?', (n,))), None) or abort(404)
     videos = g.db.execute(f'SELECT v.*, p.time, p.duration, p.seen FROM film_videos v LEFT JOIN film_progress p ON p.video = v.id AND p.person = ? WHERE v.film = ? AND {HERE} ORDER BY {filmseen.ORDER}', (g.person, n)).fetchall()
@@ -286,7 +288,7 @@ def _said():
 
 
 @addresses.put('/api/films/<i>/progress')
-@level('admin', again=False)
+@level('member', cinema=True)
 def progress(i):
     try:
         filmseen.save(g.db, g.person, i, _said().get('time'), _said().get('duration'), _now())
@@ -300,7 +302,7 @@ def progress(i):
 
 
 @addresses.put('/api/films/seen')
-@level('admin', again=False)
+@level('member', cinema=True)
 def seen():
     """`{videos: [ids], on}`"""
     try:
@@ -311,7 +313,7 @@ def seen():
 
 
 @addresses.delete('/api/films/going/<int:n>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def leave_out(n):
     return jsonify({'ok': True}) if filmseen.leave_out(g.db, g.person, n) else abort(404)
 
@@ -329,13 +331,13 @@ def _shown(path, how=FOREVER):
 
 
 @addresses.get('/api/films/pictures/<name>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def picture(name):
     return _shown(pictures() / name) if filmpics.NAME.fullmatch(name) else abort(404)
 
 
 @addresses.get('/api/films/pictures/small/<name>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def small_picture(name):
     try:
         path, small = filmpics.small(pictures(), name) if filmpics.NAME.fullmatch(name) else abort(404)
@@ -345,7 +347,7 @@ def small_picture(name):
 
 
 @addresses.get('/api/films/stills/<name>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def still(name):
     """One picture of an episode: its id, a dot, and which file it was made of."""
     i, _, changed = name.partition('.')
@@ -428,6 +430,16 @@ def change():
     return jsonify(_overview())
 
 
+@addresses.get('/api/admin/cards')
+@level('admin')
+def graphics():
+    """The graphics cards of the server, and what converts now."""
+    if not conversions.converts():
+        filmstream.look_again()
+    now = filmstream.chip()
+    return jsonify({'chosen': people.server_settings(g.db)['convert_with'], 'now': now and {'maker': now['maker'], 'name': now['name']}, 'cards': cards.look()})
+
+
 @addresses.post('/api/admin/films/look')
 @level('admin')
 def look_now():
@@ -447,19 +459,22 @@ def _read(film, path, changed, size):
 
 
 def _who():
-    if g.role == 'member':
-        abort(no(403, 'This is for admins.'))
+    if g.role != 'child' and not people.sees_films(g.db, g.person):
+        abort(no_cinema())
 
 
 def _may(i):
-    """An admin has all of them, and a child what it was given, as long as there is time."""
+    """Whoever Cinema is open for has all of them, and a child what it was given, as long as there is time."""
     _who()
-    return g.role == 'admin' or kids.may_play(g.db, g.person, i, kids.now())
+    return g.role != 'child' or kids.may_play(g.db, g.person, i, kids.now())
 
 
 def film(i):
-    if not _may(i):
-        abort(404)
+    return found(i) if _may(i) else abort(404)
+
+
+def found(i):
+    """The same, when somebody else says who may see it: together.py."""
     r = g.db.execute(f'SELECT v.path FROM film_videos v WHERE v.id = ? AND {HERE}', (i,)).fetchone() or abort(404)
     path = MEDIA / os.fsdecode(r['path'])
     try:
@@ -497,7 +512,7 @@ def _moved(i, all_of_them):
 
 
 @addresses.put('/api/films/<i>/subtitles/<key>')
-@level('admin', again=False)
+@level('member', cinema=True)
 def move(i, key):
     """`{by, speed}`, for everybody who watches it: a file with the wrong times is wrong for all."""
     by, speed = _said().get('by'), _said().get('speed')
@@ -526,18 +541,26 @@ def _named(i):
 @level('child')
 def one(i):
     f = film(i)
+    return jsonify({'id': i, **_named(i), **for_player(f), 'skips': [] if g.role == 'child' else filmintro.skips(g.db, i, f.info)})
+
+
+def for_player(f):
+    """What a player has to know of the file."""
     info = f.info
-    return jsonify({'id': i, **_named(i), 'duration': info['duration'], 'box': info['box'], 'picture': info['picture'], 'sounds': info['sounds'], 'chapters': info['chapters'],
-                    'skips': [] if g.role == 'child' else filmintro.skips(g.db, i, info), 'subtitles': _moved(i, subtitles(f)), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())})
+    return {**{k: info[k] for k in ('duration', 'box', 'picture', 'sounds', 'chapters')}, 'subtitles': _moved(f.id, subtitles(f)), 'sizes': sizes(info['picture']), 'copies': bool(filmstream.starts(f, 0)), 'chip': bool(filmstream.chip())}
 
 
 @addresses.get('/api/films/<i>/file')
 @level('child')
 def the_file(i):
+    return sent(film(i))
+
+
+def sent(f):
     """Says whether; nginx, which asks with X-Files-At, sends the file itself."""
-    path = film(i).path
-    if at := request.headers.get('X-Files-At'):
-        answer = Response(headers={'X-Accel-Redirect': at + quote(os.fsencode(path.relative_to(MEDIA)))})
+    path = f.path
+    if 'X-Files-At' in request.headers:
+        answer = Response(headers={'X-Accel-Redirect': '/films/' + quote(os.fsencode(path.relative_to(MEDIA)))})
         del answer.headers['Content-Type']
     else:
         answer = send_file(path, conditional=True)
@@ -549,18 +572,22 @@ def the_file(i):
 
 def _asked(i, tab, size, sound):
     f = film(i)
+    return f, f'{g.person}-{tab}', how_of(f, tab, size, sound)
+
+
+def how_of(f, tab, size, sound):
     if not TAB.fullmatch(tab) or size not in (0, *filmstream.BOX) or sound >= max(1, len(f.info['sounds'])):
         abort(404)
-    return f, f'{g.person}-{tab}', (size, sound)
+    return size, sound
 
 
 def _folder():
     return pieces.root(g.db, server.data()) / 'films'
 
 
-def _piece(what, *args):
+def _piece(what, *args, **more):
     try:
-        path = what(_folder(), *args)
+        path = what(_folder(), *args, **more)
         answer = send_file(path, mimetype='video/mp4', conditional=False, etag=False)
     except filmstream.No as e:
         abort(e.code)
@@ -579,6 +606,10 @@ def _from():
 @level('child')
 def playlist(i, tab, size, sound):
     f, _, how = _asked(i, tab, size, sound)
+    return list_of(f, how)
+
+
+def list_of(f, how):
     begins = filmstream.starts(f, how[0])
     if not begins:
         abort(415)
@@ -590,18 +621,22 @@ def playlist(i, tab, size, sound):
 def beginning(i, tab, size, sound):
     """`from`: where somebody starts, so what is made for this is the first piece they need."""
     f, key, how = _asked(i, tab, size, sound)
-    return _piece(filmstream.beginning, key, f, how, filmcut.at(filmstream.starts(f, how[0]), _from()))
+    return begin_of(key, f, how)
+
+
+def begin_of(key, f, how, **more):
+    return _piece(filmstream.beginning, key, f, how, filmcut.at(filmstream.starts(f, how[0]), _from()), **more)
 
 
 @addresses.get('/api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s')
 @level('child')
 def piece(i, tab, size, sound, n):
-    return _piece(filmstream.piece, *_order(_asked(i, tab, size, sound)), n)
+    f, key, how = _asked(i, tab, size, sound)
+    return piece_of(key, f, how, n)
 
 
-def _order(asked):
-    f, key, how = asked
-    return key, f, how
+def piece_of(key, f, how, n, **more):
+    return _piece(filmstream.piece, key, f, how, n, **more)
 
 
 @addresses.post('/api/films/stop/<tab>')
@@ -649,7 +684,10 @@ def _inside(f, n):
 @addresses.get('/api/films/<i>/subtitles/<key>.vtt')
 @level('child')
 def text(i, key):
-    f = film(i)
+    return text_of(film(i), key)
+
+
+def text_of(f, key):
     if key not in [s['key'] for s in subtitles(f)]:
         abort(404)
     if key[0] == 'b':

@@ -21,15 +21,25 @@ a.w-ch:hover b { text-decoration: underline }
 .w-keeps { display: grid; gap: 4px; min-width: 176px }
 .acts button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; background: var(--c3) }
 .acts button[aria-pressed=true] { border-radius: 22px; background: var(--sc); color: var(--osc) }
-/* Never wider than the page: what does not fit goes on to a next line, in rows of three where there is little room (an iPad, and more so in Dutch). */
+/* Never wider than the page: what does not fit goes on to a next line, in rows of three where there is little room (an iPad, and more so in Dutch). Seven of them stand in four and three. */
 .acts { flex-wrap: wrap }
-@container video (max-width: 720px) {
+@container video (max-width: 760px) {
   .w-acts:has(> .acts), .acts { flex: 1 1 100% }
   .acts button { flex: 1 1 30% }
   .acts button:first-child { border-radius: 20px 8px 8px }
   .acts button:nth-child(3) { border-radius: 8px 20px 8px 8px }
   .acts button:nth-child(4) { border-radius: 8px 8px 8px 20px }
   .acts button:last-child { border-radius: 8px 8px 20px }
+  .acts button[aria-pressed=true] { border-radius: 22px }
+}
+@container video (max-width: 860px) {
+  .w-acts:has(> .acts > :nth-child(7)), .acts:has(> :nth-child(7)) { flex: 1 1 100% }
+  .acts:where(:has(> :nth-child(7))) button { flex: 1 1 22% }
+  .acts:where(:has(> :nth-child(7))) button:first-child { border-radius: 20px 8px 8px }
+  .acts:where(:has(> :nth-child(7))) button:nth-child(3) { border-radius: 8px }
+  .acts:where(:has(> :nth-child(7))) button:nth-child(4) { border-radius: 8px 20px 8px 8px }
+  .acts:where(:has(> :nth-child(7))) button:nth-child(5) { border-radius: 8px 8px 8px 20px }
+  .acts:where(:has(> :nth-child(7))) button:last-child { border-radius: 8px 8px 20px }
   .acts button[aria-pressed=true] { border-radius: 22px }
 }
 .boxes { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start }

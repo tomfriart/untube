@@ -1,5 +1,5 @@
 /** Finding a setting and going to its row. */
-import { channels } from '../../data/library'
+import { channels, settings } from '../../data/library'
 import { rights } from '../../data/me'
 import { href, keep, type Route } from '../../shell/router'
 import { Empty } from '../../ui/Empty'
@@ -20,7 +20,7 @@ export function homeOf(r: Route, several: boolean, admin: boolean): Route {
   return admin ? { page: 'admin', tab: 'system' } : { page: 'settings', tab: 'you' }
 }
 
-export const hitsFor = (q: string) => search(q, rights(), channels.value.filter(c => c.id !== 'uncategorized'))
+export const hitsFor = (q: string) => search(q, { ...rights(), shorts: settings.value.skip_shorts === false }, channels.value.filter(c => c.id !== 'uncategorized'))
 /** The row an address leads to. On People it is a person, who is no row to jump to. */
 export const atOf = (r: Route) => 'at' in r && !(r.page === 'admin' && r.tab === 'people') ? r.at : undefined
 

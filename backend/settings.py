@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import cards
 import people
 
 SECRET = ('ntfy_url', 'webhook_url')  # these may hold tokens
@@ -181,6 +182,10 @@ def checked(d, s):
         s['min_free_gb'] = max(0.0, min(10000.0, float(d['min_free_gb'])))
     if 'pieces_folder' in d:
         s['pieces_folder'] = d['pieces_folder']  # pieces.py looks at the folder itself
+    if d.get('convert_with') in cards.CHOICES:
+        s['convert_with'] = d['convert_with']
+    if 'together_links' in d:
+        s['together_links'] = bool(d['together_links'])
     if 'notify_failures' in d:
         s['notify_failures'] = bool(d['notify_failures'])
     if 'notify_disk' in d:

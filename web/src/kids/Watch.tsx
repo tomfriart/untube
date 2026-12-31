@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
+import { bare } from '../lib/roof'
 import { upright } from '../lib/screen'
 import { Roof } from '../shell/Roof'
 import { Figure } from './Figure'
@@ -16,7 +17,9 @@ const SHOWN = 3000
 export function Watch({ film, who }: { film: Film; who: Me }) {
   const el = useRef<HTMLVideoElement>(null), [reel, setReel] = useState<Reel>(), [touched, touch] = useState(0), [quiet, setQuiet] = useState(false), w = words.value
   useEffect(() => { const r = new Reel(film, el.current!); setReel(r); return r.start() }, [film.id])
-  const playing = !!reel?.playing.value
+  const playing = !!reel?.playing.value, lies = !upright.value
+  const [above, setAbove] = useState(false)
+  useLayoutEffect(() => setAbove(lies && bare()), [lies])
   useEffect(() => {
     setQuiet(false)
     if (!playing) return undefined
@@ -32,8 +35,8 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
 
   return (
     // A tap on the picture never pauses: little hands touch it all the time.
-    <div class={`viewing ${quiet ? 'quiet' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
-      {!upright.value && <Roof of="#000" />}<Land />
+    <div class={`viewing ${quiet ? 'quiet' : ''} ${above ? 'bare' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
+      {lies && <Roof of="#000" />}<Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
         <video ref={el} playsInline disableRemotePlayback preload="auto" poster={film.picture} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />

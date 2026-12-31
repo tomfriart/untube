@@ -137,15 +137,25 @@ def _refused(code, token):
             403: 'The access token may not send to this topic (403). Its user needs the right to write there. The topics that UnTube makes begin with untube-.'}.get(code)
 
 
-def kept_out(base):
-    """Whether something in front of UnTube, such as a page to sign in, takes what a phone sends to it. It says all is well to that phone, while nothing was answered. None: it can not be seen from here."""
+def _stopped(url, word, data=None):
+    """Whether something in front of UnTube, such as a page to sign in, stands at this address of it, where UnTube itself says only this word. None: it can not be seen from here."""
     try:
-        with _direct.open(urllib.request.Request(f'{base}api/answer/try', data=b'', headers={'User-Agent': AGENT}), timeout=WAIT) as r:
-            return r.read(1000).strip().replace(b' ', b'') != b'{"answers":true}'
+        with _direct.open(urllib.request.Request(url, data=data, headers={'User-Agent': AGENT}), timeout=WAIT) as r:
+            return r.read(1000).strip().replace(b' ', b'') != b'{"%s":true}' % word
     except urllib.error.HTTPError as e:
         return True if 300 <= e.code < 400 or e.code in (401, 403, 407) else None
     except Exception:
         return None
+
+
+def kept_out(base):
+    """Whether it takes what a phone sends to UnTube. It says all is well to that phone, while nothing was answered."""
+    return _stopped(f'{base}api/answer/try', b'answers', b'')
+
+
+def links_kept_out(base):
+    """Whether it stops who opens a link to watch along."""
+    return _stopped(f'{base}together/try', b'links')
 
 
 def _actions(base, buttons):
@@ -255,6 +265,12 @@ def wish(conn, child, kind, request=None):
         code = wishes.code(conn, request, person)
         return [(label, f'api/answer/{code}/{does}') for label, does in wishes.buttons(conn, request)]
     _to_guardians(conn, child, {'time': 'One of your children asks for more time', 'film': 'One of your children would like to see the end of a film'}.get(kind, 'One of your children would like to see something'), buttons if request and app_link(conn) else None)
+
+
+def along(conn, person, asked):
+    """Somebody asks others to watch along. Not what plays, nor the code: the server for messages may be a public one."""
+    asks = f"{people.card(conn, person)['name']} asks you to watch along"
+    _to_each(conn, asked, lambda own: ('UnTube', own(asks)), link=app_link(conn, '#feed'))
 
 
 def _to_guardians(conn, child, text, buttons=None):

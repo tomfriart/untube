@@ -30,18 +30,19 @@ _WISHES = {
     'keep_last_n': _within(0, 100_000),
     'max_storage_gb': _within(0.0, 100_000.0, float),
     'max_video_duration': lambda v: None if v in (None, '') else _within(0, 100_000)(int(v)),
+    'skip_shorts': _flag,
 }
 FACTS, WISHES = tuple(_FACTS), tuple(_WISHES)
 
 _CHANNEL = """
     SELECT c.id, c.name, c.url, c.thumbnail, c.subscriber_count, s.download_mode, s.max_days_old, s.enabled AND NOT c.paused AS enabled, s.in_feed,
         '' AS received_at, s.quality, s.notify, s.auto_delete_days, s.playback_speed, c.last_checked, c.last_error, c.error_count,
-        c.rate_limit_kbps, s.keep_last_n, s.max_storage_gb, s.max_video_duration
+        c.rate_limit_kbps, s.keep_last_n, s.max_storage_gb, s.max_video_duration, s.skip_shorts
     FROM subscriptions s JOIN channels c ON c.id = s.channel WHERE s.person = ?"""
 
 
 def _shown(row):
-    return {**dict(row), **{k: bool(row[k]) for k in ('enabled', 'notify', 'in_feed')}}
+    return {**dict(row), **{k: bool(row[k]) for k in ('enabled', 'notify', 'in_feed', 'skip_shorts')}}
 
 
 def channels(conn, person):

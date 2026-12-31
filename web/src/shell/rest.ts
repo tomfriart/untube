@@ -8,6 +8,7 @@ const START = 1500, GAP = 300
 /** What is opened most comes first. */
 const ORDER: Route['page'][] = ['watch', 'feed', 'dashboard', 'settings', 'library', 'later', 'playlist', 'browse', 'youtube', 'rejected']
 
+export const loadShare = () => import('../together/Sheet').then(m => m.Sheet), loadStrip = () => import('../together/Strip').then(m => m.Strip), loadNotice = () => import('../together/Strip').then(m => m.Notice), loadBar = () => import('../together/Bar').then(m => m.Bar), loadInvites = () => import('../together/Invite').then(m => m.Invites)
 export const loadInSearch = () => import('../pages/films/InSearch').then(m => m.InSearch), loadDoor = () => import('../door/Door').then(m => m.Door), loadKids = () => import('../kids/Kids').then(m => m.Kids), loadProve = () => import('./Prove').then(m => m.Prove), loadAsking = () => import('./Asking').then(m => m.Asking), loadSend = () => import('../video/SendDialog').then(m => m.SendDialog), loadSent = () => import('../pages/Sent').then(m => m.Sent), loadPlaylists = () => import('../video/PlaylistDialog').then(m => m.PlaylistDialog)
 
 export function loadRest(): () => void {

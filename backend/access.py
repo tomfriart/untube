@@ -20,18 +20,19 @@ server = SimpleNamespace()  # what other files with addresses need of the server
 LEVELS = {'open': 0, 'child': 1, 'member': 2, 'admin': 3}
 
 
-def level(name, key=None, again=None, passes=None, anywhere=False):
+def level(name, key=None, again=None, passes=None, anywhere=False, cinema=False):
     """Who may open an address.
 
     `key`: whether it needs the API key while nobody signs in; what changes something does.
     `again`: whether a PIN is not enough and the password is asked again; for admins it is, unless an admin chose that it never is.
     `anywhere`: whether the page of another website may ask as well, where a code in the address says who it is and no cookie counts.
+    `cinema`: only for whom Cinema is open.
     `passes`: says which videos the address is about, and then a pass for one of them opens it as well.
     """
     assert name in LEVELS
 
     def mark(view):
-        view.level, view.needs_key, view.again, view.passes, view.anywhere = name, key, name == 'admin' and 'admin' if again is None else again, passes, anywhere
+        view.level, view.needs_key, view.again, view.passes, view.anywhere, view.cinema = name, key, name == 'admin' and 'admin' if again is None else again, passes, anywhere, cinema
         return view
     return mark
 
@@ -168,6 +169,10 @@ def ask_again():
     return no(403, 'This asks for your password.', ask='password')
 
 
+def no_cinema():
+    return no(403, 'Cinema is not open for you. An admin can let you in.')
+
+
 # To another website this says nothing, it cannot read it. Behind a proxy that hides the address it is the owner who does.
 UNKNOWN = 'This address is not known to UnTube. Add it to UNTube_CORS_ORIGINS first.'
 
@@ -215,6 +220,8 @@ def guard(app, conn, key, origins):
             return no(401, 'Sign in first.', door='who' if g.device else 'sign-in')
         if LEVELS[g.role] < LEVELS[needs]:
             return no(403, 'This is not for a Kids profile.', kids=True) if g.role == 'child' else no(403, 'This is for admins.')
+        if view.cinema and not people.sees_films(db, g.person):
+            return no_cinema()
         if view.again and not sure() and not (view.again == 'admin' and not signing.idle_minutes(db)['password']):
             return ask_again()
         return None

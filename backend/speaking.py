@@ -8,6 +8,7 @@ NL = {
     '{} wants to add a channel': '{} wil een kanaal toevoegen',
     '{} wants to add a video': '{} wil een video toevoegen',
     '{} wants the older videos of a channel': '{} wil de oudere video’s van een kanaal',
+    '{} asks you to watch along': '{} vraagt je om mee te kijken',
     'One of your children asks for more time': 'Een van je kinderen vraagt meer tijd',
     'One of your children would like to see the end of a film': 'Een van je kinderen wil graag het einde van een film zien',
     'One of your children would like to see something': 'Een van je kinderen wil graag iets zien',

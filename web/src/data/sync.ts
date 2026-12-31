@@ -2,7 +2,8 @@
 import { batch } from '@preact/signals'
 import { api, dropKey, keyVersion, type ApiError } from '../lib/api'
 import { put } from './book'
-import { channels, coming, downloads, laterCount, loadSettings, loaded, newCounts, online, playlists, rejectedCount, requestCount, sentCount, wishCounts, topics } from './library'
+import { tellAsked } from '../together/asked'
+import { channels, coming, downloads, invites, laterCount, loadSettings, loaded, newCounts, online, playlists, rejectedCount, requestCount, sentCount, wishCounts, topics } from './library'
 import { door, known, me, type Me } from './me'
 import type { Changes, Channel, Playlist, Topic } from './types'
 import { msg } from '../lib/words'
@@ -62,6 +63,7 @@ async function poll() {
       online.value = true
       put(downloads, now.downloads)
       put(coming, now.coming ?? [])
+      put(invites, now.together ?? [])
       put(newCounts, now.counts.new)
       laterCount.value = now.counts.later
       rejectedCount.value = now.counts.rejected
@@ -70,6 +72,7 @@ async function poll() {
       put(wishCounts, now.counts.wishes ?? {})
       put(topics, now.topics)
     })
+    tellAsked(now.together ?? [])
     const results = await Promise.all(LISTS.map(async ({ needs, load }, i) => {
       const wanted = [...needs.map(t => now.topics[t]), keyVersion].join()
       if (have[i] === wanted) return true

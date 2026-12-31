@@ -1,5 +1,6 @@
 /** The colours of the sign-in page in the Expressive theme, where the page itself is coloured. test/coat.test.ts measures them. */
 import type { Accent, AccentChoice } from '../theme/accents'
+import { accent, customColour, painted, skin } from '../theme/theme'
 
 /** The bright things on it: the same eight as in Kids. */
 export const BRIGHT = ['#b394ff', '#ff9d42', '#35d6c7', '#ff8ccb', '#5b9dff', '#ffcb2e', '#ff8a6b', '#c4e84f']
@@ -57,3 +58,8 @@ const OWN: Partial<Record<Accent, keyof typeof COATS>> = { blue: 'blue', teal: '
 
 /** Red, pink and amber get violet: a dark page of those is the colour of wine, or brown. */
 export const coatOf = (accent: AccentChoice, hex: string, isDark: boolean): Coat => COATS[accent === 'custom' ? nearest(hex) : OWN[accent] ?? 'violet'][isDark ? 'dark' : 'light']
+/** The one of the look on screen; the other themes have none. */
+export const coatNow = () => painted.value >= 0 && skin.value === 'expressive' ? coatOf(accent.value, customColour.value, document.documentElement.dataset.theme !== 'light') : undefined
+
+/** Violet, teal and orange, for a page in Glass where nobody is known yet. */
+export const NOBODY = [3, 6, 0]

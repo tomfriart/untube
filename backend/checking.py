@@ -6,16 +6,21 @@ from helpers import effective_max_duration
 MEMBERS = 'members-only video'
 
 
-def refusal(video, wish, settings):
+def skips_shorts(wish, settings):
+    """For everybody, or only of this channel."""
+    return bool(settings.get('skip_shorts', True) or (wish or {}).get('skip_shorts'))
+
+
+def refusal(video, wish, settings, by_hand=False):
     """Why someone does not get this video; '' when they do, also when its length is not known.
 
     `wish` is its channel as this person has it. A single video was asked for by
-    its link, so it may be a Short.
+    its link, and one that is ticked `by_hand` was seen, so those may be a Short.
     """
     seconds, most = int(video.get('duration') or 0), effective_max_duration(wish, settings)
     if most and seconds > most * 60:
         return f'longer than {most} min ({seconds // 60} min)'
-    if 0 < seconds < 60 and settings.get('skip_shorts', True) and (wish or {}).get('id') != 'uncategorized':
+    if 0 < seconds < 60 and not by_hand and skips_shorts(wish, settings) and (wish or {}).get('id') != 'uncategorized':
         return 'a Short'
     return ''
 
@@ -93,6 +98,11 @@ def choose(wish, stubs, known, settings, has_videos, look, look_all):
     failed = any(seen.error and not seen.error.startswith(NEVER) for seen in looks)
     # After a look that failed "all" stays: "the latest" would never come back to that video.
     return Choice([seen.stub for seen in looks if seen.allowed], [(seen.stub, seen.error[len(NEVER):]) for seen in looks if seen.error.startswith(NEVER)], limited and not failed)
+
+
+def together(choices):
+    """What somebody takes of the videos and of the Shorts of a channel."""
+    return Choice([s for c in choices for s in c.take], [n for c in choices for n in c.never], all(c.done for c in choices))
 
 
 def _newest(new, days, look):

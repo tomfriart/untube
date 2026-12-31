@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 31
+VERSION = 33
 
 TABLES = '''
 CREATE TABLE people (
@@ -531,6 +531,10 @@ CREATE TABLE puzzle_pictures (  -- of these videos of a child a grown-up wants t
 );
 ''', 31: '''
 ALTER TABLE people ADD COLUMN wears TEXT NOT NULL DEFAULT '';  -- the hat, mouth and toy of a child's figure, as in crown/grin/ball
+''', 32: '''
+ALTER TABLE people ADD COLUMN cinema INTEGER NOT NULL DEFAULT 0;  -- an admin let this member into Cinema; an admin may in any case
+''', 33: '''
+ALTER TABLE subscriptions ADD COLUMN skip_shorts INTEGER NOT NULL DEFAULT 0;  -- without the Shorts of this channel, also when they are not skipped for everybody
 '''}
 
 

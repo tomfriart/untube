@@ -11,7 +11,7 @@ const ALL = [item(6, 'Late show', { age: 16 }), item(1, 'The night train', { on:
   item(4, 'Storm', { age: 9 }), item(5, 'Boats', { kind: 'series', age: null, minutes: null, videos: 12 })]
 const AT = '/api/children/4/films'
 const choose = async (group: string, name: string) => { await userEvent.click(within(await screen.findByRole('radiogroup', { name: group })).getByRole('radio', { name })) }
-const page = (titles: object[] = ALL, { child = {}, answers = {} } = {}) => openFinn({ hash: '#child/4/films', child: { films: { given: 1 }, films_over: 'tomorrow', ...child }, answers: { [`GET ${AT}`]: () => ({ titles }), ...answers } })
+const page = (titles: object[] = ALL, { child = {}, answers = {} } = {}) => openFinn({ hash: '#child/4/films', child: { films: { given: 1 }, films_over: 'tomorrow', ...child }, answers: { [`GET ${AT}`]: () => ({ may: true, titles }), ...answers } })
 const rows = async () => { await region('What Finn may see'); return [...document.querySelectorAll('.may-see .opt')].map(r => [r.querySelector('strong')!.textContent, r.querySelector('p')?.textContent]) }
 const names = async () => (await rows()).map(r => r[0])
 

@@ -357,13 +357,13 @@ export function exactly(w: World, person: number, child: number, cid: string, pi
 export function channelFor(w: World, person: number, child: number, cid: string, { how = 'all', videos }: { how?: string; videos?: string[] }) {
   const c = kid(w, child).channels.find(x => x.id === cid)
   if (!c || !['all', 'first', 'only'].includes(how)) throw missing()
-  Object.assign(c, { how, keep_last_n: c.keep_last_n ?? 0, max_storage_gb: c.max_storage_gb ?? 0 })
+  Object.assign(c, { how, keep_last_n: c.keep_last_n ?? 0, max_storage_gb: c.max_storage_gb ?? 0, skip_shorts: c.skip_shorts ?? false })
   if (how === 'all') { for (const [vid, l] of active(w, person, cid)) if (!w.state.lines[child]?.[vid]) give(w, child, vid, cid, { placed: l.placed }) } else if (videos) exactly(w, person, child, cid, videos)
 }
 export function takeAway(w: World, child: number, cid: string) {
   const k = kid(w, child), c = k.channels.find(x => x.id === cid), all = w.state.lines[child] ?? {}
   if (!c) throw missing()
-  c.how = 'no'; delete c.keep_last_n; delete c.max_storage_gb
+  c.how = 'no'; delete c.keep_last_n; delete c.max_storage_gb; delete c.skip_shorts
   for (const [vid, l] of Object.entries(all)) if (l.channel === cid) { delete all[vid]; nowhere(k, vid); for (const t of [w.state.times, w.state.later]) delete t[child]?.[vid] }
 }
 export function send(w: World, person: number, child: number, vid: string, { own, under, wish }: { own?: number; under?: string; wish?: number } = {}) {
@@ -407,7 +407,7 @@ export function watched(w: World, child: number) {
   })
   return [...videos, ...films].sort(down(v => v.at)).slice(0, 100)
 }
-export const filmsToPick = (w: World, child: number) => ({ titles: [...w.titles.values()].map(f => { const { id, kind, title, also, year, age, minutes, videos, seasons, poster } = cinema.title(w, child, f); return { id, kind, title, also, year, age, minutes, videos, seasons, poster, on: id in kid(w, child).films } }) })
+export const filmsToPick = (w: World, child: number) => ({ may: true, titles: [...w.titles.values()].map(f => { const { id, kind, title, also, year, age, minutes, videos, seasons, poster } = cinema.title(w, child, f); return { id, kind, title, also, year, age, minutes, videos, seasons, poster, on: id in kid(w, child).films } }) })
 export function pickFilm(w: World, child: number, n: number, on: boolean) {
   const k = kid(w, child)
   if (!w.titles.has(n)) throw missing()

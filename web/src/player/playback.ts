@@ -43,6 +43,9 @@ export interface Source {
   lost?: string
 }
 
+/** Hears what the player does, while several people watch together. */
+export interface Tied { paused: () => void; played: () => void; jumped: () => void; /** It can be played and moved. */ ready: () => void }
+
 const KEEP_AFTER = 500, SAVE_EVERY = 10_000, COUNT_EVERY = 10, STORYBOARD_AGAIN = 5000, STORYBOARD_TRIES = 10
 export interface Storyboard { url: string; cols: number; tile_w: number; tile_h: number; interval: number; count: number }
 const at = encodeURIComponent
@@ -96,6 +99,13 @@ export class Playback {
   #chosen = signal<number | undefined>(undefined)
 
   el: HTMLVideoElement | null = null
+  /** It follows that of somebody else: it plays, jumps and goes as fast as theirs. */
+  readonly led = signal(false)
+  /** Whether that is up to whoever watches here. */
+  may: ((what: 'play' | 'pause' | 'jump') => boolean) | undefined
+  tied: Tied | undefined
+  /** Another video is on its way. */
+  leaving = false
   /** Goes up with every source, so answers for an older one are ignored. */
   #turn = 0
   #hls: Hls | undefined
@@ -119,6 +129,11 @@ export class Playback {
   /** It played since it was opened. */
   #began = false
   readonly #telling: Telling | undefined
+  get ready() { return this.#ready && !this.leaving }
+  /** What it will do once it is ready, and where. */
+  get wants() { return this.#play }
+  get goal() { return this.#goal }
+  get turn() { return this.#turn }
   readonly #rests = computed(() => !this.playing.value && !this.waiting.value)
   readonly #unseen = computed(() => !!settings.value.incognito)
 
@@ -134,12 +149,12 @@ export class Playback {
     this.el = el
     const on: Partial<Record<keyof HTMLMediaElementEventMap | 'leavepictureinpicture', () => void>> = {
       loadedmetadata: this.#loaded, timeupdate: this.#tick, ended: this.#end, volumechange: this.#sound,
-      play: () => { this.#began = true; batch(() => { this.playing.value = true; this.ended.value = false }) },
-      pause: () => { this.playing.value = false; if (this.#ready && !el.ended) { this.save(); this.#count() } },
+      play: () => { this.#began = true; batch(() => { this.playing.value = true; this.ended.value = false }); this.tied?.played() },
+      pause: () => { this.playing.value = false; if (this.#ready && !el.ended) { this.save(); this.#count() } this.tied?.paused() },
       playing: () => { this.waiting.value = false }, canplay: () => { this.waiting.value = false }, waiting: () => { this.waiting.value = true },
-      progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => { this.sponsor.jumped(); this.intro.jumped() },
+      progress: this.#buffer, seeked: () => batch(() => { if (this.#ready) this.time.value = el.currentTime; this.#buffer(); this.jumps.value++ }), seeking: () => { this.sponsor.jumped(); this.intro.jumped(); this.tied?.jumped() },
       durationchange: () => { if (el.duration > 0 && Number.isFinite(el.duration)) this.duration.value = el.duration },
-      ratechange: () => { if (el.playbackRate > 0) this.rate.value = el.playbackRate },
+      ratechange: () => { if (el.playbackRate > 0 && !this.led.peek()) this.rate.value = el.playbackRate },
       error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.video.peek()?.source) this.#worse(); else if (this.quality.peek() === 'original' && mayDo(el)) this.#convert(); else this.#break() } },
     }
     const names = Object.entries(on)
@@ -152,9 +167,9 @@ export class Playback {
       && ((document.pictureInPictureEnabled && !el.disablePictureInPicture) || typeof (el as { webkitSetPresentationMode?: unknown }).webkitSetPresentationMode === 'function')
     const stops = [
       effect(() => { const v = settings.value.volume; if (canSetVolume && typeof v === 'number' && v >= 0 && v <= 1 && !this.#volumeTimer) el.volume = v }),
-      effect(() => { this.id.value; const r = this.#chosen.value ?? this.#ownSpeed.value ?? (Number(settings.value.playback_rate) || 1); el.defaultPlaybackRate = r; el.playbackRate = r; this.rate.value = r }),
+      effect(() => { this.id.value; if (this.led.value) return; const r = this.#chosen.value ?? this.#ownSpeed.value ?? (Number(settings.value.playback_rate) || 1); el.defaultPlaybackRate = r; el.playbackRate = r; this.rate.value = r }),
       effect(() => { const t = this.track.value; if (t?.later) void this.#fetchText(t) }),
-      effect(() => { const id = this.id.value; if (id && counts(this.video.peek()!) && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
+      effect(() => { const id = this.id.value; if (id && !this.led.value && counts(this.video.peek()!) && this.sponsor.on.value && !this.sponsor.segments.peek().length) void this.sponsor.load(id) }),
       effect(() => { for (const s of [this.id, this.playing, this.#rests, this.ended, this.broken, this.quality, this.sound, this.jumps, this.#unseen]) void s.value; this.#telling?.changed() }),
     ]
     return () => {
@@ -183,15 +198,15 @@ export class Playback {
     this.#savedAt = Date.now()
     this.#hold = false
     this.sponsor.forget()
-    this.intro.open(v.source?.skips ?? [])
-    const from = resumeAt(v.time, v.duration)
+    const led = this.led.peek(), from = led ? v.time : resumeAt(v.time, v.duration)
+    this.intro.open(led ? [] : v.source?.skips ?? [])
     batch(() => {
       this.video.value = v; this.time.value = from; this.duration.value = v.duration; this.buffered.value = 0; this.ended.value = false; this.#chosen.value = undefined
       this.height.value = v.height; this.made.value = !v.source && !shows(v.codec); this.quality.value = v.source ? v.source.first() : this.#wanted(); this.sound.value = 0
       this.storyboard.value = null; this.tracks.value = []; this.lines.value = []
     })
     if (this.el && this.quality.peek() !== 'original') { this.el.removeAttribute('src'); this.el.load() } // takes the last video off the screen
-    this.#start(from, settings.peek().autoplay !== false)
+    this.#start(from, !led && settings.peek().autoplay !== false)
     this.#extras(v)
   }
 
@@ -228,7 +243,7 @@ export class Playback {
 
   #openStream(el: HTMLVideoElement, url: string, turn: number, film = false) {
     return openStream(el, url, {
-      from: this.#goal, film, wanted: () => turn === this.#turn, opened: hls => { this.#hls = hls }, ready: () => { if (this.#play) this.play() }, fails: code => this.#giveUp(code),
+      from: this.#goal, film, wanted: () => turn === this.#turn, opened: hls => { this.#hls = hls }, ready: () => { if (this.#play) this.#go() }, fails: code => this.#giveUp(code),
       ...(film && { busy: () => this.#break(msg`The server is converting as many films as it can at this moment.`) }),
     })
   }
@@ -263,12 +278,13 @@ export class Playback {
 
   #loaded = () => {
     const el = this.el!, v = this.video.peek()!
-    if (!v.source && this.quality.peek() === 'original' && unseen(el, v.codec)) { this.#convert(); return }
+    if (this.quality.peek() === 'original' && unseen(el, v.codec)) { if (v.source) this.#worse(); else this.#convert(); return }
     // Without a known length only now is it clear whether to continue.
     if (!v.duration && !this.#goal) this.#goal = resumeAt(v.time, el.duration)
     if (this.#goal && !(this.#hls && this.#goal === this.#from)) el.currentTime = this.#goal
     this.#ready = true
-    if (this.#play) this.play(); else this.waiting.value = false
+    if (this.#play) this.#go(); else this.waiting.value = false
+    this.tied?.ready()
   }
   #buffer = () => { const el = this.el!; this.buffered.value = bufferedEnd(el.buffered, el.currentTime) }
   #tick = () => {
@@ -373,12 +389,13 @@ export class Playback {
     void board()
   }
 
-  play = () => { this.el?.play()?.catch(() => { this.waiting.value = false }) }
-  pause = () => { this.el?.pause() }
+  #go() { this.el?.play()?.catch(() => { this.waiting.value = false }) }
+  play = () => { if (this.may?.('play') !== false) this.#go() }
+  pause = () => { if (this.may?.('pause') !== false) this.el?.pause() }
   toggle = () => { if (this.el?.paused) this.play(); else this.pause() }
   seek = (t: number) => {
     const el = this.el, end = this.duration.peek()
-    if (!el || !end) return
+    if (!el || !end || this.may?.('jump') === false) return
     const to = Math.max(0, Math.min(end, t))
     if (!this.#ready) this.#goal = to; else el.currentTime = to
     batch(() => { this.time.value = to; this.ended.value = false })
@@ -398,6 +415,7 @@ export class Playback {
   }
   setRate = (rate: number) => {
     const c = this.#ownSpeed.peek() && channelById.peek().get(this.video.peek()!.channel_id)
+    if (this.led.peek()) return
     this.#chosen.value = rate
     if (!c) { void saveSettings({ playback_rate: rate }, true); return }
     channels.value = channels.peek().map(x => x.id === c.id ? { ...x, playback_speed: rate } : x)
@@ -435,7 +453,7 @@ export class Playback {
     const t = setTimeout(() => keep(), KEEP_AFTER), keep = (another = false) => { clearTimeout(t); this.#moves.delete(key); if (!another) void moved(key, fit).then(ok => { if (!ok) toast(msg`The times of the subtitles could not be kept.`, { kind: 'error' }) }) }
     this.#moves.set(key, keep)
   }
-  nudge = (seconds: number) => { const fit = this.track.peek()?.fit; if (fit) { this.timing.value = true; this.moveSubtitles({ ...fit, by: fit.by + seconds }) } }
+  nudge = (seconds: number) => { const fit = this.track.peek()?.fit; if (fit && this.video.peek()?.source?.moved) { this.timing.value = true; this.moveSubtitles({ ...fit, by: fit.by + seconds }) } }
   /** Follows the chosen subtitles. Our own player draws the lines itself, the
       browser's player gets them switched on. Returns how to stop. */
   followSubtitles(own: boolean): () => void {

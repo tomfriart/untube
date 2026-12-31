@@ -17,7 +17,9 @@ it('leaves a picture alone that shows something else by then, or is gone', () =>
   const i = picture('/api/videos/a/thumb'), j = picture('/api/videos/c/thumb'); fails(i); fails(j); i.setAttribute('src', '/api/videos/b/thumb'); j.remove(); vi.advanceTimersByTime(2000); expect(src(i)).toBe('/api/videos/b/thumb'); expect(src(j)).toBe('/api/videos/c/thumb')
   fails(i); vi.advanceTimersByTime(2000); expect(src(i)).toBe('/api/videos/b/thumb?again=1')
 })
-it('only of UnTube itself', () => { const i = picture('data:image/png;base64,x'), hidden = vi.fn(); i.onerror = hidden; fails(i); expect(hidden).toHaveBeenCalled() })
+it('also with the whole address', () => { const i = picture(`${location.origin}/assets/boat.svg`), hidden = vi.fn(); i.onerror = hidden; fails(i); vi.advanceTimersByTime(2000); expect(src(i)).toBe(`${location.origin}/assets/boat.svg?again=1`); expect(hidden).not.toHaveBeenCalled() })
+it('only of UnTube itself', () => { const far = picture('https://i.example.com/x.jpg'), gone = vi.fn(); far.onerror = gone; fails(far); expect(gone).toHaveBeenCalled() })
+it('nor of what is in the page', () => { const i = picture('data:image/png;base64,x'), hidden = vi.fn(); i.onerror = hidden; fails(i); expect(hidden).toHaveBeenCalled() })
 it('without a connection it waits until there is one', () => {
   const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false), i = picture('/api/videos/a/thumb'); fails(i); vi.advanceTimersByTime(60_000); expect(src(i)).toBe('/api/videos/a/thumb')
   line.mockReturnValue(true); dispatchEvent(new Event('online')); vi.advanceTimersByTime(2000); expect(src(i)).toBe('/api/videos/a/thumb?again=1')

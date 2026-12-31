@@ -47,7 +47,7 @@ import './child.css'
 import { msg } from '../../lib/words'
 
 /** A channel of who looks after the child, or of the child. The limits are there once the child has it. */
-export interface Given { id: string; name: string; thumbnail: string; how: 'no' | 'all' | 'first' | 'only'; videos: number; keep_last_n?: number; max_storage_gb?: number }
+export interface Given { id: string; name: string; thumbnail: string; how: 'no' | 'all' | 'first' | 'only'; videos: number; keep_last_n?: number; max_storage_gb?: number; skip_shorts?: boolean }
 export interface Child extends Card, GamesOf, FilmsOf {
   time: Time; /** Minutes a day. */ school: number; weekend: number; /** '' without hours. */ opens: string; closes: string; finish: boolean
   language: 'en' | 'nl'; look: 'younger' | 'older'; aloud: boolean; leave_digits: number; channels: Given[]; /** Made for it. */ own: OwnChannel[]; space: Room

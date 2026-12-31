@@ -1,5 +1,26 @@
 # Changelog
 
+## [4.7.0] - 2026-12-31
+### Added
+- Watch together: "Together" below a video, a film or an episode asks people of your UnTube to watch along, or makes a link for somebody without it, with a password if you like. Everybody sees the same moment, and can pause and jump unless you switch that off. Volume, subtitles and quality are up to each person. Open another video and everybody comes along; stop, or close the page, and it is over, the link too
+- An admin can switch the links for people without UnTube off under Admin → System. UnTube says it when a page to sign in, before UnTube, stops them
+- Convert with: under Admin → System an admin chooses what converts videos and films, a graphics card of NVIDIA, Intel or AMD, or the processor. "Automatic" takes the best one that works
+- The graphics cards of the server stand there too: which ones UnTube supports, which are ready, and what is missing when one can not be used yet
+- The graphics card also converts the videos of YouTube, for example when somebody away from home watches in a smaller size. That was always work for the processor, and takes much less of it now
+- Graphics cards of NVIDIA (NVENC) and AMD (VAAPI) convert, next to those of Intel. The README tells how to give one to UnTube, and the template for Unraid has the variables for NVIDIA. With thanks to whoever tries them: there was only a chip of Intel to try it on
+- Browsing a channel shows its Shorts in a row above the videos, with a switch to hide them, and "Load more" for both, without an end at 200
+- Skip Shorts for one channel, for yourself and for a child, while an admin does not skip them for everybody
+- Cinema for members: an admin gives it to somebody under People. Everybody has what they watched themselves, and a member who looks after a child sees what that child was given
+
+### Fixed
+- With "Skip Shorts" off no Short ever came, because YouTube keeps them on a page of their own. They come now, also after "Check now" (#4)
+- On a server where only a group such as "render" may use the graphics chip, UnTube could not use it when PUID was set
+- A video of YouTube in HDR was converted to a kind of picture that most tablets and phones can not play, in washed out colours
+- The long name of a film or an episode began below the arrow back instead of beside it
+- Kids on some iPads: the strip behind the clock was coloured instead of black while a child watched
+- Kids on a phone: on the page where a child makes its own figure, "For grown-ups" lay partly below the screen
+- The buttons under a video stand in even rows on a tablet, and none is alone on a row any more
+
 ## [4.6.1] - 2026-12-29
 ### Added
 - Planets and Dinosaurs: the voice says which planet or dinosaur it is once a child got it right, "This is Mars", "Long-neck", in English and Dutch. The switch "Read aloud" and the loudspeaker in the game turn it off

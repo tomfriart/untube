@@ -13,10 +13,10 @@ import time
 from collections import namedtuple
 from functools import lru_cache
 
+import cards
 import filmcut
 
 logger = logging.getLogger('app')
-DEVICE = '/dev/dri/renderD128'
 SECONDS = filmcut.LEAST
 MOST = 3  # conversions at once; to leave the picture as it is takes hardly any work
 AHEAD, BEHIND, SOON = 90, 60, 40  # seconds that are made beyond the piece somebody asked for, that stay behind it, and that are worth waiting for when the picture stays as it is
@@ -26,7 +26,7 @@ IDLE, GONE = 120, 20 * 60  # when ffmpeg ends for who asks for nothing, and when
 WAIT = 40
 BOX = {1080: (1920, 1080), 720: (1280, 720), 480: (854, 480)}
 RATE = {1080: ('8M', '12M'), 720: ('4M', '6M'), 480: ('1800k', '2700k')}
-# What the chip reads by itself: how the picture is made, and with how many bits.
+# What a graphics chip reads by itself: how the picture is made, and with how many bits.
 READS = {('h264', 8), ('hevc', 8), ('hevc', 10), ('vp9', 8), ('vp9', 10), ('av1', 8), ('av1', 10), ('mpeg2video', 8)}
 
 # `info`: from filmfile.probe; `keys`: from filmfile.keyframes
@@ -47,40 +47,35 @@ class No(Exception):
 
 # ── What ffmpeg is told ──
 
-@lru_cache(1)
 def chip():
-    """The graphics chip, when there is one that works; None otherwise."""
-    if not os.path.exists(DEVICE):
-        return None
-    try:
-        subprocess.run(['ffmpeg', '-hide_banner', '-v', 'error', *_device(), '-f', 'lavfi', '-i', 'color=size=256x256:rate=10:duration=0.5', '-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-f', 'null', '-'], capture_output=True, timeout=20, check=True)
-        with open(f'/sys/class/drm/{os.path.basename(DEVICE)}/device/vendor') as f:
-            return {'name': {'0x8086': 'Intel', '0x1002': 'AMD'}.get(f.read().strip(), '')}
-    except FileNotFoundError:
-        return {'name': ''}
-    except (OSError, subprocess.SubprocessError):
-        return None
+    """The graphics card that converts, when there is one that works and the admin wants it; None otherwise."""
+    return cards.using()
 
 
-def _try_hdr():
+def _try_hdr(card):
     """One grey picture in HDR, as the chip makes it; nothing when it can not."""
     made = subprocess.run(['ffmpeg', '-hide_banner', '-v', 'error', '-f', 'lavfi', '-i', 'color=gray:size=256x256:rate=10:duration=0.1', '-pix_fmt', 'yuv420p10le', '-color_primaries', 'bt2020', '-color_trc', 'smpte2084', '-colorspace', 'bt2020nc', '-c:v', 'libx265', '-preset', 'ultrafast',
                            '-x265-params', 'log-level=none:pools=1:hdr10=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:max-cll=1000,400:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,50)', '-f', 'matroska', '-'], capture_output=True, timeout=20, check=True).stdout
-    return subprocess.run(['ffmpeg', '-hide_banner', '-v', 'error', *_device(), *READ, '-i', '-', '-vf', f'{ON_CHIP}hwdownload,format=nv12,format=gray', '-f', 'rawvideo', '-'], input=made, capture_output=True, timeout=20, check=True).stdout
+    return subprocess.run(['ffmpeg', '-hide_banner', '-v', 'error', *_device(card), *READ, '-i', '-', '-vf', f'{ON_CHIP}hwdownload,format=nv12,format=gray', '-f', 'rawvideo', '-'], input=made, capture_output=True, timeout=20, check=True).stdout
 
 
-@lru_cache(1)
-def hdr():
-    """Whether the chip can turn HDR into what every screen shows. Some drivers say so, and make it black."""
-    if not chip():
-        return False
+@lru_cache(8)
+def _hdr(node):
     try:
-        grey = _try_hdr()
+        grey = _try_hdr({'node': node})
     except (OSError, subprocess.SubprocessError):
         grey = b''
     return bool(grey) and sum(grey) / len(grey) > 40
 
 
+def hdr(card):
+    """Whether the card can turn HDR into what every screen shows. Some drivers say so, and make it black. NVIDIA has nothing for it."""
+    return card['maker'] != 'nvidia' and _hdr(card['node'])
+
+
+NVIDIA = ['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']
+# Without the second one a piece would not begin with a picture that stands by itself.
+BY_NVIDIA = ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-forced-idr', '1', '-no-scenecut', '1', '-bf', '0', '-profile:v', 'high']
 READ = ['-hwaccel', 'vaapi', '-hwaccel_device', 'va', '-hwaccel_output_format', 'vaapi']
 ON_CHIP = 'tonemap_vaapi=format=nv12:p=bt709:t=bt709:m=bt709,'
 # The chip makes HDR as dark as a cinema, so what is dark gets lighter. The chip also puts the picture in the order this needs: ffmpeg takes four cores for that.
@@ -88,21 +83,23 @@ LIGHTER = "hwdownload,format=yuv420p,lutyuv=y='16+219*pow(max(val-16\\,0)/219\\,
 BY_HAND = 't=linear:npl=100,format=gbrpf32le,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv'
 
 
-def _device():
-    return ['-init_hw_device', f'vaapi=va:{DEVICE}', '-filter_hw_device', 'va']
+def _device(card):
+    return ['-init_hw_device', f'vaapi=va:{card["node"]}', '-filter_hw_device', 'va']
 
 
-def ways(film):
+def can(picture, card):
     """What can make the picture anew, the best first. chip: all of it. mixed: only the colours of HDR are for the processor.
     half: the chip only writes. processor: nothing is for the chip."""
-    if film.id in works:
-        return [works[film.id]]
-    if not chip():
+    if not card:
         return ['processor']
-    picture, reads = film.info['picture'], []
+    reads = []
     if (picture['codec'], picture['depth']) in READS:
-        reads = [*(['chip'] if not picture['hdr'] or hdr() else []), *(['mixed'] if picture['hdr'] else [])]
+        reads = [*(['chip'] if not picture['hdr'] or hdr(card) else []), *(['mixed'] if picture['hdr'] else [])]
     return [*reads, 'half', 'processor']
+
+
+def ways(film, card):
+    return [works[film.id]] if film.id in works else can(film.info['picture'], card)
 
 
 def size(picture, most):
@@ -113,15 +110,33 @@ def size(picture, most):
     return max(2, round(width * part / 2) * 2), max(2, round(height * part / 2) * 2)
 
 
-def _picture(film, most, way, begin):
+def _nvidia(picture, w, h, way):
+    wide = picture['hdr']
+    if way == 'chip':
+        change = f'scale_cuda=w={w}:h={h}:format=nv12,setsar=1'
+    elif way == 'mixed':
+        change = f'scale_cuda=w={w}:h={h}:format=p010le,hwdownload,format=p010le,zscale={BY_HAND},setsar=1,format=nv12'
+    else:
+        change = f'zscale=w={w}:h={h}:{BY_HAND},setsar=1,format=nv12' if wide else f'scale={w}:{h},format=nv12,setsar=1'
+    return ['-filter_threads', '4', *(NVIDIA if way in ('chip', 'mixed') else [])], ['-vf', change, *BY_NVIDIA]
+
+
+def _picture(film, most, way, card):
     if not most:
         return [], ['-c:v', 'copy', *(['-tag:v', 'hvc1'] if film.info['picture']['codec'] == 'hevc' else [])]
-    (w, h), wide = size(film.info['picture'], most), film.info['picture']['hdr']
-    rate, peak = RATE[most]
-    keys = ['-g', '1000', '-force_key_frames', f'expr:gte(t,n_forced*{SECONDS})', '-b:v', rate, '-maxrate', peak, '-bufsize', peak]
+    return anew(film.info['picture'], *size(film.info['picture'], most), way, card, RATE[most], SECONDS)
+
+
+def anew(picture, w, h, way, card, rates, seconds):
+    """What ffmpeg gets before and after the file, to make this picture `w` wide and `h` high with a keyframe every so many seconds."""
+    (rate, peak), wide = rates, picture['hdr']
+    keys = ['-g', '1000', '-force_key_frames', f'expr:gte(t,n_forced*{seconds})', '-b:v', rate, '-maxrate', peak, '-bufsize', peak]
     if way == 'processor':
         change = f'zscale=w={w}:h={h}:{BY_HAND},format=yuv420p,setsar=1' if wide else f'scale={w}:{h},format=yuv420p,setsar=1'
         return [], ['-vf', change, '-c:v', 'libx264', '-preset', 'veryfast', '-sc_threshold', '0', *keys]
+    if card['maker'] == 'nvidia':
+        before, after = _nvidia(picture, w, h, way)
+        return before, [*after, *keys]
     scale = f'scale_vaapi=w={w}:h={h}:format'
     if way == 'chip':
         change = f'{ON_CHIP}{scale}=nv12,{LIGHTER},setsar=1' if wide else f'{scale}=nv12,setsar=1'
@@ -130,8 +145,8 @@ def _picture(film, most, way, begin):
     elif wide:
         change = f'zscale=w={w}:h={h}:{BY_HAND},setsar=1,format=nv12,hwupload'
     else:
-        change = f'format={"p010" if film.info["picture"]["depth"] > 8 else "nv12"},hwupload,{scale}=nv12,setsar=1'
-    return [*_device(), '-filter_threads', '4', *(READ if way in ('chip', 'mixed') else [])], ['-vf', change, '-c:v', 'h264_vaapi', '-profile:v', 'high', *keys]
+        change = f'format={"p010" if picture["depth"] > 8 else "nv12"},hwupload,{scale}=nv12,setsar=1'
+    return [*_device(card), '-filter_threads', '4', *(READ if way in ('chip', 'mixed') else [])], ['-vf', change, '-c:v', 'h264_vaapi', '-profile:v', 'high', *keys]
 
 
 def _sound(film, n, copy):
@@ -143,9 +158,9 @@ def _sound(film, n, copy):
     return ['-map', f'0:a:{n}', *(['-c:a', 'copy'] if plain else ['-c:a', 'aac', '-ac', '2', '-ar', '48000', '-b:a', '192k'])]
 
 
-def command(film, how, n, starts, way):
+def command(film, how, n, starts, way, card=None):
     begin = starts[n]
-    before, after = _picture(film, how[0], way, begin)
+    before, after = _picture(film, how[0], way, card)
     return [*(['nice', '-n', '5'] if way == 'processor' and how[0] else []), 'ffmpeg', '-hide_banner', '-v', 'error', '-nostdin', *filmcut.BEFORE, *before, *(['-ss', f'{begin:.3f}'] if begin else []), '-i', str(film.path),
             '-map', '0:V:0', *after, *_sound(film, how[1], not how[0]), '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1', *filmcut.AFTER, '-']
 
@@ -161,9 +176,11 @@ def starts(film, most):
 class Stream:
     def __init__(self, root, key, film, how):
         self.folder, self.key, self.film, self.how, self.starts = root / key, key, film, how, starts(film, how[0])
-        self.ways = ways(film) if how[0] else ['as it is']
+        self.card = chip() if how[0] else None
+        self.ways = ways(film, self.card) if how[0] else ['as it is']
         self.proc, self.run, self.made, self.asked, self.touched, self.over = None, 0, 0, 0, time.time(), True
         self.sizes = {}
+        self.many = False  # several watch it, and not all at the same moment
         self.disk = threading.Lock()  # held while a piece is written, and to clear the folder
 
     def runs(self):
@@ -185,7 +202,7 @@ class Stream:
 
     def _tidy(self):
         """What was watched goes, and what was left from before a jump."""
-        low, high = self.starts[self.asked] - BEHIND, self.starts[self.asked] + AHEAD + 2 * SOON
+        low, high = self.starts[self.asked] - BEHIND * (3 if self.many else 1), self.starts[self.asked] + AHEAD + 2 * SOON
         for n in [n for n in self.sizes if not low <= self.starts[n] <= high]:
             self._file(n).unlink(missing_ok=True)
             del self.sizes[n]
@@ -208,7 +225,7 @@ class Stream:
         self.folder.mkdir(parents=True, exist_ok=True)
         said = open(self.folder / 'said', 'wb')
         with said:
-            self.proc = subprocess.Popen(command(self.film, self.how, n, self.starts, self.ways[0]), stdout=subprocess.PIPE, stderr=said, bufsize=0)
+            self.proc = subprocess.Popen(command(self.film, self.how, n, self.starts, self.ways[0], self.card), stdout=subprocess.PIPE, stderr=said, bufsize=0)
         self.made = n
         self.over = False
         threading.Thread(target=self._read, args=(self.run, self.proc, n), daemon=True).start()
@@ -327,7 +344,7 @@ def _room(new):
 
 # ── For the addresses ──
 
-def _stream(root, key, film, how):
+def _stream(root, key, film, how, many):
     """What this screen watches. Another film, size or sound ends the one before it."""
     with changed:
         now = streams.get(key)
@@ -336,16 +353,23 @@ def _stream(root, key, film, how):
             shutil.rmtree(root / key, ignore_errors=True)
             now = streams[key] = Stream(root, key, film, how)
             _keep()
+        now.many = now.many or many
         return now
 
 
-def piece(root, key, film, how, n):
-    return _stream(root, key, film, how).piece(n)
+def shared(whose, film, how):
+    """The key of a stream of this film that somebody watches already; their keys begin with `whose`."""
+    with changed:
+        return next((key for key, s in streams.items() if key.startswith(whose) and (s.film.id, s.how) == (film, how)), None)
 
 
-def beginning(root, key, film, how, n):
+def piece(root, key, film, how, n, many=False):
+    return _stream(root, key, film, how, many).piece(n)
+
+
+def beginning(root, key, film, how, n, many=False):
     """What every piece needs to be read. It is there as soon as one of them is, so `n` is the first that is wanted."""
-    stream = _stream(root, key, film, how)
+    stream = _stream(root, key, film, how, many)
     stream.piece(n)
     return stream.folder / 'begin.mp4'
 
@@ -362,6 +386,28 @@ def stop(key):
 def converts():
     """Whether a film is being converted at this moment."""
     return any(s.how[0] and s.runs() for s in list(streams.values()))
+
+
+_looked = 0
+_clock = time.monotonic
+
+
+def begin_with(chosen):
+    """What an admin wants films to be converted with, at the start and when it changes. Who watches goes on with that."""
+    cards.choose(chosen)
+    stop_all()
+    works.clear()
+
+
+def look_again():
+    """An admin wants to see the cards, and may have repaired one. While a film is converted it would not be fair to a card."""
+    global _looked
+    if _clock() - _looked < 30 or converts():
+        return
+    _looked = _clock()
+    cards.forget()
+    _hdr.cache_clear()
+    works.clear()
 
 
 def stop_all():

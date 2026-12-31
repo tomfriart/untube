@@ -1,6 +1,8 @@
 /** What the Kids look shows. The server says how much time is left and whether something changed; then all of it is asked again. */
 import { batch, computed, effect, signal } from '@preact/signals'
 import { me } from '../data/me'
+import { spent } from '../lib/roof'
+import { left, loadAnew } from './anew'
 import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
 import type { GameId } from '../games/list'
@@ -49,8 +51,10 @@ export const at = computed(() => { const i = cards.value.findIndex(f => f.id ===
 let touched = Date.now()
 export const touch = () => { touched = Date.now() }
 export const move = (to: number) => { const place = Math.max(0, Math.min(cards.peek().length - 1, to)); touched = Date.now(); middle.value = { id: cards.peek()[place]?.id ?? '', place } }
+/** How they lay before the page was loaded anew. */
+let order: string[] = []
 /** The server puts what was just watched somewhere else. For a child every card keeps its place, and new ones come first. */
-const inPlace = (now: Film[]) => { const place = new Map(cards.peek().map((f, i) => [f.id, i])), of = (f: Film) => place.get(f.id) ?? -1; return [...now].sort((a, b) => of(a) - of(b)) }
+const inPlace = (now: Film[]) => { const place = new Map((cards.peek().length ? cards.peek().map(f => f.id) : order).map((id, i) => [id, i])), of = (f: Film) => place.get(f.id) ?? -1; return [...now].sort((a, b) => of(a) - of(b)) }
 /** What is being watched. */
 export const film = signal<Film | null>(null)
 /** One that was made for the child has the colour it was given; the others have their place among themselves. */
@@ -205,11 +209,29 @@ const follow = () => {
     if (now?.id === r.id) return
     film.value = [...cards.peek(), ...there.videos].find(f => f.id === r.id) ?? null
     if (!film.peek()) home(); else middle.value = { id: r.id, place: Math.max(0, cards.peek().findIndex(f => f.id === r.id)) }
-  } else if (now) { film.value = null; touched = Date.now(); setTimeout(() => { void said.then(() => load(true)).catch(() => {}) }) }
+  } else if (now) {
+    const turns = spent()
+    batch(() => { film.value = null; away.value = turns }); touched = Date.now()
+    setTimeout(() => { void said.then(async () => { if (!turns || !await again()) await load(true) }).catch(() => {}).finally(() => { if (!going) away.value = false }) })
+  }
 }
+/** The page is about to be loaded anew: until then only the sky. */
+export const away = signal(false)
+let going = false
+/** Only when UnTube answers, or there might be no page at all. */
+async function again() {
+  try { await api('/api/kids/now', { signal: limit() }) } catch { return false }
+  const key = only.peek(), next = isSeries(key) // in a series the next episode is in the middle
+  return going = loadAnew(skyNow(), { only: key, pages, order: cards.peek().map(f => f.id), ...next ? { id: '', place: 0 } : middle.peek() })
+}
+
+const SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
+export const skyNow = () => { const part = hill.value?.time.part ?? 'day'; return SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part] }
 
 export function startKids(): () => void {
   running = true
+  const was = left()
+  if (was) batch(() => { only.value = was.only; pages = was.pages; order = was.order; middle.value = { id: was.id, place: was.place } })
   document.addEventListener('visibilitychange', ask)
   addEventListener('online', ask)
   void ask()

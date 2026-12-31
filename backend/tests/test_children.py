@@ -551,7 +551,7 @@ class LookingAfterTests(Home):
 
     def test_giving_a_channel(self):
         r = self.browser('Robin')
-        following.change(self.conn, self.robin, 'UCa', {'download_mode': 'all', 'max_days_old': 30, 'keep_last_n': 5, 'notify': 1, 'playback_speed': 2})
+        following.change(self.conn, self.robin, 'UCa', {'download_mode': 'all', 'max_days_old': 30, 'keep_last_n': 5, 'notify': 1, 'playback_speed': 2, 'skip_shorts': True})
         people.save_settings(self.conn, self.robin, {**people.settings(self.conn, self.robin), 'max_video_duration': 200})
         library.reject(self.conn, self.robin, ['a1']); library.remove(self.conn, self.robin, ['a2'])
         kit.video(self.conn, 'a5', self.noor, channel_id='UCa')  # here, but not Robin's
@@ -560,8 +560,8 @@ class LookingAfterTests(Home):
         self.give(robin=r)
         self.assertEqual({v: library.states(self.conn, self.finn).get(v) for v in ('a1', 'a2', 'a3', 'a5', 'a6')}, {'a1': 'skipped', 'a2': 'skipped', 'a3': 'active', 'a5': None, 'a6': 'waiting'})
         ch = following.channel(self.conn, self.finn, 'UCa')
-        self.assertEqual({k: ch[k] for k in ('download_mode', 'max_days_old', 'keep_last_n', 'max_video_duration', 'notify', 'playback_speed', 'enabled')},
-                         {'download_mode': 'latest', 'max_days_old': 30, 'keep_last_n': 5, 'max_video_duration': 200, 'notify': False, 'playback_speed': 1.0, 'enabled': True})
+        self.assertEqual({k: ch[k] for k in ('download_mode', 'max_days_old', 'keep_last_n', 'max_video_duration', 'notify', 'playback_speed', 'enabled', 'skip_shorts')},
+                         {'skip_shorts': True, 'download_mode': 'latest', 'max_days_old': 30, 'keep_last_n': 5, 'max_video_duration': 200, 'notify': False, 'playback_speed': 1.0, 'enabled': True})
         self.assertEqual([w['id'] for w in r.get(f'/children/{self.finn}')[1]['wishes']], ['a6'])
         self.assertEqual(r.put(f'/children/{self.finn}/channels/UCa', {})[0], 200)  # twice is no harm
         self.assertEqual(r.put(f'/children/{self.finn}/channels/UCnone', {}), NOT_FOUND)
@@ -728,7 +728,8 @@ class LookingFirstTests(Home):
     def test_options_of_a_channel(self):
         self.assertEqual(self.r.put(self.at + '/channels/UCa/options', {'keep_last_n': 5}), NOT_FOUND); self.give(robin=self.r)
         got = self.r.put(self.at + '/channels/UCa/options', {'keep_last_n': 5, 'max_storage_gb': 2.5}); self.assertEqual((got[0], [(c['keep_last_n'], c['max_storage_gb']) for c in got[1]['channels'] if c['id'] == 'UCa']), (200, [(5, 2.5)]))
-        for wrong in ({}, {'keep_last_n': -1}, {'keep_last_n': 1.5}, {'keep_last_n': '5'}, {'max_storage_gb': True}, {'enabled': False}, {'keep_last_n': 1, 'url': 'x'}):
+        got = self.r.put(self.at + '/channels/UCa/options', {'skip_shorts': True}); self.assertEqual((got[0], [(c['skip_shorts'], c['keep_last_n']) for c in got[1]['channels'] if c['id'] == 'UCa']), (200, [(True, 5)]))
+        for wrong in ({}, {'skip_shorts': 1}, {'keep_last_n': True}, {'keep_last_n': -1}, {'keep_last_n': 1.5}, {'keep_last_n': '5'}, {'max_storage_gb': True}, {'enabled': False}, {'keep_last_n': 1, 'url': 'x'}):
             self.assertEqual(self.r.put(self.at + '/channels/UCa/options', wrong)[0], 400, wrong)
         self.assertEqual(following.channel(self.conn, self.robin, 'UCa')['keep_last_n'], 0)
 

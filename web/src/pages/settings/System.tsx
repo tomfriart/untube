@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks'
+import { useContext, useEffect, useRef } from 'preact/hooks'
 import { useGet } from '../../data/get'
 import { settings } from '../../data/library'
 import { me } from '../../data/me'
@@ -7,11 +7,14 @@ import { watchTime } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { Loaded } from '../../ui/Loaded'
+import { useStopped } from '../../together/may'
 import { MORE } from '../../ui/more'
 import { toast } from '../../ui/Toast'
+import { Graphics } from '../admin/Graphics'
 import { Backups, Transfer } from './Backups'
 import { Log } from './Log'
 import { restart, Restarting } from './restart'
+import { Book, Toggle } from './fields'
 import { Row, Section, Setting } from './Row'
 import { Notify } from './Notify'
 import { Several } from './Several'
@@ -57,5 +60,8 @@ function Downloader() {
   )
 }
 
+/** Links for who watches along, and what stops them on their way. */
+const Together = () => <Section name="together"><Toggle is="together_links" warn={useStopped({ address: useContext(Book).values.value.app_url })} /></Section>
+
 /** The same page under Settings while nobody signs in, and on the admin pages once people do. */
-export const System = () => <div class="two"><div class="two-main">{!me.value && <Several />}<About />{me.value && <Notify />}<Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>
+export const System = () => <div class="two"><div class="two-main">{!me.value && <Several />}<About /><Graphics /><Together />{me.value && <Notify />}<Downloader /><Backups /><Transfer /><Log /></div><Restarting /></div>

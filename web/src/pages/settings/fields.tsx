@@ -27,9 +27,9 @@ function useField(is: ItemName) {
 }
 export const title = (is: ItemName) => said(ITEMS[is], rights().several).title
 
-export function Toggle({ is }: { is: ItemName }) {
+export function Toggle({ is, warn }: { is: ItemName; warn?: string | undefined }) {
   const { value, save } = useField(is)
-  return <Setting is={is}><Switch label={title(is)} checked={!!value} onChange={save} /></Setting>
+  return <Setting is={is} {...(warn && { warn })}><Switch label={title(is)} checked={!!value} onChange={save} /></Setting>
 }
 
 interface NumProps { is: ItemName; min?: number; max: number; step?: number; unit: [string, string]; none?: string; warn?: (n: number) => string | false }

@@ -5,7 +5,7 @@ import { read, write } from '../lib/storage'
 import { adoptSettings } from '../theme/theme'
 import { book } from './book'
 import { alone, me } from './me'
-import type { Channel, Coming, Download, Playlist, Settings, Topic } from './types'
+import type { Channel, Coming, Download, Invite, Playlist, Settings, Topic } from './types'
 
 export const channels = signal<Channel[]>([])
 export const playlists = signal<Playlist[]>([])
@@ -28,6 +28,8 @@ export const requestCount = signal(0)
 export const wishCounts = signal<Record<string, number>>({})
 /** What is on its way to them. */
 export const coming = signal<Coming[]>([])
+/** Who asks this person to watch along now. */
+export const invites = signal<Invite[]>([])
 /** Signatures of the data as last seen; a page reloads when its topic differs. */
 export const topics = signal<Partial<Record<Topic, string>>>({})
 /** False until the first lists are in, so "empty" and "not here yet" differ. */
@@ -48,7 +50,14 @@ const own = book('/api/settings', settings, () => {
 })
 /** Loads the settings; false when a save made the answer out of date. */
 export const loadSettings = async (...how: Parameters<typeof own.load>) => { const taken = await own.load(...how); if (taken) alone(settings.peek().language); return taken }
-export const saveSettings = own.save
+let keeps = true
+/** For who came in with a link: what they choose counts until they close the page, and nobody hears of it. */
+export const keepNothing = () => { keeps = false }
+export const saveSettings: typeof own.save = (patch, ...how) => {
+  if (keeps) return own.save(patch, ...how)
+  settings.value = { ...settings.peek(), ...patch }
+  return Promise.resolve(true)
+}
 
 /** Through the server's own switch, which also starts what was waiting. */
 export const setPaused = (on: boolean) => saveSettings({ downloads_paused: on }, false, async now => {

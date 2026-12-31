@@ -29,7 +29,7 @@ describe('a removed video', () => {
   })
   it('the page of a video says Remove', async () => { await watch({ answers: ME }); expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull() })
   it('Browse says Removed', async () => {
-    await openApp([video('x')], '#browse/a', { answers: { ...ME, 'GET /api/channels/a/browse': () => [{ id: 'v3', title: 'Film', duration: 65, thumbnail: '', status: 'deleted' }] } }); expect(await screen.findByText('Removed')).toBeInTheDocument(); expect(screen.queryByText('Deleted')).toBeNull()
+    await openApp([video('x')], '#browse/a', { answers: { ...ME, 'GET /api/channels/a/browse': ({ query }) => query.shorts ? [] : [{ id: 'v3', title: 'Film', duration: 65, thumbnail: '', status: 'deleted' }] } }); expect(await screen.findByText('Removed')).toBeInTheDocument(); expect(screen.queryByText('Deleted')).toBeNull()
   })
 })
 

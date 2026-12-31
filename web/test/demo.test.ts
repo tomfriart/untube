@@ -63,6 +63,12 @@ describe('the lists', () => {
     expect(feed('filter=In+progress')).toEqual(['v2'])
     expect(get('/api/feed?per_page=2&page=2')).toMatchObject({ total: 5, ghosts: 1, page: 2, pages: 3, videos: [{ id: 'v3', watched: true }, { id: 'v4' }] })
   })
+  test('what a channel has on YouTube comes a page at a time, and nothing in it is a Short', () => {
+    const id = get('/api/channels')[0].id, all = get(`/api/channels/${id}/browse?max=60`).map((v: { id: string }) => v.id)
+    expect(all.length).toBeGreaterThan(1); expect(get(`/api/channels/${id}/browse?max=60`)[0]).toMatchObject({ short: false })
+    expect(get(`/api/channels/${id}/browse?max=60&from=1`).map((v: { id: string }) => v.id)).toEqual(all.slice(1))
+    expect(get(`/api/channels/${id}/browse?max=24&shorts=1`)).toEqual([])
+  })
   test('what came an hour before the recording came an hour before the visit', () => {
     expect(Date.parse(get('/api/watch/v1').downloaded_at)).toBe(NOW - 3600e3)
     expect(get('/api/watch/v1')).toMatchObject({ upload_date: '20270111', fresh: true, description: 'About it', playlists: ['p1'] })
@@ -104,8 +110,15 @@ describe('one can look around', () => {
     expect(get('/api/settings').feed_filter).toBe('New'); expect(get('/api/changes').topics.settings).not.toBe(before.settings)
     expect(send('PUT', '/api/admin/settings', { max_concurrent: 3 })).toEqual({ max_concurrent: 3 })
   })
+  test('a link to watch along has nothing in its way, as there is none, and nobody is asked', () => { expect(get('/api/together/way')).toEqual({ links: 'unknown', at: '' }); expect(get('/api/changes').together).toEqual([]) })
+  test('a channel of a child has what is set for it, for as long as the child has it', () => {
+    const [boats] = get('/api/children/4').channels.filter((c: { id: string }) => c.id === 'A'), of = (c: object) => ['keep_last_n', 'max_storage_gb', 'skip_shorts'].filter(k => k in c)
+    send('DELETE', '/api/children/4/channels/A'); expect(of(get('/api/children/4').channels.find((c: { id: string }) => c.id === 'A'))).toEqual([])
+    send('PUT', '/api/children/4/channels/A', { how: 'all' })
+    expect(boats.how).toBe('all'); expect(get('/api/children/4').channels.find((c: { id: string }) => c.id === 'A')).toMatchObject({ how: 'all', keep_last_n: 0, max_storage_gb: 0, skip_shorts: false })
+  })
   test('what needs a server says so in the language of who asks, and nothing breaks', () => {
-    for (const [m, p] of [['POST', '/api/channels'], ['POST', '/api/downloads/oneoff'], ['POST', '/api/backups'], ['POST', '/api/app/restart'], ['POST', '/api/nobody/knows'], ['DELETE', '/api/what/ever']] as const) {
+    for (const [m, p] of [['POST', '/api/channels'], ['POST', '/api/downloads/oneoff'], ['POST', '/api/backups'], ['POST', '/api/app/restart'], ['POST', '/api/nobody/knows'], ['DELETE', '/api/what/ever'], ['POST', '/api/together']] as const) {
       const r = d.answer(m, p, {}); expect(r.status, p).toBe(409); expect((r.body as { error: string }).error).toMatch(/demo/)
     }
     expect(demo(structuredClone(base), { now: () => now, language: () => 'nl' }).answer('POST', '/api/channels', {}).body).toMatchObject({ error: expect.stringMatching(/server/) })

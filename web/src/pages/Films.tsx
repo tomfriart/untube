@@ -1,4 +1,4 @@
-/** Cinema: films and series from folders of the server. For now only for admins. */
+/** Cinema: films and series from folders of the server, for admins and for whom they let in. */
 import { isPlace } from '../shell/router'
 import type { Page } from '../shell/pages'
 import { Everything } from './films/Everything'

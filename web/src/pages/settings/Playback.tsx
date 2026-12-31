@@ -45,7 +45,7 @@ export function Playback() {
         <Choice is="subtitle_bg" options={[['none', msg`None`], ['semi', msg`See-through`], ['solid', msg`Solid`]]} />
       </Section>
       <Section name="sponsors"><Toggle is="sponsorblock_enabled" />{s.sponsorblock_enabled && <Kinds />}</Section>
-      {rights().all && <Section name="intros"><Pick is="intro_skip" options={SKIPS} otherwise="5" /><Pick is="ending_skip" options={SKIPS} otherwise="5" /></Section>}
+      {rights().cinema && <Section name="intros"><Pick is="intro_skip" options={SKIPS} otherwise="5" /><Pick is="ending_skip" options={SKIPS} otherwise="5" /></Section>}
       <Section name="dearrow"><Toggle is="dearrow_enabled" />{s.dearrow_enabled && <><Toggle is="dearrow_titles" /><Toggle is="dearrow_thumbnails" /></>}</Section>
       <Section name="below"><Toggle is="comments_enabled" /></Section>
     </div></div>

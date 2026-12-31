@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks'
 import { addTo } from '../../data/actions'
 import { useGet } from '../../data/get'
+import { rights } from '../../data/me'
 import { Credits } from '../../films/Credits'
 import { fullName, groupsOf, inFull, keyOf, large, left, partName, small, stillOf, whichOne, within, type Opened, type Part, type Place } from '../../films/list'
 import { back } from '../../films/back'
@@ -82,7 +83,7 @@ function Whole({ t, at }: { t: Opened; at: Place }) {
         {others.map(v => <a key={v.id} class="btn soft" href={within(at, v.id)}><span>{msg`Part ${v.episode}`}</span></a>)}
         {film && <Button icon={t.seen ? 'undo' : 'check'} onClick={() => { void mark(t.videos.map(v => v.id), !t.seen) }}>{t.seen ? msg`Not seen` : msg`Seen`}</Button>}
         {film && on && <Button icon="playlist_add" onClick={() => addTo({ id: t.videos[0]!.id, title: t.title, parts: t.videos.map(v => v.id) })}>{msg`Add to playlist`}</Button>}
-        <Button icon="edit" onClick={() => setCorrecting(true)}>{msg`Correct`}</Button>
+        {rights().all && <Button icon="edit" onClick={() => setCorrecting(true)}>{msg`Correct`}</Button>}
       </div>
       {button?.which && <p class="title-on">{button.which}</p>}
       {t.text && <p class="title-text">{t.text}</p>}

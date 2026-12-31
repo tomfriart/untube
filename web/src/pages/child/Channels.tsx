@@ -1,5 +1,6 @@
 /** What a child can watch: for each channel all at once, or only what a grown-up looked at. */
 import { useState } from 'preact/hooks'
+import { settings } from '../../data/library'
 import { rights } from '../../data/me'
 import { count } from '../../lib/format'
 import { go, href } from '../../shell/router'
@@ -13,6 +14,8 @@ import { Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
 import { MORE } from '../../ui/more'
 import { Select } from '../../ui/Select'
+import { Switch } from '../../ui/Switch'
+import { CHANNEL_ITEMS } from '../settings/catalog'
 import { Row, Section } from '../settings/Row'
 import type { Child, Given } from './Child'
 import { Pick, type ToPick } from './Pick'
@@ -99,6 +102,7 @@ function Options({ c, name, send, page, puts, onPick, busy, onClose }: { c: Give
         <Row title={msg`Single videos`} text={msg`Videos from elsewhere that you put in this channel.`}><Button href={puts}>{msg`Add videos`}</Button></Row>
         <Row title={msg`Keep the newest`} text={msg`Older ones go, once a day.`}><Amount label={msg`Keep the newest`} value={c.keep_last_n ?? 0} max={100_000} step={5} unit={VIDEOS} none={msg`All`} onChange={keep_last_n => save({ keep_last_n })} /></Row>
         <Row title={msg`Most space`} text={msg`The oldest go when it takes more.`}><Amount label={msg`Most space`} value={c.max_storage_gb ?? 0} max={100_000} step={1} unit={GB} none={msg`No limit`} onChange={max_storage_gb => save({ max_storage_gb })} /></Row>
+        {c.how !== 'only' && settings.value.skip_shorts === false && <Row title={CHANNEL_ITEMS.skip_shorts.title} text={msg`Its short vertical videos do not come by themselves.`}><Switch label={CHANNEL_ITEMS.skip_shorts.title} checked={!!c.skip_shorts} onChange={skip_shorts => save({ skip_shorts })} /></Row>}
       </div>
       <div class="dlg-acts"><Button kind="fill" onClick={onClose}>{msg`Done`}</Button></div>
     </Dialog>

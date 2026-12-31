@@ -21,7 +21,7 @@ class Picked(Home):
         self.r, self.at = self.browser('Robin'), f'/children/{self.finn}/channels'
         self.tube = [{'id': v, 'title': f'About {v}', 'duration': s, 'thumbnail': '', 'upload_date': '20261201'} for v, s in (('a1', 600), ('a2', 600), (FAR, 700), (FAR2, 800), (LONG, 9000))]
         self.asked = []
-        for name, f in {'browse': lambda ch, words, n: self.asked.append((ch['id'], words, n)) or self.tube, 'wake': lambda: None, 'channel': lambda url: self.asked.append(url) or {'id': 'UCz', 'name': 'Tidepool Junior', 'url': 'https://www.youtube.com/@tidepool', 'thumbnail': '', 'subscriber_count': 0}}.items():
+        for name, f in {'browse': lambda ch, words, n, start=0, shorts=False: self.asked.append((ch['id'], words, n)) or self.tube, 'wake': lambda: None, 'channel': lambda url: self.asked.append(url) or {'id': 'UCz', 'name': 'Tidepool Junior', 'url': 'https://www.youtube.com/@tidepool', 'thumbnail': '', 'subscriber_count': 0}}.items():
             p = mock.patch.object(access.server, name, f, create=True); p.start(); self.addCleanup(p.stop)
 
     def way(self, how='only', cid='UCa', **sent):
@@ -35,6 +35,14 @@ class Picked(Home):
 
     def shown(self, **query):
         return {v['id']: v['status'] for v in self.r.get(f'{self.at}/UCa/browse' + (f"?q={query['q']}" if query else ''))[1]}
+
+
+class ShortTests(Picked):
+    def test_a_short_needs_no_question(self):
+        """YouTube does not say in its list how long one is; asking for each took seconds."""
+        with mock.patch.object(access.server, 'stub', side_effect=AssertionError('asks YouTube'), create=True):
+            self.way(); got = self.r.post(f'{self.at}/UCa/picked', {'videos': [{'id': FAR, 'title': 'About snow', 'duration': None, 'short': True}]})
+        self.assertEqual(got, (200, {'given': 0, 'coming': 1, 'too_long': 0})); self.assertEqual([tuple(r) for r in self.conn.execute('SELECT video_id, title, url, priority FROM downloads')], [(FAR, 'About snow', f'https://www.youtube.com/shorts/{FAR}', downloads.BY_HAND)])
 
 
 class WayTests(Picked):

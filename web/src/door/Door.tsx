@@ -6,11 +6,11 @@ import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
 import { Roof } from '../shell/Roof'
 import { calm } from '../theme/calm'
-import { accent, atDoor, customColour, guests, lastDoor, painted, settle, skin, wear, type DoorLook } from '../theme/theme'
+import { atDoor, guests, lastDoor, settle, wear, type DoorLook } from '../theme/theme'
 import { Button, IconButton } from '../ui/Button'
 import { tintOf } from '../ui/Face'
 import { toast } from '../ui/Toast'
-import { coatOf, dress } from './coat'
+import { coatNow, dress, NOBODY } from './coat'
 import { close } from './curtain'
 import { Again, Choose, Down, Failed, First, NoAccess, Same, type Arrived, type Ways } from './Outside'
 import { Password } from './Password'
@@ -32,8 +32,6 @@ const RETRY = 5000
 /** How long the page waits for the files of a theme before it goes on without them, in ms. */
 const PATIENCE = 4000
 const inTime = (what: Promise<unknown>) => Promise.race([what, new Promise(r => setTimeout(r, PATIENCE))])
-/** Violet, teal and orange, where nobody is known yet. */
-const NOBODY = [3, 6, 0]
 
 /** `own`: with a name and password, where there is a service too. */
 type Page = { name: 'who' | 'sign-in' | 'own' | 'down' | 'connect' | 'same' } | { name: 'pin' | 'again' | 'password'; who: Guest } | { name: 'arrived'; how: Exclude<Arrived, { what: 'in' | 'down' }> }
@@ -109,7 +107,7 @@ export function Door() {
   const said = usual ? msg`Back to the PIN` : back === start ? msg`Back to who’s watching` : msg`Back`
   const ways: Ways = { service: outside?.name ?? '', only: !!outside?.only, onLeave: () => { away.current = true; knock(door.peek() || 'sign-in', false) }, onDown: () => setAt({ name: 'down' }), onOff: () => { void ask() } }
 
-  const coat = painted.value >= 0 && skin.value === 'expressive' ? coatOf(accent.value, customColour.value, document.documentElement.dataset.theme !== 'light') : undefined
+  const coat = coatNow()
   const dressed = coat && dress(coat)
 
   return (

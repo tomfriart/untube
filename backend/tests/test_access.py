@@ -18,6 +18,11 @@ backend = kit.backend
 OPEN = {'GET /api/people/<int:person>/face', 'GET /healthz', 'GET /metrics', 'GET /api/door', 'POST /api/door/sign-in', 'POST /api/door/open', 'POST /api/door/leave', 'POST /api/door/sign-out',
         'POST /api/door/away', 'GET /signed-in', 'POST /api/door/connect', 'POST /api/door/new', 'DELETE /api/door/arrived', 'POST /signed-out',
         'POST /api/answer/try', 'POST /api/answer/<code>/<what>'}
+# For who watches along: the seat in the address says who it is, so these ask no key either. test_together.py holds what each opens.
+SEAT = '/together/<code>/<key>'
+ALONG = {'GET /together/try', 'GET /together/<code>/about', 'GET /together/<code>/picture', 'POST /together/<code>/in', f'POST {SEAT}/now', f'POST {SEAT}/out', f'GET {SEAT}/video', f'GET {SEAT}/<vid>/picture', f'GET {SEAT}/<vid>/file', f'GET {SEAT}/<vid>/subtitles/<which>.vtt', f'POST {SEAT}/<vid>/stop',
+         f'GET {SEAT}/<vid>/<int:size>/index.m3u8', f'GET {SEAT}/<vid>/<int:size>/seg_<int:n>.ts', f'GET {SEAT}/<vid>/<tab>/<int:size>-<int:sound>/index.m3u8', f'GET {SEAT}/<vid>/<tab>/<int:size>-<int:sound>/begin.mp4', f'GET {SEAT}/<vid>/<tab>/<int:size>-<int:sound>/<int:n>.m4s'}
+OPEN |= ALONG
 ADMIN = {
     'POST /api/downloads/pause', 'POST /api/downloads/resume',
     'GET /api/subtitles/missing', 'POST /api/subtitles/<vid>/retry', 'POST /api/videos/<vid>/subtitles',
@@ -29,20 +34,23 @@ ADMIN = {
     'GET /api/admin/people', 'POST /api/admin/people', 'PUT /api/admin/people/<int:person>', 'DELETE /api/admin/people/<int:person>',
     'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/idle', 'PUT /api/admin/idle', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
-    'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/answers', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
+    'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/answers', 'GET /api/admin/cards', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
     'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
 CHILD = {
     'GET /api/kids', 'GET /api/kids/videos', 'GET /api/kids/now', 'PUT /api/kids/videos/<vid>/star', 'DELETE /api/kids/videos/<vid>/star', 'PUT /api/kids/me', 'POST /api/kids/ask', 'POST /api/kids/present', 'POST /api/kids/playing', 'POST /api/kids/leave', 'POST /api/kids/games/playing', 'POST /api/kids/games/signs', 'POST /api/kids/games/<game>', 'GET /api/kids/drawings', 'POST /api/kids/drawings', 'GET /api/kids/drawings/<int:n>/picture', 'GET /api/kids/videos/<vid>/picture', 'GET /api/kids/channels/<cid>/picture',
     'PUT /api/now/<tab>', 'DELETE /api/now/<tab>', 'GET /api/me', 'GET /api/sponsorblock/<vid>', 'GET /media/<path:fp>', 'GET /api/hls/<vid>/<int:q>/index.m3u8', 'GET /api/hls/<vid>/<int:q>/<segment>', 'POST /api/hls/<vid>/<int:q>/stop', 'GET /api/kids/films/<int:n>/picture', 'GET /api/kids/episodes/<i>/picture',
-    # A child only what it was given, and a member nothing: films.film() says so.
+    # A child only what it was given, and a member nothing without Cinema: films.film() says so.
     'GET /api/films/<i>', 'GET /api/films/<i>/file', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/index.m3u8', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/begin.mp4', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s', 'POST /api/films/stop/<tab>', 'GET /api/films/<i>/subtitles/<key>.vtt',
 }
-CHECK = {'GET /api/now', 'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/titles', 'GET /api/films/look', 'POST /api/films/look', 'GET /api/films/title/<int:n>/own', 'GET /api/films/title/<int:n>/which', 'GET /api/films/title/<int:n>/posters', 'GET /api/films/posters/<name>', 'PUT /api/films/title/<int:n>', 'PUT /api/films/title/<int:n>/poster', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/<i>/subtitles/<key>', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>',
-         'GET /api/children/<int:child>/films', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
+CHECK = {'GET /api/now', 'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/look', 'POST /api/films/look', 'GET /api/films/title/<int:n>/own', 'GET /api/films/title/<int:n>/which', 'GET /api/films/title/<int:n>/posters', 'GET /api/films/posters/<name>', 'PUT /api/films/title/<int:n>', 'PUT /api/films/title/<int:n>/poster', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
+CINEMA = {
+    'GET /api/films/titles', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/<i>/subtitles/<key>', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>', 'GET /api/children/<int:child>/films',
+}  # for admins, and for a member whom an admin lets into Cinema
 AGAIN = {'PUT /api/me/password', 'POST /api/me/outside', 'DELETE /api/me/outside'}  # for members, after the password
 MEMBER = {
+    'POST /api/together', 'GET /api/together/way', 'POST /api/together/<code>/in', 'DELETE /api/together/<code>', 'GET /api/together/<code>/picture',
     'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin',
     'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/present', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched', 'GET /api/children/<int:child>/films/<i>/picture',
@@ -97,7 +105,7 @@ class AccessCase(unittest.TestCase):
 
     def call(self, client, address, **kw):
         method, path = address.split(' ')
-        for name, value in (('<int:size>-<int:sound>', '720-0'), ('<int:n>.m4s', '1.m4s'), ('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:n>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
+        for name, value in (('<int:size>-<int:sound>', '720-0'), ('<int:size>', '360'), ('<int:n>.m4s', '1.m4s'), ('<vid>', 'x'), ('<cid>', 'x'), ('<pl_id>', 'x'), ('<video_id>', 'x'), ('<name>', 'x'), ('<lang>', 'en'), ('<segment>', 'seg_0.ts'), ('<path:fp>', 'x.mp4'), ('<int:tag_id>', '1'), ('<int:request_id>', '1'), ('<int:person>', '1'), ('<int:device>', '1'), ('<int:wish>', '1'), ('<int:n>', '1'), ('<int:child>', '1'), ('<int:rule_id>', '1'), ('<int:q>', '360')):
             path = path.replace(name, value)
         return client.open(path, method=method, **kw)
 
@@ -131,14 +139,15 @@ class LeftOpenTests(AccessCase):
 
 class DoorTests(AccessCase):
     def test_every_door(self):
-        self.assertEqual({a for a, _ in addresses()}, OPEN | ADMIN | CHECK | MEMBER | AGAIN | CHILD)
-        self.reached()
+        self.assertEqual({a for a, _ in addresses()}, OPEN | ADMIN | CHECK | CINEMA | MEMBER | AGAIN | CHILD)
+        self.reached(); people.change(self.conn, self.who['Sam'], cinema=True); sam = kit.client('Sam')
         nobody, finn, noor, noor_sure, robin, sure = kit.client(), kit.client('Finn'), kit.client('Noor'), kit.client('Noor', proved=True), kit.client('Robin'), kit.client('Robin', proved=True)
         for a, _ in addresses():
-            level = 'open' if a in OPEN else 'admin' if a in ADMIN else 'check' if a in CHECK else 'again' if a in AGAIN else 'child' if a in CHILD else 'member'
+            level = 'open' if a in OPEN else 'admin' if a in ADMIN else 'check' if a in CHECK else 'cinema' if a in CINEMA else 'again' if a in AGAIN else 'child' if a in CHILD else 'member'
             with self.subTest(a):
                 got = [self.call(c, a).status_code for c in (nobody, finn, noor, noor_sure, robin, sure)]
-                self.assertEqual(got, {'open': [299] * 6, 'child': [401] + [299] * 5, 'member': [401, 403, 299, 299, 299, 299], 'again': [401, 403, 403, 299, 403, 299], 'check': [401, 403, 403, 403, 299, 299], 'admin': [401, 403, 403, 403, 403, 299]}[level])
+                self.assertEqual(self.call(sam, a).status_code, {'again': 403, 'check': 403, 'admin': 403}.get(level, 299))
+                self.assertEqual(got, {'open': [299] * 6, 'child': [401] + [299] * 5, 'member': [401, 403, 299, 299, 299, 299], 'again': [401, 403, 403, 299, 403, 299], 'check': [401, 403, 403, 403, 299, 299], 'cinema': [401, 403, 403, 403, 299, 299], 'admin': [401, 403, 403, 403, 403, 299]}[level])
         self.assertEqual(self.call(noor, 'GET /api/feed').get_json(), {'person': self.who['Noor'], 'admin': False})
         self.assertEqual(self.call(robin, 'GET /api/feed').get_json(), {'person': 1, 'admin': True})
         self.assertEqual(self.call(robin, 'GET /api/version').get_json(), {'error': 'This asks for your password.', 'ask': 'password'})
@@ -158,7 +167,7 @@ class DoorTests(AccessCase):
         self.reached()
         for a, _ in addresses():
             with self.subTest(a):
-                needs, there = not a.startswith('GET ') or a in READ_WITH_KEY, 409 if a in WHEN_ON else 299
+                needs, there = a not in ALONG and (not a.startswith('GET ') or a in READ_WITH_KEY), 409 if a in WHEN_ON else 299
                 self.assertEqual([self.call(kit.client(), a, **kw).status_code for kw in ({}, {'headers': {'X-API-Key': 'wrong'}}, {'headers': kit.KEY}, {'query_string': {'api_key': 'testkey'}})], [401, 401, there, there] if needs else [there] * 4)
                 with mock.patch.object(backend, 'API_KEY', ''):
                     r = self.call(kit.client(), a)
@@ -334,10 +343,10 @@ class SettingsTests(AccessCase):
 
     def test_a_member_sees_no_setting_of_the_server(self):
         secret = {k: f'https://{k}.invalid/' for k in ('webhook_url', 'app_url', 'ntfy_server', 'cookie_file')}
-        people.save_settings(self.conn, 1, {**secret, 'downloads_paused': True, 'quiet_hours_end': '06:30', 'bin_days': 9, 'highest_quality': '1080', 'subtitle_langs': 'zz-secret'})
+        people.save_settings(self.conn, 1, {**secret, 'downloads_paused': True, 'quiet_hours_end': '06:30', 'bin_days': 9, 'highest_quality': '1080', 'together_links': False, 'subtitle_langs': 'zz-secret'})
         noor = kit.client('Noor')
         got = noor.get('/api/settings').get_json()
-        self.assertEqual({k: v for k, v in got.items() if k in people.SERVER}, {'highest_quality': '1080', 'downloads_paused': True, 'quiet_hours_end': '06:30', 'bin_days': 9, 'skip_shorts': True, 'max_video_duration': 60})  # what a page needs to know
+        self.assertEqual({k: v for k, v in got.items() if k in people.SERVER}, {'highest_quality': '1080', 'downloads_paused': True, 'quiet_hours_end': '06:30', 'bin_days': 9, 'skip_shorts': True, 'max_video_duration': 60, 'together_links': False})  # what a page needs to know
         self.assertEqual(noor.put('/api/settings', json={'accent': 'teal'}).get_json(), {**got, 'accent': 'teal'})
         for own, theirs, highest in (('720', '1080', '720'), ('1080', '720', '720'), ('', '1440', '1440'), ('1440', '', '1440'), ('', '', ''), ('best', '720', '720')):
             self.conn.execute('UPDATE people SET quality = ? WHERE name = ?', (own, 'Noor')); self.conn.commit()

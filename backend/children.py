@@ -327,7 +327,7 @@ def _all_about(child):
     now, called = kids.now(), kids.called(g.db, child)
     return {**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
                     'guardians': [{**people.card(g.db, p), 'called': called.get(p, '')} for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
-                    'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child)), 'present': presents.waiting(g.db, child), 'films': {'given': len(filmkids.given(g.db, child))} if g.role == 'admin' and films.there() else None,
+                    'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child)), 'present': presents.waiting(g.db, child), 'films': {'given': len(filmkids.given(g.db, child))} if people.sees_films(g.db, g.person) and films.there() else None,
                     'play': {'played': kids.in_games(g.db, child, now), 'left': kids.to_play(g.db, child, now), 'games': games.all_of(g.db, child), 'drawings': len(games.drawings(g.db, child))}}
 
 
@@ -446,7 +446,7 @@ def leave_pin(child):
 
 ASKS_FIRST = 'New videos ask an admin first.'
 OWN = ('notify', 'in_feed', 'playback_speed', 'download_mode')  # wishes for a channel that a child does not take over
-OPTIONS = ('keep_last_n', 'max_storage_gb')  # what is set for a channel of a child
+OPTIONS = ('keep_last_n', 'max_storage_gb', 'skip_shorts')  # what is set for a channel of a child
 
 
 @addresses.put('/api/children/<int:child>/channels/<cid>')
@@ -517,8 +517,8 @@ def _their_channel(child, cid):
 def browse(child, cid):
     """Everything a channel has on YouTube, and what the child has of it."""
     ch = _their_channel(child, cid)
-    most = request.args.get('max', 100, type=int)
-    found = server.browse(ch, ' '.join(request.args.get('q', '').split())[:100], max(1, min(200, most)))
+    most, start = request.args.get('max', 100, type=int), request.args.get('from', 0, type=int)
+    found = server.browse(ch, ' '.join(request.args.get('q', '').split())[:100], max(1, min(200, most)), max(0, start), 'shorts' in request.args)
     if found is None:
         return no(502, 'YouTube does not answer. Try again in a moment.')
     has = {r['video']: r for r in g.db.execute(f"SELECT video, state, channel FROM library WHERE person = ? AND state IN {_HAS[:-1]}, 'wanted')", (child,))}
@@ -570,13 +570,16 @@ def pick_some(child, cid):
 def _stub(sent):
     """What is known of a video that is not here: as it was found, or else YouTube is asked."""
     title, seconds = sent.get('title'), sent.get('duration')
-    if isinstance(title, str) and title.strip() and type(seconds) is int and seconds > 0:
-        return {'title': title.strip()[:300], 'duration': seconds}
+    if isinstance(title, str) and title.strip():
+        if type(seconds) is int and seconds > 0:
+            return {'title': title.strip()[:300], 'duration': seconds}
+        if sent.get('short') is True:  # YouTube does not say how long those are; the download looks once more
+            return {'title': title.strip()[:300], 'duration': 0, 'short': True}
     return server.stub(sent.get('id') or sent.get('video'))
 
 
 def _wanted(vid, stub):
-    return {**stub, 'id': vid, 'url': f'https://www.youtube.com/watch?v={vid}', 'thumbnail': searching.picture(vid)}
+    return {**stub, 'id': vid, 'url': f"https://www.youtube.com/{'shorts/' if stub.get('short') else 'watch?v='}{vid}", 'thumbnail': searching.picture(vid)}
 
 
 def _known_here(child, cid):
@@ -643,10 +646,11 @@ def pick(child, cid):
 @addresses.put('/api/children/<int:child>/channels/<cid>/options')
 @level('member')
 def options(child, cid):
-    """How many videos the child keeps of a channel, and how much space they may take; 0 is no limit."""
+    """How many videos the child keeps of a channel, how much space they may take (0 is no limit), and whether it goes without its Shorts."""
     _mine(child)
     sent = _sent()
-    if not sent or not sent.keys() <= set(OPTIONS) or any(type(v) not in ((int,) if k == 'keep_last_n' else (int, float)) or not 0 <= v < math.inf for k, v in sent.items()):
+    kinds = {'keep_last_n': (int,), 'max_storage_gb': (int, float), 'skip_shorts': (bool,)}
+    if not sent or not sent.keys() <= set(OPTIONS) or any(type(v) not in kinds[k] or not 0 <= v < math.inf for k, v in sent.items()):
         raise ValueError('Choose a number.')
     if cid == 'uncategorized' or not following.channel(g.db, child, cid):
         return no(404, 'Not found')
@@ -907,7 +911,7 @@ def find_on_youtube(child):
     if not looks_for['youtube']:
         return jsonify([])
     try:
-        found = searching.youtube(looks_for, server.search, _longest())
+        found = searching.youtube(looks_for, server.search, _longest(), shorts=not people.settings(g.db, g.person)['skip_shorts'])
     except Exception as e:
         logger.warning(f'YouTube was searched and did not answer: {e}')
         return no(502, 'YouTube did not answer. Try again in a moment.')
@@ -1028,12 +1032,12 @@ FACTS = ('id', 'kind', 'title', 'also', 'year', 'age', 'minutes', 'videos', 'sea
 
 
 @addresses.get('/api/children/<int:child>/films')
-@level('admin', again=False)
+@level('member', cinema=True)
 def films_to_pick(child):
-    """Everything there is, and what of it the child has."""
+    """Everything there is, and what of it the child has. `may`: whether who asks picks them; that is for an admin."""
     _mine(child)
     given = filmkids.given(g.db, child)
-    return jsonify({'titles': [{**{k: t[k] for k in FACTS}, 'on': t['id'] in given} for t in map(filmrows.title, filmrows.titles(g.db, child))]})
+    return jsonify({'may': g.role == 'admin', 'titles': [{**{k: t[k] for k in FACTS}, 'on': t['id'] in given} for t in map(filmrows.title, filmrows.titles(g.db, child))]})
 
 
 @addresses.put('/api/children/<int:child>/films/<int:n>')

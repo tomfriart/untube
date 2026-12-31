@@ -79,9 +79,9 @@ def _rows():
     used, only, first = library.space(g.db), library.only(g.db), people.first_admin(g.db)
     service, accounts = outside.conf(g.db), {r['person']: r['name'] for r in g.db.execute('SELECT person, name FROM accounts')}
     there = lambda p: {'outside': {'name': service['name'], 'as': accounts.get(p['id']), 'group': outside.group_of(g.db, p['id'])}} if service['on'] and p['role'] != 'child' else {}  # noqa: E731
-    rows = g.db.execute('SELECT p.id, p.role, p.space_gb, p.quality, p.asks, p.last_here, p.pin_digits, p.password, p.may_look, (SELECT COUNT(*) FROM signins WHERE person = p.id) AS devices FROM people p ORDER BY p.id').fetchall()
+    rows = g.db.execute('SELECT p.id, p.role, p.space_gb, p.quality, p.asks, p.last_here, p.pin_digits, p.password, p.may_look, p.cinema, (SELECT COUNT(*) FROM signins WHERE person = p.id) AS devices FROM people p ORDER BY p.id').fetchall()
     return [{**people.card(g.db, r['id']), **there(r), 'password': bool(r['password']), 'space': {'used': used[r['id']], 'most': r['space_gb']}, 'only': only[r['id']], 'quality': r['quality'], 'asks': bool(r['asks']),
-                     'last_here': r['last_here'], 'devices': r['devices'], 'pin': bool(r['pin_digits']), 'may_look': bool(r['may_look']), 'first': r['id'] == first, 'cared': _cared(r['id'])} for r in rows]
+                     'last_here': r['last_here'], 'devices': r['devices'], 'pin': bool(r['pin_digits']), 'may_look': bool(r['may_look']), 'cinema': bool(r['cinema']), 'first': r['id'] == first, 'cared': _cared(r['id'])} for r in rows]
 
 
 def _for_what():
@@ -111,17 +111,17 @@ def add():
 @addresses.put('/api/admin/people/<int:person>')
 @level('admin')
 def change(person):
-    """Any of role, most space, highest quality, whether they ask before the server gets a new channel, and whether they may look after children."""
+    """Any of role, most space, highest quality, whether they ask before the server gets a new channel, whether they may look after children, and whether Cinema is open for them."""
     _somebody(person)
     sent = _sent()
-    if ('role' in sent or 'may_look' in sent) and people.card(g.db, person)['role'] == 'child':
+    if sent.keys() & {'role', 'may_look', 'cinema'} and people.card(g.db, person)['role'] == 'child':
         return no(409, 'A Kids profile stays one.')
     if sent.get('role') == 'member' and person == g.person == people.first_admin(g.db):
         return no(409, 'You are the first admin, so you cannot make yourself a member.')
     if sent.get('role') == 'member':
         _not_who_keeps_it(person)
     with schema.step(g.db):
-        people.change(g.db, person, **{name: fit(sent[name]) for name, fit in (('role', _role), ('space_gb', settings.space), ('quality', settings.highest), ('asks', bool), ('may_look', bool)) if name in sent})
+        people.change(g.db, person, **{name: fit(sent[name]) for name, fit in (('role', _role), ('space_gb', settings.space), ('quality', settings.highest), ('asks', bool), ('may_look', bool), ('cinema', bool)) if name in sent})
         if not people.may_look_after(g.db, person) and kids.children_of(g.db, person):
             kids.looks_after_nobody(g.db, person, instead=g.person)
             signing.settle(g.db)

@@ -107,6 +107,8 @@
 .viewing .meadow { display: none }
 .viewing { position: relative; display: flex; flex-direction: column; height: 100% }
 .screen { position: relative; flex: 1; min-height: 0; background: #000 }
+/* An iPad lays its blur over so much of the page below the clock (lib/roof.ts): over black, and not over the picture. */
+.viewing.bare .screen { padding-top: 40px }
 .screen video { display: block; width: 100%; height: 100%; object-fit: contain }
 .broken { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; background: #1e1c5c; color: #fff; font-size: 1.75rem; font-weight: 800; text-align: center }
 .kids .broken .big { background: #ffcb2e; color: #453200 }
@@ -147,8 +149,9 @@
 .big-me { position: relative; display: grid; place-items: center; width: min(344px, 80vw, 50dvh); aspect-ratio: 1; --figure: 58% }
 .big-me i { position: absolute; inset: 0; background: #fff; clip-path: var(--x-sun) }
 .leaving h1 { font-size: 1.875rem }
-/* Making the own figure: on the left how it looks, on the right what it is made of; upright below each other. */
-.making { display: grid; grid-template-columns: auto auto; place-content: safe center; align-items: center; justify-items: center; gap: calc(28 * var(--u)) calc(64 * var(--u)); --each: max(44px, calc(92 * var(--u))) }
+/* Making the own figure: on the left how it looks, on the right what it is made of; upright below each other.
+   All of it is in sight, the way out too: so --all is how high it is, and what the device itself takes at the top and the bottom does not count. A child that can read has a line more. */
+.making { --wide: 1180; --all: 830; --u: min(1px, 100vw / var(--wide), (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--all)); display: grid; grid-template-columns: auto auto; place-content: safe center; align-items: center; justify-items: center; gap: calc(28 * var(--u)) calc(64 * var(--u)); --each: max(44px, calc(92 * var(--u))) }
 .shown { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)) }
 .making .big-me { width: calc(370 * var(--u)) }
 .making h1 { max-width: calc(420 * var(--u)); font-size: clamp(1.5rem, calc(42 * var(--u)), 2.625rem) }
@@ -172,6 +175,8 @@
 .kids .parts .wear[aria-checked=true] { background: color-mix(in srgb, var(--c) 45%, #fff); box-shadow: 0 0 0 max(3px, calc(6 * var(--u))) var(--p) }
 .kids .parts .big { width: 100%; background: var(--p); color: var(--op) }
 .making .quietly { grid-column: 1 / -1 }
+.making:has(.sees) { --all: 900 }
+@media (max-height: 600px) and (min-aspect-ratio: 1/1) { .making:has(.sees) { --all: 830 } .making:has(.sees) .quietly { grid-column: 2 } }
 /* Asking: nine tiles, five and four beside each other, or three. */
 .asking { --wide: calc(176 * var(--u)); --high: calc(186 * var(--u)); --between: calc(18 * var(--u)); gap: calc(26 * var(--u)) }
 .asking h1 { max-width: 15em; font-size: clamp(1.625rem, calc(46 * var(--u)), 2.875rem); text-wrap: balance }
@@ -202,7 +207,8 @@
   .sky { left: 11%; right: 11%; top: calc(154 * var(--u)); height: calc(50 * var(--u)) }
   .signs { top: calc(18 * var(--u)); --tool: 92 }
   .knobs { height: calc(230 * var(--u)); align-items: flex-end; padding-bottom: calc(env(safe-area-inset-bottom) + 24 * var(--u)); background: none }
-  .making { grid-template-columns: auto; gap: calc(30 * var(--u)); --each: max(44px, calc(112 * var(--u))) }
+  .making { --wide: 820; --all: 1200; grid-template-columns: auto; gap: calc(30 * var(--u)); --each: max(44px, calc(112 * var(--u))) }
+  .making:has(.sees) { --all: 1300 }
   .asking { --wide: calc(204 * var(--u)); --high: calc(204 * var(--u)) }
   .wishes { width: calc(3 * var(--wide) + 2 * var(--between) + 2px) }
   .path { align-self: flex-end; height: calc(130 * var(--u)) }
@@ -210,7 +216,8 @@
 }
 @media (max-width: 600px) {
   .kids { --u: min(1px, 100vw / 390, 100dvh / 844); --beside: calc(36 * var(--u)); --top: calc(max(env(safe-area-inset-top), 20 * var(--u)) + 226 * var(--u)); --rest: calc(100 * var(--u)); --shape: 11 / 8; --round: calc(40 * var(--u)) }
-  .making { gap: calc(18 * var(--u)); padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px); --each: max(44px, calc(70 * var(--u))) }
+  .making { --wide: 390; --all: 900; gap: calc(18 * var(--u)); padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 12px); --each: max(44px, calc(70 * var(--u))) }
+  .making:has(.sees) { --all: 1010 }
   .making .big-me { width: calc(212 * var(--u)) }
   .making h1 { font-size: clamp(1.5rem, calc(32 * var(--u)), 2rem) }
   .parts { gap: calc(16 * var(--u)) }
@@ -294,7 +301,8 @@
   .night .quietly { margin-top: auto }
   .own-page { gap: 12px }
   .kids .own-page .white { width: 56px; height: 56px; top: calc(env(safe-area-inset-top) + 10px) }
-  .making { gap: calc(10 * var(--u)) calc(28 * var(--u)); --each: max(44px, calc(58 * var(--u))) }
+  .making, .making:has(.sees) { --wide: 844; --all: 365 }
+  .making { gap: calc(10 * var(--u)) calc(28 * var(--u)); padding-top: calc(env(safe-area-inset-top) + 12px); padding-bottom: calc(env(safe-area-inset-bottom) + 12px); --each: max(44px, calc(58 * var(--u))) }
   .making .big-me { width: calc(166 * var(--u)); margin-top: calc(24 * var(--u)) }
   .of-kind { gap: calc(8 * var(--u)); min-height: calc(2 * var(--each) + 8 * var(--u)) }
   .kids .kind { height: 44px }
@@ -328,7 +336,7 @@
   .sleepers, .zz { --figure: 72px }
   .sleepers { gap: 22px }
 }
-@media (max-height: 600px) and (max-aspect-ratio: 1/1) { .making { gap: 8px; padding-top: 8px; padding-bottom: 8px } .kids .parts .big { min-height: 54px } }
+@media (max-height: 600px) and (max-aspect-ratio: 1/1) { .making { gap: 8px; padding-top: 8px; padding-bottom: 8px } .kids .parts .big { min-height: 50px } }
 /* And too low for everybody. */
 @media (max-height: 340px) { .may .sleepers { display: none } }
 @keyframes shake { 20%, 60% { rotate: -9deg } 40%, 80% { rotate: 9deg } }

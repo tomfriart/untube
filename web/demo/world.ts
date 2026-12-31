@@ -15,7 +15,7 @@ export interface Sign { sign: string; skill: string; recent: string; times: numb
 export interface Shelf { id: number; name: string; drawing: string; tint: number; photo: number; videos: string[] }
 export interface Kid {
   /** As its page has them: the minutes, the hours, the language and so on. */ set: Record<string, unknown>
-  channels: { id: string; name: string; thumbnail: string; how: string; keep_last_n?: number; max_storage_gb?: number }[]; called: Record<string, string>
+  channels: { id: string; name: string; thumbnail: string; how: string; keep_last_n?: number; max_storage_gb?: number; skip_shorts?: boolean }[]; called: Record<string, string>
   /** Seconds of each day. */ watched: Record<string, number>; played: Record<string, number>
   day: string; extra: number; until: string; stopped: boolean; before: [number, number]; last: { video: string; at: string; rest: number }
   games: Record<string, { level: number; on: boolean }>; days: Record<string, Record<string, [number, number]>>; signs: Sign[]; drawings: { id: number; made: string; picture: string }[]; shelves: Shelf[]

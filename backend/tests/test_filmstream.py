@@ -14,7 +14,8 @@ import filmfile
 import filmstream as s
 from tests import clips
 
-CHIP = os.path.exists(s.DEVICE)
+CHIP = os.path.exists('/dev/dri/renderD128')
+INTEL, NVIDIA = {'maker': 'intel', 'name': 'Intel', 'node': '/dev/dri/renderD128'}, {'maker': 'nvidia', 'name': 'NVIDIA', 'node': ''}
 
 
 def film(path, **more):
@@ -213,6 +214,21 @@ class ViewerTests(Case):
         s.clear(self.root / 'not there')
 
 
+class ManyTests(Case):
+    """Several watch one stream, not all at the same moment."""
+    def test_more_stays_for_who_is_behind(self):
+        f = film(clips.plain(30))
+        for many, left in ((False, 1), (True, 3)):
+            with mock.patch.object(s, 'BEHIND', 5):
+                s.piece(self.root, 'a', f, (0, 0), 0, many=many); stream = s.streams['a']; stream.sizes = dict.fromkeys(range(len(stream.starts)), 1); stream.asked = max(n for n, at in enumerate(stream.starts) if at <= 18.5)
+                with s.changed: stream._tidy()
+                self.assertEqual(min(stream.starts[n] for n in stream.sizes) >= stream.starts[stream.asked] - (15 if many else 5), True); self.assertEqual(min(stream.starts[n] for n in stream.sizes) < stream.starts[stream.asked] - 5, many); s.stop('a')
+
+    def test_who_watches_the_same(self):
+        f = film(clips.plain(30)); s.piece(self.root, '1-tab', f, (0, 0), 0); s.piece(self.root, '12-tab', f, (0, 0), 0)
+        self.assertEqual((s.shared('1-', f.id, (0, 0)), s.shared('12-', f.id, (0, 0)), s.shared('1-', f.id, (480, 0)), s.shared('2-', f.id, (0, 0)), s.shared('1-', 'other', (0, 0))), ('1-tab', '12-tab', None, None, None))
+
+
 class ConvertTests(Case):
     def setUp(self):
         super().setUp()
@@ -283,7 +299,7 @@ class ConvertTests(Case):
     def test_playing_on_after_a_jump(self):
         """Every piece after it is there too, and is as long as it says."""
         for f in (self.film, film(clips.ten())):
-            for way in s.ways(f):
+            for way in s.ways(f, s.chip()):
                 with self.subTest(f.id, way=way), mock.patch.dict(s.works, {f.id: way}, clear=True):
                     last = len(s.starts(f, 720)) - 1
                     for n in range(min(4, last), last + 1):
@@ -321,10 +337,10 @@ class ConvertTests(Case):
     def test_when_the_chip_can_not(self):
         """It falls back by itself, and remembers it for this film."""
         tried, real = [], s.command
-        def command(film, how, n, starts, way):
+        def command(film, how, n, starts, way, card):
             tried.append(way)
             return real(film, how, n, starts, 'processor') if way == 'processor' else ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-']
-        with mock.patch.object(s, 'chip', lambda: {'name': 'made up'}), mock.patch.object(s, 'command', command):
+        with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command):
             s.piece(self.root, '1-a', self.film, (480, 0), 0)
             self.assertEqual(tried, ['chip', 'half', 'processor'])
             s.piece(self.root, '1-b', self.film, (480, 0), 2)
@@ -340,26 +356,50 @@ class ConvertTests(Case):
 
     def test_which_way(self):
         ten, plain = film(clips.ten()), film(clips.plain())
-        with mock.patch.object(s, 'chip', lambda: {'name': 'made up'}):
-            with mock.patch.object(s, 'hdr', lambda: True):
-                self.assertEqual((s.ways(ten), s.ways(plain)), (['chip', 'mixed', 'half', 'processor'], ['chip', 'half', 'processor']))
-            with mock.patch.object(s, 'hdr', lambda: False):
-                self.assertEqual((s.ways(ten), s.ways(plain)), (['mixed', 'half', 'processor'], ['chip', 'half', 'processor']))
+        for can, wide in ((True, ['chip', 'mixed', 'half', 'processor']), (False, ['mixed', 'half', 'processor'])):
+            with mock.patch.object(s, '_hdr', lambda node: can):
+                self.assertEqual((s.ways(ten, INTEL), s.ways(plain, INTEL)), (wide, ['chip', 'half', 'processor']))
+                self.assertEqual((s.ways(ten, NVIDIA), s.ways(plain, NVIDIA)), (['mixed', 'half', 'processor'], ['chip', 'half', 'processor']))
+        self.assertEqual((s.ways(ten, None), s.ways(plain, None)), (['processor'], ['processor']))
+
+    def told(self, f, way, card):
+        return ' '.join(s.command(f, (720, 0), 1, s.starts(f, 720), way, card))
+
+    def test_what_nvidia_is_told(self):
+        ten, plain = film(clips.ten()), film(clips.plain())
+        for f, way, reads, change in ((plain, 'chip', True, 'scale_cuda=w=320:h=180:format=nv12,setsar=1'), (plain, 'half', False, 'scale=320:180,format=nv12,setsar=1'),
+                                      (ten, 'mixed', True, f'scale_cuda=w=320:h=180:format=p010le,hwdownload,format=p010le,zscale={s.BY_HAND},setsar=1,format=nv12'),
+                                      (ten, 'half', False, f'zscale=w=320:h=180:{s.BY_HAND},setsar=1,format=nv12')):
+            with self.subTest(way, hdr=f is ten):
+                told = self.told(f, way, NVIDIA)
+                self.assertIn(f'-vf {change} -c:v h264_nvenc', told); self.assertIn('-forced-idr 1', told); self.assertIn('-force_key_frames expr:gte(t,n_forced*4)', told)
+                self.assertEqual('-hwaccel cuda -hwaccel_output_format cuda' in told, reads); self.assertNotIn('vaapi', told)
+
+    def test_ffmpeg_knows_every_word_for_nvidia(self):
+        """There is no such card here, so it ends there and at nothing else."""
+        plain = film(clips.plain())
+        for way in ('chip', 'half'):
+            ran = subprocess.run(s.command(plain, (720, 0), 1, s.starts(plain, 720), way, NVIDIA), capture_output=True, timeout=30)
+            with self.subTest(way):
+                self.assertIn(b'Cannot load libcuda', ran.stderr); self.assertNotRegex(ran.stderr.decode(), 'Unrecognized|not found|No such filter')
+
+    def test_a_second_card_is_the_one_that_is_asked(self):
+        told = self.told(film(clips.plain()), 'chip', {**INTEL, 'node': '/dev/dri/renderD129'}); self.assertIn('vaapi=va:/dev/dri/renderD129', told); self.assertNotIn('renderD128', told)
 
     def test_a_chip_that_makes_hdr_black_is_not_asked(self):
         for says, want in ((b'\x10' * 4096, False), (b'\x60' * 4096, True), (b'', False)):
-            s.hdr.cache_clear()
-            with mock.patch.object(s, 'chip', lambda: {'name': 'made up'}), mock.patch.object(s, '_try_hdr', lambda says=says: says):
-                self.assertEqual(s.hdr(), want)
-        s.hdr.cache_clear()
+            s._hdr.cache_clear()
+            with mock.patch.object(s, '_try_hdr', lambda card, says=says: says):
+                self.assertEqual(s.hdr(INTEL), want)
+        s._hdr.cache_clear()
 
     @unittest.skipUnless(CHIP, 'no graphics chip here')
     def test_every_way_shows_the_picture(self):
         """The free driver made HDR black, and nothing complained."""
-        self.assertTrue(s.hdr())
+        self.assertTrue(s.hdr(s.chip()))
         for name, f in (('plain', film(clips.plain())), ('HDR', film(clips.ten())), ('dim', film(clips.dim()))):
             light = {}
-            for way in s.ways(f):
+            for way in s.ways(f, s.chip()):
                 with mock.patch.dict(s.works, {f.id: way}, clear=True):
                     key = f'1-{name}-{way}'
                     path = self.root / 'made.mp4'

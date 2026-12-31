@@ -82,7 +82,7 @@ describe('on a phone', () => {
   })
   it('keeps what one can do with the video in one menu', async () => {
     const s = await watch({ phone: true }); expect(screen.queryByRole('group', { name: 'This video' })).toBeNull(); await press('More for this video')
-    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Watch later', 'Add to playlist', 'Mark as watched', 'Reject', 'Delete']); await userEvent.click(screen.getByRole('menuitem', { name: 'Watch later' })); expect(s.sent('POST', '/api/watch-later')).toHaveLength(1)
+    expect(screen.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Watch later', 'Add to playlist', 'Watch together', 'Mark as watched', 'Reject', 'Delete']); await userEvent.click(screen.getByRole('menuitem', { name: 'Watch later' })); expect(s.sent('POST', '/api/watch-later')).toHaveLength(1)
     await press('More for this video'); expect(screen.getByRole('menuitem', { name: 'Remove from Watch Later' })).toBeInTheDocument()
   })
   it('leaves after deleting without calling the video deleted first', async () => {

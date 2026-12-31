@@ -2,6 +2,7 @@ import { effect } from '@preact/signals'
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { me } from '../data/me'
 import { settings } from '../data/library'
+import { ios, upright } from '../lib/screen'
 import { forChild, outlines, painted } from '../theme/theme'
 import '../door/door.css'
 import { Ask } from './Ask'
@@ -16,22 +17,21 @@ import { Opening } from './Opening'
 import { Older } from './Older'
 import { Land } from './Sky'
 import { loadVoice, speaks, wake } from './sound'
-import { ask, film, hill, lost, opening, startKids, words } from './state'
+import { ask, away, film, hill, lost, opening, skyNow, startKids, words } from './state'
 import { findVoices } from './voice'
 import { Watch } from './Watch'
 
 /** Playing is fetched when it is needed, or when there is nothing else to do. */
 const loadGames = () => import('../games/Games').then(m => m.Games)
-const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, PLAYS = 3 * 60_000, SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
-
-const skyNow = () => { const part = hill.value?.time.part ?? 'day'; return SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part] }
+const TOUCHES = ['pointerdown', 'keydown', 'input'], IDLE = 60_000, PLAYS = 3 * 60_000
 
 /** The look belongs to the device, and a child has its own. What the device keeps stays as it is. */
 const wear = () => effect(() => {
   void painted.value
   const root = document.documentElement, sky = skyNow()
   Object.assign(root.dataset, { skin: 'expressive', theme: 'light', accent: 'blue' })
-  root.style.background = sky
+  // What an iPad paints behind the clock when there is nothing else (lib/roof.ts).
+  root.style.background = ios && film.value && !upright.value ? '#000' : sky
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', sky)
   outlines.value = null
 })
@@ -66,6 +66,7 @@ export function Kids() {
       <Roof of={sky} />
       {!there ? <><Land /><i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>
         : plays ? <Watch key={plays.id} film={plays} who={who} />
+        : away.value ? <Land />
         : at === 'leave' ? <Leave onBack={() => setAt(part === 'night' ? '' : 'me')} />
         : at === 'games' && games ? <Later from={loadGames} or={NoGames} onBack={() => setAt('')} />
         : part === 'night' ? <Night who={who} onLeave={() => setAt('leave')} onGames={onGames} />
@@ -73,7 +74,7 @@ export function Kids() {
         : at === 'ask' ? <Ask who={who} own={own} onBack={() => setAt('')} />
         : there.look === 'older' ? <Older who={who} onMe={() => setAt('me')} onAsk={(what = '') => { setOwn(what); setAt('ask') }} onGames={onGames} />
         : <Hill who={who} onMe={() => setAt('me')} onAsk={() => setAt('ask')} onGames={onGames} />}
-      {opening.value && !plays && !at && part !== 'night' && <Opening older={there?.look === 'older'} sky={sky} />}
+      {opening.value && !plays && !away.value && !at && part !== 'night' && <Opening older={there?.look === 'older'} sky={sky} />}
     </main>
   )
 }

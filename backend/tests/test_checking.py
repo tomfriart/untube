@@ -1,4 +1,5 @@
 """One download for everybody who wants a video, each with their own limits, rules and messages."""
+import re
 import unittest
 from unittest import mock
 
@@ -24,10 +25,13 @@ class LimitTests(unittest.TestCase):
                 (4500, channel(0), {}, ''), (4500, channel(), {'max_video_duration': 0}, ''), (4500, channel(90), {'max_video_duration': 30}, ''),
                 (1900, channel(30), {}, 'longer than 30 min (31 min)'), (4500, single, {}, 'longer than 60 min (75 min)'),
                 (59, channel(), {}, 'a Short'), (60, channel(), {}, ''), (59, channel(), {'skip_shorts': False}, ''), (59, single, {}, ''),
+                (59, {**channel(), 'skip_shorts': True}, {'skip_shorts': False}, 'a Short'), (59, {**channel(), 'skip_shorts': False}, {'skip_shorts': True}, 'a Short'),
                 (0, channel(), {}, ''), (None, channel(), {}, '')):
             with self.subTest(seconds=seconds, wish=wish, settings=settings):
                 self.assertEqual(checking.refusal({'duration': seconds}, wish, settings), why)
         self.assertEqual(checking.refusal({}, channel(), {}), '')
+        # Somebody who ticks a Short wants it, but not a video that is too long.
+        self.assertEqual([checking.refusal({'duration': s}, {**channel(), 'skip_shorts': True}, {}, by_hand=True) for s in (59, 3601)], ['', 'longer than 60 min (60 min)'])
 
     def test_best_quality(self):
         for picks, highest, best in (
@@ -305,7 +309,7 @@ class CheckTests(Two):
         return [{'id': v, 'title': f'Video {v}', 'url': f'https://www.youtube.com/watch?v={v}', 'duration': 300, 'thumbnail': ''} for v in self.ids[:most]], ''
 
     def look(self, url, download):
-        vid = url.split('=')[1]; self.looked.append(vid)
+        vid = re.split('[=/]', url)[-1]; self.looked.append(vid)
         if vid in self.says: raise backend.yt_dlp.utils.DownloadError(self.says[vid])
         return {'id': vid, 'title': f'Video {vid}', 'upload_date': f'{backend.datetime.now(backend.timezone.utc) - backend.timedelta(days=int(vid[3:])):%Y%m%d}', 'duration': 300}
 
@@ -420,6 +424,75 @@ class CheckTests(Two):
         backend.check_for_new_videos(); backend._next_download()
         backend.active_downloads.clear(); downloads.recover(self.conn)
         self.assertEqual((following.channel(self.conn, ME, 'UCa')['download_mode'], sorted(r['video_id'] for r in downloads.rows(self.conn) if r['state'] == 'queued')), ('latest', self.ids[:9]))
+
+    def with_shorts(self, *ids, skip=False):
+        """The Shorts of a channel stand on a page of their own, without how long they are."""
+        people.save_server(self.conn, {'skip_shorts': skip}); shorts = [{'id': v, 'title': f'Short {v}', 'url': f'https://www.youtube.com/shorts/{v}', 'duration': None, 'thumbnail': ''} for v in ids]; asked = []
+        def page(url, most): asked.append((url, most)); return shorts[:most]  # noqa: E704
+        self.patch(backend, 'fetch_channel_shorts', page); return asked
+
+    def test_shorts_come_when_they_are_not_skipped(self):
+        asked = self.with_shorts('ago00', 'ago01', 'ago02'); self.wish(self.noor, download_mode='latest')
+        backend.check_for_new_videos()
+        self.assertEqual(asked, [('https://www.youtube.com/@a', 100)])
+        self.assertEqual((self.wanted(ME), self.wanted(self.noor)), (sorted([*self.ids, 'ago00', 'ago01', 'ago02']), ['ago00', 'day00']))  # the newest of each
+        self.assertEqual(kit.waiting('ago00')['url'], 'https://www.youtube.com/shorts/ago00')
+
+    def test_only_new_shorts_for_who_has_the_latest(self):
+        """Somebody had this channel for long before Shorts were let in: not all that were ever made."""
+        asked = self.with_shorts('ago09', 'ago10', 'ago11'); self.wish(ME, download_mode='latest'); self.wish(self.noor, enabled=False); backend.check_for_new_videos()
+        self.assertEqual((asked, self.wanted(ME)), ([('https://www.youtube.com/@a', 10)], ['day00']))
+
+    def test_shorts_not_older_than_asked(self):
+        self.with_shorts('ago01', 'ago04', 'ago11'); self.wish(ME, max_days_old=6); self.wish(self.noor, enabled=False); backend.check_for_new_videos()
+        self.assertEqual((self.wanted(ME), following.channel(self.conn, ME, 'UCa')['download_mode']), (['ago01', 'ago04', *self.ids[:6]], 'latest'))
+
+    def test_a_look_at_a_short_that_fails_keeps_all(self):
+        self.with_shorts('ago01'); self.says['ago01'] = 'HTTP Error 429'; self.wish(ME, max_days_old=6); self.wish(self.noor, enabled=False); backend.check_for_new_videos()
+        self.assertEqual((self.wanted(ME), following.channel(self.conn, ME, 'UCa')['download_mode']), (self.ids[:6], 'all'))
+
+    def test_shorts_are_not_even_asked_for_when_they_are_skipped(self):
+        asked = self.with_shorts('ago00', skip=True); backend.check_for_new_videos()
+        self.assertEqual((asked, self.wanted(ME)), ([], self.ids))
+
+    def test_one_channel_without_its_shorts(self):
+        asked = self.with_shorts('ago00', 'ago01'); self.wish(ME, skip_shorts=True); backend.check_for_new_videos()
+        self.assertEqual((len(asked), self.wanted(ME), self.wanted(self.noor)), (1, self.ids, sorted([*self.ids, 'ago00', 'ago01'])))
+
+    def test_nobody_wants_the_shorts_of_it(self):
+        asked = self.with_shorts('ago00')
+        for who in (ME, self.noor): self.wish(who, skip_shorts=True)
+        backend.check_for_new_videos(); self.assertEqual((asked, self.wanted(ME)), ([], self.ids))
+
+    def test_a_channel_with_only_shorts(self):
+        """It has no page with videos, which looks like a channel that does not answer."""
+        self.patch(backend, 'fetch_channel_videos', lambda url, most: ([], 'YouTube returned no channel data')); shorts = self.with_shorts('ago00')
+        with mock.patch.object(backend, '_schedule_channel_retry') as later: backend.check_for_new_videos()
+        later.assert_not_called(); self.assertEqual((len(shorts), self.wanted(ME), following.facts(self.conn, 'UCa')['error_count']), (1, ['ago00'], 0))
+
+    def test_no_shorts_there_is_no_fault(self):
+        self.with_shorts(); backend.check_for_new_videos()
+        self.assertEqual((self.wanted(ME), following.facts(self.conn, 'UCa')['error_count']), (self.ids, 0))
+
+    def test_the_page_with_shorts(self):
+        said, opened = [], []
+        def page(url, download):  # noqa: E306
+            opened.append(url)
+            if said: raise backend.yt_dlp.utils.DownloadError(said[0])
+            return {'entries': [{'id': 'ago00', 'url': 'https://www.youtube.com/shorts/ago00', 'title': 'Snow', 'thumbnails': [{'url': 'small'}, {'url': 'large'}]}, None]}
+        backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = page
+        self.assertEqual(backend.fetch_channel_shorts('https://www.youtube.com/@a/videos', 7), [{'id': 'ago00', 'title': 'Snow', 'url': 'https://www.youtube.com/shorts/ago00', 'duration': None, 'thumbnail': 'large'}])
+        self.assertEqual((opened, backend.yt_dlp.YoutubeDL.call_args.args[0]['playlist_items']), (['https://www.youtube.com/@a/shorts'], '1-7'))
+        said.append('ERROR: [youtube:tab] @a: This channel does not have a shorts tab')
+        with self.assertNoLogs(backend.logger, 'WARNING'): self.assertEqual(backend.fetch_channel_shorts('https://www.youtube.com/@a', 7), [])
+        said[0] = 'HTTP Error 500'
+        with self.assertLogs(backend.logger, 'WARNING'): self.assertEqual(backend.fetch_channel_shorts('https://www.youtube.com/@a', 7), [])
+
+    def test_adding_a_channel_with_only_shorts(self):
+        opened = []
+        def page(url, download): opened.append(url); return {'channel_id': 'UCs', 'channel': 'Snow', 'channel_url': 'https://www.youtube.com/@s'} if url.endswith('/shorts') else None  # noqa: E704
+        backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = page
+        self.assertEqual(backend.get_channel_info('https://www.youtube.com/@s')['name'], 'Snow'); self.assertEqual(opened, ['https://www.youtube.com/@s/videos', 'https://www.youtube.com/@s/shorts'])
 
     def test_a_channel_that_fails_fails_once(self):
         self.patch(backend, 'fetch_channel_videos', lambda url, most: ([], 'HTTP Error 404: Not Found'))

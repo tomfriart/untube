@@ -32,6 +32,10 @@ DEFAULTS = {
     'subtitle_backfill': True,
     'min_free_gb': 5,
     'pieces_folder': '',
+    # What converts a film: a graphics card, or the processor. auto is the best one that works.
+    'convert_with': 'auto',
+    # Whether somebody can share what plays with anyone who has a link.
+    'together_links': True,
     'notify_failures': True,
     'notify_disk': True,
     'notify_channel_errors': False,
@@ -105,7 +109,7 @@ SERVER = frozenset('''
     quiet_hours_enabled quiet_hours_start quiet_hours_end verify_downloads latest_recover_hours subtitle_langs subtitle_backfill min_free_gb
     notify_failures notify_disk notify_channel_errors auto_pause_failed_channels auto_pause_after stale_part_days auto_cleanup_parts
     backup_enabled backup_keep webhook_url app_url cookie_file highest_quality bin_days take_turns ntfy_server space_new skip_shorts max_video_duration
-    door_skin door_theme door_accent pieces_folder
+    door_skin door_theme door_accent pieces_folder convert_with together_links
 '''.split())
 SPONSOR_CATEGORIES = 'sponsor,selfpromo,interaction'
 
@@ -151,14 +155,14 @@ def can_sign_in_admins(conn):
 
 
 def change(conn, person, *, role=None, **limits):
-    """What an admin decides about someone: the role, and any of space_gb, quality, asks and may_look."""
+    """What an admin decides about someone: the role, and any of space_gb, quality, asks, may_look and cinema."""
     with schema.step(conn):
         if role and role != card(conn, person)['role']:
             conn.execute('UPDATE people SET role = ?, admin_since = ? WHERE id = ?', (role, schema.now() if role == 'admin' else '', person))
             if not can_sign_in_admins(conn):
                 raise LastAdmin
             conn.execute("UPDATE people SET may_look = 1 WHERE id = ? AND role = 'member' AND id IN (SELECT person FROM guardians)", (person,))  # goes on looking after them
-        for name in ('space_gb', 'quality', 'asks', 'may_look'):
+        for name in ('space_gb', 'quality', 'asks', 'may_look', 'cinema'):
             if name in limits:
                 conn.execute(f'UPDATE people SET {name} = ? WHERE id = ?', (limits[name], person))
 
@@ -171,6 +175,12 @@ def may_look_after(conn, person):
     """Whether this person may look after children: every admin, and a member who was allowed to."""
     row = conn.execute('SELECT role, may_look FROM people WHERE id = ?', (person,)).fetchone()
     return bool(row) and (row['role'] == 'admin' or row['role'] == 'member' and bool(row['may_look']))
+
+
+def sees_films(conn, person):
+    """Whether Cinema is open for this person: for every admin, and for a member whom an admin let in."""
+    row = conn.execute('SELECT role, cinema FROM people WHERE id = ?', (person,)).fetchone()
+    return bool(row) and (row['role'] == 'admin' or row['role'] == 'member' and bool(row['cinema']))
 
 
 def remove(conn, person):
@@ -300,6 +310,11 @@ def _of_the_server(conn):
 
 def server_settings(conn):
     return {**{k: v for k, v in DEFAULTS.items() if k in SERVER}, **_of_the_server(conn)}
+
+
+def door_look(server):
+    """How an admin wants a page to look that nobody signed in on, if they chose something."""
+    return {k: server['door_' + k] for k in ('skin', 'theme', 'accent')} if server['door_skin'] else None
 
 
 def settings(conn, person):

@@ -74,6 +74,7 @@ class YouTubeTests(unittest.TestCase):
         self.assertEqual([v['id'] for v in found], ['abcdefghijk', 'fffffffffff']); self.assertEqual(asked, [searching.words('trains', 'nl')['youtube']])
         self.assertEqual(found[1], {'id': 'fffffffffff', 'title': 'Trains', 'channel': 'Rails', 'channel_id': '', 'duration': 3600, 'thumbnail': 'https://i.ytimg.com/vi/fffffffffff/mqdefault.jpg'})
         self.assertEqual(len(searching.youtube(searching.typed('x'), fetch, 0)), 3)  # no limit
+        self.assertEqual([v['id'] for v in searching.youtube(searching.typed('x'), fetch, 60, shorts=True)], ['abcdefghijk', 'ddddddddddd', 'fffffffffff'])  # one without a length may be live
 
     def test_at_most_12(self):
         self.assertEqual(len(searching.youtube(searching.typed('x'), lambda words, n: [self.entry(f'abcdefghi{i:02}') for i in range(40)], 60)), 12)

@@ -27,7 +27,7 @@ function Calm({ t, i, hue, still, alive }: PieceProps) {
 /** What one reads or taps on the page, in its own coordinates. */
 function busy(door: HTMLElement): Box[] {
   const from = door.getBoundingClientRect()
-  return [...door.querySelectorAll('h1, p, button, input, label, .lbl, .pin-dots, .halo, .big-me')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height)
+  return [...door.querySelectorAll('h1, p, button, input, label, .lbl, .pin-dots, .halo, .big-me, .th, .blob')].map(e => e.getBoundingClientRect()).filter(b => b.width && b.height)
     .map(b => ({ x: b.x - from.x, y: b.y - from.y + door.scrollTop, w: b.width, h: b.height }))
 }
 

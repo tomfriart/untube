@@ -272,7 +272,7 @@ class SearchTests(Shelves):
         self.found = None; self.assertEqual(self.browse('train'), (502, {'error': 'YouTube does not answer. Try again in a moment.'}))
 
     def test_only_spaces_is_no_search(self):
-        with mock.patch.object(backend, 'fetch_channel_videos', return_value=([{'id': 'b1', 'title': 'x'}], '')):
+        with mock.patch.object(backend._pages, 'page', return_value=[{'id': 'b1', 'title': 'x'}]):
             self.assertEqual([v['id'] for v in self.browse('   ')[1]], ['b1'])
         self.assertEqual(self.asked, [])
 

@@ -4,7 +4,7 @@ const AFTER = [2000, 8000]
 const LOOK = 10_000
 
 const tries = new WeakMap<HTMLImageElement, { of: string; n: number }>()
-const mine = (src: string | null): src is string => !!src?.startsWith('/')
+const mine = (src: string | null): src is string => !!src && (src.startsWith('/') || src.startsWith(`${location.origin}/`))
 /** What this place should show, without the mark of asking again. */
 const plain = (src: string) => src.replace(/[?&]again=\d+$/, '')
 

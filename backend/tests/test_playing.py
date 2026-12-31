@@ -196,7 +196,7 @@ class ConversionTests(FileCase):
         super().setUp()
         self.started, self.stopped = [], []
 
-        def start(key, name, source, size, folder, n):
+        def start(key, name, source, size, folder, n, *_):
             proc = mock.Mock(poll=mock.Mock(return_value=None), kill=lambda: self.stopped.append(key))
             folder.mkdir(parents=True, exist_ok=True); (folder / f'seg_{n:05d}.ts').write_bytes(key.encode())
             conversions.running[key] = {'proc': proc, 'dir': str(folder), 'started': backend.time.time(), 'start_seg': n}

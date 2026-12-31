@@ -1,0 +1,75 @@
+/* Who is watching along: one line below the picture, that opens to a list. */
+.tog { padding: 12px 14px; border-radius: 24px; background: var(--c2) }
+.tog-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px }
+.tog-text { flex: 1 1 160px; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere }
+.tog-text strong { font-weight: 650 }
+.tog-faces { display: flex; align-items: center; flex: none }
+.tog-faces .av + .av, .tog-faces b { margin-left: -8px }
+.tog-faces b { padding-left: 14px }
+.tog-acts { display: flex; align-items: center; gap: 8px }
+.tog .ib { transition: rotate var(--fast) }
+.tog .tog-up { rotate: 180deg }
+.tog-all { display: grid; gap: 12px; margin-top: 14px }
+.tog-all .opt { flex-wrap: nowrap; gap: 12px; padding: 10px 14px; background: var(--c3) }
+.tog-all > p { padding: 0 6px }
+.tog-wait .av { opacity: .45 }
+
+/* So high that who is here fits on the screen below it. */
+.film-page.tog-page { --wide: max(480px, (100dvh - 250px) * 16 / 9); gap: 14px }
+.tog-out .film-page.tog-page { --wide: max(480px, (100dvh - 300px) * 16 / 9) }
+.tog-page .stage { margin-bottom: 2px }
+.tog-page h1 { font-size: 2rem; line-height: 1.15; font-weight: 800; letter-spacing: -.025em; overflow-wrap: anywhere }
+
+/* With only the link: the same page without the menu. */
+.tog-out .pane { margin-left: 12px }
+.tog-out .logo { align-self: flex-start; margin-bottom: 6px }
+.tog-what { display: flex; flex-direction: column; align-items: center; gap: 10px; font-weight: 600; overflow-wrap: anywhere }
+.tog-what .th { width: 240px; border-radius: 20px }
+
+/* Asked, on top of the feed. */
+.tog-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; margin-bottom: 22px; padding: 14px; border-radius: 26px; background: var(--sc); color: var(--osc) }
+.tog-ask .th { flex: none; width: 176px; border-radius: 16px }
+.tog-ask h2 { font-size: 1.25rem; font-weight: 750; line-height: 1.2 }
+.tog-ask .tog-text { gap: 6px }
+.tog-ask .mut { color: inherit; opacity: .85; gap: 8px }
+.tog-ask .btn.text { color: inherit }
+
+/* The window in which one chooses, and the link. */
+.tog-link { padding: 14px 16px; border-radius: 16px; background: var(--c1); font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all }
+.tog-two { display: flex; gap: 8px }
+.tog-two > * { flex: 1 1 0 }
+.tog-two .btn { width: 100%; min-height: 48px; padding: 0 12px }
+.tog-sheet .opt:not(.tog-pass) { flex-wrap: nowrap }
+.tog-pass .field { flex: 1 1 200px }
+
+/* On another page than the video. */
+.tog-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; width: min(520px, 100vw - 32px); justify-self: center; align-self: center; padding: 14px 16px; border-radius: 26px; background: var(--c3); color: var(--on); box-shadow: 0 6px 24px rgb(0 0 0 / .35); animation: grow var(--fast) }
+.tog-bar > svg { flex: none }
+.tog-bar > p { flex: 1 1 200px; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere }
+
+/* In the picture. */
+.tog-said { position: absolute; left: 50%; top: 16px; z-index: 2; translate: -50%; display: flex; align-items: center; gap: 10px; min-height: 40px; width: max-content; max-width: calc(100% - 32px); padding: 6px 18px 6px 10px; border-radius: 22px; background: rgb(0 0 0 / .82); color: #fff; font-weight: 600; text-align: left; animation: grow var(--fast) }
+button.tog-said { min-height: 48px; padding: 8px 22px 8px 14px; border-radius: 26px; background: var(--p); color: var(--op) }
+.pseudo .tog-said { top: calc(var(--above, 0px) + max(12px, env(safe-area-inset-top))) }
+/* What only the host can do. */
+.tog-shut .player :is(.middle, .seek) { opacity: .35 }
+.tog-shut .player:not(.idle) :is(.middle, .middle > *, .controls > .seek) { pointer-events: none }
+
+@media (max-width: 760px) {
+  .tog { padding: 12px }
+  .tog-line { gap: 10px }
+  .tog-line .tog-text { flex-basis: 0 }
+  .tog-line > .tog-acts { flex: 1 1 100% }
+  .tog-line > .tog-acts > * { flex: 1 1 0 }
+  .tog-line > .tog-acts .btn { width: 100% }
+  .tog-said { top: 10px; font-size: .875rem }
+  .tog-page h1 { font-size: 1.5rem }
+  .tog-out .pane { margin-left: 0 }
+  .tog-out .page:has(.film-page) { padding-bottom: calc(24px + env(safe-area-inset-bottom)) } /* no bar at the bottom */
+  .tog-out .logo { display: none }
+  .tog-ask { gap: 12px 14px }
+  .tog-ask .th { width: 128px }
+  .tog-ask h2 { font-size: 1.0625rem }
+  .tog-ask .tog-acts { flex: 1 1 100% }
+  .tog-ask .tog-acts .btn { flex: 1 1 0 }
+}

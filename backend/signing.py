@@ -95,6 +95,15 @@ def _nobody():
 
 # ── Passwords and PINs ──
 
+def kept_as(password):
+    """A password that is not of a person, as it is kept."""
+    return _hash(_password(password))
+
+
+def is_right(kept, password):
+    return _fits(kept, _password(password))
+
+
 def _password(text):
     return unicodedata.normalize('NFC', text) if isinstance(text, str) else ''
 

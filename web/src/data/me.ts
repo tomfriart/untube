@@ -14,7 +14,7 @@ export interface Me extends Card {
   always?: number | null; /** Whether one may add a Kids profile. */ may_look?: boolean
   /** 'auto': that of the device. */
   language?: string
-  /** The server has folders with films, and this admin may try them. */
+  /** The server has folders with films, and Cinema is open for who asks. */
   films?: boolean; /** Folders of it with a place of their own in the menu. */ shelves?: { folder: string; name: string }[]
   /** Whom one looks after. Not there in what version 3.0 stored. */
   children?: Card[]
@@ -45,8 +45,8 @@ const stay = () => { try { sessionStorage.setItem(HERE, '1') } catch { /* asked 
 export const me = signal<Me | null>(read<Me | null>(ME, null, isMe))
 /** Looking for new videos by hand is for admins: YouTube blocks who asks too often. */
 export const mayCheck = () => !me.value || me.value.role === 'admin'
-/** What one may do. While nobody signs in everybody may do everything. `asks`: what is not here yet comes when an admin says yes. `all`: having all videos of a channel fetched. */
-export const rights = () => { const who = me.value, admin = who?.role === 'admin'; return { several: !!who, admin, all: !who || admin, asks: !!who?.asks && !admin, kids: !!who?.may_look } }
+/** What one may do. While nobody signs in everybody may do everything. `asks`: what is not here yet comes when an admin says yes. `all`: having all videos of a channel fetched. `cinema`: watching films and series. */
+export const rights = () => { const who = me.value, admin = who?.role === 'admin'; return { several: !!who, admin, all: !who || admin, asks: !!who?.asks && !admin, kids: !!who?.may_look, cinema: !who || admin || !!who.films } }
 /** Whom one can send a video to. */
 export const others = () => [...me.value?.others.filter(p => p.role !== 'child') ?? [], ...me.value?.children ?? []]
 /** Where the settings begin. */

@@ -5,6 +5,10 @@ import shutil
 import subprocess
 import threading
 import time
+from functools import lru_cache
+
+import filmfile
+import filmstream
 
 logger = logging.getLogger('app')
 SIZES = (360, 480, 720, 1080)
@@ -14,8 +18,12 @@ AHEAD = 12
 KEPT = 3 * 3600  # seconds that pieces nobody asks for stay
 LONGEST = 4 * 3600
 WAIT = 60
+WAYS = ('chip', 'mixed', 'half', 'processor')  # as in filmstream
+# With the graphics card, or in the colours of HDR: how much it may take. Most of it is watched away from home.
+RATE = {1080: ('6M', '9M'), 720: ('3M', '4500k'), 480: ('1200k', '1800k'), 360: ('700k', '1050k')}
 
-running = {}  # key: {proc, dir, started, start_seg}
+running = {}  # key: {proc, dir, started, start_seg, ways}
+works = {}  # video: the first way that is worth trying
 lock = threading.Lock()
 slots = threading.Semaphore(8)
 
@@ -35,6 +43,17 @@ def key(vid, size, person):
 def busy_with(vid):
     with lock:
         return any(k.rsplit('_', 2)[0] == vid for k in running)
+
+
+def converts():
+    """Whether a video is being converted at this moment."""
+    with lock:
+        return any(info['proc'].poll() is None for info in running.values())
+
+
+def begin_anew():
+    """Something else may convert from now on. What runs goes on as it is, until somebody jumps."""
+    works.clear()
 
 
 def clean(root):
@@ -112,17 +131,48 @@ def _comes(info, folder, n):
     return start <= n < head + AHEAD
 
 
-def _start(k, name, source, size, folder, n):
-    """Starts ffmpeg at piece `n`. The lock is held."""
+# ── What ffmpeg is told ──
+
+@lru_cache(64)
+def _looks(path, changed):
+    said = filmfile.probe(path)
+    return said and said['picture']
+
+
+def looks(source):
+    """The picture of this file, as filmfile tells it; None when nobody can say."""
+    try:
+        return _looks(source, source.stat().st_mtime)
+    except OSError:
+        return None
+
+
+def ways(vid, picture, card):
+    """What can make it smaller, the best first; what failed before is not tried again."""
+    can = filmstream.can(picture, card) if picture else ['processor']
+    return [w for w in can if WAYS.index(w) >= WAYS.index(works.get(vid, 'chip'))]
+
+
+def _picture(picture, size, way, card):
+    """What ffmpeg gets before and after the file. Never larger than the file itself."""
+    if way == 'processor' and not (picture and picture['hdr']):
+        return [], ['-vf', f'scale=-2:min({size}\\,ih),format=yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency',
+                    '-force_key_frames', f'expr:gte(t,n_forced*{SECONDS})', '-crf', '23' if size >= 720 else '28', '-threads', '0']
+    high = min(size, picture['height'])
+    wide = max(2, round((picture['shape'] or 16 / 9) * high / 2) * 2)
+    before, after = filmstream.anew(picture, wide, high // 2 * 2, way, card, RATE[size], SECONDS)
+    return before, [*after, '-bf', '0']
+
+
+def _start(k, name, source, size, folder, n, can, card):
+    """Starts ffmpeg at piece `n`, in the first of the ways in `can`. The lock is held."""
     old = running.pop(k, None)
     if old:
         _kill(old['proc'])
     folder.mkdir(parents=True, exist_ok=True)
     begin = n * SECONDS
-    cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', *(['-ss', str(begin)] if begin else []), '-i', str(source),
-           '-vf', f'scale=-2:min({size}\\,ih)',  # never larger than the file itself
-           '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-force_key_frames', f'expr:gte(t,n_forced*{SECONDS})',
-           '-crf', '23' if size >= 720 else '28', '-threads', '0', '-c:a', 'aac', '-b:a', '96k' if size <= 480 else '128k', '-ac', '2',
+    before, after = _picture(looks(source), size, can[0], card)
+    cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', *before, *(['-ss', str(begin)] if begin else []), '-i', str(source), *after, '-c:a', 'aac', '-b:a', '96k' if size <= 480 else '128k', '-ac', '2',
            '-f', 'hls', '-hls_time', str(SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments+temp_file',
            '-hls_segment_filename', str(folder / 'seg_%05d.ts'), '-start_number', str(n), '-output_ts_offset', str(begin), str(folder / '_live.m3u8')]
     logger.info(f'HLS session [{name}] start at seg {n} (t={begin}s)')
@@ -136,7 +186,7 @@ def _start(k, name, source, size, folder, n):
     except Exception:
         slots.release()
         raise
-    running[k] = {'proc': proc, 'dir': str(folder), 'started': time.time(), 'start_seg': n}
+    running[k] = {'proc': proc, 'dir': str(folder), 'started': time.time(), 'start_seg': n, 'ways': can, 'card': card}
 
     def read():
         for line in proc.stderr:
@@ -159,7 +209,8 @@ def piece(root, vid, size, person, source, n):
         info = running.get(k)
         if not info or info['proc'].poll() is not None or not _comes(info, folder, n):
             try:
-                _start(k, name, source, size, folder, n)
+                card = filmstream.chip()
+                _start(k, name, source, size, folder, n, ways(vid, looks(source), card), card)
             except No:
                 raise
             except Exception as e:
@@ -174,6 +225,12 @@ def piece(root, vid, size, person, source, n):
         with lock:
             info = running.get(k)
             alive = info is not None and info['proc'].poll() is None
+            if info is not None and info['proc'].poll() and len(info['ways']) > 1 and not ready(folder, info['start_seg']):
+                # It failed before it made anything: something else goes on right there.
+                logger.warning(f'HLS [{name}]: the graphics card could not make it ({info["ways"][0]})')
+                works[vid] = info['ways'][1]
+                _start(k, name, source, size, folder, info['start_seg'], info['ways'][1:], info['card'])
+                continue
         if not alive:
             if ready(folder, n):  # written at the very end
                 return _file(folder, n)

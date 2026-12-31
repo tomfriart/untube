@@ -23,6 +23,7 @@ import films
 import filmstream
 import move7
 import asking
+import browsing
 import checking
 import clockwork
 import children
@@ -47,6 +48,7 @@ import sharing
 import signing
 import speaking
 import subtitles
+import together
 import wastebin
 import watching
 import wishes
@@ -162,7 +164,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.6.1'
+APP_VERSION = '4.7.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -349,9 +351,11 @@ app.register_blueprint(children.addresses)
 app.register_blueprint(films.addresses)
 app.register_blueprint(direct.addresses)
 app.register_blueprint(nowplaying.addresses)
+app.register_blueprint(together.addresses)
 access.server.__dict__.update(connect=_get_conn, data=lambda: DATA_DIR, own=lambda path: _fix_ownership(path), change_settings=lambda d: _change_server(d),
                               wake=lambda: _wake(), stop=lambda person, vids: _stop(person, vids), tidy=lambda vids: _tidy(vids),
-                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid), look=lambda vid: _look_at(vid), saw=lambda stubs: _saw(stubs), browse=lambda ch, words, n: _on_youtube(ch, words, n), channel=lambda link: _channel_of(link),
+                              disk=lambda media: _disk(media), sort_in=lambda person, vid: _sort_in(person, vid), coming=lambda person: _coming(person), picture=lambda vid, **how: _picture(vid, **how), remote_picture=lambda url: _remote_picture(url), remove_channel=lambda person, cid: remove_channel(person, cid), search=lambda words, n: _search_youtube(words, n), stub=lambda vid: fetch_video_stub(vid), look=lambda vid: _look_at(vid), saw=lambda stubs: _saw(stubs), browse=lambda ch, words, n, start, shorts: _on_youtube(ch, words, n, start, shorts), channel=lambda link: _channel_of(link),
+                              sent=lambda fp: _sent(fp), smaller=lambda *a: _smaller(*a), smaller_piece=lambda *a: _smaller_piece(*a), texts=lambda video: _subtitle_tracks(video), text=lambda video, lang: _subtitle(video, lang),
                               waiting=lambda: _everybodys(), follow_up=lambda done: _follow_up(done), empty=lambda vids: wastebin.empty(_get_conn(), _files(), vids, in_use=_in_use))
 
 
@@ -617,7 +621,7 @@ def _judge(job, video, *, done=()):
     """
     conn, vid, left, reasons = _get_conn(), job['video_id'], [], {}
     for taker in downloads.takers(conn, vid):
-        why = '' if taker['person'] in done else checking.refusal(video, taker['wish'], taker['settings'])
+        why = '' if taker['person'] in done else checking.refusal(video, taker['wish'], taker['settings'], job['priority'] >= downloads.BY_HAND)
         if why:
             downloads.refuse(conn, taker['person'], vid, why)
             reasons.setdefault(why, taker['channel'])
@@ -765,7 +769,8 @@ def get_channel_info(url):
         def _fetch():
             with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'playlist_items': '1',
                                    'ignoreerrors': True}) as ydl:
-                return ydl.extract_info(url.rstrip('/') + '/videos', download=False)
+                # A channel with only Shorts has no page with videos.
+                return ydl.extract_info(url.rstrip('/') + '/videos', download=False) or ydl.extract_info(url.rstrip('/') + '/shorts', download=False)
         info = _retry(_fetch, label=f'get_channel_info({url})')
         if not info:
             return None
@@ -862,6 +867,48 @@ def fetch_channel_videos(channel_url, max_items=30):
     except Exception as e:
         logger.error(f"Fetch error for {base}: {e}")
         return [], str(e)
+
+
+def fetch_channel_shorts(channel_url, most):
+    """The Shorts of a channel, the newest first. YouTube keeps them on a page of their own, and does not say there how long they are. Without them the videos still come."""
+    base = (normalize_channel_url(channel_url) or '').rstrip('/')
+    _rate_limit(2.0)
+
+    def _fetch():
+        try:
+            with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'playlist_items': f'1-{most}'}) as ydl:
+                return ydl.extract_info(base + '/shorts', download=False)
+        except Exception as e:
+            if 'does not have a shorts tab' in str(e):
+                return None
+            raise
+    try:
+        info = _retry(_fetch, label=f'fetch_channel_shorts({base})')
+    except Exception as e:
+        logger.warning(f'  The Shorts of {base} did not come: {e}')
+        return []
+    return [_stub(e) for e in (info or {}).get('entries') or [] if e and e.get('id')]
+
+
+def _on_tab(key):
+    """Everything on one page of a channel, the newest first, asked for as far as somebody looks. Nothing when it has no such page."""
+    base, tab = key
+    _rate_limit(2.0)
+    youtube = yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True})
+
+    def _ask():
+        try:
+            return youtube.extract_info(f'{base}/{tab}', download=False, process=False)
+        except Exception as e:
+            if f'does not have a {tab} tab' in str(e):
+                return None
+            raise
+    for e in (_retry(_ask, label=f'{base}/{tab}') or {}).get('entries') or []:
+        if e and e.get('id'):
+            yield _stub(e)
+
+
+_pages = browsing.Pages(_on_tab)
 
 
 def search_channel(channel_url, words, most):
@@ -1508,7 +1555,7 @@ def _download_one(job, channel):
         'thumbnail': meta.get('thumbnail', ''),
         'file_path': fp,
         'downloaded_at': datetime.now(timezone.utc).isoformat(),
-        'is_short': False,
+        'is_short': '/shorts/' in (stub.get('url') or ''),
         'height': vid_height,
         'codec': (media_probe or {}).get('codec') or '',
         'subtitle_path': vtt_fp,
@@ -1760,22 +1807,28 @@ def _check_channel(ch, known, looks):
     for f in ch['followers']:
         f['settings'], f['has'] = people.settings(conn, f['person']), library.has_channel(conn, f['person'], cid)
         f['most'] = checking.how_many(f['wish'], f['settings'], f['has'])
-    stubs, err = fetch_channel_videos(url, max(f['most'] for f in ch['followers']))
+    most = max(f['most'] for f in ch['followers'])
+    stubs, err = fetch_channel_videos(url, most)
+    shorts = [] if all(checking.skips_shorts(f['wish'], server()) for f in ch['followers']) else fetch_channel_shorts(url, most)
+    if shorts:
+        err = ''  # a channel with only Shorts has no page with videos
     _record_channel_result(cid, err)
     if err:
         return 'failed'
     went = ''
     for f in ch['followers']:
-        person, mine = f['person'], stubs[:f['most']]
+        person, pages = f['person'], [page[:f['most']] for page in (stubs, [] if checking.skips_shorts(f['wish'], f['settings']) else shorts) if page] or [[]]
         if not following.channel(conn, person, cid):
             continue  # they left while YouTube was asked
         if person not in known:
             known[person] = library.known(conn, person)
         seen = known[person]
-        choice = checking.choose(f['wish'], mine, seen, f['settings'], f['has'], looks.one, looks.all)
-        if any(s['id'] not in seen for s in mine):
+        # Each page by itself: neither says when something came, so together they have no order.
+        choice = checking.together([checking.choose(f['wish'], mine, seen, f['settings'], f['has'], looks.one, looks.all) for mine in pages])
+        mine = {s['id'] for page in pages for s in page}
+        if mine - seen:
             went = 'new'
-        seen.update(s['id'] for s in mine)
+        seen.update(mine)
         logger.info(f"  {ch['name']}: {f['wish']['download_mode']}, {len(choice.take)} wanted")
         for stub, why in choice.never:
             _skip_unavailable(stub, ch, why)
@@ -2044,6 +2097,7 @@ def r_changes():
     changes = {'topics': feed.signatures(conn, me(), s), 'counts': feed.counts(conn, me(), int(s.get('new_badge_days', 2))), 'downloads': _on_the_way(me())[0]}
     if access.signing_in():
         changes['topics'].update(me=mine.signature(), asked=asking.signature(conn, me()) + wishes.signature(conn, me(), kids.now()))
+        changes['together'] = together.invited(conn, me())
         changes['coming'] = [{'child': child, **d} for child in kids.children_of(conn, me()) for d in _coming(child)]
         changes['counts'].update(requests=asking.how_many(conn) if access.is_admin() else 0, wishes=wishes.count(conn, me(), kids.now()))
     return jsonify(changes)
@@ -2080,7 +2134,10 @@ def r_subtitle_tracks(vid):
 @app.route('/api/videos/<vid>/subtitles/<lang>', methods=['GET'])
 @level('member')
 def r_subtitle_track(vid, lang):
-    video = get_video(vid)
+    return _subtitle(get_video(vid), lang)
+
+
+def _subtitle(video, lang):
     for t in _subtitle_tracks(video):
         if t['lang'] == lang:
             folder = (DOWNLOADS_DIR / video['file_path']).parent.resolve()
@@ -2537,13 +2594,13 @@ def _shelves():
 
 def _cinema():
     """Whether who asks sees films and series."""
-    return (access.is_admin() or not access.signing_in()) and films.there()
+    return people.sees_films(_get_conn(), me()) and films.there()
 
 
 def _own_settings():
     """Once people sign in: one's own, and what a page needs to know of the server."""
     s = get_settings()
-    return {**people.split(s)[1], 'highest_quality': people.highest(_get_conn(), me()), **{k: s[k] for k in ('downloads_paused', 'quiet_hours_end', 'bin_days', 'skip_shorts', 'max_video_duration')}}
+    return {**people.split(s)[1], 'highest_quality': people.highest(_get_conn(), me()), **{k: s[k] for k in ('downloads_paused', 'quiet_hours_end', 'bin_days', 'skip_shorts', 'max_video_duration', 'together_links')}}
 
 
 @app.route('/api/settings', methods=['PUT'])
@@ -2569,6 +2626,9 @@ def _apply_settings(d, s, other=False):
     new = settings.checked(d, s)
     if 'pieces_folder' in d:
         _move_pieces(new, s.get('pieces_folder', ''), other)
+    if new.get('convert_with', 'auto') != s.get('convert_with', 'auto'):
+        filmstream.begin_with(new['convert_with'])
+        conversions.begin_anew()
     if 'check_interval' in d:
         reschedule(new['check_interval'])
     # A higher limit (or none) should re-allow videos that were only skipped
@@ -3552,12 +3612,20 @@ def r_channel_health(cid):
         return jsonify({'ok': False, 'error': str(e)})
 
 
-def _on_youtube(ch, words, most):
-    """What a channel has there, or what is found in it; None when YouTube does not answer."""
-    stubs = search_channel(ch['url'], words, most) if words else fetch_channel_videos(ch['url'], most)[0]
-    if stubs is not None:
-        _saw(stubs)
-    return stubs
+def _on_youtube(ch, words, most, start=0, shorts=False):
+    """What a channel has there from number `start`, of its videos or of its Shorts, or what is found in it; None when YouTube does not answer."""
+    if words:
+        stubs = search_channel(ch['url'], words, most)
+    else:
+        try:
+            stubs = _pages.page(((normalize_channel_url(ch['url']) or '').rstrip('/'), 'shorts' if shorts else 'videos'), start, most)
+        except Exception as e:
+            logger.warning(f"Browsing {ch['name']} failed: {e}")
+            stubs = None
+    if stubs is None:
+        return None
+    _saw(stubs)
+    return [{**s, 'short': '/shorts/' in (s.get('url') or '')} for s in stubs]
 
 
 @app.route('/api/channels/<cid>/browse', methods=['GET'])
@@ -3567,17 +3635,18 @@ def r_browse(cid):
     if not ch:
         return jsonify({'error': 'Channel not found'}), 404
 
-    max_items, words = max(1, min(200, _qint('max', 50))), ' '.join(request.args.get('q', '').split())[:100]
+    max_items, start, shorts = max(1, min(200, _qint('max', 50))), max(0, _qint('from', 0)), 'shorts' in request.args
+    words = ' '.join(request.args.get('q', '').split())[:100]
 
     if cid == 'uncategorized':
-        videos = library.singles(_get_conn(), me(), -1 if words else max_items)
+        videos = [] if shorts else library.singles(_get_conn(), me(), -1 if words else start + max_items)[0 if words else start:]
         if words:
             videos = [v for v in videos if searching.finds(words, v['title'])][:max_items]
         for v in videos:
-            v['status'] = 'deleted' if v.get('ghost') else 'downloaded'
+            v['status'], v['short'] = 'deleted' if v.get('ghost') else 'downloaded', False
         return jsonify(videos)
 
-    stubs = _on_youtube(ch, words, max_items)
+    stubs = _on_youtube(ch, words, max_items, start, shorts)
     if stubs is None:
         return jsonify({'error': 'YouTube does not answer. Try again in a moment.'}), 502
 
@@ -3882,9 +3951,12 @@ NOT_KEPT = {'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', '
 @app.route('/api/hls/<vid>/<int:q>/index.m3u8')
 @level('child', passes=lambda vid, **_: [vid])
 def r_hls_playlist(vid, q):
-    if q not in conversions.SIZES:
-        abort(400)
-    video = _may_play(vid)
+    given = request.args.get('pass')
+    return _smaller(_may_play(vid), q, f'?pass={quote(given)}' if given else '') if q in conversions.SIZES else abort(400)
+
+
+def _smaller(video, q, tail=''):
+    """The list of the pieces of a video in this size."""
     src = DOWNLOADS_DIR / video['file_path']
     if not src.exists():
         abort(404)
@@ -3896,18 +3968,19 @@ def r_hls_playlist(vid, q):
             duration = float(probe.stdout.decode().strip())
         except Exception:
             duration = 3600
-    given = request.args.get('pass')
-    return Response(conversions.playlist(duration, f'?pass={quote(given)}' if given else ''), mimetype='application/vnd.apple.mpegurl', headers=NOT_KEPT)
+    return Response(conversions.playlist(duration, tail), mimetype='application/vnd.apple.mpegurl', headers=NOT_KEPT)
 
 
 @app.route('/api/hls/<vid>/<int:q>/<segment>')
 @level('child', passes=lambda vid, **_: [vid])
 def r_hls_segment(vid, q, segment):
     n = re.fullmatch(r'seg_([0-9]{1,6})\.ts', segment)
-    if not n or q not in conversions.SIZES:
-        abort(400)
+    return _smaller_piece(_may_play(vid), q, me(), int(n[1])) if n and q in conversions.SIZES else abort(400)
+
+
+def _smaller_piece(video, q, person, n):
     try:
-        piece = conversions.piece(_video_pieces(), vid, q, me(), DOWNLOADS_DIR / _may_play(vid)['file_path'], int(n[1]))
+        piece = conversions.piece(_video_pieces(), video['id'], q, person, DOWNLOADS_DIR / video['file_path'], n)
         return Response(piece.read_bytes(), mimetype='video/mp2t', headers=NOT_KEPT)
     except conversions.No as e:
         abort(e.code)
@@ -3916,7 +3989,8 @@ def r_hls_segment(vid, q, segment):
 @app.route('/api/hls/<vid>/<int:q>/stop', methods=['POST'])
 @level('child')
 def r_hls_stop(vid, q):
-    conversions.stop(vid, q, me())
+    if not together.needs(me(), vid, q):  # others may still watch along in this size
+        conversions.stop(vid, q, me())
     return jsonify({'ok': True})
 
 
@@ -4816,9 +4890,11 @@ def _may_open(fp):
 @app.route('/media/<path:fp>')
 @level('child', passes=lambda fp: library.at(_get_conn(), fp))
 def serve(fp):
+    return _sent(fp) if _may_open(fp) else abort(404)
+
+
+def _sent(fp):
     """Says whether; nginx in this container, which asks with X-Files-At, sends the file itself."""
-    if not _may_open(fp):
-        abort(404)
     path = safe_join(str(DOWNLOADS_DIR.absolute()), fp)
     if not path or not os.path.isfile(path):
         abort(404)
@@ -5106,6 +5182,7 @@ if __name__ == '__main__':
     signal.signal(signal.SIGINT, _handle_shutdown)
     init_db()
     s = server()
+    filmstream.begin_with(s['convert_with'])
     log_activity(None, 'info', 'system', 'UnTube started')
     if access.open_to_all(_get_conn(), API_KEY):
         logger.warning("UNTube_API_KEY is not set — the API is unauthenticated. "

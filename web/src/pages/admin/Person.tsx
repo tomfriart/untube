@@ -25,7 +25,7 @@ const AND = new Intl.ListFormat(NUMBERS)
 /** By whom, starting with who reads it. */
 const by = (names: string[], me: string | undefined) => AND.format([...names.filter(n => n === me).map(() => 'you'), ...names.filter(n => n !== me)])
 
-export interface Person extends Card { space: { used: number; /** GB; 0 is no limit. */ most: number }; /** Bytes of what nobody else has. */ only: number; quality: string; asks: boolean; last_here: string; devices: number; pin: boolean; /** Longest an admin of all. */ first: boolean; /** Who looks after a child. Not there before version 3.1. */ cared?: string[]; /** Whether a member may look after children. */ may_look?: boolean; /** Not there before version 3.8. */ password?: boolean
+export interface Person extends Card { space: { used: number; /** GB; 0 is no limit. */ most: number }; /** Bytes of what nobody else has. */ only: number; quality: string; asks: boolean; last_here: string; devices: number; pin: boolean; /** Whether an admin let this member into Cinema. */ cinema?: boolean; /** Longest an admin of all. */ first: boolean; /** Who looks after a child. Not there before version 3.1. */ cared?: string[]; /** Whether a member may look after children. */ may_look?: boolean; /** Not there before version 3.8. */ password?: boolean
   /** Who they are at the service people sign in with; not there while there is none. `group`: where their role comes from, '' as everyone else there, null when it is chosen here. */ outside?: { name: string; as: string | null; group: string | null } }
 /** `space_gb` is there while it is on its way. */
 type Decided = Person & { space_gb?: number }
@@ -92,6 +92,7 @@ export function PersonRows({ person, all, reload, onGone }: { person: Person; al
       {space}{quality}
       {p.role === 'member' && <Row title={msg`New channels`} text={msg`Only those the server does not have yet.`}><ButtonGroup label={msg`New channels`} value={p.asks ? 'ask' : 'freely'} options={[['freely', msg`Freely`], ['ask', msg`Ask`]]} onChange={v => { void save({ asks: v === 'ask' }) }} /></Row>}
       {p.role === 'member' && <Row title={msg`May look after children`} text={msg`Adds Kids profiles, and answers their questions.`}><Switch label={msg`May look after children`} checked={!!p.may_look} onChange={on => { void looks(on) }} /></Row>}
+      {p.role === 'member' && me.value?.films && <Row title={msg`Cinema`} text={msg`May watch the films and series of this server.`}><Switch label={msg`Cinema`} checked={!!p.cinema} onChange={cinema => { void save({ cinema }) }} /></Row>}
       {mine ? <Row title={msg`Your picture, PIN and password`}><Button href={href({ page: 'settings', tab: 'you' })}>{msg`Open`}</Button></Row> : <>
         {there && <Row title={there.name} text={there.as === null ? msg`Not connected yet` : msg`Connected as ${there.as || name}${none ? msg`. To disconnect, first give ${name} a password.` : ''}`}>{there.as !== null && <Button busy={busy('outside')} disabled={none} onClick={() => { void disconnect() }}>{msg`Disconnect`}</Button>}</Row>}
         {p.pin && <Row title={msg`PIN`} text={msg`Set by ${name}`}><Button busy={busy('pin')} onClick={() => { void act('pin', msg`Not taken away`, () => api(`${at}/pin`, { method: 'DELETE' }), msg`${name} has no PIN any more`) }}>{msg`Take away`}</Button></Row>}

@@ -40,6 +40,8 @@ export const SECTIONS = describe({
   film_folders: { tab: 'downloads', then: 'admin/films', title: msg`Folders with films and series`, words: msg`movies shows library local media tv` },
   film_intros: { tab: 'downloads', then: 'admin/films', title: msg`Intros and endings`, words: msg`series episodes skip credits` },
   film_details: { tab: 'downloads', then: 'admin/films', title: msg`Posters and descriptions`, words: msg`tmdb movies shows metadata covers` },
+  converting: { tab: 'system', title: msg`Converting`, words: msg`graphics card gpu nvidia intel amd processor transcode` },
+  together: { tab: 'system', title: msg`Watch together`, words: msg`party share guests link` },
   notifications: { tab: 'downloads', then: 'admin/system', title: msg`Notifications`, words: msg`messages alerts`, signed: { title: msg`Messages about the server` } },
   skipped: { tab: 'downloads', then: 'channels', title: msg`Skipped videos`, words: msg`unskip too long shorts ignored` },
   refused: { tab: 'downloads', title: msg`What YouTube gives nobody`, words: msg`skipped members only private removed blocked`, when: 'several' },
@@ -47,7 +49,7 @@ export const SECTIONS = describe({
   player: { tab: 'playback', title: msg`Player` },
   captions: { tab: 'playback', title: msg`How subtitles look` },
   sponsors: { tab: 'playback', title: msg`Sponsored parts` },
-  intros: { tab: 'playback', admins: true, title: msg`Intros and endings`, words: msg`series episodes cinema skip credits opening` },
+  intros: { tab: 'playback', title: msg`Intros and endings`, words: msg`series episodes cinema skip credits opening` },
   dearrow: { tab: 'playback', title: msg`Titles and pictures` },
   below: { tab: 'playback', title: msg`Below the video` },
   watch_time: { tab: 'playback', then: 'dashboard', title: msg`Watch time`, words: msg`statistics hours watched today week month` },
@@ -99,7 +101,7 @@ export const ITEMS = describe({
   quality: { tab: 'downloads', then: 'channels', title: msg`Quality`, text: msg`The highest one to download. A channel can have its own.`, words: msg`resolution 720 1080 4k best hd` },
   highest_quality: { tab: 'downloads', title: msg`Highest quality`, text: msg`The best that anybody can choose.`, words: msg`resolution 720 1080 4k best limit`, when: 'several' },
   codec_preference: { tab: 'downloads', title: msg`File type`, text: msg`Compatible files play everywhere. Small ones save space, but older devices may not play them.`, words: msg`codec h264 aac av1 hevc efficiency compatibility` },
-  skip_shorts: { tab: 'downloads', title: msg`Skip Shorts`, text: msg`Leaves out short vertical videos.`, signed: { text: msg`Leaves out short vertical videos, for everybody.` } },
+  skip_shorts: { tab: 'downloads', title: msg`Skip Shorts`, text: msg`Leaves out short vertical videos. When this is off, the Shorts of your channels come too.`, signed: { text: msg`Leaves out short vertical videos, for everybody. When this is off, the Shorts of channels come too.` } },
   max_video_duration: { tab: 'downloads', title: msg`Longest video`, text: msg`Longer ones are skipped. A channel can have its own limit.`, words: msg`maximum duration length limit minutes`, signed: { text: msg`Longer ones are skipped, for everybody. You can give a channel of your own its own limit.` } },
   verify_downloads: { tab: 'downloads', title: msg`Check finished files`, text: msg`Downloads a video again when its file cannot be played.`, words: msg`verify ffprobe corrupt integrity` },
 
@@ -160,8 +162,8 @@ export const ITEMS = describe({
   subtitle_bg: { tab: 'playback', title: msg`Background`, words: msg`subtitles captions box` },
   sponsorblock_enabled: { tab: 'playback', title: msg`Skip sponsored parts`, text: msg`As marked by the users of SponsorBlock.`, words: msg`sponsorblock ads` },
   sponsorblock_categories: { tab: 'playback', title: msg`What to skip`, words: msg`sponsorblock categories intro outro interaction music self promotion`, under: 'sponsorblock_enabled' },
-  intro_skip: { tab: 'playback', admins: true, title: msg`Skip intros`, text: msg`Of episodes in Cinema, as far as UnTube found them. A tap keeps it.`, words: msg`series opening countdown seconds automatic` },
-  ending_skip: { tab: 'playback', admins: true, title: msg`Skip endings`, text: msg`Then the next episode follows. A scene after the names is played.`, words: msg`series credits outro countdown seconds automatic` },
+  intro_skip: { tab: 'playback', title: msg`Skip intros`, text: msg`Of episodes in Cinema, as far as UnTube found them. A tap keeps it.`, words: msg`series opening countdown seconds automatic` },
+  ending_skip: { tab: 'playback', title: msg`Skip endings`, text: msg`Then the next episode follows. A scene after the names is played.`, words: msg`series credits outro countdown seconds automatic` },
   dearrow_enabled: { tab: 'playback', title: msg`Honest titles and pictures`, text: msg`Replaces clickbait with what the users of DeArrow suggest.`, words: msg`dearrow clickbait` },
   dearrow_titles: { tab: 'playback', title: msg`Replace titles`, words: msg`dearrow`, under: 'dearrow_enabled' },
   dearrow_thumbnails: { tab: 'playback', title: msg`Replace pictures`, words: msg`dearrow thumbnails`, under: 'dearrow_enabled' },
@@ -194,6 +196,8 @@ export const ITEMS = describe({
   passwords_on: { tab: 'system', then: 'admin/sign-in', title: msg`Name and password`, words: msg`login authentik only disable`, when: 'several' },
   outside_try: { tab: 'system', then: 'admin/sign-in', title: msg`Try it`, words: msg`authentik oidc test check`, when: 'several' },
   films_intros: { tab: 'downloads', then: 'admin/films', title: msg`Look for intros and endings`, text: msg`UnTube listens to what sounds the same in the episodes of a season. What somebody watches goes first, the rest at night between one and six, or now with the button.`, words: msg`series skip credits background` },
+  convert_with: { tab: 'system', title: msg`Convert with`, text: msg`What converts a video or a film that a screen can not show as it is.`, words: msg`graphics card gpu nvidia nvenc intel quick sync amd vaapi processor cpu transcode transcoding hardware acceleration` },
+  together_links: { tab: 'system', title: msg`Links for people without UnTube`, text: msg`Whoever shares what they watch can send a link. It shows that video and nothing else, and stops when they do.`, words: msg`watch together party guest share password` },
   films_key: { tab: 'downloads', then: 'admin/films', title: msg`Key of themoviedb.org`, text: msg`Titles, posters, descriptions and ages come from there. It hears the name and the year of a film, and nothing else. The key is free: make an account there and ask for an API key in its settings.`, words: msg`tmdb api token movies posters` },
   outside_on: { tab: 'system', then: 'admin/sign-in', title: 'authentik', text: msg`Or another service with OpenID Connect.`, words: msg`login oidc openid sso single`, when: 'several' },
   outside_address: { tab: 'system', then: 'admin/sign-in', title: msg`Address for signing in`, text: msg`Empty: the one you opened UnTube with. Fill it in when authentik knows only one; then everybody signs in there.`, words: msg`authentik oidc redirect uri hostname https domain`, when: 'several' },
@@ -225,6 +229,7 @@ export const CHANNEL_ITEMS = describe({
   download_mode: { tab: 'channels', title: msg`Download`, text: msg`Everything, or only the newest video from now on.`, words: msg`mode latest all` },
   max_days_old: { tab: 'channels', title: msg`Not older than`, text: msg`Older videos are left alone.`, words: msg`age days maximum` },
   max_video_duration: { tab: 'channels', title: msg`Longest video`, text: msg`Longer ones are skipped.`, words: msg`duration length limit minutes` },
+  skip_shorts: { tab: 'channels', title: msg`Skip Shorts`, text: msg`Its short vertical videos do not come by themselves. You can still pick them under Browse.`, words: msg`vertical` },
   quality: { tab: 'channels', title: msg`Quality`, words: msg`resolution override` },
   rate_limit_kbps: { tab: 'channels', title: msg`Speed limit`, words: msg`bandwidth rate` },
   keep_last_n: { tab: 'channels', title: msg`Keep the newest`, text: msg`Older downloads of this channel are deleted, once a day.`, words: msg`retention number last` },
@@ -239,12 +244,14 @@ export type ChannelItem = keyof typeof CHANNEL_ITEMS
 
 /** Of the options of a channel, what the server takes from admins only. */
 const FOR_ADMINS: readonly string[] = ['rate_limit_kbps', 'url', 'max_video_duration'] satisfies ChannelItem[]
-export const channelItem = (is: ChannelItem, { several, admin }: Who) => (!several || admin || !FOR_ADMINS.includes(is)) && said(CHANNEL_ITEMS[is], several)
+export const channelItem = (is: ChannelItem, { several, admin, shorts }: Who) => (!several || admin || !FOR_ADMINS.includes(is)) && (is !== 'skip_shorts' || shorts) && said(CHANNEL_ITEMS[is], several)
 /** A section or row with the words for now. */
 export const said = (i: Item, several: boolean): Item => several && i.signed ? { ...i, ...i.signed } : i
 
 /** Who has the page open. While nobody signs in everybody may do everything. */
-export interface Who { several: boolean; admin: boolean; /** What is not here yet comes when an admin says yes. */ asks?: boolean; /** May look after children. */ kids?: boolean }
+export interface Who { several: boolean; admin: boolean; /** What is not here yet comes when an admin says yes. */ asks?: boolean; /** May look after children. */ kids?: boolean; /** Has Cinema. */ cinema?: boolean; /** Shorts are not skipped for everybody. */ shorts?: boolean }
+/** Only there for who has Cinema. */
+const CINEMA: readonly string[] = ['intros', 'intro_skip', 'ending_skip'] satisfies (SectionName | ItemName)[]
 /** Not for who asks first: many at once cannot be looked at. */
 export const LISTS: readonly string[] = ['elsewhere', 'import_list', 'import_opml', 'import_takeout'] satisfies (SectionName | ItemName)[]
 const known = (name: string): Item | undefined => Object.hasOwn(SECTIONS, name) ? SECTIONS[name as SectionName] : Object.hasOwn(ITEMS, name) ? ITEMS[name as ItemName] : undefined
@@ -272,7 +279,7 @@ export interface Hit { key: string; to: Route; title: string; text: string; /** 
 const TAB_WORDS: Record<string, string> = { appearance: msg`look theme`, system: msg`maintenance`, 'admin/people': msg`users family members accounts add remove role`, 'admin/requests': msg`questions ask answer approve allow`, 'admin/films': msg`films series movies shows`, 'admin/system': msg`maintenance` }
 
 /** What matches all words, titles first. */
-export function search(query: string, { several, admin, asks = false, kids = false }: Who, channels: readonly { id: string; name: string }[]): Hit[] {
+export function search(query: string, { several, admin, asks = false, kids = false, cinema = !several || admin, shorts = false }: Who, channels: readonly { id: string; name: string }[]): Hit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const found: { hit: Hit; rank: number }[] = []
@@ -283,12 +290,12 @@ export function search(query: string, { several, admin, asks = false, kids = fal
   for (const tab of settingsTabs(several)) add({ key: tab, to: { page: 'settings', tab }, title: cap(tab), text: msg`Settings page` }, TAB_WORDS[tab])
   if (several && admin) for (const tab of ADMIN_TABS) add({ key: `admin/${tab}`, to: { page: 'admin', tab }, title: cap(tab), text: msg`Admin page` }, TAB_WORDS[`admin/${tab}`])
   for (const all of [SECTIONS, ITEMS]) for (const [name, item] of Object.entries(all) as [string, Item][]) {
-    const to = (asks ? LISTS.includes(name) : name === 'asked') || (name === 'kids_profiles' && !kids) ? null : placeOf(name, several, admin), i = said(item, several)
+    const to = (asks ? LISTS.includes(name) : name === 'asked') || (name === 'kids_profiles' && !kids) || (!cinema && CINEMA.includes(name)) ? null : placeOf(name, several, admin), i = said(item, several)
     // Something else stands there for a member, or its page has the same name.
     if (!to || !('at' in to) || to.at !== name || (all === SECTIONS && 'tab' in to && i.title === cap(to.tab))) continue
     add({ key: name, to, title: i.title, text: i.text ?? '' }, i.words)
   }
-  for (const name of Object.keys(CHANNEL_ITEMS) as ChannelItem[]) { const i = channelItem(name, { several, admin }); if (i) add({ key: `of ${name}`, to: { page: 'settings', tab: 'channels' }, title: msg`${i.title}, for one channel`, text: msg`Open a channel to change it.` }, `${i.text ?? ''} ${i.words ?? ''}`) }
+  for (const name of Object.keys(CHANNEL_ITEMS) as ChannelItem[]) { const i = channelItem(name, { several, admin, shorts }); if (i) add({ key: `of ${name}`, to: { page: 'settings', tab: 'channels' }, title: msg`${i.title}, for one channel`, text: msg`Open a channel to change it.` }, `${i.text ?? ''} ${i.words ?? ''}`) }
   for (const c of channels) add({ key: c.id, to: { page: 'settings', tab: 'channels', at: c.id }, title: c.name || c.id, text: msg`Channel` })
   return found.sort((a, b) => a.rank - b.rank).map(f => f.hit)
 }

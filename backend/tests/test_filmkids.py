@@ -9,6 +9,7 @@ import filmcare
 import filmkids
 import films
 import kids
+import people
 import wishes
 from tests import clips, kit, tmdb
 from tests import test_filmseen as seen
@@ -252,6 +253,17 @@ class AddressTests(Given):
     def test_who_may_pick(self):
         self.ask(f'/api/children/{self.finn}/films', 403, self.noor); self.pick('Tidewatch', who=self.noor, code=403); self.pick('Tidewatch', who=self.child, code=403); self.assertIsNone(self.ask(f'/api/children/{self.finn}', who=self.noor).get_json()['films'])
         self.conn.execute('DELETE FROM guardians WHERE person = 1'); self.conn.commit(); self.pick('Tidewatch', code=404); self.ask(f'/api/children/{self.finn}/films', 404)
+
+    def test_a_member_with_cinema_sees_what_it_was_given(self):
+        self.give('Tidewatch'); self.lets('Noor'); got = self.ask(f'/api/children/{self.finn}/films', who=self.noor).get_json(); self.assertEqual(([t['title'] for t in got['titles'] if t['on']], got['may']), (['Tidewatch'], False)); self.assertTrue(self.ask(f'/api/children/{self.finn}/films').get_json()['may'])
+        self.assertEqual(self.ask(f'/api/children/{self.finn}', who=self.noor).get_json()['films'], {'given': 1}); self.pick('Two halves', who=self.noor, code=403); self.assertEqual(filmkids.given(self.conn, self.finn), {self.film('Tidewatch')})
+        for name, on in (('Tidewatch', True), ('Two halves', False)): self.assertEqual([(c['name'], c['on']) for c in self.ask(f'/api/films/title/{self.film(name)}', who=self.noor).get_json()['children']], [('Finn', on)])
+
+    def test_of_a_child_of_others_a_member_sees_nothing(self):
+        self.lets('Noor'); self.conn.execute("DELETE FROM guardians WHERE person != 1"); self.conn.commit(); self.ask(f'/api/children/{self.finn}/films', 404, self.noor); self.assertEqual(self.ask(f"/api/films/title/{self.film('Tidewatch')}", who=self.noor).get_json()['children'], [])
+
+    def lets(self, name):
+        people.change(self.conn, self.conn.execute('SELECT id FROM people WHERE name = ?', (name,)).fetchone()[0], cinema=True)
 
     def test_on_the_page_of_a_film(self):
         n = self.film('The night train'); self.assertEqual([(c['name'], c['on']) for c in self.ask(f'/api/films/title/{n}').get_json()['children']], [('Finn', False)]); self.pick('The night train'); self.assertEqual([c['on'] for c in self.ask(f'/api/films/title/{n}').get_json()['children']], [True])

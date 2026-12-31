@@ -51,7 +51,7 @@ function Mine({ id }: { id: string }) {
     if (waits) toldAsked(`${msg`Asked for ${count(waits, msg`video`, msg`videos`)}`}${coming}. ${waits === 1 ? msg`You see the answer under Channels.` : msg`You see the answers under Channels.`}`)
     else toast((queued === 1 ? msg`${num(queued)} video is waiting to be downloaded` : msg`${num(queued)} videos are waiting to be downloaded`) + skipped)
   }
-  return <OnYouTube at={`/api/channels/${encodeURIComponent(id)}/browse`} all={!asks} most={asks ? AT_ONCE : undefined} send={download}
+  return <OnYouTube at={`/api/channels/${encodeURIComponent(id)}/browse`} all={!asks} most={asks ? AT_ONCE : undefined} plainOnly={id === 'uncategorized'} send={download}
     now={v => ({ ...v, status: going.has(v.id) ? 'downloading' : asked.has(v.id) ? 'asked' : v.status })} fixed={v => v.status !== 'available' && v.status !== 'deleted'}
     tag={v => { const name = v.status === 'deleted' ? gone() : nameOf(v.status), here = v.status === 'downloaded'; return <>{name && <span class={`browse-tag ${v.status}`}>{name}</span>}
       {(here || !asks) && <IconButton icon="play_arrow" label={msg`Watch ${v.title}`} onClick={() => { if (here) go({ page: 'watch', id: v.id }); else watchNow(v) }} />}</> }}

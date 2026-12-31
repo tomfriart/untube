@@ -10,8 +10,14 @@
 .browse-go .btn { min-height: 56px; padding: 0 28px; border-radius: 28px; pointer-events: auto; box-shadow: 0 6px 24px rgb(0 0 0 / .4) }
 /* The list runs below it, so it does not let that through. */
 .browse-go .btn.fill:disabled { opacity: 1; background: var(--c4); color: var(--on) }
+/* The Shorts of a channel, above its videos. */
+.browse-shorts { margin: 12px 0 8px }
+.browse-head { display: flex; align-items: center; gap: 14px; min-height: 44px; margin-bottom: 8px }
+.browse-head h2 { font-size: 1.125rem }
+.browse-head .sideways { margin-left: auto }
+.browse-next { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 20px }
 @media (max-width: 760px) {
   .browse-bar .mut { flex: 1 0 100% }
   /* Below the title, which needs the width. */
-  .browse-tag { margin: -4px 0 10px 148px }
+  .picklist:not(.upright) .browse-tag { margin: -4px 0 10px 148px }
 }

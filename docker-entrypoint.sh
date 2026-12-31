@@ -28,6 +28,18 @@ run_as_app() {
     fi
 }
 
+# The graphics card (/dev/dri) belongs to a group of the server, such as "render" or
+# "video". The app keeps none of root's groups, so it gets the ones it needs for that.
+CARD_GROUPS=
+for card in /dev/dri/renderD*; do
+    [ -e "$card" ] || continue
+    owner=$(stat -c %g "$card")
+    case ",$CARD_GROUPS," in *",$owner,"*) continue ;; esac
+    if [ "$owner" != 0 ]; then CARD_GROUPS="${CARD_GROUPS:+$CARD_GROUPS,}$owner"; fi
+done
+if [ -n "$CARD_GROUPS" ]; then APP_GROUPS="--groups=$CARD_GROUPS"; else APP_GROUPS=--clear-groups; fi
+export APP_GROUPS
+
 # Upload limit (database restore, subtitle and Takeout uploads). Flask reads
 # the same variable, so both layers agree.
 MAX_UPLOAD_MB="${UNTube_MAX_UPLOAD_MB:-50}"

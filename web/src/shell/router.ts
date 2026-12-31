@@ -21,6 +21,7 @@ export type Route =
   | { page: 'playlist'; id: string }
   | { page: 'browse'; channel: string }
   | { page: 'youtube'; /** Of a video that is watched directly from there. */ id: string }
+  | { page: 'together'; /** What somebody shares with whoever they asked. */ id: string }
   | { page: 'child'; id: string; /** Its single videos; with a `channel`, those that were put in it. */ videos?: true; /** Its games. */ games?: true; /** Its films and series. */ films?: true; /** The question that one of them will answer. */ wish?: number; /** A channel that was made for it. */ own?: number; /** One of YouTube of which somebody picks the videos. */ channel?: string }
   | { page: 'settings'; tab: Tab; /** The row, section or channel to go to. */ at?: string }
   | { page: 'admin'; tab: AdminTab; at?: string }
@@ -29,8 +30,8 @@ const CINEMA: readonly Route['page'][] = ['cinema', 'films', 'series', 'folder']
 export const inCinema = (r: Route) => CINEMA.includes(r.page)
 export const isPlace = (r: Route): r is Place & Inside => inCinema(r) && r.page !== 'cinema'
 export const playsFilm = (r: Route) => isPlace(r) && !!r.id?.startsWith('f')
-/** A video of UnTube, or one of YouTube. */
-export const playsVideo = (r: Route) => r.page === 'watch' || r.page === 'youtube'
+/** A video of UnTube, one of YouTube, or what somebody shares. */
+export const playsVideo = (r: Route) => r.page === 'watch' || r.page === 'youtube' || r.page === 'together'
 
 export function parse(hash: string): Route {
   const [text = '', more = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), cut = text.indexOf('/')
@@ -64,7 +65,7 @@ export function parse(hash: string): Route {
       const [, picks, channel] = /^(\d+)\/channel\/(.+)$/.exec(id) ?? []
       if (picks) return { page: 'child', id: picks, channel: channel! }
     } // falls through
-    case 'playlist': case 'youtube': return id ? { page: name, id } : { page: 'feed' }
+    case 'playlist': case 'youtube': case 'together': return id ? { page: name, id } : { page: 'feed' }
     case 'browse': return id ? { page: 'browse', channel: id } : { page: 'feed' }
     case 'settings': {
       const at = new URLSearchParams(more).get('at')
@@ -93,7 +94,7 @@ export function href(r: Route): string {
     case 'feed': return r.channel ? `#feed/${encodeURIComponent(r.channel)}` : '#feed'
     case 'browse': return `#browse/${encodeURIComponent(r.channel)}`
     case 'watch': return `#watch/${encodeURIComponent(r.id)}${r.list ? `?list=${encodeURIComponent(r.list)}` : ''}`
-    case 'playlist': case 'youtube': return `#${r.page}/${encodeURIComponent(r.id)}`
+    case 'playlist': case 'youtube': case 'together': return `#${r.page}/${encodeURIComponent(r.id)}`
     case 'child': return `#child/${encodeURIComponent(r.id)}${r.channel ? `/channel/${encodeURIComponent(r.channel)}${r.videos ? '/videos' : ''}` : r.videos ? `/videos${r.wish ? `?wish=${r.wish}` : ''}` : r.games ? '/games' : r.films ? '/films' : r.own ? `/own/${r.own}` : ''}`
     case 'dashboard': return `#dashboard${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`
     case 'settings': case 'admin': return `#${r.page}/${r.tab}${r.at ? `?at=${encodeURIComponent(r.at)}` : ''}`

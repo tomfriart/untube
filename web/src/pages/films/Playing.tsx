@@ -14,7 +14,12 @@ import { Playback } from '../../player/playback'
 import { PageHead } from '../../shell/PageHead'
 import { go, href } from '../../shell/router'
 import { titleOf } from '../../shell/titles'
+import { Later } from '../../shell/Later'
+import { loadNotice, loadStrip } from '../../shell/rest'
+import { mayShare } from '../../together/may'
+import { party, planning } from '../../together/now'
 import { Button, IconButton } from '../../ui/Button'
+import { MORE } from '../../ui/more'
 import { Pic } from './Cards'
 import { OfFilm } from './OfFilm'
 import '../watch/watch.css'
@@ -35,6 +40,7 @@ export function One({ id, at, start, mix }: How & { id: string }) {
 
 /** Of a random order nothing is kept: where one is in the series stays as it was. */
 const NOTHING = () => {}
+const None = () => null
 function Playing({ f, at, start, mix, coming }: How & { f: Film; coming: boolean }) {
   const p = useMemo(() => new Playback(true), []), { source, video } = useMemo(() => { const source = filmSource(f); return { source, video: asVideo(f, mix ? { ...source, keep: NOTHING } : source, start || !!mix) } }, [f]), page = useRef<HTMLDivElement>(null), first = useRef(true)
   const all = useGet<Opened>(mix ? `/api/films/title/${f.of}` : null).data.value?.videos, order = useMemo(() => mix && all ? mixed(all, mix) : [], [all, mix])
@@ -45,10 +51,12 @@ function Playing({ f, at, start, mix, coming }: How & { f: Film; coming: boolean
     page.current!.closest('.page')!.scrollTop = 0
     if (!current()) page.current!.querySelector('h1')?.focus({ preventScroll: true })
   }, [f.id])
+  const picture = f.backdrop ? small(f.backdrop) : stillOf(f), name = [f.series, f.title].filter(Boolean).join(': '), now = party.value
   return (
     <div class="film-page" ref={page}>
-      <div class="stage" style={{ backgroundImage: `url("${f.backdrop ? small(f.backdrop) : stillOf(f)}")`, ...(settings.value.player_rounded === false && { borderRadius: 0 }) }}><Player p={p} video={video} leaving={coming} next={after} onNext={onNext} /></div>
-      <Head title={f.title} at={at} of={f.of}><IconButton kind="soft" icon="playlist_add" label={msg`Add to playlist`} onClick={() => addTo({ id: f.id, title: [f.series, f.title].filter(Boolean).join(': ') })} /></Head>
+      <div class="stage" style={{ backgroundImage: `url("${picture}")`, ...(settings.value.player_rounded === false && { borderRadius: 0 }) }}><Player p={p} video={video} leaving={coming} next={after} onNext={onNext} over={now && <Later key={now.at.code} from={loadNotice} or={None} s={now} p={p} />} /></div>
+      <Head title={f.title} at={at} of={f.of}>{mayShare() && <IconButton kind="soft" icon={MORE.group} label={msg`Watch together`} onClick={() => { planning.value = { id: f.id, title: name, picture, duration: f.duration, rest: p.pause } }} />}<IconButton kind="soft" icon="playlist_add" label={msg`Add to playlist`} onClick={() => addTo({ id: f.id, title: name })} /></Head>
+      {now && <Later key={now.at.code} from={loadStrip} or={None} s={now} p={p} at={href({ ...at, id: f.id, ...(mix && { mix }) })} />}
       <OfFilm f={f} p={p} source={source} at={at}>{next && <Next v={next} to={href(to!)} go={onNext!} name={mix ? msg`Next, shuffled` : msg`Next`} />}</OfFilm>
     </div>
   )

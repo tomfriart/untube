@@ -6,7 +6,7 @@ import type { Card } from './me'
 export interface Channel {
   id: string; name: string; url: string; thumbnail: string; enabled: boolean | number
   latest_upload: string; subscriber_count: number | null; error_count: number; last_error: string; last_checked: string; playback_speed: number
-  download_mode: 'all' | 'latest'; quality: string | null; notify: boolean; /** Off: its videos are only on its own page. */ in_feed: boolean; rate_limit_kbps: number; keep_last_n: number; max_storage_gb: number
+  download_mode: 'all' | 'latest'; quality: string | null; notify: boolean; /** Off: its videos are only on its own page. */ in_feed: boolean; /** Without its Shorts, also when they are not skipped for everybody. */ skip_shorts?: boolean; rate_limit_kbps: number; keep_last_n: number; max_storage_gb: number
   /** In days; 0 is any age. */ max_days_old: number
   /** `null` follows the settings under Downloads. */ max_video_duration: number | null; auto_delete_days: number | null
 }
@@ -63,6 +63,10 @@ export interface Changes {
   downloads: Download[]
   /** For who looks after children. */
   coming?: Coming[]
+  /** Who asks to watch along with them now. */
+  together?: Invite[]
 }
+/** `since`: how many seconds ago it began. */
+export interface Invite { code: string; from: Card; video: { id: string; kind: 'video' | 'film'; title: string; duration: number }; since: number }
 /** A video on its way to a child. `waiting`: it does not start by itself soon, and `why` says why. */
 export interface Coming { child: number; id: string; title: string; thumbnail: string; duration: number; status: Download['status'] | 'waiting'; progress: number; why: string; tries: number; error: string }

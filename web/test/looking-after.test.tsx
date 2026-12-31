@@ -15,11 +15,11 @@ beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 const row = (title: string) => within(screen.getByText(title, { selector: '.opt strong' }).closest<HTMLElement>('.opt')!), titles = () => [...document.querySelectorAll('.person .opt strong')].map(e => e.textContent)
 /** The page of one person, for Robin. The server keeps what it is told. */
-async function one(id: number, answers: Record<string, Answer> = {}, rows: ReturnType<typeof person>[] = ALL) {
-  localStorage.setItem('untube_me', JSON.stringify(ROBIN)); let now = rows
+async function one(id: number, answers: Record<string, Answer> = {}, rows: ReturnType<typeof person>[] = ALL, who: object = ROBIN) {
+  localStorage.setItem('untube_me', JSON.stringify(who)); let now = rows
   const change = (of: number, patch: object) => { now = now.map(p => p.id === of ? { ...p, ...patch } : p); return now.find(p => p.id === of)! }
   const s = await openApp([video('x')], `#admin/people?at=${id}`, { answers: {
-    ...ANSWERS, 'GET /api/me': () => ROBIN, 'GET /api/admin/people': () => now, [`PUT /api/admin/people/${id}`]: c => change(id, c.body as object), [`POST /api/admin/people/${id}/look-after`]: () => { change(id, { cared: ['Noor', 'Robin'] }); return { ok: true } },
+    ...ANSWERS, 'GET /api/me': () => who, 'GET /api/admin/people': () => now, [`PUT /api/admin/people/${id}`]: c => change(id, c.body as object), [`POST /api/admin/people/${id}/look-after`]: () => { change(id, { cared: ['Noor', 'Robin'] }); return { ok: true } },
     [`POST /api/admin/people/${id}/member`]: () => { change(id, { role: 'member', cared: [], asks: true }); return { ok: true, person: id, name: 'Finn', password: 'kettle-harbour-52-moss' } }, ...answers } })
   await screen.findByRole('heading', { level: 2, name: rows.find(p => p.id === id)!.name! }); return s
 }
@@ -36,6 +36,10 @@ describe('who may look after children', () => {
   })
   it('one child whom somebody else looks after too', async () => { await one(2, {}, ALL.slice(0, 3)); await flip(); (await dialog('Noor no longer looks after children?')).getByText('Noor no longer gets to the page of Finn.') })
   it('without children it is just off', async () => { const s = await one(2, {}, [person(ROBIN), person(NOOR, { may_look: true })]); await flip(); await waitFor(() => expect(s.sent('PUT', '/api/admin/people/2')).toHaveLength(1)); expect(screen.queryByRole('dialog')).toBeNull() })
+  it('Cinema is let open the same way, where there are films', async () => {
+    const s = await one(2, {}, [person(ROBIN), person(NOOR)], { ...ROBIN, films: true, shelves: [] }); expect(titles()).toContain('Cinema'); row('Cinema').getByText('May watch the films and series of this server.')
+    expect(row('Cinema').getByRole('switch')).not.toBeChecked(); await userEvent.click(row('Cinema').getByRole('switch')); await waitFor(() => expect(s.sent('PUT', '/api/admin/people/2').map(c => c.body)).toEqual([{ cinema: true }])); expect(row('Cinema').getByRole('switch')).toBeChecked()
+  })
   it('an admin always may, so there is nothing to choose', async () => { await one(1); expect(titles()).not.toContain(SWITCH) })
 })
 

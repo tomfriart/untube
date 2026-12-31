@@ -69,13 +69,13 @@ def picture(vid):
     return f'https://i.ytimg.com/vi/{vid}/mqdefault.jpg'
 
 
-def youtube(asked, fetch, longest):
-    """What YouTube finds: no live ones, no Shorts, and nothing longer than so many minutes; 0 is no limit. `fetch(words, how many)` asks it."""
+def youtube(asked, fetch, longest, shorts=False):
+    """What YouTube finds: no live ones, no Shorts unless they are let in, and nothing longer than so many minutes; 0 is no limit. `fetch(words, how many)` asks it."""
     found = {}
     for e in fetch(asked['youtube'], 2 * FOUND):
         if not e or not e.get('title') or not IS_AN_ID.fullmatch(str(e.get('id'))) or e.get('live_status') in ('is_live', 'is_upcoming', 'post_live'):
             continue
         seconds = int(e.get('duration') or 0)
-        if seconds >= SHORTEST and (not longest or seconds <= longest * 60):
+        if seconds >= (1 if shorts else SHORTEST) and (not longest or seconds <= longest * 60):
             found.setdefault(e['id'], {'id': e['id'], 'title': str(e['title']), 'channel': str(e.get('channel') or e.get('uploader') or ''), 'channel_id': str(e.get('channel_id') or ''), 'duration': seconds, 'thumbnail': picture(e['id'])})
     return list(found.values())[:FOUND]

@@ -26,9 +26,9 @@ function open(hash: string, answers: Record<string, Answer> = {}, me?: object) {
 
 describe('in the list of what a channel has on YouTube', () => {
   const one = (id: string, title: string, status = 'available') => ({ id, title, duration: 65, thumbnail: PICTURE, status }), LIST = [one(ID, TITLE), one('old', 'An old one', 'downloaded'), one('was', 'Deleted before', 'deleted')]
-  const list = async (me?: object) => { const s = await open('#browse/a', { 'GET /api/channels/a/browse': () => LIST, 'GET /api/watch/old': () => details(video('old')) }, me); await screen.findByText(TITLE); return s }
+  const list = async (me?: object) => { const s = await open('#browse/a', { 'GET /api/channels/a/browse': ({ query }) => query.shorts ? [] : LIST, 'GET /api/watch/old': () => details(video('old')) }, me); await screen.findByText(TITLE); return s }
   it('one tap plays it, and nothing is ticked', async () => {
-    let answer = (_: unknown) => {}; const s = await open('#browse/a', { 'GET /api/channels/a/browse': () => LIST, [`GET ${AT}`]: () => new Promise(ok => { answer = ok }) }); await press(`Watch ${TITLE}`); await waitFor(() => expect(s.sent('GET', AT)).toHaveLength(1))
+    let answer = (_: unknown) => {}; const s = await open('#browse/a', { 'GET /api/channels/a/browse': ({ query }) => query.shorts ? [] : LIST, [`GET ${AT}`]: () => new Promise(ok => { answer = ok }) }); await press(`Watch ${TITLE}`); await waitFor(() => expect(s.sent('GET', AT)).toHaveLength(1))
     // Its name and picture are known already.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(TITLE); expect(document.querySelector<HTMLElement>('.stage')!.style.backgroundImage).toContain('/api/thumb?url='); answer(ABOUT); await arrives()
   })
@@ -83,7 +83,7 @@ describe('in the window for who looks after a child', () => {
   it('one that is on its way waits until it is there', async () => {
     await openFinn({ hash: '#child/4/videos', answers: { [`GET ${C}/videos`]: () => ({ videos: [{ id: ID, title: TITLE, file: '', thumbnail: '', duration: 600, channel: '', state: 'wanted', watched: false }] }) } }); await screen.findByText(TITLE); expect(screen.queryByRole('button', { name: `Watch ${TITLE}` })).toBeNull()
   })
-  const CHANNEL = { [`GET ${C}/channels/UCc/browse`]: () => [{ id: ID, title: TITLE, duration: 600, thumbnail: PICTURE, status: 'available' }], [`GET ${C}/channels/UCc/videos`]: () => [], [`GET ${AT}`]: () => ABOUT }
+  const CHANNEL = { [`GET ${C}/channels/UCc/browse`]: ({ query }: { query: Record<string, string> }) => query.shorts ? [] : [{ id: ID, title: TITLE, duration: 600, thumbnail: PICTURE, status: 'available' }], [`GET ${C}/channels/UCc/videos`]: () => [], [`GET ${AT}`]: () => ABOUT }
   const child = { channels: [{ id: 'UCc', name: 'Low Orbit', thumbnail: '', how: 'picked', videos: 0, keep_last_n: 0, max_storage_gb: 0 }] }
   it('of a channel one picks from, everything can be seen first', async () => {
     await openFinn({ child, hash: '#child/4/channel/UCc', answers: CHANNEL }); await press(`Watch ${TITLE}`); await dialog(TITLE); await plays(); expect(screen.getByRole('checkbox', { name: new RegExp(TITLE), hidden: true })).not.toBeChecked()

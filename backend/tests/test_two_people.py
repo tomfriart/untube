@@ -30,7 +30,7 @@ backend = kit.backend
 
 # Addresses that are not asked here, and why.
 NOT_HERE = {
-    '/media/<path:fp>': 'hands out a file; see test_playing',
+    '/media/<path:fp>': 'hands out a file; see test_playing', '/api/together/<code>/picture': 'a picture; see test_together',
     '/api/people/<int:person>/face': 'a picture; see test_mine', '/api/videos/<vid>/thumb': 'a picture', '/api/children/<int:child>/videos/<vid>/thumb': 'a picture; see test_children', '/api/children/<int:child>/own/<int:n>/picture': 'a picture; see test_shelves', '/api/children/<int:child>/drawings/<int:n>/picture': 'a picture; see test_games', '/api/videos/<vid>/storyboard': 'pictures', '/api/videos/<vid>/storyboard.jpg': 'a picture',
     '/api/videos/<vid>/subtitles/<lang>': 'a file', '/api/hls/<vid>/<int:q>/index.m3u8': 'the video', '/api/hls/<vid>/<int:q>/<segment>': 'the video',
     **{f'/api/direct/<vid>/{rest}': 'comes from YouTube, the same for everybody; see test_direct' for rest in ('subtitles/<lang>', *('<int:size>-<int:sound>/' + x for x in ('index.m3u8', 'begin.mp4', '<int:n>.m4s')))},
@@ -43,7 +43,7 @@ NOT_HERE = {
     '/api/backups/<name>': 'the whole library as a file; for admins from stage 2 on',
 }
 # Functions that are about everybody or about nobody.
-FOR_ALL = {feed: set(), messages: {'origin', 'about_token', 'set_token', 'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link', 'kept_out'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names', 'one'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
+FOR_ALL = {feed: set(), messages: {'origin', 'about_token', 'set_token', 'to_admins', 'wish', 'new_ones', 'about_server', 'disk_low', 'try_webhook', 'app_link', 'kept_out', 'links_kept_out'}, asking: {'waiting', 'how_many', 'answered', 'one', 'learn', 'answer', 'expire'}, watching: {'recently', 'clean'}, filmseen: {'following'}, filmrows: {'title', 'video', 'names', 'one'}, playlists: set(), rules: set(), following: {'by_link', 'facts', 'followers', 'to_check', 'record', 'forget_unused'},
            downloads: {'rows', 'due', 'take', 'takers', 'put_off', 'give_up', 'skip', 'recover', 'revive', 'arrive', 'stop'},
            library: {'at', 'wanted_by', 'remove_for_all', 'store', 'facts', 'owners', 'settle', 'space', 'only', 'full', 'stored', 'several', 'on_storage'}}
 
@@ -127,7 +127,8 @@ class ThreePeopleTests(unittest.TestCase):
 
     def test_no_answer_shows_another_person(self):
         ids = {'name': ['fox.jpg'], 'vid': ['shared', 'coming', *self.theirs('a'), *self.theirs('b'), *self.theirs('c')], 'cid': ['UCall', 'UCa', 'UCb', 'UCc'], 'video_id': ['shared'], 'child': list(self.children.values()), 'n': list(self.own.values())}
-        addresses = [p for rule in backend.app.url_map.iter_rules() if 'GET' in rule.methods and rule.rule not in NOT_HERE for p in self.paths(rule.rule, ids)]
+        addresses = [p for rule in backend.app.url_map.iter_rules() if 'GET' in rule.methods and rule.rule not in NOT_HERE and not rule.rule.startswith('/together/') for p in self.paths(rule.rule, ids)]
+        # What is under /together/ belongs to who has a seat, and shows what somebody shares: test_together.
         addresses += ['/api/feed' + q for q in ('?list=later', '?list=rejected', '?list=continue', '?filter=New', '?q=zz', *[f'?list=playlist:{pl}' for pl in self.lists.values()], *[f'?channel_id=UC{x}' for x in self.MARKS])]
         for x, client, headers in self.ways():
             asked, own = 0, 0

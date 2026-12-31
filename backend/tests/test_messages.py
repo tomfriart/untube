@@ -39,7 +39,10 @@ class Post(unittest.TestCase):
                 self.send_header('Content-Length', str(len(said))); self.end_headers(); self.wfile.write(said)
 
             def do_GET(self):
-                got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, 'GET')); self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
+                got.append((self.path, {k.lower(): v for k, v in self.headers.items()}, 'GET')); self.send_response(404 if 'nowhere' in self.path else 302 if 'elsewhere' in self.path else 403 if 'forbidden' in self.path else 200)
+                if 'elsewhere' in self.path: self.send_header('Location', '/a-login-page')
+                said = b'{"links": true}' if '/untube/' in self.path else b'<title>Sign in</title>' if 'plain' in self.path else b''
+                self.send_header('Content-Length', str(len(said))); self.end_headers(); self.wfile.write(said)
 
             def log_message(self, *a): pass
         office = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Takes)
@@ -178,6 +181,12 @@ class WhoHearsTests(MessagesCase):
         with mock.patch.object(backend, 'fetch_video_stub', return_value={'id': 'film0000001', 'title': 'Harbour lights', 'duration': 60}):
             self.assertEqual(self.sam.post('/api/downloads/oneoff', json={'url': 'https://youtu.be/film0000001'}).status_code, 202)
         self.assertEqual([(h['title'], b) for _, h, b in self.got], [('Sam wants to add a video', 'Harbour lights')])
+
+    def test_somebody_asks_to_watch_along(self):
+        """In the language of who gets it, and only whom it is for. Not what plays, nor the code: the server for messages may be a public one."""
+        self.own('Sam', language='nl'); first, second, third = self.on('Robin', 'Noor', 'Sam')
+        messages.along(self.conn, self.who['Robin'], [self.who['Noor'], self.who['Sam']])
+        self.assertEqual({p: (h['title'], b, h['click']) for p, h, b in self.got}, {'/' + second: ('UnTube', 'Robin asks you to watch along', 'https://tube.example.com/#feed'), '/' + third: ('UnTube', 'Robin vraagt je om mee te kijken', 'https://tube.example.com/#feed')})
 
     def test_the_older_videos_of_a_channel(self):
         people.change(self.conn, self.who['Sam'], asks=True); self.on('Robin')

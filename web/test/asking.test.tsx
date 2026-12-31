@@ -61,7 +61,7 @@ describe('who asks first', () => {
   it('takes back one that is still there', async () => { await open(sam, '#feed', {}, [video('x', { ghost: true, there: true })]); expect(await screen.findByRole('button', { name: 'Take back' })).toBeInTheDocument() })
   const stub = (n: number, status = 'available') => ({ id: `n${n}`, title: `Film ${n}.`, duration: 65, thumbnail: '', status })
   it('asks for at most ten in Browse', async () => {
-    const s = await open(sam, '#browse/a', { 'GET /api/channels/a/browse': () => [...Array.from({ length: 12 }, (_, i) => stub(i)), stub(12, 'asked')], 'POST /api/videos/download': ({ body }) => ({ ok: true, queued: 2, asked: (body as { video_ids: string[] }).video_ids.length - 2 }) })
+    const s = await open(sam, '#browse/a', { 'GET /api/channels/a/browse': ({ query }) => query.shorts ? [] : [...Array.from({ length: 12 }, (_, i) => stub(i)), stub(12, 'asked')], 'POST /api/videos/download': ({ body }) => ({ ok: true, queued: 2, asked: (body as { video_ids: string[] }).video_ids.length - 2 }) })
     await screen.findByText('Film 0.'); expect(screen.getAllByText('Asked')).toHaveLength(1); expect(screen.queryByRole('button', { name: 'Select all' })).toBeNull(); for (const b of screen.getAllByRole('checkbox').slice(0, 11)) await userEvent.click(b)
     expect(screen.getByRole('button', { name: '11 chosen, at most 10 at a time' })).toBeDisabled(); await userEvent.click(screen.getAllByRole('checkbox')[0]!); await press('Ask for 10 videos')
     await toast('Asked for 8 videos, 2 are waiting to be downloaded. You see the answers under Channels.'); expect(s.sent('POST', '/api/videos/download').map(c => (c.body as { video_ids: string[] }).video_ids.length)).toEqual([10])

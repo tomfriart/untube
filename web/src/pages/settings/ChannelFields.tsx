@@ -22,7 +22,7 @@ import { msg } from '../../lib/words'
 const SPEEDS = [.5, .75, 1, 1.25, 1.5, 1.75, 2].map(n => [String(n), n === 1 ? msg`Normal` : `${n}×`] as const)
 /** Nothing when it is not for this person. */
 function Field({ is, children, wide, text }: { is: ChannelItem; children: preact.ComponentChildren; wide?: boolean; text?: string | false }) {
-  const i = channelItem(is, rights())
+  const i = channelItem(is, { ...rights(), shorts: settings.value.skip_shorts === false })
   return i ? <Row title={i.title} text={text || i.text} {...(wide && { wide })}>{children}</Row> : null
 }
 /** What a channel follows when it has nothing of its own. */
@@ -62,6 +62,7 @@ export function ChannelFields({ c }: { c: Channel }) {
       {!(latest && stuck) && <Field is="download_mode" text={stuck && msg`Only an admin can choose all videos again.`}><ButtonGroup label={CHANNEL_ITEMS.download_mode.title} value={c.download_mode || 'all'} options={[['all', msg`All`], ['latest', msg`Newest`]]} onChange={download_mode => save({ download_mode })} /></Field>}
       {!latest && number('max_days_old', 36500, 7, DAYS, msg`Any age`)}
       <Field is="max_video_duration"><Own is="max_video_duration" value={c.max_video_duration ?? null} max={100000} step={15} unit={MINUTES} none={msg`No limit`} first={60} save={n => save({ max_video_duration: n })} /></Field>
+      <Field is="skip_shorts"><Switch label={CHANNEL_ITEMS.skip_shorts.title} checked={!!c.skip_shorts} onChange={skip_shorts => save({ skip_shorts })} /></Field>
       <Field is="quality"><Select label={CHANNEL_ITEMS.quality.title} value={within(c.quality)} options={[['', general(all.find(([q]) => q === usual)?.[1] ?? usual)], ...all]} onChange={quality => save({ quality })} /></Field>
       {number('rate_limit_kbps', 10_000_000, 500, KBPS, me.value ? msg`As for all downloads` : msg`As in Downloads`)}
       {number('keep_last_n', 100_000, 5, [msg`video`, msg`videos`], msg`All`)}

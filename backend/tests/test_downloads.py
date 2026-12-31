@@ -328,6 +328,10 @@ class ServerTests(Listed):
         self.assertEqual([vid for vid, _ in made], ['single'])
         self.assertEqual((kit.state('single'), kit.skipped()['ofchannel']['reason']), ('active', 'a Short'))
 
+    def test_a_short_that_somebody_ticked_comes(self):
+        """Shorts are shown when one browses a channel, also when a check skips them."""
+        kit.youtube(self, {'ticked': {'duration': 50}}); self.add('ticked', priority=downloads.BY_HAND); backend._download(backend._next_download()); self.assertEqual(kit.state('ticked'), 'active')
+
     def test_it_is_known_what_is_for_18_and_over(self):
         kit.youtube(self, {'grown': {'age_limit': 18}, 'young': {'age_limit': 16}, 'all': {'age_limit': None}})
         for vid in ('grown', 'young', 'all'):

@@ -13,12 +13,12 @@ RUN npm run build
 FROM python:3.13-slim-trixie
 
 # Base images trail Debian's security fixes by days or weeks, so apply them here.
-# The driver lets ffmpeg convert films with the graphics chip of an Intel processor.
-# It is the one of non-free: the free one turns HDR into black.
+# The drivers let ffmpeg convert films with a graphics card of Intel or AMD. What NVIDIA needs comes from the server.
+# The driver for Intel is the one of non-free: the free one turns HDR into black.
 RUN sed -i 's/^Components: main$/Components: main non-free/' /etc/apt/sources.list.d/debian.sources \
     && apt-get update && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends \
-    ffmpeg curl unzip nginx supervisor openssl util-linux \
+    ffmpeg curl unzip nginx supervisor openssl util-linux mesa-va-drivers \
     $([ "$(dpkg --print-architecture)" = amd64 ] && echo intel-media-va-driver-non-free) \
     && rm -rf /var/lib/apt/lists/*
 
@@ -27,6 +27,10 @@ ARG DENO_VERSION=v2.9.9
 RUN curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh -s "${DENO_VERSION}"
 ENV DENO_DIR=/tmp/deno \
     DENO_NO_UPDATE_CHECK=1
+
+# Only for a container that was given a card of NVIDIA. Without "video" it could not make any.
+ENV NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=video,compute,utility
 
 WORKDIR /app
 
