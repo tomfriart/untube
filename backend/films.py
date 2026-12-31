@@ -215,7 +215,7 @@ def which(n):
     if not q:
         return jsonify([])
     with _service() as service:
-        return jsonify(service.hits(f['kind'], q, year))
+        return jsonify(service.hits(f['kind'], q, year, f['name']))
 
 
 @addresses.get('/api/films/title/<int:n>/posters')

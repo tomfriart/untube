@@ -16,16 +16,18 @@ import { Arranged } from './Cards'
 import './correct.css'
 
 interface Own { /** As its files say. */ name: string; year: number | null; /** Whether themoviedb.org can be asked. */ key: boolean; /** Its number there. */ tmdb: number | null; /** Somebody said which one it is. */ chosen: boolean; /** What somebody wrote. */ own: { title?: string; year?: number; text?: string }; /** One's own poster. */ poster: boolean }
-interface Hit { id: number; title: string; year: number | null; text: string; poster: string }
+interface Hit { id: number; title: string; year: number | null; text: string; poster: string; /** For grown-ups: without its text and poster. */ adult?: boolean }
 type Send = (change: object | FormData, said: string) => Promise<void>
 type Of = { at: string; o: Own; busy: boolean; send: Send }
 
 const there = (name: string) => `/api/films/posters/${encodeURIComponent(name)}`
 const years = (text: string) => text.replace(/\D/g, '').slice(0, 4)
+const when = (h: Hit) => [h.year, h.adult && msg`${18} and up`].filter(Boolean).join(', ')
 
-function Which({ at, o, busy, send }: Of) {
+function Which({ at, o, busy, send, kind }: Of & { kind: Opened['kind'] }) {
   const [name, setName] = useState(o.name), [year, setYear] = useState(o.year ? String(o.year) : ''), [asked, setAsked] = useState({ name, year })
   const got = useGet<Hit[]>(o.key ? `${at}/which?${new URLSearchParams({ q: asked.name, ...(asked.year && { year: asked.year }) })}` : null)
+  const byNumber = asked.name !== o.name && /^[1-9]\d*$|themoviedb\.org|tmdb/i.test(asked.name)
   if (!o.key) return <p class="mut">{msg`A title and a poster of your own work without it, but to look it up UnTube needs a key of themoviedb.org. That stands under`}{' '}<Arranged />.</p>
   return <>
     <form class="co-find" onSubmit={e => { e.preventDefault(); if (name.trim()) setAsked({ name: name.trim(), year }) }}>
@@ -33,14 +35,15 @@ function Which({ at, o, busy, send }: Of) {
       <label class="stack co-year"><span class="lbl">{msg`Year`}</span><input class="field" inputMode="numeric" autocomplete="off" value={year} onInput={e => { e.currentTarget.value = years(e.currentTarget.value); setYear(e.currentTarget.value) }} /></label>
       <Button type="submit" icon="search" disabled={!name.trim()}>{msg`Search`}</Button>
     </form>
+    <p class="mut">{msg`The number or the link of its page on themoviedb.org works too.`}</p>
     <Loaded key={`${asked.name} ${asked.year}`} got={got} what={msg`What themoviedb.org has`}>{hits => hits.length ? (
       <ul class="co-hits" aria-label={msg`What themoviedb.org has`}>{hits.map(h => (
-        <li key={h.id}><button type="button" disabled={busy} aria-label={[h.title, h.year].filter(Boolean).join(', ')} onClick={() => { void send({ which: h.id }, msg`${h.title} it is`) }}>
+        <li key={h.id}><button type="button" disabled={busy} aria-label={[h.title, when(h)].filter(Boolean).join(', ')} onClick={() => { void send({ which: h.id }, msg`${h.title} it is`) }}>
           <span class="co-pic">{h.poster && <img loading="lazy" src={there(h.poster)} alt="" />}</span>
-          <span class="co-what"><span class="t2">{h.title}</span>{h.year && <span class="mut">{h.year}</span>}{h.text && <span class="co-text">{h.text}</span>}</span>
+          <span class="co-what"><span class="t2">{h.title}</span>{when(h) && <span class="mut">{when(h)}</span>}{h.text && <span class="co-text">{h.text}</span>}</span>
         </button></li>
       ))}</ul>
-    ) : <p class="mut">{msg`themoviedb.org knows nothing by this name.`}</p>}</Loaded>
+    ) : <p class="mut">{!byNumber ? msg`themoviedb.org knows nothing by this name.` : kind === 'film' ? msg`themoviedb.org has no film with this number.` : msg`themoviedb.org has no series with this number.`}</p>}</Loaded>
     <div class="opt-acts">
       <Button disabled={busy} onClick={() => { void send({ which: null }, msg`It keeps the name of its files`) }}>{msg`None of these`}</Button>
       {o.chosen && <Button disabled={busy} onClick={() => { void send({ which: 'auto' }, msg`UnTube looked it up again`) }}>{msg`Let UnTube find it`}</Button>}
@@ -95,7 +98,7 @@ export function Correct({ t, onClose }: { t: Opened; onClose: () => void }) {
         const of = { at, o, busy, send }, on = show ?? (o.key ? 'which' : 'texts')
         return <div class="correct">
           <ButtonGroup label={msg`What to correct`} value={on} options={[['which', msg`Which one`], ['texts', msg`Title and text`], ['poster', msg`Poster`]]} onChange={setShow} />
-          {on === 'which' ? <Which {...of} /> : on === 'texts' ? <Texts {...of} t={t} /> : <Poster {...of} />}
+          {on === 'which' ? <Which {...of} kind={t.kind} /> : on === 'texts' ? <Texts {...of} t={t} /> : <Poster {...of} />}
           {why && <p class="bad" role="alert">{why}</p>}
         </div>
       }}</Loaded>

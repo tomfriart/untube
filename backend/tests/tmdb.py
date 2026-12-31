@@ -19,6 +19,8 @@ TITLES = {
         21: {'title': 'Harbour', 'original_title': 'Harbour', 'date': '2021-03-01', 'last': '2025-04-01', 'status': 'Returning Series', 'text': 'Two sisters.', 'genres': ['Drama'], 'ages': {'NL': '9'}, 'poster': '/harbour.jpg', 'backdrop': '/sea.jpg',
              'seasons': {1: ['Kelp', 'The storm'], 0: ['Making of']}},
         22: {'title': 'Harbour', 'original_title': 'Harbour', 'date': '1988-03-01', 'last': '1989-04-01', 'status': 'Ended', 'text': 'Old.', 'genres': [], 'ages': {}, 'seasons': {}},
+        23: {'title': 'Harbour: The makers talk', 'original_title': 'Harbour: The makers talk', 'date': '2020-11-01', 'last': '2020-12-01', 'status': 'Ended', 'text': 'Talk.', 'genres': [], 'ages': {}, 'seasons': {}},
+        24: {'title': 'Velvet Quay', 'original_title': 'Velvet Quay', 'date': '2025-06-05', 'last': '2025-07-01', 'status': 'Ended', 'text': 'For grown-ups.', 'genres': [], 'ages': {}, 'poster': '/velvet.jpg', 'adult': True, 'seasons': {1: ['One']}},
     },
 }
 
@@ -69,7 +71,7 @@ class Standin:
             return 200, {'images': {}}, {}
         if kind == 'search':
             kind, word, year = rest[0], bare(q['query']), q.get('year') or q.get('first_air_date_year')
-            hits = [self.short(kind, i, t) for i, t in TITLES[kind].items() if any(word in bare(x) for x in (t['title'], t['original_title'], *t.get('words', ()))) and (not year or t['date'][:4] == year)]
+            hits = [self.short(kind, i, t) for i, t in TITLES[kind].items() if any(word in bare(x) for x in (t['title'], t['original_title'], *t.get('words', ()))) and (not year or t['date'][:4] == year) and (q.get('include_adult') == 'true' or not t.get('adult'))]
             return 200, {'page': 1, 'results': hits, 'total_results': len(hits)}, {}
         t = TITLES[kind].get(int(rest[0]))
         if t and rest[1:] == ['images']:
@@ -82,7 +84,7 @@ class Standin:
     @staticmethod
     def short(kind, i, t):
         names = ('title', 'original_title', 'release_date') if kind == 'movie' else ('name', 'original_name', 'first_air_date')
-        return {'id': i, 'overview': t['text'], 'popularity': 100 - i, 'original_language': 'en', 'poster_path': t.get('poster'), **dict(zip(names, (t['title'], t['original_title'], t['date'])))}
+        return {'id': i, 'adult': bool(t.get('adult')), 'overview': t['text'], 'popularity': 100 - i, 'original_language': 'en', 'poster_path': t.get('poster'), **dict(zip(names, (t['title'], t['original_title'], t['date'])))}
 
     def whole(self, kind, i, t, more):
         got = {**self.short(kind, i, t), 'genres': [{'id': 1, 'name': g} for g in t['genres']], 'poster_path': t.get('poster'), 'backdrop_path': t.get('backdrop')}

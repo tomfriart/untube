@@ -443,11 +443,16 @@ reads those folders: it never changes, moves or deletes a file in them.
    ask, and gives a folder a place of its own in the menu.
 3. For titles, posters, descriptions and ages, fill in a key of
    [themoviedb.org](https://www.themoviedb.org/) there. It is free. That service hears the
-   name and the year of a film, and nothing else. Without a key a film keeps the name of its
-   file, and gets the picture beside it or one out of the film.
+   name and the year of a film, or its number there, and nothing else. Without a key a film
+   keeps the name of its file, and gets the picture beside it or one out of the film.
 
 - **Names**: `The night train (2019).mkv`, and `Tidewatch/Season 01/Tidewatch - S01E02.mkv`,
-  as most programs name them.
+  as most programs name them. Folders that only collect series are fine, such as
+  `Crime/Tidewatch (2021)/Season 01`, and so are series with the same name: `Harbour (1963)`
+  and `Harbour (2005)`.
+- **The wrong film**: open it and choose **Correct**. Search by another title, or give the number
+  or the link of its page on themoviedb.org. A number in the name of its folder works too:
+  `Tidewatch (2021) {tmdb-12}` or `[tmdbid-12]`.
 - **Playing**: a file the browser can play comes as it is. Otherwise its picture, its sound or
   both are converted while you watch, and HDR is made fit for an ordinary screen. A
   [graphics card](#graphics-cards) does that with little effort. Without one the processor

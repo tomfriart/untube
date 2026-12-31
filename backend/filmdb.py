@@ -27,6 +27,7 @@ LARGEST = 6_000_000  # bytes of a picture
 HITS, POSTERS = 12, 24  # to choose from
 TITLE, TEXT = 200, 4000  # letters that somebody can write
 KIND = {'film': 'movie', 'series': 'tv'}
+LINK = re.compile(r'themoviedb\.org(?:/(?:[a-z]{2}(?:-[a-z]{2})?/)?(movie|tv)/([1-9][0-9]{0,8})(?![0-9]))?', re.I)
 SIZES = {'poster': 'w500', 'backdrop': 'w1280'}
 BESIDE = {'poster': ('poster', 'folder', 'cover', 'movie', 'show'), 'backdrop': ('fanart', 'backdrop', 'background')}
 # From which age, by the countries that say it best for a family here.
@@ -133,14 +134,26 @@ class Service:
 
     # ── Which one it is ──
 
-    def _results(self, kind, name, year=None):
+    def _results(self, kind, name, year=None, adult=False):
         when = {('year' if kind == 'film' else 'first_air_date_year'): str(year)} if year else {}
-        return self._ask(f'/search/{KIND[kind]}', query=name.replace(' - ', ' '), **when, include_adult='false').get('results') or []
+        return self._ask(f'/search/{KIND[kind]}', query=name.replace(' - ', ' '), **when, include_adult='true' if adult else 'false').get('results') or []
 
-    def hits(self, kind, name, year=None):
-        """What an admin can choose from."""
-        return [{'id': h['id'], 'title': h.get('title') or h.get('name') or '', 'year': _year(h.get('release_date') or h.get('first_air_date')), 'text': h.get('overview') or '', 'poster': _named(h.get('poster_path'))}
-                for h in self._results(kind, name, year)[:HITS]]
+    def hits(self, kind, name, year=None, named=None):
+        """What an admin can choose from: by a name, or by a number or a link of there. What it marks as for adults comes last, without its picture and text. `named`: what the files say; when that is a number it is a title."""
+        link, plain_number = LINK.search(name), name.strip() if re.fullmatch('[1-9][0-9]{0,8}', name.strip()) and name.strip() != named else None
+        number = (int(link[2]) if link[1] and link[1].lower() == KIND[kind] else None) if link else int(plain_number) if plain_number else filmnames.number('{' + name + '}')
+        found = self._numbered(kind, number) if number else []
+        if not link and (plain_number or not number):
+            found += self._results(kind, name, year)[:HITS]
+            found += [h for h in self._results(kind, name, year, adult=True) if h.get('adult')][:HITS]
+        return [{'id': h['id'], 'title': h.get('title') or h.get('name') or '', 'year': _year(h.get('release_date') or h.get('first_air_date')), 'text': '' if h.get('adult') else h.get('overview') or '',
+                 'poster': '' if h.get('adult') else _named(h.get('poster_path')), 'adult': bool(h.get('adult'))} for h in {h['id']: h for h in found}.values()]
+
+    def _numbered(self, kind, number):
+        try:
+            return [self._ask(f'/{KIND[kind]}/{number}')]
+        except Gone:
+            return []
 
     def posters(self, kind, number):
         """The files of the posters that it has, the best ones first."""
@@ -159,11 +172,12 @@ class Service:
             return any(own == n or own and (own in n or n in own) and min(len(own), len(n)) > 3 or difflib.SequenceMatcher(None, own, n).ratio() > .85 for n in h['names'])
         if year:
             hits = self._search(kind, name, year)
-            # It also finds a title in another language, and then does not say that this is why.
-            same = next((h for h in hits if own in h['names']), None) or next(filter(alike, hits), None) or (hits[0] if hits and (len(hits) == 1 or len(own.split()) > 1) else None)
-            if same:
+            if same := next((h for h in hits if own in h['names']), None):
                 return same['id']
-            return next((h['id'] for h in self._search(kind, name) if h['year'] and abs(h['year'] - year) <= 1 and alike(h)), None)
+            near = [h for h in self._search(kind, name) if h['year'] and abs(h['year'] - year) <= 1]
+            # It also finds a title in another language, and then does not say that this is why.
+            same = next((h for h in near if own in h['names']), None) or next(filter(alike, hits), None) or (hits[0] if hits and (len(hits) == 1 or len(own.split()) > 1) else None) or next(filter(alike, near), None)
+            return same and same['id']
         hits = self._search(kind, name)
         same = next((h for h in hits if own in h['names']), None) or (hits[0] if len(hits) == 1 and (alike(hits[0]) or len(own.split()) > 1) else None)
         return same and same['id']
@@ -194,7 +208,7 @@ class Service:
                 'to': _year(got.get('last_air_date')), 'ended': got.get('status') in ('Ended', 'Canceled') if kind == 'series' else None}
         says = {k: {l: x for l, x in v.items() if x} if isinstance(v, dict) else v for k, v in says.items() if v not in (None, '')}
         rated = {r['iso_3166_1']: [x.get('certification') for x in r['release_dates']] if kind == 'film' else [r.get('rating')] for r in (got.get('release_dates' if kind == 'film' else 'content_ratings') or {}).get('results') or []}
-        return {'says': says, 'age': age(rated), 'poster': got.get('poster_path'), 'backdrop': got.get('backdrop_path'), 'episodes': episodes}
+        return {'says': says, 'age': 18 if got.get('adult') else age(rated), 'poster': got.get('poster_path'), 'backdrop': got.get('backdrop_path'), 'episodes': episodes}
 
 
 def age(rated):
@@ -340,7 +354,7 @@ def _seasons(conn, film):
 
 
 def _ask_for(conn, service, f, now, got=None):
-    number, videos = f['tmdb'], conn.execute('SELECT id, season, episode FROM film_videos WHERE film = ?', (f['id'],)).fetchall()
+    number, videos = f['tmdb'] if f['chosen'] else f['named'] or f['tmdb'], conn.execute('SELECT id, season, episode FROM film_videos WHERE film = ?', (f['id'],)).fetchall()
     seasons = _seasons(conn, f['id'])
     if number and got is None:
         try:

@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 33
+VERSION = 34
 
 TABLES = '''
 CREATE TABLE people (
@@ -535,6 +535,8 @@ ALTER TABLE people ADD COLUMN wears TEXT NOT NULL DEFAULT '';  -- the hat, mouth
 ALTER TABLE people ADD COLUMN cinema INTEGER NOT NULL DEFAULT 0;  -- an admin let this member into Cinema; an admin may in any case
 ''', 33: '''
 ALTER TABLE subscriptions ADD COLUMN skip_shorts INTEGER NOT NULL DEFAULT 0;  -- without the Shorts of this channel, also when they are not skipped for everybody
+''', 34: '''
+ALTER TABLE films ADD COLUMN named INTEGER;  -- the number of themoviedb.org that the names of its files or folder say, as in {tmdb-12}
 '''}
 
 

@@ -106,6 +106,14 @@ class LookTests(Case):
         self.put('series/Harbour/harbour.lights.s01e01.mkv', 'series/Harbour/Harbour - S01E02.mkv')
         self.assertEqual(self.look().titles(), [('series', 'Harbour', None)])
 
+    def test_the_number_that_the_names_say(self):
+        """It is asked again when that changes, not when an admin said which one it is."""
+        self.put('films/The Fox (2001)/The Fox (2001).mkv', 'films/Kite (2004)/Kite (2004).mkv'); self.look()
+        self.conn.execute("UPDATE films SET asked = 'x', tmdb = 12"); self.conn.execute("UPDATE films SET chosen = 1 WHERE name = 'Kite'")
+        for name, n in (('The Fox (2001)', 11), ('Kite (2004)', 13)): (self.media / 'films' / name).rename(self.media / 'films' / f'{name} {{tmdb-{n}}}')
+        self.look(days=1); said = lambda: [tuple(r) for r in self.conn.execute('SELECT name, named, tmdb, asked FROM films ORDER BY name')]; self.assertEqual(said(), [('Kite', 13, 12, 'x'), ('The Fox', 11, 12, '')])  # noqa: E731
+        self.conn.execute("UPDATE films SET asked = 'y'"); self.look(days=2); self.assertEqual(said(), [('Kite', 13, 12, 'y'), ('The Fox', 11, 12, 'y')])
+
     def test_when_it_came(self):
         """What was there from the start is not new."""
         self.put('films/Old (2001)/a.mkv', days=400)
@@ -113,6 +121,79 @@ class LookTests(Case):
         self.put('films/New (2002)/a.mkv', days=300)
         self.look(days=5)
         self.assertEqual(self.titles('name', 'added'), [('New', (NOW + timedelta(days=5)).isoformat()), ('Old', (NOW - timedelta(days=400)).isoformat())])
+
+
+class SharedFolderTests(Case):
+    """Series that lie together in one folder, and what people did with them when they were still one."""
+    YEARS = (1963, 2005, 2024)
+
+    def shows(self, folder='', path='Harbour/Harbour ({y})/Season 01/Harbour - S01E0{k}.mkv'):
+        """Each next one has larger files, so of the first two nothing is left when they are taken for one."""
+        for n, y in enumerate(self.YEARS):
+            self.put(*('series/' + path.format(y=y, k=k) for k in (1, 2)), size=10 + n)
+        self.put('series/Moss/Season 1/Moss - S01E01.mkv', 'series/Moss/Season 1/Moss - S01E02.mkv')
+
+    def before(self):
+        """As it was looked at before: only the first folder counted."""
+        with mock.patch('filmnames.homes', lambda paths: [0] * len(paths)), mock.patch('filmlist._years_apart', lambda episodes: set()):
+            self.look()
+        return self
+
+    def counts(self):
+        return {(name, year): n for name, year, n in self.conn.execute("SELECT f.name, f.year, count(*) FROM films f JOIN film_videos v ON v.film = f.id WHERE v.gone = '' GROUP BY f.id")}
+
+    def video(self, path):
+        return self.conn.execute('SELECT v.*, f.name AS show, f.year FROM film_videos v JOIN films f ON f.id = v.film WHERE v.path = ?', (path.encode(),)).fetchone()
+
+    def test_each_is_a_series(self):
+        for path in ('Harbour/Harbour ({y})/Season 01/Harbour - S01E0{k}.mkv', 'Harbour/Season 01/Harbour ({y}) - S01E0{k}.mkv', 'Harbour/Season 01 ({y})/Harbour - S01E0{k}.mkv', 'Harbour/Harbour.{y}.S01E0{k}.1080p.mkv', 'Crime/Harbour ({y})/Season 1/S01E0{k}.mkv'):
+            with self.subTest(path):
+                self.setUp(); self.shows(path=path); self.look()
+                self.assertEqual(self.counts(), {('Harbour', 1963): 2, ('Harbour', 2005): 2, ('Harbour', 2024): 2, ('Moss', None): 2})
+
+    def test_by_their_number_alone(self):
+        for n in (21, 22):
+            self.put(*(f'series/Harbour {{tmdb-{n}}}/Season 1/Harbour - S01E0{k}.mkv' for k in (1, 2)))
+        self.look(); self.assertEqual([tuple(r) for r in self.conn.execute('SELECT name, named, (SELECT count(*) FROM film_videos v WHERE v.film = f.id) FROM films f ORDER BY named')], [('Harbour', 21, 2), ('Harbour', 22, 2)])
+
+    def test_two_files_of_one_film_stay_together_when_one_says_its_number(self):
+        self.put('films/The Fox (2001) {tmdb-11}/The Fox (2001) 1080p.mkv', size=50); self.put('films/the.fox.2001.dvdrip.avi')
+        self.look(); self.assertEqual([tuple(r) for r in self.conn.execute('SELECT name, year, named FROM films')], [('The Fox', 2001, 11)])
+
+    def test_a_year_that_does_not_keep_anything_apart(self):
+        """The same series, of which only some files say when it began."""
+        self.put('series/Harbour/Season 1/Harbour (2021) - S01E01.mkv', 'series/Harbour/Season 1/Harbour - S01E02.mkv', 'series/Harbour/Season 2/Harbour (2022) - S02E01.mkv')
+        self.assertEqual(self.look().titles(), [('series', 'Harbour', None)])
+
+    def test_what_people_did_moves_along(self):
+        self.shows(); self.before(); conn = self.conn; self.assertEqual(self.counts(), {('Harbour', None): 2, ('Moss', None): 2})
+        who = kit.family(conn); path = 'series/Harbour/Harbour (2024)/Season 01/Harbour - S01E01.mkv'; old = self.video(path); merged = old['film']; moss = self.video('series/Moss/Season 1/Moss - S01E01.mkv')
+        conn.execute("INSERT INTO film_progress (person, video, time, duration, seen, at) VALUES (?, ?, 300, 2600, '', 'x')", (who['Noor'], old['id']))
+        conn.execute("INSERT INTO film_fits (video, key, by, speed) VALUES (?, 'en', 1.5, '')", (old['id'],)); conn.execute("INSERT INTO film_parts (video, size, changed, intro_to, at) VALUES (?, 12, 1, 60, 'x')", (old['id'],))
+        conn.execute("INSERT INTO playlists (id, person, name, created_at) VALUES ('p1', ?, 'Mine', 'x')", (who['Noor'],)); conn.execute("INSERT INTO playlist_films (playlist, film, position) VALUES ('p1', ?, 0)", (old['id'],))
+        conn.execute("INSERT INTO kid_films (child, film, star, at) VALUES (?, ?, 1, 'x')", (who['Finn'], merged))
+        new = filmlist.look(conn, self.media, NOW + timedelta(days=9)); now = self.video(path); self.assertEqual((now['show'], now['year'], now['added']), ('Harbour', 2024, old['added'])); self.assertNotEqual(now['id'], old['id'])
+        self.assertEqual([tuple(r) for r in conn.execute("SELECT year, added = ? FROM films WHERE name = 'Harbour' ORDER BY year", (old['added'],))], [(1963, 0), (2005, 0), (2024, 1)])
+        for table, column in (('film_progress', 'video'), ('film_fits', 'video'), ('film_parts', 'video'), ('playlist_films', 'film')):
+            self.assertEqual([r[0] for r in conn.execute(f'SELECT {column} FROM {table}')], [now['id']], table)
+        self.assertEqual([tuple(r) for r in conn.execute('SELECT f.year, k.star FROM kid_films k JOIN films f ON f.id = k.film')], [(2024, 1)], 'not the ones that nobody could see')
+        self.assertEqual(new, {'series': (0, 4)}, 'only what could not be seen before is new'); self.assertEqual(self.counts(), {('Harbour', 1963): 2, ('Harbour', 2005): 2, ('Harbour', 2024): 2, ('Moss', None): 2})
+        self.assertEqual(tuple(self.video('series/Moss/Season 1/Moss - S01E01.mkv')), tuple(moss)); self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(), [])
+
+    def test_a_child_keeps_all_that_it_had(self):
+        """A folder with several series was one that somebody gave it."""
+        self.put('series/Crime/Harbour/Season 1/Harbour - S01E01.mkv', 'series/Crime/Moss/Season 2/Moss - S02E01.mkv'); self.before(); self.assertEqual(self.titles(), [('series', 'Crime', None)]); who = kit.family(self.conn)
+        self.conn.execute("INSERT INTO kid_films (child, film, at) SELECT ?, id, 'x' FROM films", (who['Finn'],)); self.look(days=1)
+        self.assertEqual([r[0] for r in self.conn.execute('SELECT f.name FROM kid_films k JOIN films f ON f.id = k.film ORDER BY f.name')], ['Harbour', 'Moss'])
+
+    def test_one_that_only_gets_another_name_stays_the_same_one(self):
+        self.put('series/Crime/Harbour (2021)/Season 1/S01E01.mkv', 'series/Crime/Harbour (2021)/Season 1/S01E02.mkv'); self.before()
+        self.conn.execute("""UPDATE films SET own = '{"title": "Ours"}', chosen = 1, tmdb = 22, asked = 'x'"""); was = self.conn.execute('SELECT id, added FROM films').fetchone(); self.look(days=1); f = self.conn.execute('SELECT * FROM films').fetchall()
+        self.assertEqual([(x['id'], x['added'], x['name'], x['year'], x['own'], x['chosen'], x['tmdb'], x['asked']) for x in f], [(was['id'], was['added'], 'Harbour', 2021, '{"title": "Ours"}', 1, 22, '')])
+
+    def test_nothing_that_belongs_to_a_video_is_forgotten(self):
+        tables = [r[0] for r in self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+        self.assertEqual({(t, r['from']) for t in tables for r in self.conn.execute(f'PRAGMA foreign_key_list({t})') if r['table'] == 'film_videos'}, set(filmlist.OF_A_VIDEO))
 
 
 class AwayTests(Case):

@@ -57,6 +57,9 @@ class EpisodeTests(unittest.TestCase):
             ('De Vuurtoren/Seizoen 2/Aflevering 7.mp4', 'De Vuurtoren', None, 2, 7, 7, ''),
             ('De Vuurtoren/Seizoen 2/07 - Mist.mp4', 'De Vuurtoren', None, 2, 7, 7, 'Mist'),
             ('Daily (2015)/Season 2016/Daily - S2016E104 - Guest.mkv', 'Daily', 2015, 2016, 104, 104, 'Guest'),
+            ('Harbour Lights (1963-1989)/Season 01/Harbour Lights - S01E02.mkv', 'Harbour Lights', 1963, 1, 2, 2, ''),  # the first one: when it began
+            ('Harbour Lights (2005 - 2022)/Harbour Lights - S01E02.mkv', 'Harbour Lights', 2005, 1, 2, 2, ''),
+            ('Harbour Lights (2021-)/Harbour Lights - S01E02.mkv', 'Harbour Lights', 2021, 1, 2, 2, ''),
         ):
             with self.subTest(path):
                 e = n.episode(path.split('/'))
@@ -89,6 +92,64 @@ class EpisodeTests(unittest.TestCase):
         ):
             e = n.loose(path.split('/'))
             self.assertEqual((e.show, e.group, e.name, e.episode), (show, group, name, None))
+
+
+class HomeTests(unittest.TestCase):
+    """Which of its folders says the series that a file is of."""
+    def home(self, *paths):
+        paths = [p.split('/') for p in paths]
+        return [p[k] for p, k in zip(paths, n.homes(paths))]
+
+    def test_mostly_the_first_one(self):
+        for path in ('Harbour/Season 01/Harbour - S01E01.mkv', 'Harbour (2021)/Season 01/Disc 2/Harbour - S01E01.mkv', 'Harbour/Harbour.S01.1080p.WEB-GRP/Harbour.S01E01.mkv', 'Harbour/Harbour.2021.S01.1080p/Harbour.2021.S01E01.mkv',
+                     'Harbour/Harbour.S01E01.Kelp.1080p/Harbour.S01E01.Kelp.1080p.mkv', 'Harbour/Season 01 (2021)/Harbour - S01E01.mkv', 'De Vuurtoren/De Vuurtoren seizoen 12/345 - [02] Storm.mp4', 'Harbour/Harbour (2021) Seasons 1-3/Season 1/Harbour - S01E01.mkv',
+                     'Harbour/Complete/Season 1/Harbour - S01E01.mkv', 'Harbour/Complete/Season 1/S01E01.mkv', 'Harbour/Boats/Harbour.Boats.S01E01.mkv', 'Daily/Daily 2021/Daily - S2021E05.mkv', 'Harbour/Kelp (2021)/Harbour - S01E01.mkv',
+                     'Moss/Planet Moss (2001)/The deep.mkv', 'Moss/Planet Moss 1/The deep.mkv', 'Harbour/Harbour.2021.1080p.WEB/Harbour.S01E01.mkv'):
+            with self.subTest(path):
+                self.assertEqual(self.home(path), [path.split('/')[0]])
+        two = ('Harbour/1080p/Season 1/S01E01.mkv', 'Harbour/2160p/Season 1/S01E01.mkv')
+        self.assertEqual(self.home(*two), ['Harbour'] * 2)
+        two = ('Harbour/DVD box/Season 1/Harbour - S01E01.mkv', 'Harbour/Television/Season 2/Harbour - S02E01.mkv')
+        self.assertEqual(self.home(*two), ['Harbour'] * 2)
+
+    def test_several_with_the_same_name(self):
+        dated = [f'Harbour ({y})' for y in (1963, 2005, 2024)]
+        for path in ('Harbour/{}/Season 01/Harbour - S01E01.mkv', 'Harbour/{}/Season 01/S01E01.mkv', 'Harbour/{}/Harbour - S01E01.mkv', 'Harbour/{0}/Season 01/{0} - S01E01.mkv', 'Television/Harbour/{}/Season 01/Harbour - S01E01.mkv', 'Harbour/{}/DVD/Season 1/Harbour - S01E01.mkv'):
+            with self.subTest(path):
+                self.assertEqual(self.home(*(path.format(d) for d in dated)), dated)
+        self.assertEqual(self.home('Harbour/Harbour {tmdb-21}/Season 1/Harbour - S01E01.mkv', 'Harbour/Harbour {tmdb-22}/Season 1/Harbour - S01E01.mkv'), ['Harbour {tmdb-21}', 'Harbour {tmdb-22}'])
+
+    def test_folders_that_only_collect_series(self):
+        """"mine" and "more" are no series, however the files in them are named."""
+        dated = [f'Harbour ({y})' for y in (1963, 2005, 2023)]
+        for inside in ('Season 01/{} - S01E0{k}.mkv', 'Season 01/Harbour - S01E0{k}.mkv', 'Season 01/S01E0{k}.mkv', 'Series 1/harbour.s01e0{k}.720p.mkv', 'Season 1/0{k} - Kelp.mkv', 'Harbour.S01E0{k}.mkv', 'S01E0{k}.mkv', 'harbour.classic.s01e0{k}.mkv', '1x0{k} Kelp.avi',
+                       'Season 1/Harbour Classic - S01E0{k}.mkv', 'Harbour.S01.1080p/Harbour.S01E0{k}.mkv'):
+            paths = [f'{top}/{d}/' + inside.replace('{}', d).replace('{k}', str(k)) for top, all_of_them in (('more', dated), ('mine', ['Moss (2026)'])) for d in all_of_them for k in (1, 2)]
+            with self.subTest(inside):
+                self.assertEqual(self.home(*paths), [p.split('/')[1] for p in paths])
+
+    def test_a_folder_with_several_series(self):
+        self.assertEqual(self.home('Crime/Harbour/Season 1/Harbour - S01E01.mkv', 'Crime/Moss (2014)/Season 2/Moss - S02E01.mkv', 'Crime/Kelp/Kelp - S01E03.mkv', 'Crime/Quay/Season 1/S01E01.mkv'), ['Harbour', 'Moss (2014)', 'Kelp', 'Quay'])
+        self.assertEqual(self.home('Crime/British/Harbour/Season 1/Harbour - S01E01.mkv'), ['Harbour'])
+        for name in ('S4C Harbour', "Ocean's 11", 'Harbours 2'):  # no seasons
+            self.assertEqual(self.home(f'Crime/{name}/Season 1/{name} - S01E01.mkv'), [name])
+
+
+class NumberTests(unittest.TestCase):
+    """The number of themoviedb.org, as Plex, Jellyfin and Emby want it in a name."""
+    def test_it_is_read(self):
+        for name in ('Harbour (2021) {tmdb-57243}', 'Harbour [tmdbid-57243]', 'Harbour (2021) [tmdbid=57243]', 'Harbour {TMDB-57243} 1080p', 'Harbour (tmdb-57243)'):
+            self.assertEqual(n.number(name), 57243, name)
+        for name in ('Harbour (2021)', 'Harbour {tvdb-57243}', 'Harbour {imdb-tt0057243}', 'Harbour {tmdb-}', 'Harbour {tmdb-0}', 'Harbour tmdb-57243', 'Harbour {tmdb-12345678901}'):
+            self.assertIsNone(n.number(name), name)
+
+    def test_it_is_no_part_of_the_name(self):
+        for folder in ('Harbour {tmdb-2005}', 'Harbour {tvdb-2005}', 'Harbour [tmdbid=2005]', 'Harbour {imdb-tt2005}'):
+            e = n.episode([folder, 'Harbour - S01E01.mkv']); self.assertEqual((e.show, e.year), ('Harbour', None), folder)
+
+    def test_of_a_film(self):
+        for path, number in (('The Fox (2001) {tmdb-11}/The Fox (2001).mkv', 11), ('The Fox (2001)/The Fox (2001) {tmdb-11}.mkv', 11), ('The Fox (2001) {tmdb-11}.mkv', 11), ('Fox films {tmdb-900}/The Fox 2 (2004).mkv', None), ('The Fox (2001)/x.mkv', None)):
+            self.assertEqual(n.film_number(path.split('/')), number, path)
 
 
 class KindTests(unittest.TestCase):

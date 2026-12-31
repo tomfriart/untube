@@ -79,8 +79,26 @@ class OwnTests(WithService):
         f = self.film('Home video'); self.assertEqual(f['poster'], name); self.assertTrue(f['backdrop'])
 
     def test_which_ones_it_could_be(self):
-        self.assertEqual(self.service().hits('film', 'The Fox'), [{'id': 11, 'title': 'The Fox', 'year': 2001, 'text': 'A fox reads by lamplight.', 'poster': 'fox.jpg'}, {'id': 12, 'title': 'The Fox', 'year': 1964, 'text': 'Another fox.', 'poster': ''}])
-        self.assertEqual([h['id'] for h in self.service().hits('film', 'The Fox', 1964)], [12]); self.assertEqual(self.there.searched()[-1]['include_adult'], 'false')
+        self.assertEqual(self.service().hits('film', 'The Fox'), [{'id': 11, 'title': 'The Fox', 'year': 2001, 'text': 'A fox reads by lamplight.', 'poster': 'fox.jpg', 'adult': False}, {'id': 12, 'title': 'The Fox', 'year': 1964, 'text': 'Another fox.', 'poster': '', 'adult': False}])
+        self.assertEqual([h['id'] for h in self.service().hits('film', 'The Fox', 1964)], [12])
+
+    def test_what_is_for_adults_comes_last_without_a_picture_or_a_text(self):
+        with mock.patch.dict(tmdb.TITLES['tv'], {20: {**tmdb.TITLES['tv'][24], 'title': 'Harbour nights'}}):
+            self.assertEqual([(h['id'], h['adult'], h['text'] != '', h['poster']) for h in self.service().hits('series', 'Harbour')], [(21, False, True, 'harbour.jpg'), (22, False, True, ''), (23, False, True, ''), (20, True, False, '')])
+        self.assertEqual(self.service().hits('series', 'Velvet Quay'), [{'id': 24, 'title': 'Velvet Quay', 'year': 2025, 'text': '', 'poster': '', 'adult': True}])
+
+    def test_by_its_number(self):
+        s = self.service(); fox = s.hits('film', 'Fox')[0]
+        for said in ('11', ' 11 ', 'tmdb-11', '{tmdb-11}', '[tmdbid=11]', 'https://www.themoviedb.org/movie/11-the-fox', 'themoviedb.org/movie/11', 'https://www.themoviedb.org/movie/11-the-fox/cast?language=nl', 'https://www.themoviedb.org/nl-NL/movie/11'):
+            self.there.asked.clear(); self.assertEqual(s.hits('film', said, 1999), [fox], said)
+        self.assertEqual([p for p, _ in self.there.asked], ['/3/movie/11'], 'a link is no name')
+        self.assertEqual([h['id'] for h in s.hits('series', '24')], [24]); self.assertEqual(s.hits('film', '99999'), []); self.assertEqual(s.hits('film', '0'), []); self.assertEqual(s.hits('film', '9' * 30), [])
+        for wrong in ('https://www.themoviedb.org/tv/21', 'https://www.themoviedb.org/person/11', 'https://www.themoviedb.org/'): self.assertEqual(s.hits('film', wrong), [], wrong)
+
+    def test_a_number_that_is_a_title_too(self):
+        with mock.patch.dict(tmdb.TITLES['movie'], {30: {**tmdb.TITLES['movie'][11], 'title': '12'}, 31: {**tmdb.TITLES['movie'][11], 'title': '31'}}):
+            self.assertEqual([h['id'] for h in self.service().hits('film', '31')], [31])
+            self.assertEqual([h['id'] for h in self.service().hits('film', '12')], [12, 30]); self.assertEqual([h['id'] for h in self.service().hits('film', '12', named='12')], [30], 'its files have that name')
 
     def test_another_one_at_once(self):
         n = self.film('The Fox')['id']; self.write(title='Our fox'); asked = len(self.there.asked); filmdb.one(self.conn, self.service(), self.pictures, self.media, n, 12, NOW); f = self.film('The Fox')

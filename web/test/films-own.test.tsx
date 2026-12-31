@@ -35,6 +35,17 @@ describe('which one it is', () => {
   it('nothing found, and no answer', async () => {
     const { d } = await start({}, { [`GET ${AT}/which`]: () => [] }); await d.findByText('themoviedb.org knows nothing by this name.')
   })
+  it('by a number or a link, and it says so when there is none', async () => {
+    const { s, d } = await start({}, { [`GET ${AT}/which`]: () => [] }); d.getByText('The number or the link of its page on themoviedb.org works too.'); const box = await d.findByRole('textbox', { name: 'Title' })
+    for (const said of ['290953', 'https://www.themoviedb.org/movie/290953-night']) {
+      await userEvent.clear(box); await userEvent.type(box, said); await userEvent.click(d.getByRole('button', { name: 'Search' })); await waitFor(() => expect(s.sent('GET', `${AT}/which`).at(-1)!.query).toEqual({ q: said, year: '2018' })); await d.findByText('themoviedb.org has no film with this number.')
+    }
+  })
+  it('a title that is a number is a title', async () => { const { d } = await start({ name: '1917' }, { [`GET ${AT}/which`]: () => [] }); await d.findByText('themoviedb.org knows nothing by this name.') })
+  it('says what is for adults', async () => {
+    const { d } = await start({}, { [`GET ${AT}/which`]: () => [{ ...HITS[0]!, adult: false }, { id: 10, title: 'Velvet train', year: 2025, text: '', poster: '', adult: true }] }); const one = await d.findByRole('button', { name: 'Velvet train, 2025, 18 and up' }); expect(one.querySelector('.mut')).toHaveTextContent('2025, 18 and up'); expect(one.querySelector('img')).toBeNull()
+    expect(d.getByRole('button', { name: 'Night train, 1999' }).querySelector('.mut')).toHaveTextContent('1999')
+  })
   it('says what went wrong', async () => { const { d } = await start({}, { [`PUT ${AT}`]: () => new Error('themoviedb.org is too busy.') }); await userEvent.click(await d.findByRole('button', { name: 'Night train, 1999' })); await d.findByText('themoviedb.org is too busy.'); expect(d.getByRole('button', { name: 'Night train, 1999' })).toBeEnabled() })
 })
 

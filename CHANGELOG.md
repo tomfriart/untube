@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.8.1] - 2026-12-31
+### Added
+- Correct a film or series: the number or the link of its page on themoviedb.org works too, next to its title
+- UnTube reads the number of themoviedb.org in a folder's name, as Plex, Jellyfin and Emby want it: `Harbour (2021) {tmdb-12}`, `[tmdbid-12]` or `[tmdbid=12]`
+
+### Fixed
+- Several series with the same name in one folder became one, and of the episodes with the same number only one was left. Each is a series of its own now, also inside a folder such as `Crime`. After the next check they are apart; how far everybody is, playlists, subtitles moved by hand and what a child may see move along
+- What themoviedb.org marks as for adults was never found. When an admin looks for it by hand it comes last, marked and without its poster; UnTube never picks one by itself
+- A folder with several years, such as `Harbour (1963-1989)`, gave the series a wrong name and the last year instead of the first
+- A series whose folder says a year too early could be taken for a programme about it
+
 ## [4.8.0] - 2026-12-31
 ### Added
 - Dinosaurs: after every level a short film about one of them. It walks in, and three things about it are shown and read aloud: how long it was, what its horns or its claw were for. A button goes on at once

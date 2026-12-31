@@ -11,6 +11,7 @@ import schema
 
 STAYS = timedelta(days=60)  # that a film is remembered when its file is not there
 KINDS = ('films', 'series', 'each')
+OF_A_VIDEO = (('film_progress', 'video'), ('film_fits', 'video'), ('film_parts', 'video'), ('playlist_films', 'film'))  # what goes with it when it gets another id
 
 
 class File(NamedTuple):
@@ -25,6 +26,7 @@ class Title(NamedTuple):
     name: str
     year: int | None
     videos: dict  # id: Video
+    number: int | None = None  # on themoviedb.org, as its names say
 
 
 class Video(NamedTuple):
@@ -94,8 +96,23 @@ def _key(top, kind, name, year):
     return f'{top}/{kind}/{filmnames.plain(name)}/{year or ""}'
 
 
-def _add(titles, key, kind, name, year, i, video):
-    videos = titles.setdefault(key, Title(kind, name, year, {})).videos
+def _keys(top, kind, named):
+    """What each (name, year, number) is known by. The number only counts when there are two with the same name and year, and another number."""
+    numbers = defaultdict(set)
+    for name, year, number in named:
+        numbers[_key(top, kind, name, year)].add(number)
+
+    def key(name, year, number):
+        its = _key(top, kind, name, year)
+        return f'{its}/{number}' if number and len(numbers[its] - {None}) > 1 else its
+    return key
+
+
+def _add(titles, key, kind, name, year, number, i, video):
+    title = titles.setdefault(key, Title(kind, name, year, {}, number))
+    videos = title.videos
+    if number and not title.number:
+        titles[key] = title._replace(number=number)
     if i not in videos or videos[i].file.size < video.file.size:  # the largest is the best
         videos[i] = video
         titles[key] = titles[key]._replace(name=name)
@@ -106,10 +123,11 @@ def _films(titles, top, found):
     for f in found:
         beside[tuple(f.parts[:-1])].append(filmnames.stem(f.parts[-1]))
     cut = {folder: filmnames.parts_of(stems) for folder, stems in beside.items()}
-    for f in found:
-        name, year = filmnames.film(f.parts)
-        key, part = _key(top, 'film', name, year), cut[tuple(f.parts[:-1])].get(filmnames.stem(f.parts[-1]), 0)
-        _add(titles, key, 'film', name, year, _id(f'{key}/{part}'), Video(f, episode=part))
+    named = [(*filmnames.film(f.parts), filmnames.film_number(f.parts)) for f in found]
+    known_by = _keys(top, 'film', named)
+    for f, (name, year, number) in zip(found, named):
+        key, part = known_by(name, year, number), cut[tuple(f.parts[:-1])].get(filmnames.stem(f.parts[-1]), 0)
+        _add(titles, key, 'film', name, year, number, _id(f'{key}/{part}'), Video(f, episode=part))
 
 
 def _two_in_one(episodes):
@@ -121,24 +139,38 @@ def _two_in_one(episodes):
     return {name for names in at.values() if len(names) > 1 for name in names if name != own}
 
 
+def _years_apart(episodes):
+    """The names of series that share a folder with one of the same name: they have the same numbers, but not the same year."""
+    at = defaultdict(set)
+    for _, e in episodes:
+        if e.episode is not None and (year := e.when or e.year):
+            at[filmnames.plain(e.front or e.show), e.season, e.episode].add(year)
+    return {name for (name, _, _), years in at.items() if len(years) > 1}
+
+
 def _series(titles, top, found, read):
-    shows, alone = defaultdict(list), []
-    for f in found:
-        e = read(f.parts) if len(f.parts) > 1 or read is filmnames.episode else None
-        shows[f.parts[0] if len(f.parts) > 1 else e.show].append((f, e)) if e else alone.append(f)
-    for episodes in shows.values():
-        others, unnumbered = _two_in_one(episodes), defaultdict(list)
+    numbered = read is filmnames.episode
+    shows, alone, those = defaultdict(list), [], []
+    for f, home in zip(found, filmnames.homes([f.parts for f in found]) if numbered else [0] * len(found)):
+        e = read(f.parts[home:]) if len(f.parts) > 1 or numbered else None
+        shows[tuple(f.parts[:home + 1]) if len(f.parts) > 1 else e.show].append((f, e)) if e else alone.append(f)
+    for show, episodes in shows.items():
+        others, years = _two_in_one(episodes), _years_apart(episodes)
         for f, e in episodes:
-            other = filmnames.plain(e.front) in others
-            name, year = (e.front, None) if other else (e.show, e.year)
-            key = _key(top, 'series', name, year)
-            if e.episode is None:
-                unnumbered[key, name, year, e.group].append((f, e))
-            else:
-                _add(titles, key, 'series', name, year, _id(f'{key}/{e.season}/{e.episode}'), Video(f, e.season, '', e.episode, e.until, e.name))
-        for (key, name, year, group), those in unnumbered.items():
-            for n, (f, e) in enumerate(sorted(those, key=lambda x: (filmnames.order(x[1].name), x[0].path)), 1):
-                _add(titles, key, 'series', name, year, _id(f.path), Video(f, None, group, n, n, e.name))
+            name, year, number = (e.front, None, None) if filmnames.plain(e.front) in others else (e.show, e.year, e.number)
+            if e.when and e.when != year and filmnames.plain(e.front or e.show) in years:
+                year, number = e.when, None
+            those.append((show, f, e, (name, year, number)))
+    known_by, unnumbered = _keys(top, 'series', [named for *_, named in those]), defaultdict(list)
+    for show, f, e, named in those:
+        key = known_by(*named)
+        if e.episode is None:
+            unnumbered[show, key, named, e.group].append((f, e))
+        else:
+            _add(titles, key, 'series', *named, _id(f'{key}/{e.season}/{e.episode}'), Video(f, e.season, '', e.episode, e.until, e.name))
+    for (_, key, named, group), these in unnumbered.items():
+        for n, (f, e) in enumerate(sorted(these, key=lambda x: (filmnames.order(x[1].name), x[0].path)), 1):
+            _add(titles, key, 'series', *named, _id(f.path), Video(f, None, group, n, n, e.name))
     _films(titles, top, alone)
 
 
@@ -215,13 +247,18 @@ def _compare(conn, top, found, whole, now):
         conn.execute('INSERT INTO film_folders (name, kind, away) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET kind = excluded.kind, away = excluded.away', (top, kind, away or not whole))
         if away:
             return 0, 0
-        seen = set()
-        for key, t in titles_in(top, kind, found).items():
-            came = {i: _came(v.file, now, first=known is None) for i, v in t.videos.items()}
-            row = conn.execute('SELECT id, name FROM films WHERE key = ?', (key,)).fetchone()
-            film = row['id'] if row else conn.execute('INSERT INTO films (key, folder, kind, name, year, added) VALUES (?, ?, ?, ?, ?, ?)', (key, top, t.kind, t.name, t.year, max(came.values()))).lastrowid
+        titles, seen = titles_in(top, kind, found), set()
+        out_of = _move(conn, top, had, titles)
+        for key, t in titles.items():
+            came = {i: had[i]['added'] if i in had else _came(v.file, now, first=known is None) for i, v in t.videos.items()}
+            row = conn.execute('SELECT id, name, named FROM films WHERE key = ?', (key,)).fetchone()
+            film = row['id'] if row else conn.execute('INSERT INTO films (key, folder, kind, name, year, named, added) VALUES (?, ?, ?, ?, ?, ?, ?)', (key, top, t.kind, t.name, t.year, t.number, max(came.values()))).lastrowid
+            for one in out_of.get(key, ()):  # a child keeps all that it had
+                conn.execute('INSERT OR IGNORE INTO kid_films (child, film, star, at) SELECT child, ?, star, at FROM kid_films WHERE film = ?', (film, one))
             if row and row['name'] != t.name:
                 conn.execute('UPDATE films SET name = ? WHERE id = ?', (t.name, film))
+            if row and row['named'] != t.number:
+                conn.execute("UPDATE films SET named = ?1, asked = CASE WHEN chosen OR ?1 IS NULL OR tmdb IS ?1 THEN asked ELSE '' END WHERE id = ?2", (t.number, film))
             new = sum(i not in had or had[i]['gone'] != '' for i in t.videos)
             films, episodes = films + (t.kind == 'film' and new > 0), episodes + (new if t.kind == 'series' else 0)
             for i, v in t.videos.items():
@@ -232,6 +269,34 @@ def _compare(conn, top, found, whole, now):
             conn.executemany('DELETE FROM film_videos WHERE id = ?', [(i,) for i, r in had.items() if i not in seen and r['path'] in there])
             conn.executemany("UPDATE film_videos SET gone = ? WHERE id = ? AND gone = ''", [(now.isoformat(), i) for i in had if i not in seen])
     return films, episodes
+
+
+def _move(conn, top, had, titles):
+    """A file that is of another film or series than before, without being moved, takes along what people did with it. Returns {key of a new one: the films that it comes out of}."""
+    was = {r['path']: i for i, r in sorted(had.items(), key=lambda x: x[1]['gone'] == '')}
+    films, now, out_of = {r['id']: r for r in conn.execute('SELECT id, key, kind FROM films WHERE folder = ?', (top,))}, defaultdict(set), defaultdict(set)
+    conn.execute('PRAGMA defer_foreign_keys = ON')  # until this step is ready
+    for key, t in titles.items():
+        for i, v in t.videos.items():
+            if (old := was.get(v.file.path)) is None:
+                continue
+            now[had[old]['film']].add(key)
+            if i not in had:
+                conn.execute("UPDATE film_videos SET id = ?, says = '{}' WHERE id = ?", (i, old))
+                for table, column in OF_A_VIDEO:
+                    conn.execute(f'UPDATE {table} SET {column} = ? WHERE {column} = ?', (i, old))
+                had[i] = had.pop(old)
+    there = {f['key'] for f in films.values()}
+    for film, keys in now.items():
+        f, new = films[film], [k for k in keys if k not in there and titles[k].kind == films[film]['kind']]
+        if new and len(keys) == 1 and f['key'] not in titles:  # all of it, so it is the same one
+            t = titles[new[0]]
+            conn.execute("UPDATE films SET key = ?, name = ?, year = ?, tmdb = CASE WHEN chosen THEN tmdb END, asked = '' WHERE id = ?", (new[0], t.name, t.year, film))
+            there.add(new[0])
+        else:
+            for k in new:
+                out_of[k].add(film)
+    return out_of
 
 
 def _came(file, now, first):

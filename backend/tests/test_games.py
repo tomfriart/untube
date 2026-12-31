@@ -292,7 +292,7 @@ class OlderTests(unittest.TestCase):
             self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True, 'games_sounds': True}); conn.close()
 
     def test_the_move_to_this_form_of_the_library(self):
-        for version in (24, 25, 26, 27, 28, 29, 30, 31, 32):
+        for version in (24, 25, 26, 27, 28, 29, 30, 31, 32, 33):
             conn = kit.older(version)
             with schema.step(conn): schema.add(conn, version)
             self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs', 'puzzle_pictures')], [0, 0, 0]); conn.close()

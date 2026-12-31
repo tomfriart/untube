@@ -95,6 +95,8 @@ class FindTests(WithService):
             ('film', 'The Fox', None, 11),  # the best known
             ('film', 'De vos', None, 11), ('film', 'Fo', None, None), ('film', 'Nothing at all', 2001, None),
             ('series', 'Harbour', None, 21), ('series', 'Harbour', 1988, 22), ('series', 'Harb', None, None),
+            ('series', 'Harbour', 2020, 21),  # not what is about it and came out in that year
+            ('series', 'Harbour: The makers talk', 2020, 23), ('series', 'Velvet Quay', 2025, None),  # 18+: never by itself
         ):
             with self.subTest(name=name, year=year):
                 self.assertEqual(s.find(kind, name, year), number)
@@ -115,6 +117,9 @@ class AboutTests(WithService):
                           ({'US': ['TV-Y7']}, 7), ({'US': ['TV-MA']}, 16), ({'FR': ['TP']}, 0), ({'US': ['NR']}, None), ({'JP': ['G']}, None), ({}, None)):
             with self.subTest(said):
                 self.assertEqual(filmdb.age(said), age)
+
+    def test_what_it_marks_as_for_adults(self):
+        self.assertEqual(self.service().about('series', 24)['age'], 18); self.assertIsNone(self.service().about('series', 22)['age'])
 
     def test_a_series_and_its_episodes(self):
         got = self.service().about('series', 21, [0, 1, 7])
@@ -193,6 +198,13 @@ class FillTests(WithService):
         self.conn.execute("UPDATE films SET tmdb = 99 WHERE tmdb = 11"); self.conn.commit()
         self.assertEqual(self.fill(days=151), '')
         self.assertEqual(self.film('De vos')['tmdb'], 11)
+
+    def test_the_number_in_the_names(self):
+        """Then nothing has to be searched, and an admin still has the last word."""
+        self.put('films/Something else (2001) {tmdb-12}/a.mkv', 'series/Quay [tmdbid-24]/Quay - S01E01.mkv', 'films/Moss (2001) {tmdb-99}/a.mkv', 'films/The Fox (2002) {tmdb-98}/a.mkv'); self.look(); self.there.asked.clear(); self.fill()
+        self.assertEqual([self.film(name)['tmdb'] for name in ('Something else', 'Quay', 'Moss')], [12, 24, None]); self.assertNotIn('Something else', [q['query'] for q in self.there.searched()])
+        self.assertEqual(self.conn.execute("SELECT tmdb FROM films WHERE name = 'The Fox' AND year = 2002").fetchone()[0], 11, 'a number that is not there: by its name')
+        n = self.film('Something else')['id']; filmdb.choose(self.conn, n, 11); self.look(days=1); self.fill(days=1); self.assertEqual(self.film('Something else')['tmdb'], 11); filmdb.choose(self.conn, n, 'auto'); self.fill(days=2); self.assertEqual(self.film('Something else')['tmdb'], 12)
 
     def test_which_one_an_admin_chose(self):
         self.fill()
