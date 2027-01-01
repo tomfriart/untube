@@ -34,5 +34,5 @@ export const Admin: Page = ({ route }) => {
   useLayoutEffect(() => { if (moved) go(home, { replace: true }) })
   if (!admin) return <PageHead title={msg`Admin`} />
   if (at && phone.value) return <OnePerson at={at} />
-  return <Paged title={msg`Admin`} tabs={ADMIN_TABS} tab={tab} to={tab => ({ page: 'admin', tab })} route={route} find={!phone.value}>{Tab ? <Tab /> : <People at={at} />}</Paged>
+  return <Paged title={msg`Admin`} tabs={ADMIN_TABS} tab={tab} to={tab => ({ page: 'admin', tab })} route={route}>{Tab ? <Tab /> : <People at={at} />}</Paged>
 }

@@ -3,12 +3,14 @@ import { useGet } from '../../data/get'
 import type { Tag } from '../../data/types'
 import { api } from '../../lib/api'
 import { count } from '../../lib/format'
+import { phone } from '../../lib/screen'
 import { useAct } from '../../ui/act'
 import { Button, IconButton } from '../../ui/Button'
 import { ButtonGroup } from '../../ui/ButtonGroup'
 import { confirm } from '../../ui/Confirm'
 import { Dialog } from '../../ui/Dialog'
 import { Loaded } from '../../ui/Loaded'
+import { Menu, type MenuItem } from '../../ui/Menu'
 import { MORE } from '../../ui/more'
 import { Select } from '../../ui/Select'
 import { Switch } from '../../ui/Switch'
@@ -64,12 +66,14 @@ export function Rules() {
   }
   return (
     <div class="two"><div class="two-main">
-      <Section name="rule_list" acts={<>{!!got.data.value?.length && <Button icon={MORE.playlist_add_check} busy={busy('apply')} onClick={() => { void apply() }}>{msg`Apply to all videos`}</Button>}<Button icon="add" onClick={() => setEditing('new')}>{msg`New rule`}</Button></>}>
+      <Section name="rule_list" acts={<>{!!got.data.value?.length && <Button icon={MORE.playlist_add_check} busy={busy('apply')} onClick={() => { void apply() }}>{phone.value ? msg`Apply now` : msg`Apply to all videos`}</Button>}<Button icon="add" onClick={() => setEditing('new')}>{msg`New rule`}</Button></>}>
         <Loaded got={got} what={msg`Your rules`}>{rules => !rules.length ? <div class="opt"><p class="opt-text mut">{msg`No rules yet. A rule tags or rejects new videos by the words in their title or description.`}</p></div> : rules.map(r => {
-          const words = say(r, tags), name = r.name || words
+          const words = say(r, tags), name = r.name || words, edit = () => setEditing(r), drop = () => { void remove(r, name) }
+          const both: MenuItem[] = [{ label: msg`Edit`, icon: 'edit', onSelect: edit }, { label: msg`Delete`, icon: 'delete', danger: true, onSelect: drop }]
           return (
-            <div class="opt" key={r.id}><div class="opt-text"><strong>{name}</strong>{r.name && <p class="mut">{words}</p>}</div>
-              <div class="opt-acts"><IconButton icon="edit" label={msg`Edit ${name}`} onClick={() => setEditing(r)} /><IconButton icon="delete" label={msg`Delete ${name}`} onClick={() => { void remove(r, name) }} />
+            <div class="opt led" key={r.id}><div class="opt-text"><strong>{name}</strong>{r.name && <p class="mut">{words}</p>}</div>
+              <div class="opt-acts">{phone.value ? <Menu label={msg`Options for ${name}`} items={both} trigger={t => <IconButton {...t} icon="more_vert" label={msg`Options for ${name}`} />} />
+                : <><IconButton icon="edit" label={msg`Edit ${name}`} onClick={edit} /><IconButton icon="delete" label={msg`Delete ${name}`} onClick={drop} /></>}
                 <Switch label={name} checked={!!r.enabled} onChange={enabled => { void act(`switch ${r.id}`, msg`Not saved`, () => api(`/api/rules/${r.id}`, { method: 'PUT', json: { enabled } })) }} /></div></div>)
         })}</Loaded>
       </Section>

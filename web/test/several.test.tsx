@@ -80,6 +80,10 @@ describe('the own menu', () => {
     as(ROBIN); await openApp([video('x')], '#feed', { phone: true, answers: { 'GET /api/admin/people': () => [] } }); const m = await menu(); expect(m.getAllByRole('menuitem').map(i => i.textContent)).toEqual(['Admin', 'My account', 'Switch person', 'Sign out'])
     expect(document.querySelector('.menu-me')).toHaveTextContent(/^RRobinAdmin$/); await userEvent.click(m.getByRole('menuitem', { name: 'Admin' })); expect(location.hash).toBe('#admin/people')
   })
+  it('shows each child as its own figure, and a grown-up as on every page', async () => {
+    as({ ...ROBIN, children: [{ id: 4, name: 'Finn', role: 'child', shape: 'sun', tint: 0, photo: 0 }, { id: 5, name: 'Lou', role: 'child', shape: '', tint: 3, photo: 0 }] }); await openApp([video('x')], '#feed', { phone: true }); const m = await menu()
+    expect(m.getAllByRole('menuitem').filter(i => i.querySelector('.fig')).map(i => i.textContent)).toEqual(['Finn', 'Lou']); expect(document.querySelector('.menu-me .fig')).toBeNull()
+  })
   it('a member has no Admin, and gets to the account', async () => { as(NOOR); await openApp([video('x')], '#feed', { phone: true }); const m = await menu('Noor'); expect(m.queryByRole('menuitem', { name: 'Admin' })).toBeNull(); await userEvent.click(m.getByRole('menuitem', { name: 'My account' })); expect(location.hash).toBe('#settings/you'); await screen.findByRole('heading', { level: 2, name: 'Signing in' }) })
   it('switching asks who is watching', async () => {
     as(ROBIN); const s = await openApp([video('x')], '#feed', { answers: { ...door, 'POST /api/door/leave': () => ({ ok: true, at: 'who' }) } }); await userEvent.click((await menu()).getByRole('menuitem', { name: 'Switch person' }))

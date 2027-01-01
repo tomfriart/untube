@@ -26,6 +26,10 @@ describe('playlist', () => {
   const open = (videos = three, answers = {}) => openApp(videos, '#playlist/p1', { playlists: [p], answers })
   const orders = (s: Awaited<ReturnType<typeof open>>) => s.sent('PUT', '/api/playlists/p1/reorder').map(c => (c.body as { order: string[] }).order.join(''))
   it('plays from the first video that is there', async () => { await open(); expect(screen.getByRole('link', { name: 'Play all' })).toHaveAttribute('href', '#watch/x?list=p1'); expect(screen.getByRole('link', { name: 'Title of y' })).toHaveAttribute('href', '#watch/y?list=p1'); expect(screen.getByText('By rail')).toBeInTheDocument(); expect(screen.getByText('3 videos')).toBeInTheDocument() })
+  it('on a phone one adds with a plus, as the word has no room beside the other two', async () => {
+    await openApp(three, '#playlist/p1', { playlists: [p], phone: true }); const acts = [...document.querySelectorAll('.head-acts :is(a, button)')].map(e => [e.getAttribute('aria-label') ?? e.textContent, e.classList.contains('ib')]); expect(acts).toEqual([['Play all', false], ['Add videos', true], ['Playlist options', true]])
+    await press('Add videos'); await screen.findByRole('dialog', { name: 'Add to Trains' })
+  })
   it('is edited', async () => {
     const s = await open(); await press('Edit name and description'); const name = await screen.findByLabelText('Name'); await userEvent.clear(name); expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled(); await userEvent.type(name, 'Railways'); await press('Save')
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Railways')); expect(s.sent('PUT', '/api/playlists/p1')[0]!.body).toEqual({ name: 'Railways', description: 'By rail' }); expect(screen.queryByRole('dialog')).toBeNull()

@@ -1,5 +1,6 @@
 """A smaller size, made while a video plays."""
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -36,10 +37,12 @@ class Fake:
         self.code = 1; self.over.set()
 
     def kill(self):
+        if not self.over.is_set(): self.code = -9
         self.over.set()
 
     def wait(self, timeout=None):
-        return 0
+        self.over.wait(timeout or 20)
+        return self.code
 
     def make(self, *pieces):
         for n in pieces:
@@ -51,7 +54,7 @@ class ConversionTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
         self.root = Path(folder.name) / 'hls'
         self.source = Path(folder.name) / 'x.mp4'; self.source.write_bytes(b'video')
-        self.made = []
+        self.made, self.asks = [], []
         patches = (mock.patch.object(c.subprocess, 'Popen', lambda cmd, **kw: self.made.append(Fake(cmd, **kw)) or self.made[-1]), mock.patch.object(c, 'slots', threading.Semaphore(2)),
                    mock.patch.object(c, 'WAIT', 5), mock.patch.object(c, 'looks', lambda source: self.picture), mock.patch.object(c.filmstream, 'chip', lambda: self.card), mock.patch.dict(c.works, clear=True))
         self.picture, self.card = PLAIN, None
@@ -65,6 +68,8 @@ class ConversionTests(unittest.TestCase):
         until = time.time() + 10
         while c.slots._value < 2 and time.time() < until: time.sleep(0.01)
         self.assertEqual(c.slots._value, 2)
+        # What they still have to say does not land in the log of the next test.
+        for t in [*self.asks, *(t for t in threading.enumerate() if t.name == 'conversion')]: t.join(8)
 
     def ask(self, n, vid='x', size=480, person=1):
         """Asks for a piece in the background. Returns a function that waits for the answer: its bytes, or the code."""
@@ -75,7 +80,7 @@ class ConversionTests(unittest.TestCase):
                 got.append(c.piece(self.root, vid, size, person, self.source, n).read_bytes())
             except c.No as e:
                 got.append(e.code)
-        t = threading.Thread(target=go); t.start()
+        t = threading.Thread(target=go); t.start(); self.asks.append(t)
 
         def answer():
             t.join(8)
@@ -128,6 +133,75 @@ class ConversionTests(unittest.TestCase):
         self.ask(0, vid='y'); self.assertEqual(tried()[4:], ['chip'])  # of this video
         c.begin_anew(); self.ask(150); self.assertEqual(tried()[5:], ['chip'])
 
+    def test_the_log_says_what_converts(self):
+        with self.assertLogs('app', 'INFO') as log:
+            self.ask(0); self.card = INTEL; self.ask(3, vid='y')
+        self.assertEqual([r.getMessage() for r in log.records], ['HLS [x_480]: starts at 0:00, by the processor', 'HLS [y_480]: starts at 0:12, by the graphics card'])
+
+    def test_the_log_says_how_fast_it_went(self):
+        with self.assertLogs('app', 'INFO') as log:
+            self.ask(0); self.made[0].make(0, 1, 2); c.running['x_480_1']['started'] -= 3; self.made[0].over.set(); time.sleep(.2)
+            self.ask(20); self.made[1].make(20, 21); c.running['x_480_1']['started'] -= 2; self.ask(90); c.stop('x', 480, 1); time.sleep(.2)
+        said = [re.sub(r'(?<= in \d)\.\d', '', r.getMessage()) for r in log.records if r.levelname == 'INFO']; self.assertEqual(said, ['HLS [x_480]: starts at 0:00, by the processor', 'HLS [x_480]: ready, 12 s of video in 3 s (4x)', 'HLS [x_480]: starts at 1:20, by the processor', 'HLS [x_480]: stopped, 8 s of video in 2 s (4x)', 'HLS [x_480]: starts at 6:00, by the processor', 'HLS [x_480]: stopped'])
+
+    def test_the_log_says_why_the_card_could_not(self):
+        self.card = INTEL
+        with self.assertLogs('app', 'ERROR') as log:
+            self.ask(0); self.made[0].fail(); time.sleep(.3); self.made[1].fail(); time.sleep(.3)
+        self.assertEqual([r.getMessage() for r in log.records], ['HLS [x_480]: the graphics card could not make it (chip): planted message. Now the processor reads it, and the card still writes', 'HLS [x_480]: the graphics card could not make it (half): planted message. Now the processor does it'])
+
+    def test_the_log_says_that_it_broke_off(self):
+        with self.assertLogs('app', 'ERROR') as log:
+            self.ask(0); self.made[0].make(0, 1); c.running['x_480_1']['started'] -= 1; self.ask(4); self.made[0].fail(); time.sleep(.3)
+        self.assertEqual([r.getMessage() for r in log.records], ['HLS [x_480]: broke off at 0:08: planted message'])
+
+    def test_the_log_says_once_that_it_could_not_be_made(self):
+        """A player asks for two pieces at the same time, and both wait for the same conversion."""
+        with self.assertLogs('app', 'ERROR') as log:
+            self.ask(0); self.ask(1); self.made[0].fail(); time.sleep(.3)
+        self.assertEqual([r.getMessage() for r in log.records], ['HLS [x_480]: could not be made: planted message'])
+
+    def test_where_a_video_lies_stays_out_of_the_log(self):
+        with mock.patch.object(Fake, '__iter__', lambda f: iter([f'Error opening input file {self.source}.\n'.encode()] if f.over.wait(20) else [])), self.assertLogs('app', 'WARNING') as log:
+            self.ask(0); self.made[0].fail(); time.sleep(.3)
+        said = ' '.join(r.getMessage() for r in log.records); self.assertNotIn(str(self.source), said); self.assertIn('the video', said)
+
+    def test_who_leaves_is_no_error(self):
+        with self.assertNoLogs('app', 'ERROR'):
+            answer = self.ask(0); c.stop('x', 480, 1); self.assertEqual(answer(), 404)
+            answer = self.ask(0, vid='y'); self.ask(300, vid='y'); self.assertEqual(answer(), 409)
+
+    def test_what_was_there_before_does_not_count(self):
+        """After a jump back the pieces further on are still there."""
+        with self.assertLogs('app', 'INFO') as log:
+            self.ask(2); self.made[0].make(2, 3); old = time.time() - 60; [os.utime(f, (old, old)) for f in (self.root / 'x_480_1').glob('seg_*')]
+            self.ask(0); self.made[1].make(0, 1); c.running['x_480_1']['started'] -= 2; c.stop('x', 480, 1); time.sleep(.2)
+        self.assertEqual([re.sub(r'(?<= in \d)\.\d', '', r.getMessage()) for r in log.records if 'stopped' in r.getMessage()], ['HLS [x_480]: stopped', 'HLS [x_480]: stopped, 8 s of video in 2 s (4x)'])
+
+    def test_a_card_that_refused_gets_another_chance(self):
+        """It can be full for a moment, with what other apps ask of it. That says nothing about the video."""
+        self.card, tried, clock = INTEL, lambda: ['processor' if 'libx264' in f.cmd else 'chip' if '-hwaccel' in f.cmd else 'half' for f in self.made], [1000]
+        with mock.patch.object(c.filmstream, '_clock', lambda: clock[0]), self.assertLogs('app', 'WARNING'):
+            first = self.ask(0); self.made[0].fail(); time.sleep(0.3); self.made[1].fail(); time.sleep(0.3); self.made[2].make(0); self.assertEqual((first(), tried()), (b'piece 0', ['chip', 'half', 'processor'])); c.stop('x', 480, 1)
+            clock[0] += 50; self.ask(0, size=720); self.assertEqual(tried()[3:], ['processor']); c.stop('x', 720, 1)  # not at every jump
+            clock[0] += 20; self.ask(0, size=360); self.assertEqual(tried()[4:], ['chip'])
+            self.assertEqual([c.by_chip('x', size, 1) for size in (720, 360)], [False, True])  # what made it, and not what would make it now
+
+    def test_what_a_card_can_not_read_stays_so_for_longer(self):
+        """The card still writes it, so there is no hurry, and trying costs a moment at every jump."""
+        self.card, tried, clock = INTEL, lambda: ['chip' if '-hwaccel' in f.cmd else 'half' for f in self.made], [1000]
+        with mock.patch.object(c.filmstream, '_clock', lambda: clock[0]), self.assertLogs('app', 'WARNING'):
+            self.ask(0); self.made[0].fail(); time.sleep(0.3); self.made[1].make(0); c.stop('x', 480, 1); clock[0] += 600; self.ask(0, size=720); self.assertEqual(tried(), ['chip', 'half', 'half']); c.stop('x', 720, 1)
+            clock[0] += 3600; self.ask(0, size=360); self.assertEqual(tried()[3:], ['chip'])
+
+    def test_what_made_it_is_known_when_it_is_over(self):
+        self.card = INTEL; first = self.ask(0); self.made[0].make(0); first(); self.made[0].over.set(); c.clean(self.root); self.assertEqual(c.running, {})
+        with mock.patch.object(c.filmstream, 'chip', lambda: None): self.assertTrue(c.by_chip('x', 480, 1))
+
+    def test_what_converts_now(self):
+        self.assertEqual(c.converting(), set()); self.ask(0); self.assertEqual(c.converting(), {'processor'}); self.card = INTEL; self.ask(0, vid='y'); self.assertEqual(c.converting(), {'processor', 'chip'})
+        self.made[1].over.set(); self.assertEqual(c.converting(), {'processor'})
+
     def test_a_card_that_stops_halfway_is_not_blamed(self):
         self.card = INTEL
         first = self.ask(0); self.made[0].make(0, 1); self.assertEqual(first(), b'piece 0')
@@ -156,7 +230,7 @@ class ConversionTests(unittest.TestCase):
         self.made[0].make(*range(3, 3 + c.AHEAD))
         self.assertEqual(soon(), b'piece 14')
         far = self.ask(15 + c.AHEAD)
-        self.assertEqual(([f.first for f in self.made], [f.poll() for f in self.made]), ([0, 27], [0, None]))
+        self.assertEqual(([f.first for f in self.made], [f.poll() for f in self.made]), ([0, 27], [-9, None]))
         self.made[1].make(27)
         self.assertEqual((far(), self.ask(5)()), (b'piece 27', b'piece 5'))  # what is there needs no conversion
         self.ask(20)  # in front of where it began
@@ -218,9 +292,9 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual(len(self.made), 2)
         self.assertEqual([c.busy_with(v) for v in ('x', 'x_480', 'y', '')], [True, False, False, False])
         c.stop('x', 480, 1); c.stop('x', 720, 12); c.stop('x', 480, 1)
-        self.assertEqual([f.poll() for f in self.made], [0, None])
+        self.assertEqual([f.poll() for f in self.made], [-9, None])
         c.stop('x', 480, 12)
-        self.assertEqual((self.made[1].poll(), c.busy_with('x')), (0, False))
+        self.assertEqual((self.made[1].poll(), c.busy_with('x')), (-9, False))
 
     def test_cleaning(self):
         c.clean(self.root)  # there is nothing yet
@@ -234,12 +308,12 @@ class ConversionTests(unittest.TestCase):
         self.assertEqual((sorted(c.running), sorted(p.name for p in self.root.iterdir())), (['runs_480_1'], ['a file', 'ended_480_1', 'kept_480_1', 'runs_480_1']))
         c.running['runs_480_1']['started'] -= 4 * 3600 + 1
         c.clean(self.root)
-        self.assertEqual((c.running, self.made[1].poll()), ({}, 0))
+        self.assertEqual((c.running, self.made[1].poll()), ({}, -9))
 
     def test_the_end(self):
         self.ask(0); self.ask(0, vid='y')
         c.stop_all()
-        self.assertEqual((c.running, [f.poll() for f in self.made], list(self.root.iterdir())), ({}, [0, 0], []))
+        self.assertEqual((c.running, [f.poll() for f in self.made], list(self.root.iterdir())), ({}, [-9, -9], []))
 
     def test_playlist(self):
         self.assertEqual(c.playlist(9.5, '?pass=x'), '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:5\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n'

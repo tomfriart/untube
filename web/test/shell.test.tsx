@@ -62,6 +62,8 @@ describe('side menu', () => {
   })
 })
 
+it.each(['#feed/b', '#playlist/p1', '#rejected', '#browse/b'])('%s has no arrow beside the side menu', async hash => { await open(hash); expect(screen.queryByRole('button', { name: 'Back' })).toBeNull() })
+
 describe('phone', () => {
   it('has a bottom bar instead of the side menu', async () => {
     await open('#watch-later', { phone: true })
@@ -72,6 +74,12 @@ describe('phone', () => {
     await open('#rejected', { phone: true })
     expect(within(menu()).getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'true')
   })
+  it.each([['#feed/b', 'Tidewatch'], ['#playlist/p1', 'Train journeys'], ['#rejected', 'Rejected'], ['#browse/b', 'Tidewatch']])('%s has an arrow to where one came from', async (hash, name) => {
+    await open('#library', { phone: true }); const { go, parse } = await import('../src/shell/router'); act(() => go(parse(hash))); const head = (await screen.findByRole('heading', { level: 1, name })).closest<HTMLElement>('.head')!, back = vi.spyOn(history, 'back')
+    await userEvent.click(within(head).getByRole('button', { name: 'Back' })); expect(back).toHaveBeenCalledTimes(1); back.mockRestore()
+  })
+  it.each([['#feed/b', '#feed'], ['#playlist/p1', '#library'], ['#rejected', '#library'], ['#browse/b', '#library']])('%s opened by itself leads to %s', async (hash, to) => { await open(hash, { phone: true }); await userEvent.click(screen.getByRole('button', { name: 'Back' })); await waitFor(() => expect(location.hash).toBe(to)) })
+  it.each(['#feed', '#watch-later', '#library', '#dashboard'])('%s stands in the bar and has no arrow', async hash => { await open(hash, { phone: true }); expect(screen.queryByRole('button', { name: 'Back' })).toBeNull() })
   it('Library lists playlists, channels and Rejected', async () => {
     await open('#library', { phone: true })
     const main = within(screen.getByRole('main'))

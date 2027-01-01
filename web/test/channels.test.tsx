@@ -85,6 +85,11 @@ describe('rules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit No ads' })); const d = dialog('Edit rule'); expect(d.getByRole('textbox', { name: 'Text to look for' })).toHaveValue('sponsored'); await choose(d.getByRole('combobox', { name: 'Then' }), 'Never reject it by a rule'); await userEvent.click(d.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(s.sent('PUT', '/api/rules/1')[1]!.body).toEqual({ name: 'No ads', pattern: 'sponsored', match_type: 'contains', field: 'both', action: 'keep', tag_id: null })); await userEvent.click(screen.getByRole('button', { name: 'Delete No ads' })); await answer('Delete'); await waitFor(() => expect(s.sent('DELETE', '/api/rules/1')).toHaveLength(1))
   })
+  it('on a phone have one button for both, so that the sentence keeps its room', async () => {
+    const s = await openSettings('rules', {}, { ...all, 'DELETE /api/rules/1': () => ({ ok: true }) }, { phone: true }); await screen.findByText('No ads'); expect(screen.queryByRole('button', { name: 'Edit No ads' })).toBeNull(); screen.getByRole('switch', { name: 'No ads' })
+    await pick('No ads', 'Edit'); expect(dialog('Edit rule').getByRole('textbox', { name: 'Text to look for' })).toHaveValue('sponsored'); await userEvent.click(dialog('Edit rule').getByRole('button', { name: 'Cancel' }))
+    await pick('No ads', 'Delete'); await answer('Delete'); await waitFor(() => expect(s.sent('DELETE', '/api/rules/1')).toHaveLength(1)); await press('Apply now'); screen.getByRole('dialog', { name: 'Apply the rules to all videos?' })
+  })
   it('are made; a tag must be chosen', async () => {
     const s = await open(all, {}, 'rules'); await press('New rule'); const d = dialog('New rule'); await userEvent.type(d.getByRole('textbox', { name: 'Text to look for' }), 'steam'); expect(d.getByRole('button', { name: 'Create' })).toBeDisabled(); await choose(d.getByRole('combobox', { name: 'Tag' }), 'Trains'); await userEvent.click(d.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(s.sent('POST', '/api/rules').map(c => c.body)).toEqual([{ name: '', pattern: 'steam', match_type: 'contains', field: 'title', action: 'tag', tag_id: 2 }]))

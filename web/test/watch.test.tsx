@@ -13,7 +13,7 @@ const p1 = [{ id: 'p1', name: 'Trains', video_count: 3 }] as Playlist[]
 
 describe('video page', () => {
   it('says what plays', async () => {
-    await watch({ videos: [video('x', { view_count: 1_200_000, upload_date: '20261221' })], more: { like_count: 5305 } }); expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Title of x'); expect(screen.getByText('1.2M views, 21 December 2026, 5,305 likes')).toBeInTheDocument()
+    await watch({ videos: [video('x', { view_count: 1_200_000, upload_date: '20261221' })], more: { like_count: 5305 } }); expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Title of x'); expect(screen.getByText('1.2M views, 21 December 2026, 5,305 likes').textContent).toBe('1.2M\u00a0views, 21\u00a0December\u00a02026, 5,305\u00a0likes') // a line ends between them, never within one
     expect(screen.getAllByRole('link').some(a => a.getAttribute('href') === '#feed/a' && a.closest('.w-by'))).toBe(true); await waitFor(() => expect(document.title).toBe('Title of x - UnTube')); expect(screen.getByRole('link', { name: 'Open on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=x')
   })
   it('has round corners, or square ones for who wants that', async () => {

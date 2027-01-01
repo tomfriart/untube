@@ -268,4 +268,5 @@
   .keys .plain, .keys .plain:active:not(:disabled) { background: none; box-shadow: none; color: var(--on); font-family: inherit; font-size: .9375rem; font-weight: 500 }
   @media (min-width: 761px) { .door h1 { font-size: 4rem } .pin-who h1 { font-size: 3rem } }
 }
+@media (max-width: 389px) { :root[data-skin=dot] .feed .of-channel .head-acts { gap: 2px; > .btn { padding: 0 12px } } }
 @media (max-width: 350px) { :root[data-skin=dot] .feed .head-acts { gap: 0 } }

@@ -23,11 +23,11 @@ export function End({ list }: { list: VideoList }) {
 export const NotLoaded = ({ list, what }: { list: VideoList; what: string }) => <Failed what={what} retry={<Button kind="fill" onClick={() => { void list.reload() }}>{msg`Try again`}</Button>} />
 
 /** A page that is only a list of cards. */
-export function ListPage({ title, list, place, empty }: { title: string; list: VideoList; place: Place; empty: ComponentChildren }) {
+export function ListPage({ title, lead, list, place, empty }: { title: string; /** An arrow back. */ lead?: ComponentChildren; list: VideoList; place: Place; empty: ComponentChildren }) {
   const state = list.state.value, videos = list.videos.value
   return (
     <>
-      <PageHead title={title} {...(state === 'ready' && videos.length > 0 && { note: count(list.total.value, msg`video`, msg`videos`) })} />
+      <PageHead title={title} lead={lead} {...(state === 'ready' && videos.length > 0 && { note: count(list.total.value, msg`video`, msg`videos`) })} />
       {state === 'loading' ? <Waiting /> : state === 'failed' ? <NotLoaded list={list} what={title} /> : !videos.length ? empty : <>
         <Grid label={title}>{videos.map(v => <Card key={v.id} v={v} place={place} />)}</Grid>
         {list.hasMore && <End list={list} />}

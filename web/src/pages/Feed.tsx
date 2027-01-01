@@ -18,6 +18,7 @@ import type { Page } from '../shell/pages'
 import { Incognito } from '../shell/Incognito'
 import { Later } from '../shell/Later'
 import { Own } from '../shell/Own'
+import { back } from '../shell/PageHead'
 import { loadInSearch, loadInvites, loadSent } from '../shell/rest'
 import { go, href, keep, recall } from '../shell/router'
 import { Avatar } from '../ui/Avatar'
@@ -107,6 +108,7 @@ export const Feed: Page = ({ route }) => {
     <div class="feed" ref={root}>
       {small && <Pull load={() => { refreshNow(); return list.reload() }} />}
       <header class={`head ${id ? 'of-channel' : ''}`}>
+        {id && back({ page: 'feed' })}
         {channel && <Avatar id={channel.id} name={channel.name || channel.id} src={channel.thumbnail} size={small ? 48 : 56} />}
         {small && !id && <a class="logo" href="#feed" aria-hidden="true" tabIndex={-1}><span class="mark"><Icon name="play_arrow" /></span>{msg`UnTube`}</a>}
         {small && !id && <Incognito />}

@@ -339,12 +339,63 @@ class ConvertTests(Case):
         tried, real = [], s.command
         def command(film, how, n, starts, way, card):
             tried.append(way)
-            return real(film, how, n, starts, 'processor') if way == 'processor' else ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-']
+            return real(film, how, n, starts, 'processor') if way == 'processor' or not how[0] else ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-']
         with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command):
             s.piece(self.root, '1-a', self.film, (480, 0), 0)
             self.assertEqual(tried, ['chip', 'half', 'processor'])
             s.piece(self.root, '1-b', self.film, (480, 0), 2)
             self.assertEqual(tried[3:], ['processor'])
+
+    def test_the_reason_without_what_ffmpeg_adds_to_it(self):
+        self.assertEqual(s.why(['[h264 @ 0x55aa] mmco: unref short failure', '[h264_nvenc @ 0x5581] OpenEncodeSessionEx failed: out of memory (10): (no details)', '[vost#0:0/h264_nvenc @ 0x5582] Error while opening encoder - maybe incorrect parameters such as bit_rate, rate, width or height.',
+                                '[vf#0:0 @ 0x55] Error reinitializing filters!', '[vost#0:0/h264_nvenc @ 0x5582] Task finished with error code: -22 (Invalid argument)', '[vost#0:0/h264_nvenc @ 0x5582] Terminating thread with return code -22 (Invalid argument)', '',
+                                '[out#0/hls @ 0x55] Nothing was written into output file, because at least one of its streams received no packets.']), '[h264_nvenc] OpenEncodeSessionEx failed: out of memory (10): (no details)')
+        self.assertEqual(s.why(['[in#0 @ 0x1] Error opening input: Invalid data found when processing input', 'Error opening input file the video.', 'Error opening input files: Invalid data found when processing input']), '[in#0] Error opening input: Invalid data found when processing input')
+        self.assertEqual((s.why(['Conversion failed!']), s.why([])), ('Conversion failed!', 'no reason given'))
+
+    def test_the_log_says_what_converts_and_what_went_wrong(self):
+        real = s.command; command = lambda film, how, n, starts, way, card: real(film, how, n, starts, 'processor') if way == 'processor' or not how[0] else ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-']
+        with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command), self.assertLogs('app', 'INFO') as log:
+            s.piece(self.root, '1-a', self.film, (480, 0), 2); s.piece(self.root, '1-b', self.film, (0, 0), 0)
+        said = [(r.levelname, r.getMessage().splitlines()[0]) for r in log.records]; f = self.film.id
+        self.assertEqual([x for x in said if x[0] == 'INFO'], [('INFO', f'Film {f} [480p]: starts at 0:08, by the graphics card'), ('INFO', f'Film {f} [480p]: starts at 0:08, by the graphics card'), ('INFO', f'Film {f} [480p]: starts at 0:08, by the processor')])
+        self.assertEqual([x[1][:len(f) + 55] for x in said if x[0] == 'ERROR'], [f'Film {f} [480p]: the graphics card could not make it (chip)'[:len(f) + 55], f'Film {f} [480p]: the graphics card could not make it (half)'[:len(f) + 55]])
+        self.assertTrue(log.records[-2].getMessage().endswith('Now the processor does it'))
+
+    def test_a_chip_that_refused_gets_another_chance(self):
+        """It can be full for a moment. Who looks on meanwhile does not put that off."""
+        tried, real, clock, full = [], s.command, [1000], [True]
+        def command(film, how, n, starts, way, card):
+            tried.append(way)
+            return ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-'] if full[0] and way != 'processor' else real(film, how, n, starts, 'processor')
+        with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command), mock.patch.object(s, '_clock', lambda: clock[0]):
+            s.piece(self.root, '1-a', self.film, (480, 0), 0); self.assertEqual(tried, ['chip', 'half', 'processor']); self.assertEqual((s.by_chip(1, self.film.id), s.by_chip(2, self.film.id)), (False, False)); full[0] = False
+            clock[0] += 50; s.piece(self.root, '1-a', self.film, (480, 0), 1); s.piece(self.root, '1-a', self.film, (720, 0), 0); self.assertEqual(tried[3:], ['processor'])
+            clock[0] += 20; s.piece(self.root, '1-a', self.film, (480, 0), 0); self.assertEqual(tried[4:], ['chip']); self.assertEqual((s.by_chip(1, self.film.id), s.by_chip(2, self.film.id)), (True, True))
+
+    def test_a_chip_that_refuses_at_a_jump(self):
+        """The pieces from before say nothing about it: somebody else can have taken the chip meanwhile."""
+        tried, real, full = [], s.command, [False]
+        def command(film, how, n, starts, way, card):
+            tried.append(way)
+            return ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-'] if full[0] and way != 'processor' else real(film, how, n, starts, 'processor')
+        with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command):
+            s.piece(self.root, '1-a', self.film, (480, 0), 5); full[0] = True; self.assertGreater(s.piece(self.root, '1-a', self.film, (480, 0), 0).stat().st_size, 100); self.assertEqual(tried, ['chip', 'chip', 'half', 'processor'])
+
+    def test_the_same_size_goes_back_to_the_chip_after_a_jump(self):
+        tried, real, clock, full = [], s.command, [1000], [True]
+        def command(film, how, n, starts, way, card):
+            tried.append(way)
+            return ['ffmpeg', '-v', 'error', '-i', '/not there', '-f', 'mp4', '-'] if full[0] and way != 'processor' else real(film, how, n, starts, 'processor')
+        with mock.patch.object(s, 'chip', lambda: INTEL), mock.patch.object(s, 'command', command), mock.patch.object(s, '_clock', lambda: clock[0]):
+            s.piece(self.root, '1-a', self.film, (480, 0), 5); full[0] = False; clock[0] += 70; s.piece(self.root, '1-a', self.film, (480, 0), 0); self.assertEqual(tried[3:], ['chip'])
+
+    def test_what_converts_now(self):
+        """Who is far enough ahead waits, and that is most of the time."""
+        long = film(clips.clip('long.mkv', 240, '-c:v', 'libx264', '-preset', 'ultrafast', '-g', 48, '-b:v', '3M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ac', 2)); self.assertEqual(s.converting(), set())
+        with mock.patch.object(s, 'AHEAD', 8), mock.patch.object(s, 'chip', lambda: None):
+            s.piece(self.root, '1-b', long, (0, 0), 0); self.assertEqual(s.converting(), set()); s.piece(self.root, '1-a', long, (480, 0), 0); stream = s.streams['1-a']
+            self.assertTrue(until(lambda: stream._enough())); self.assertEqual((stream.runs(), s.converting()), (True, set())); stream.asked = stream.made; self.assertEqual(s.converting(), {'processor'})
 
     def test_when_nothing_can(self):
         broken = clips.HOME / 'cut off.mkv'

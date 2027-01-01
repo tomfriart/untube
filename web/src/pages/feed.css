@@ -1,5 +1,7 @@
 .feed .head { margin-bottom: 14px }
-.of-channel .head-acts > .find { width: 220px } /* more buttons stand beside it */
+/* More buttons stand beside it. */
+.of-channel .head-acts { flex-wrap: wrap; justify-content: flex-end }
+.of-channel .head-acts > .find { flex: 1 1 160px; min-width: 0; max-width: 220px }
 .feed .find { width: min(340px, 100%); background: var(--c2) }
 .dl-chip { display: inline-flex; white-space: nowrap; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 7px; border-radius: 22px; background: var(--sc); color: var(--osc); font-weight: 650; transition: border-radius var(--fast) }
 .dl-chip .ring { color: currentColor }
@@ -41,7 +43,7 @@
   .feed .head-acts { gap: 0; margin-right: -10px }
   /* The name has a line for itself; what one can do with the channel is below it. */
   .feed .of-channel { flex-wrap: wrap }
-  .feed .of-channel h1 { flex: 1 0 calc(100% - 58px); width: 0 }
+  .feed .of-channel h1 { flex: 1 0 calc(100% - 96px); width: 0 }
   .feed .of-channel .head-acts { flex: 1 0 100%; justify-content: flex-end }
   .feed .of-channel .head-acts > .btn { margin-right: auto }
   .feed .dl-chip { padding: 0 6px; background: none; color: var(--p) }

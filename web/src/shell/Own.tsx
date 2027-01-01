@@ -1,6 +1,7 @@
 import { toSent } from '../data/actions'
 import { requestCount, sentCount, wishCounts } from '../data/library'
 import { knock, me } from '../data/me'
+import { Portrait } from '../kids/Portrait'
 import { api, saved } from '../lib/api'
 import { useAct } from '../ui/act'
 import { confirm } from '../ui/Confirm'
@@ -30,7 +31,7 @@ export function Own({ wide }: { wide?: boolean }) {
   const items: MenuItem[] = [
     ...(sent ? [{ label: msg`Sent to you`, icon: 'inbox' as const, waiting: sent, onSelect: () => { toSent.value = true; go({ page: 'feed' }) } }] : []),
     ...(who.role === 'admin' ? [{ label: msg`Admin`, icon: 'shield_person' as const, waiting: asked, onSelect: () => go({ page: 'admin', tab: asked ? 'requests' : 'people' }) }] : []),
-    ...(who.children ?? []).map(c => ({ label: c.name, face: <Face who={c} size={24} />, waiting: wishes[c.id], onSelect: () => go({ page: 'child', id: String(c.id) }) })),
+    ...(who.children ?? []).map(c => ({ label: c.name, face: <Portrait who={c} size={24} />, waiting: wishes[c.id], onSelect: () => go({ page: 'child', id: String(c.id) }) })),
     { label: msg`My account`, icon: 'person', onSelect: () => go({ page: 'settings', tab: 'you' }) },
     { label: msg`Switch person`, icon: 'swap_horiz', onSelect: () => { void out('/api/door/leave', msg`Not switched`, false) } },
     { label: msg`Sign out`, icon: 'logout', onSelect: () => { void signOut() } },

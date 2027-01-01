@@ -21,9 +21,9 @@ const SERVER = 'together_links convert_with pieces_folder door_skin door_theme d
 const ALL = { ...DEFAULTS, ...ON, highest_quality: '1080', bin_days: 7, take_turns: true, space_new: 50 } as Record<string, unknown>
 const part = (of: (name: string) => boolean) => Object.fromEntries(Object.entries(ALL).filter(([k]) => of(k)))
 /** UnTube as somebody has it open. The server's settings have a book of their own. */
-async function open(who: object, hash: string, answers: Record<string, Answer> = {}, own: object = {}) {
+async function open(who: object, hash: string, answers: Record<string, Answer> = {}, own: object = {}, phone = false) {
   as(who); let server: object = part(k => SERVER.includes(k))
-  const s = await openApp([video('x')], hash, { settings: { ...part(k => !SERVER.includes(k)), highest_quality: '1080', downloads_paused: false, quiet_hours_end: '07:00', bin_days: 7, ...own }, answers: {
+  const s = await openApp([video('x')], hash, { phone, settings: { ...part(k => !SERVER.includes(k)), highest_quality: '1080', downloads_paused: false, quiet_hours_end: '07:00', bin_days: 7, ...own }, answers: {
     ...ANSWERS, 'GET /api/admin/settings': () => server, 'PUT /api/admin/settings': c => (server = { ...server, ...c.body as object }), 'GET /api/admin/people': () => [], ...answers,
   } })
   return s
@@ -237,6 +237,9 @@ describe('Find a setting', () => {
   })
   it('goes there from Settings', async () => { await open(ROBIN, '#settings/you'); await userEvent.type(screen.getByRole('textbox', { name: 'Find a setting' }), 'quiet hours'); await waitFor(() => expect(document.querySelector('.hits')).toHaveTextContent('Admin, Downloads')); await userEvent.keyboard('{Enter}'); await waitFor(() => expect(location.hash).toBe('#admin/downloads?at=quiet_hours_enabled')); await waitFor(() => expect(row('quiet_hours_enabled')).toHaveFocus()) })
   it('stands on the admin pages too, and leads back', async () => { await open(ROBIN, '#admin/people'); await userEvent.type(screen.getByRole('textbox', { name: 'Find a setting' }), 'skip shorts'); fireEvent.click(await within(document.querySelector<HTMLElement>('main')!).findByRole('link', { name: /Skip Shorts/ })); await waitFor(() => expect(location.hash).toBe('#admin/downloads?at=skip_shorts')); await waitFor(() => expect(row('skip_shorts')).toHaveFocus()) })
+  it('stands there on a phone as well', async () => {
+    await open(ROBIN, '#admin/people', {}, {}, true); await userEvent.type(screen.getByRole('textbox', { name: 'Find a setting' }), 'quiet hours'); await waitFor(() => expect(document.querySelector('.hits')).toHaveTextContent('Downloads')); await userEvent.keyboard('{Enter}'); await waitFor(() => expect(location.hash).toBe('#admin/downloads?at=quiet_hours_enabled'))
+  })
   it('a member who follows a link to the admin pages comes to the feed', async () => { await open(NOOR, '#admin/system'); await waitFor(() => expect(location.hash).toBe('#feed')) })
 })
 

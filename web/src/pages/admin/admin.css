@@ -21,7 +21,6 @@
 .one { flex: 0 0 372px; min-width: 0; position: sticky; top: 0 }
 .aside { max-width: 62ch; padding: 0 4px }
 .to-one > svg:last-child { flex: none; color: var(--ov) }
-.head .to-list { margin: 0 -6px 0 -10px }
 @media (max-width: 1180px) {
   .with-one { flex-direction: column; align-items: stretch }
   .one { flex: none; position: static }

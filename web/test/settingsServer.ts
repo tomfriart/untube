@@ -22,7 +22,7 @@ export const ANSWERS: Record<string, Answer> = {
   'GET /api/storage/status': () => ({ total_gb: 1000, used_gb: 400, free_gb: 600, used_pct: 40, media_gb: 350, min_free_gb: 5, days_until_full: 90, puid: 99, pgid: 100, pieces: { folder: '/app/data', chosen: '', error: '', free: 600 * 1024 ** 3 } }),
   'GET /api/storage/cleanup': () => ({ parts: [], orphans: [], parts_bytes: 0, orphans_bytes: 0 }), 'GET /api/storage': () => ({}),
   'GET /api/settings/cookies': () => ({ present: false, size: 0, updated_at: '', name: 'cookies.txt' }),
-  'PUT /api/me/network': () => ({ ok: true }), 'GET /api/tags': () => [], 'GET /api/rules': () => [], 'GET /api/backups': () => [], 'GET /api/ytdlp/logs': () => [],
+  'PUT /api/me/network': () => ({ ok: true }), 'GET /api/tags': () => [], 'GET /api/rules': () => [], 'GET /api/backups': () => [], 'GET /api/ytdlp/logs': () => [], 'GET /api/now/converting': () => [],
   'GET /api/version': () => ({ app: '1.5.8', schema: 14, ytdlp: '2026.12.1', loaded_ytdlp: '2026.12.1', uptime_seconds: 5000 }),
   'GET /api/ytdlp/version': () => ({ version: '2026.12.1', loaded: '2026.12.1', restart_required: false }),
   'GET /api/ytdlp/latest': () => ({ version: '2026.12.1', installed: '2026.12.1', fetched: true }),

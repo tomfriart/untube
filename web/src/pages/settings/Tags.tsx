@@ -45,7 +45,7 @@ export function Tags() {
     <div class="two"><div class="two-main">
       <Section name="tag_list" acts={<Button icon="add" onClick={() => setEditing('new')}>{msg`New tag`}</Button>}>
         <Loaded got={got} what={msg`Your tags`}>{tags => !tags.length ? <div class="opt"><p class="opt-text mut">{msg`No tags yet. Give them to channels, or let a rule give them to videos.`}</p></div> : tags.map(t => (
-          <div class="opt" key={t.id}><i class="spot" style={{ background: t.color }} /><div class="opt-text"><strong>{t.name}</strong><p class="mut">{use(t)}</p></div>
+          <div class="opt led" key={t.id}><i class="spot" style={{ background: t.color }} /><div class="opt-text"><strong>{t.name}</strong><p class="mut">{use(t)}</p></div>
             <div class="opt-acts"><IconButton icon="edit" label={msg`Edit ${t.name}`} onClick={() => setEditing(t)} /><IconButton icon="delete" label={msg`Delete ${t.name}`} onClick={() => { void remove(t) }} /></div></div>))}</Loaded>
       </Section>
       {editing && <Edit tag={editing === 'new' ? null : editing} others={got.data.value ?? []} act={act} onClose={() => setEditing(null)} />}

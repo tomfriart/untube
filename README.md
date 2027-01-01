@@ -542,11 +542,16 @@ Admin → System → **Converting** (Settings → System while nobody signs in) 
 graphics card of the server, says whether UnTube supports it, and what is missing when it can
 not be used yet. **Convert with** chooses one, or the processor. By itself UnTube takes NVIDIA,
 Intel or AMD, in that order, and the processor when none of them works. A card that can not
-convert one video leaves that one to the processor.
+convert one video leaves that one to the processor, and is tried again after a while.
 
-**How busy it is** draws the last two minutes, live: one line for the whole card, with what
-other apps ask of it, and one for UnTube. The dashboard shows the same while something is
-converted. NVIDIA only tells the first.
+**How busy it is** draws the last two minutes, live. With Intel and AMD there is one line for the
+card, with what other apps ask of it, and one for UnTube. With NVIDIA there is one for the
+encoder and one for the decoder. The dashboard shows the same while something is converted.
+Going back to a quality that was watched a moment ago needs no card: those pieces are still
+there.
+
+**Log of converting** tells for each video whether the card or the processor converts it, how
+fast that goes, and in red what went wrong. Look there first when a card does not seem to be used.
 
 With a card of NVIDIA the processor still does the colours of HDR, so that takes more of it.
 

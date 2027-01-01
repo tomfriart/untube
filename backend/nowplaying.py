@@ -13,6 +13,7 @@ from flask import Blueprint, abort, g, jsonify, request
 
 import cardload
 import conversions
+import convertlog
 import direct
 import filmrows
 import filmstream
@@ -110,7 +111,7 @@ def _what(conn, person, p):
         return {**how, 'chip': bool(p['made']) and conversions.by_chip(p['video'], p['made'], person), 'title': v['title'], 'of': v['channel_name'],
                 'thumbnail': f"/api/admin/videos/{quote(p['video'], safe='')}/thumb"}  # its own picture, also of what is gone from YouTube
     if film := filmrows.one(conn, p['video']):
-        return {**how, 'title': film['title'], 'of': film['name'], 'thumbnail': '', 'film': film, 'chip': bool(p['made'] and filmstream.works.get(p['video']) != 'processor' and filmstream.chip())}
+        return {**how, 'title': film['title'], 'of': film['name'], 'thumbnail': '', 'film': film, 'chip': bool(p['made']) and filmstream.by_chip(person, p['video'])}
     if v := direct.told(p['video']):
         return {**how, 'how': 'direct', 'title': v['title'], 'of': v['channel_name'], 'thumbnail': v['thumbnail']}
     return None
@@ -124,9 +125,15 @@ def _at(p, now):
 @addresses.get('/api/now/card')
 @level('admin', again=False)
 def card():
-    """How busy the graphics card is that converts, while somebody looks at it."""
-    chip = filmstream.chip()
-    return jsonify(cardload.of(chip) if chip else {'name': None, 'every': cardload.EVERY, 'n': 0, 'points': []})
+    """How busy the graphics card is that converts, while somebody looks at it. `now`: what converts at this moment, '' when nothing has to."""
+    chip, busy = filmstream.chip(), conversions.converting() | filmstream.converting()
+    return jsonify({**cardload.of(chip), 'now': next((by for by in ('chip', 'processor') if by in busy), '')} if chip else {'name': None, 'every': cardload.EVERY, 'n': 0, 'points': []})
+
+
+@addresses.get('/api/now/converting')
+@level('admin', again=False)
+def converting():
+    return jsonify(convertlog.lines())
 
 
 @addresses.get('/api/now')

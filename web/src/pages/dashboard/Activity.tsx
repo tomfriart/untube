@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import { useGet } from '../../data/get'
 import { rights } from '../../data/me'
 import { moment, since } from '../../lib/format'
@@ -16,10 +16,9 @@ const kinds = () => { const { several, admin } = rights(); return several && !ad
 const STEPS = [12, 50, 200]
 const LOOK: Record<string, [icon: IconSource, name: string]> = { success: [MORE.check_circle, msg`Done`], error: [MORE.warning, msg`Problem`], warning: [MORE.warning, msg`Warning`] }
 
-export function Activity({ again }: { again: number }) {
+export function Activity() {
   const [kind, setKind] = useState<string>(''), [step, setStep] = useState(0), limit = STEPS[step]!
   const got = useGet<Event[]>(`/api/activity?limit=${limit}${kind && `&category=${kind}`}`, { every: 20_000 })
-  useEffect(() => { if (again) void got.reload() }, [again])
   // What was shown stays until the new answer is there.
   const last = useRef<Event[]>(undefined), events = got.data.value ?? last.current
   last.current = events

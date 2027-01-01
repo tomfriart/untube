@@ -4,6 +4,12 @@
 .ci-top .tabs { min-width: 0 }
 .ci-top .find { flex: 0 1 300px; margin-left: auto }
 .ci-acts { display: flex; align-items: center; gap: 8px; flex: none }
+/* Beside the search and the buttons there would be no room for the tabs: these have a line for themselves. */
+@media (max-width: 1150px) {
+  .ci-top { flex-wrap: wrap; margin-bottom: 4px }
+  .ci-top .tabs { flex: 1 0 100%; margin-bottom: 4px }
+  .ci-top .find { flex: 1 1 200px; min-width: 0; margin-left: 0 }
+}
 .ci-check { min-height: 44px; min-width: 92px; padding: 0 14px 0 10px; font-variant-numeric: tabular-nums; cursor: progress }
 .ci-shelf { margin-bottom: 28px }
 .ci-head { display: flex; align-items: center; gap: 14px; min-height: 44px; margin-bottom: 8px }

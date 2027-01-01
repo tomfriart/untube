@@ -36,6 +36,9 @@ describe('the Dutch of the pages', () => {
   it('has nothing in it that no page says', () => expect(Object.keys(HERE).filter(k => !keys.has(k))).toEqual([]))
   it('puts the same things in', () => expect(Object.entries(HERE).filter(([k, v]) => typeof v === 'string' && holes(k) !== holes(v)).map(([k, v]) => `${k} → ${String(v)}`)).toEqual([]))
   it('begins and ends with the same space, as parts of a sentence are put together', () => expect(Object.entries(HERE).filter(([k, v]) => typeof v === 'string' && !k.includes(' too') && (/^\s/.test(k) !== /^\s/.test(v) || /\s$/.test(k) !== /\s$/.test(v))).map(([k]) => k)).toEqual([]))
+  it('begins with a capital where the English does: most of them stand alone on a button or in a row', () => expect(Object.entries(HERE).filter(([k, v]) => typeof v === 'string' && /^[A-Z]/.test(k) && /^[a-z]/.test(v) && !/^\w+\.(txt|csv) /.test(v)).map(([k, v]) => `${k} → ${String(v)}`)).toEqual([]))
+  it('an empty bin is empty, and is not being emptied', () => expect(HERE.Empty).toBe('Leeg'))
+  it('what the menu of the feed hides and shows is one sentence', () => { const say = HERE['{0} {1} videos'] as (...of: string[]) => string; expect([say(HERE.Show as string, 'gewist'), say(HERE.Hide as string, 'verwijderd')]).toEqual(['Gewiste video’s tonen', 'Verwijderde video’s verbergen']) })
   it('is asked for everywhere: no page has a text of its own', () => expect(loose).toEqual([]))
 })
 

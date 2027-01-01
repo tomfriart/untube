@@ -1,5 +1,5 @@
 import { useSignalEffect } from '@preact/signals'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect } from 'preact/hooks'
 import { adding } from '../../add/AddButton'
 import { checking, checkNow } from '../../data/actions'
 import { useGet } from '../../data/get'
@@ -10,7 +10,7 @@ import { phone } from '../../lib/screen'
 import type { Page } from '../../shell/pages'
 import { PageHead } from '../../shell/PageHead'
 import { href, recall } from '../../shell/router'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
 import { Card } from '../../video/Card'
 import { Continue } from '../../video/Continue'
 import { Grid, Waiting } from '../../video/Grid'
@@ -41,15 +41,14 @@ function Unopened() {
 
 export const Dashboard: Page = ({ route }) => {
   const at = route.page === 'dashboard' ? route.at : undefined
-  const status = useGet<Status>('/api/status', { every: 15_000 }), s = status.data.value, [again, setAgain] = useState(0)
+  const status = useGet<Status>('/api/status', { every: 15_000 }), s = status.data.value
   // A download that starts or ends changes the figures at once.
   useSignalEffect(() => { downloads.value.map(d => d.id).join(); void status.reload() })
   useEffect(() => at && recall('jumped') !== at ? jump(at) : undefined, [route])
   return (
     <div class="dash">
       <PageHead title={msg`Dashboard`}>
-        <IconButton icon="refresh" label={msg`Refresh`} onClick={() => { void status.reload(); setAgain(again + 1) }} />
-        {mayCheck() && <Button kind="fill" icon="search" busy={checking.value} onClick={() => { void checkNow() }}>{checking.value ? msg`Checking` : msg`Check now`}</Button>}
+        {mayCheck() && <Button kind="fill" icon="refresh" busy={checking.value} onClick={() => { void checkNow() }}>{checking.value ? msg`Checking` : msg`Check now`}</Button>}
       </PageHead>
       <nav class="scroll" aria-label={msg`Shortcuts`}><div class="ways">
         <Button icon="add" onClick={() => { adding.value = 'channel' }}>{msg`Add channel`}</Button><Button icon="link" onClick={() => { adding.value = 'video' }}>{msg`Download a video`}</Button>
@@ -63,7 +62,7 @@ export const Dashboard: Page = ({ route }) => {
       <Continue />
       <Unopened />
       <WatchTime />
-      <Activity again={again} />
+      <Activity />
     </div>
   )
 }

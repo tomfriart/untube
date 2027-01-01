@@ -251,6 +251,7 @@ const ROUTES: Route[] = [
     return p
   }),
   route('GET', 'now/card', 'admin', ({ w }) => chip(w.now())),
+  route('GET', 'now/converting', 'admin', ({ w }) => converting(w.now())),
   // What plays says so, for Now playing; and what is converted stops. Nothing of that is here.
   route('(?:PUT|POST|DELETE)', 'now/*', 'child', ok),
   route('POST', '(?:hls|films)/.*stop.*', 'child', ok),
@@ -262,7 +263,13 @@ function chip(now: number) {
     const t = i % 60, own = t < 34 ? Math.round(26 + 7 * Math.sin(i / 2.3) + (t < 3 ? 34 : 0)) : 0, other = i % 97 > 78 ? 30 + i * 7 % 11 : 2 + i % 3
     return [Math.min(100, own + other), own]
   }
-  return { name: 'Intel', every: 2, n, points: Array.from({ length: 64 }, (_, i) => at(n - 63 + i)) }
+  return { name: 'Intel', every: 2, n, lines: ['whole', 'own'], now: at(n)[1] ? 'chip' : '', points: Array.from({ length: 64 }, (_, i) => at(n - 63 + i)) }
+}
+
+/** The log that goes with it. */
+function converting(now: number) {
+  const began = Math.floor(now / 120_000) * 120_000, at = (ms: number) => new Date(ms).toTimeString().slice(0, 8), lines = [[began - 120_000, 'starts at 0:00, by the graphics card'], [began - 52_000, 'ready, 1420 s of video in 68 s (21x)'], [began, 'starts at 0:00, by the graphics card'], [began + 68_000, 'ready, 1420 s of video in 68 s (21x)']] as const
+  return lines.filter(([ms]) => ms <= now).map(([ms, text]) => ({ i: ms / 1000, at: at(ms), text: `HLS [demo_720]: ${text}`, bad: false, times: 1 }))
 }
 
 function board(seconds: number) {

@@ -17,6 +17,7 @@
 .use-plot .use-ground-own { fill: var(--p); opacity: .34 }
 .use-at { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--on); opacity: .7; pointer-events: none }
 .use-time { display: flex; justify-content: space-between; margin-top: 6px; font-size: .75rem; font-variant-numeric: tabular-nums }
+.use-now { margin-top: 8px }
 .use-none { flex: 1 0 100% }
 .now .use { margin-top: 12px; padding: 14px 20px 12px; border-radius: 20px; background: var(--c2) }
 @media (prefers-reduced-motion: no-preference) {

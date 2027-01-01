@@ -10,9 +10,9 @@ import { atOf, Hits, hitsFor, jump } from './find'
 import './settings.css'
 import { msg } from '../../lib/words'
 
-interface Props<T extends Tab | AdminTab> { title: string; tabs: readonly T[]; tab: T; to: (tab: T) => Route; route: Route; /** Whether one can find a setting here. */ find?: boolean; children: ComponentChildren }
+interface Props<T extends Tab | AdminTab> { title: string; tabs: readonly T[]; tab: T; to: (tab: T) => Route; route: Route; children: ComponentChildren }
 /** A page with tabs, on which one can find a setting and is brought to its row: Settings and Admin. */
-export function Paged<T extends Tab | AdminTab>({ title, tabs: all, tab, to, route, find = true, children }: Props<T>) {
+export function Paged<T extends Tab | AdminTab>({ title, tabs: all, tab, to, route, children }: Props<T>) {
   const at = atOf(route), [q, setQ] = useState(''), arriving = useRef(true), searching = !!q.trim()
   // Tabs share this page, so it places them itself; the first is placed by the shell.
   useLayoutEffect(() => { if (arriving.current) arriving.current = false; else scroller().scrollTop = startAt }, [tab])
@@ -23,7 +23,7 @@ export function Paged<T extends Tab | AdminTab>({ title, tabs: all, tab, to, rou
   const enter = (text: string) => { const h = hitsFor(text)[0]; if (h) { open(h); go(h.to) } }
   return (
     <>
-      <PageHead title={title}>{find && <Search label={msg`Find a setting`} value={q} onChange={setQ} onEnter={enter} wait={60} />}</PageHead>
+      <PageHead title={title}><Search label={msg`Find a setting`} value={q} onChange={setQ} onEnter={enter} wait={60} /></PageHead>
       {searching ? <Hits q={q} open={open} /> : <>
         <Tabs label={title} tabs={all.map(t => ({ to: href(to(t)), name: cap(t), on: t === tab }))} />
         {children}

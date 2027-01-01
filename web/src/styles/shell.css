@@ -35,7 +35,12 @@
 .head .mut { font-weight: 500; margin-top: 10px }
 /* Beside an arrow back a long name goes on below itself, not under the arrow, which stays at the middle of its first line. */
 .with-back { align-items: flex-start }
-.with-back > h1 { flex: 1 1 0; min-width: 50%; padding-top: max(0px, 22px - .5lh); margin-top: min(0px, 22px - .5lh) }
+.with-back > :is(h1, .named) { flex: 1 1 0; min-width: 50% }
+.with-back h1 { padding-top: max(0px, 22px - .5lh); margin-top: min(0px, 22px - .5lh) }
+/* How many there are stands beside the name, or below it where there is no room. */
+.named { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px }
+.named > .mut { margin-top: 0 }
+.head .to-list { margin: 0 -6px 0 -10px }
 .head-acts { display: flex; gap: 8px; margin-left: auto }
 .head-acts > .find { width: 300px }
 .after { margin-top: 20px }

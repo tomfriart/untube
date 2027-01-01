@@ -8,6 +8,7 @@ import { MORE } from '../../ui/more'
 import { Select } from '../../ui/Select'
 import { Book, title } from '../settings/fields'
 import { CardLoad } from './CardLoad'
+import { ConvertLog } from './ConvertLog'
 import { Row, Section, Setting } from '../settings/Row'
 
 type Maker = 'nvidia' | 'intel' | 'amd' | ''
@@ -52,6 +53,7 @@ export function Graphics() {
           })}
           {!cards.length && <Row title={msg`No graphics card found`} text={msg`UnTube can use cards of NVIDIA, Intel and AMD. Without one the processor converts, and that takes much more of it.`} />}
           <Row title={msg`Setting up a graphics card`} text={msg`What the container needs, for each kind of card.`}><a class="btn soft" href={GUIDE} target="_blank" rel="noreferrer noopener"><Icon name={MORE.open_in_new} size={20} /><span>{msg`Open the guide`}</span></a></Row>
+          <ConvertLog />
         </>
       }}</Loaded>
     </Section>

@@ -1,5 +1,23 @@
 # Changelog
 
+## [4.10.4] - 2027-01-02
+### Added
+- A small live log of converting, in the section Converting: what converts each video, how fast it goes, and in red what went wrong and why
+- On a phone an arrow back on a channel, a playlist, Rejected and everything of a channel
+- The admin pages have a search box on a phone as well
+
+### Changed
+- The graph of an NVIDIA card shows its encoder and its decoder, and short bursts of work too. An AMD card that tells about its video part shows that part
+- Below the graph it says what converts at this moment: the card, the processor or nothing
+- The log says for each conversion whether the graphics card or the processor does it. Leaving a video is no longer written down as an error
+- On a phone, buttons and switches of tags, rules, playlists and the channels of a child stay beside what they belong to, in Dutch too
+
+### Fixed
+- A graphics card that could not convert a video once, for example because it was full at that moment, was not used for that video again until UnTube started anew
+- A film could stop with an error when the graphics card refused after a jump. The processor goes on now
+- On an upright iPad the tabs of Cinema were gone
+- With the colours of the videos on, a new colour could flash for a moment before it faded in
+
 ## [4.10.3] - 2027-01-01
 ### Added
 - Minutes for games can be taken back on their own, without resetting the day of a child

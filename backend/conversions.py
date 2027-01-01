@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections import deque
 from functools import lru_cache
 
 import filmfile
@@ -23,7 +24,8 @@ WAYS = ('chip', 'mixed', 'half', 'processor')  # as in filmstream
 RATE = {1080: ('6M', '9M'), 720: ('3M', '4500k'), 480: ('1200k', '1800k'), 360: ('700k', '1050k')}
 
 running = {}  # key: {proc, dir, started, start_seg, ways}
-works = {}  # video: the first way that is worth trying
+works = filmstream.Found()
+last = {}  # key: what made its pieces
 lock = threading.Lock()
 slots = threading.Semaphore(8)
 
@@ -51,12 +53,17 @@ def converts():
         return any(info['proc'].poll() is None for info in running.values())
 
 
+def converting():
+    """What makes a video smaller at this moment: 'chip', 'processor', both or nothing."""
+    with lock:
+        return {'processor' if info['ways'][0] == 'processor' else 'chip' for info in running.values() if info['proc'].poll() is None}
+
+
 def by_chip(vid, size, person):
     """Whether the graphics card makes it smaller for this person, or did so last."""
-    info = running.get(key(vid, size, person))
-    if info:
-        return info['ways'][0] != 'processor'
-    return works.get(vid) != 'processor' and filmstream.chip() is not None
+    k = key(vid, size, person)
+    made = info['ways'][0] if (info := running.get(k)) else last.get(k)
+    return made != 'processor' if made else works.of(vid) != 'processor' and filmstream.chip() is not None
 
 
 def begin_anew():
@@ -78,6 +85,7 @@ def clean(root):
         try:
             if str(d) not in active and d.is_dir() and now - d.stat().st_mtime > KEPT:
                 shutil.rmtree(d, ignore_errors=True)
+                last.pop(d.name, None)
         except OSError:
             pass
 
@@ -94,18 +102,23 @@ def _kill(proc):
         pass
 
 
+def _halt(info):
+    info['stopped'] = True  # no error, whatever ffmpeg says of it
+    _kill(info['proc'])
+
+
 def stop(vid, size, person):
     """The pieces stay a while, for who goes on."""
     with lock:
         info = running.pop(key(vid, size, person), None)
     if info:
-        _kill(info['proc'])
+        _halt(info)
 
 
 def stop_all():
     with lock:
         for info in running.values():
-            _kill(info['proc'])
+            _halt(info)
             shutil.rmtree(info['dir'], ignore_errors=True)
         running.clear()
 
@@ -158,7 +171,7 @@ def looks(source):
 def ways(vid, picture, card):
     """What can make it smaller, the best first; what failed before is not tried again."""
     can = filmstream.can(picture, card) if picture else ['processor']
-    return [w for w in can if WAYS.index(w) >= WAYS.index(works.get(vid, 'chip'))]
+    return [w for w in can if WAYS.index(w) >= WAYS.index(works.of(vid) or 'chip')]
 
 
 def _picture(picture, size, way, card):
@@ -176,33 +189,59 @@ def _start(k, name, source, size, folder, n, can, card):
     """Starts ffmpeg at piece `n`, in the first of the ways in `can`. The lock is held."""
     old = running.pop(k, None)
     if old:
-        _kill(old['proc'])
+        _halt(old)
+        old['reader'].join(1)  # its last word comes before the first of the new one
     folder.mkdir(parents=True, exist_ok=True)
     begin = n * SECONDS
     before, after = _picture(looks(source), size, can[0], card)
     cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', *before, *(['-ss', str(begin)] if begin else []), '-i', str(source), *after, '-c:a', 'aac', '-b:a', '96k' if size <= 480 else '128k', '-ac', '2',
            '-f', 'hls', '-hls_time', str(SECONDS), '-hls_list_size', '0', '-hls_flags', 'independent_segments+temp_file',
            '-hls_segment_filename', str(folder / 'seg_%05d.ts'), '-start_number', str(n), '-output_ts_offset', str(begin), str(folder / '_live.m3u8')]
-    logger.info(f'HLS session [{name}] start at seg {n} (t={begin}s)')
+    logger.info(f'HLS [{name}]: starts at {filmstream.clock(begin)}, by {filmstream.by(can[0])}')
     # Not longer: whoever holds the lock keeps every other request waiting. A
     # slot of the session that was ended above comes back within moments.
     if not slots.acquire(timeout=5):
-        logger.warning(f'HLS [{name}]: transcode limit reached')
+        logger.error(f'HLS [{name}]: too many conversions at the same time')
         raise No(503)
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     except Exception:
         slots.release()
         raise
-    running[k] = {'proc': proc, 'dir': str(folder), 'started': time.time(), 'start_seg': n, 'ways': can, 'card': card}
+    last[k] = can[0]
+    info = running[k] = {'proc': proc, 'dir': str(folder), 'started': time.time(), 'start_seg': n, 'ways': can, 'card': card, 'said': deque(maxlen=30)}
 
     def read():
         for line in proc.stderr:
-            said = line.decode('utf-8', errors='replace').rstrip()
+            said = line.decode('utf-8', errors='replace').rstrip().replace(str(source), 'the video')
             if said:
                 logger.warning(f'HLS [{name}] {said}')
+                info['said'].append(said)
         slots.release()
-    threading.Thread(target=read, daemon=True).start()
+        _ended(name, info, folder)
+    info['reader'] = threading.Thread(target=read, daemon=True, name='conversion')
+    info['reader'].start()
+
+
+def _ended(name, info, folder):
+    """Tells the log how it went. When nothing was made, who waits for a piece says what comes next."""
+    code, until, took = info['proc'].wait(), info['start_seg'], max(.1, time.time() - info['started'])
+    while _since(folder, until, info['started']):
+        until += 1
+    made, stopped = (until - info['start_seg']) * SECONDS, info.get('stopped')
+    if stopped or not code:
+        logger.info(f'HLS [{name}]: {"stopped" if stopped else "ready"}' + (f', {made} s of video in {took:.{1 if took < 10 else 0}f} s ({round(made / took)}x)' if made else ''))
+    elif made:
+        logger.error(f'HLS [{name}]: broke off at {filmstream.clock(until * SECONDS)}: {filmstream.why(info["said"])}')
+
+
+def _since(folder, n, began):
+    """Whether this conversion made piece `n`. After a jump back, those of an earlier one can lie further on."""
+    try:
+        return ready(folder, n) and _file(folder, n).stat().st_mtime >= began - 1
+    except OSError:
+        return False
+
 
 
 def piece(root, vid, size, person, source, n):
@@ -222,7 +261,7 @@ def piece(root, vid, size, person, source, n):
             except No:
                 raise
             except Exception as e:
-                logger.error(f'HLS session start failed [{name}]: {e}')
+                logger.error(f'HLS [{name}]: could not start: {e}')
                 raise No(500) from None
         waiting_on = running[k]['proc']
 
@@ -235,14 +274,22 @@ def piece(root, vid, size, person, source, n):
             alive = info is not None and info['proc'].poll() is None
             if info is not None and info['proc'].poll() and len(info['ways']) > 1 and not ready(folder, info['start_seg']):
                 # It failed before it made anything: something else goes on right there.
-                logger.warning(f'HLS [{name}]: the graphics card could not make it ({info["ways"][0]})')
-                works[vid] = info['ways'][1]
+                info['reader'].join(1)
+                logger.error(f'HLS [{name}]: the graphics card could not make it ({info["ways"][0]}): {filmstream.why(info["said"])}. Now {filmstream.NOW[info["ways"][1]]}')
+                works.learn(vid, info['ways'][1])
                 _start(k, name, source, size, folder, info['start_seg'], info['ways'][1:], info['card'])
                 continue
         if not alive:
             if ready(folder, n):  # written at the very end
                 return _file(folder, n)
-            logger.error(f'HLS session died before producing piece {n} [{name}]')
+            # Who left, or jumped, is no error, and what broke off halfway was told already.
+            code = info and info['proc'].poll()
+            if code and not ready(folder, info['start_seg']) and not info.get('told'):
+                info['told'] = True
+                info['reader'].join(1)
+                logger.error(f'HLS [{name}]: could not be made: {filmstream.why(info["said"])}')
+            elif code == 0:
+                logger.warning(f'HLS [{name}]: ended before {filmstream.clock(n * SECONDS)}')
             raise No(404)
         if info['proc'] is not waiting_on:
             # Somebody jumped in the video meanwhile. When the new session does
@@ -251,5 +298,5 @@ def piece(root, vid, size, person, source, n):
                 raise No(409)
             waiting_on = info['proc']
         time.sleep(0.05)
-    logger.error(f'HLS timeout waiting for piece {n} [{name}]')
+    logger.error(f'HLS [{name}]: took too long to get to {filmstream.clock(n * SECONDS)}')
     raise No(504)

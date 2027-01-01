@@ -59,7 +59,8 @@ function cover(p: Float32Array): boolean {
   put(l, p, newest ? FADE : 0); l.z = ++z
   l.on.style.zIndex = String(z); l.on.style.visibility = 'visible'
   if (newest) {
-    l.plays = l.on.animate({ opacity: [0, 1] }, { duration: FADE, easing: 'cubic-bezier(.45, 0, .55, 1)' })
+    // From its beginning on: a browser that is busy would show it for one frame as it will be at the end.
+    l.plays = l.on.animate({ opacity: [0, 1] }, { duration: FADE, easing: 'cubic-bezier(.45, 0, .55, 1)', fill: 'backwards' })
     l.plays.finished.then(() => alone(l)).catch(() => {})
   }
   newest = l; begunAt = performance.now()

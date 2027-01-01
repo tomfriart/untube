@@ -122,7 +122,7 @@ input[type=checkbox]:disabled { opacity: .5 }
 .pick { padding: 0 16px; border-radius: 14px; background: var(--c4) }
 .find { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding-left: 16px; border-radius: 24px; background: var(--c2) }
 .find:focus-within { outline: 3px solid var(--s); outline-offset: 2px }
-.find input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: none; padding: 0 16px 0 0 }
+.find input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: none; padding: 0 16px 0 0; text-overflow: ellipsis }
 .find > svg { flex: none; color: var(--ov) }
 ::placeholder { color: var(--ov); opacity: 1 }
 .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; margin: 8vh auto; text-align: center }

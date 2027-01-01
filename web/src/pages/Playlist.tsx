@@ -12,7 +12,7 @@ import { LINE } from '../lib/images'
 import { useLast } from '../lib/last'
 import { phone } from '../lib/screen'
 import type { Page } from '../shell/pages'
-import { PageHead } from '../shell/PageHead'
+import { back, PageHead } from '../shell/PageHead'
 import { go, href } from '../shell/router'
 import { Button, IconButton } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -57,9 +57,9 @@ export const Playlist: Page = ({ route }) => {
   ]
   return (
     <>
-      <PageHead class="of-playlist" title={p?.name || id} note={count(list.total.value || p?.video_count || 0, msg`video`, msg`videos`)}>
+      <PageHead class="of-playlist" title={p?.name || id} lead={back({ page: 'library' })} note={count(list.total.value || p?.video_count || 0, msg`video`, msg`videos`)}>
         {first && <Button kind="fill" icon="play_arrow" href={href({ page: 'watch', id: first.id, list: id })}>{msg`Play all`}</Button>}
-        <Button icon="add" onClick={() => setOpen('add')}>{msg`Add videos`}</Button>
+        {phone.value ? <IconButton kind="soft" icon="add" label={msg`Add videos`} onClick={() => setOpen('add')} /> : <Button icon="add" onClick={() => setOpen('add')}>{msg`Add videos`}</Button>}
         {phone.value ? <Menu label={msg`Playlist options`} items={tools} trigger={t => <IconButton {...t} kind="soft" icon="more_vert" label={msg`Playlist options`} />} />
           : tools.map(t => <IconButton key={t.icon} kind={t.icon === 'sort' && open === 'order' ? 'fill' : 'soft'} icon={t.icon!} label={t.label} onClick={t.onSelect} />)}
       </PageHead>

@@ -59,8 +59,10 @@ export function Channels({ child, save, reload }: { child: Child; save: (patch: 
         <div key={c.id} class="opt channel-way">
           <Avatar id={c.id} name={c.name} src={c.thumbnail} size={44} />
           <div class="opt-text"><strong>{c.name}</strong><p class="mut">{count(c.videos, ...VIDEOS)}{!!c.keep_last_n && msg`, keeps ${c.keep_last_n.toLocaleString(NUMBERS)}`}</p></div>
+          <div class="way-acts">
           <Select label={c.name} value={c.how} options={WAYS} disabled={busy(c.id)} onChange={how => { void choose(c, how as How) }} />
           {c.how !== 'no' && <IconButton icon="more_vert" label={msg`Options for ${c.name}`} onClick={() => setOptions(c.id)} />}
+          </div>
         </div>
       ))}
       {!channels.length && <Row title={msg`No channels yet`} text={msg`Add channels to your own list first. Then you can choose from them here.`} />}

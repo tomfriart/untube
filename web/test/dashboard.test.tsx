@@ -40,9 +40,11 @@ describe('the figures', () => {
     await userEvent.click(tile()); await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Check now' })); await waitFor(() => expect(sent()).toBe(1))
   })
   it('says when nothing was ever checked', async () => { await open({ health: { last_check: '', channels_with_errors: 0 } }); await waitFor(() => expect(screen.getByRole('button', { name: /^Last check/ })).toHaveTextContent('Never')) })
-  it('can be loaded again by hand, and when they do not come', async () => {
-    let down = true; const s = await open({}, { 'GET /api/status': () => { if (down) throw new TypeError('offline'); return STATUS } }); expect(await screen.findByText('The figures could not be loaded')).toBeInTheDocument(); down = false; await userEvent.click(screen.getByRole('button', { name: 'Try again' })); await waitFor(() => expect(tile('Library')).toHaveTextContent('249'))
-    const n = s.sent('GET', '/api/status').length; await userEvent.click(screen.getByRole('button', { name: 'Refresh' })); await waitFor(() => expect(s.sent('GET', '/api/status').length).toBe(n + 1)); expect(s.sent('GET', '/api/activity').length).toBeGreaterThan(1)
+  it('can be loaded again when they do not come', async () => {
+    let down = true; await open({}, { 'GET /api/status': () => { if (down) throw new TypeError('offline'); return STATUS } }); expect(await screen.findByText('The figures could not be loaded')).toBeInTheDocument(); down = false; await userEvent.click(screen.getByRole('button', { name: 'Try again' })); await waitFor(() => expect(tile('Library')).toHaveTextContent('249'))
+  })
+  it('looking for new videos has the round arrow, as everywhere, and nothing else has: the figures come again by themselves', async () => {
+    await open(); const { ICONS } = await import('../src/ui/icons'), round = [...document.querySelectorAll('.head button')].filter(b => b.innerHTML.includes(ICONS.refresh)); expect(round.map(b => b.textContent)).toEqual(['Check now'])
   })
 })
 
@@ -116,7 +118,7 @@ describe('activity', () => {
   it('can be narrowed down', async () => { const s = await open(); await waitFor(() => expect(lines()).toHaveLength(12)); expect(screen.getAllByRole('radio').map(r => r.textContent)).toEqual(['All', 'Downloads', 'Channels', 'Checks', 'System', 'Storage']); await userEvent.click(screen.getByRole('radio', { name: 'Channels' })); expect(lines().length).toBeGreaterThan(0); await waitFor(() => expect(lines()[0]).toContain('Happened 1')); expect(s.sent('GET', '/api/activity').at(-1)!.query).toMatchObject({ category: 'channel' }) })
   it('says when nothing happened', async () => { await open({}, { 'GET /api/activity': () => [] }); expect(await screen.findByText('Nothing here yet.')).toBeInTheDocument() })
   it('asks again now and then, but not while hidden', async () => {
-    const s = await open(); await waitFor(() => expect(lines()).toHaveLength(12)); const n = s.sent('GET', '/api/status').length; vi.useFakeTimers({ shouldAdvanceTime: true }); await userEvent.click(screen.getByRole('button', { name: 'Refresh' })); await act(async () => { await vi.advanceTimersByTimeAsync(32_000) }); expect(s.sent('GET', '/api/status').length).toBeGreaterThan(n + 1)
+    const s = await open(); await waitFor(() => expect(lines()).toHaveLength(12)); const n = s.sent('GET', '/api/status').length; vi.useFakeTimers({ shouldAdvanceTime: true }); act(() => { document.dispatchEvent(new Event('visibilitychange')) }); await act(async () => { await vi.advanceTimersByTimeAsync(32_000) }); expect(s.sent('GET', '/api/status').length).toBeGreaterThan(n + 1)
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); await act(async () => { await vi.advanceTimersByTimeAsync(40_000) }); const still = s.sent('GET', '/api/status').length; await act(async () => { await vi.advanceTimersByTimeAsync(60_000) }); expect(s.sent('GET', '/api/status').length).toBe(still); hidden.mockRestore(); vi.useRealTimers()
   })
 })

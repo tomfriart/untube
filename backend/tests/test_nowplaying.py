@@ -90,6 +90,13 @@ class HowTests(Playing):
         with mock.patch.object(filmstream, 'chip', return_value=None), going('half'):
             self.assertEqual(told(), {'Robin': False, 'Noor': True})  # the processor was chosen meanwhile, and what runs goes on
 
+    def test_what_converts_at_this_moment(self):
+        """Otherwise a graph that shows nothing looks broken: what was made before is used again, and a card works far ahead."""
+        ask = lambda: self.robin.get('/api/now/card').get_json()
+        with mock.patch.object(filmstream, 'chip', return_value={'name': 'Intel'}), mock.patch.object(nowplaying.cardload, 'of', lambda card: {'name': card['name'], 'points': []}):
+            for feed, films, now in ((set(), set(), ''), ({'processor'}, set(), 'processor'), ({'processor'}, {'chip'}, 'chip'), (set(), {'chip'}, 'chip')):
+                with self.subTest(now), mock.patch.object(conversions, 'converting', lambda: feed), mock.patch.object(filmstream, 'converting', lambda: films): self.assertEqual(ask()['now'], now)
+
     def test_the_chip_is_not_tried_for_nothing(self):
         self.tell(self.noor)
         with mock.patch.object(filmstream, 'chip') as chip:

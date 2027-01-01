@@ -73,14 +73,12 @@ class ReadTests(Server):
 
     def test_amd_says_it_itself(self):
         self.card['maker'] = 'amd'; (self.pci / AT / 'gpu_busy_percent').write_text('31\n'); m = cardload.Meter(self.card); m.read(0); self.assertEqual(m.read(2), (31, 0))
-        (self.pci / AT / 'vcn_busy_percent').write_text('64\n'); self.assertEqual(m.read(4), (64, 0))
+        (self.pci / AT / 'vcn_busy_percent').write_text('64\n'); m = cardload.Meter(self.card); m.read(4); self.assertEqual(m.read(6), (64, 0))
 
-    def test_nvidia_says_it_with_a_program_and_not_whose_it_is(self):
-        self.card['maker'] = 'nvidia'
-        with mock.patch.object(cardload.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, SMI, '')) as run:
-            m = cardload.Meter(self.card); m.read(0); self.assertEqual(m.read(2), (41, None)); self.assertIn(AT, run.call_args[0][0])
-        with mock.patch.object(cardload.subprocess, 'run', side_effect=FileNotFoundError):
-            self.assertEqual(m.read(4), (None, None))
+    def test_the_video_part_of_amd_goes_by_its_own_name(self):
+        """Only what makes video counts then: of UnTube too, which also uses the rest to make a picture smaller."""
+        self.card['maker'] = 'amd'; (self.pci / AT / 'gpu_busy_percent').write_text('90\n'); m = cardload.Meter(self.card); self.assertEqual(m.lines, ('whole', 'own'))
+        (self.pci / AT / 'vcn_busy_percent').write_text('40\n'); m = cardload.Meter(self.card); self.assertEqual(m.lines, ('video', 'own')); self.works(70, c1=self.engines(gfx=0, enc=0)); m.read(0); self.works(70, c1=self.engines(gfx=1800, enc=500)); self.assertEqual(m.read(2), (40, 25))
 
     def test_what_untube_takes_of_it(self):
         """Of the part that has most to do, once for each client, and of all that UnTube started together."""
@@ -104,6 +102,43 @@ class ReadTests(Server):
 
     def test_nothing_to_read(self):
         shutil.rmtree(self.proc); m = cardload.Meter(self.card); m.read(0); self.assertEqual(m.read(2), (None, 0))
+
+
+class NvidiaTests(Server):
+    """NVIDIA has a program that tells how busy each part was in the last second at most. Here it is one of our own."""
+
+    def setUp(self):
+        super().setUp(); self.card['maker'] = 'nvidia'; self.bin = Path(tempfile.mkdtemp(prefix='untube-smi-')); self.addCleanup(shutil.rmtree, self.bin, True)
+        p = mock.patch.dict(os.environ, {'PATH': f'{self.bin}:{os.environ["PATH"]}'}); p.start(); self.addCleanup(p.stop)
+
+    def says(self, script):
+        (self.bin / 'smi').write_text(SMI); path = self.bin / 'nvidia-smi'; path.write_text('#!/bin/sh\necho "$@" >> ' + f'{self.bin}/asked\nsay() {{ sed -e "s/41 %/$1 %/" -e "s/28 %/$2 %/" {self.bin}/smi; }}\n{script}\n'); path.chmod(0o755)
+
+    def asked(self): return (self.bin / 'asked').read_text().splitlines()
+
+    def meter(self):
+        m = cardload.Meter(self.card); self.addCleanup(m.close); self.assertEqual(m.lines, ('encoder', 'decoder')); m.read(0); return m
+
+    def test_what_is_ready_between_two_points_counts(self):
+        """A fast card makes the next pieces in a moment, and then waits for who watches."""
+        self.says('say 0 0; say 80 40; say 0 0; say 0 0; sleep 9'); m = self.meter(); time.sleep(.6); self.assertEqual(m.read(2), (20, 10)); self.assertEqual(len(self.asked()), 1); self.assertIn(f'-i {AT}', self.asked()[0]); self.assertRegex(self.asked()[0], r'-lms \d+')
+
+    def test_the_graphics_part_is_not_taken_for_the_encoder(self):
+        (self.bin / 'x').touch(); self.says('say 0 0; sleep 9'); m = self.meter(); time.sleep(.4); self.assertEqual(m.read(2), (0, 0))  # Gpu says 12 %, and the samples 97 %
+
+    def test_it_says_the_same_until_it_hears_something(self):
+        self.says('say 30 20; sleep 9'); m = self.meter(); time.sleep(.4); self.assertEqual([m.read(2), m.read(4)], [(30, 20), (30, 20)])
+
+    def test_a_program_that_does_not_go_on_is_asked_each_time(self):
+        self.says('case "$*" in *-lms*) echo "Invalid option"; exit 2;; esac; say 41 28'); m = self.meter(); time.sleep(.4); self.assertEqual((m.read(2), m.read(4)), ((41, 28), (41, 28))); self.assertNotIn('-lms', self.asked()[-1])
+
+    def test_it_ends_with_who_looks(self):
+        self.says(f'echo $$ > {self.bin}/pid; exec sleep 30'); m = self.meter(); time.sleep(.4); pid = int((self.bin / 'pid').read_text()); os.kill(pid, 0); m.close()
+        with self.assertRaises(ProcessLookupError): os.kill(pid, 0)
+
+    def test_without_the_program_or_a_card_that_says_nothing(self):
+        with mock.patch.dict(os.environ, {'PATH': str(self.bin)}): m = self.meter(); self.assertEqual(m.read(2), (None, None))
+        self.says('say N/A N/A | sed "s/N.A %/N\\/A/"; sleep 9'); m = self.meter(); time.sleep(.4); self.assertEqual(m.read(2), (None, None))
 
 
 class WatchTests(Server):
@@ -131,6 +166,10 @@ class WatchTests(Server):
     def test_no_more_than_the_last_minutes(self):
         with mock.patch.object(cardload, 'KEPT', 5):
             self.until(lambda g: g['n'] >= 9); self.assertEqual(len(cardload.of(self.card)['points']), 5)
+
+    def test_it_says_what_the_lines_are_and_lets_the_program_go(self):
+        self.assertEqual(cardload.of(self.card)['lines'], ('whole', 'own')); closed = cardload.Meter.close
+        with mock.patch.object(cardload.Meter, 'close', autospec=True, side_effect=closed) as close: time.sleep(1); close.assert_called_once()
 
     def test_another_card_begins_anew(self):
         self.until(lambda g: len(g['points']) >= 2); other = {**self.card, 'at': '0000:03:00.0'}; self.assertEqual(cardload.of(other)['points'], [])

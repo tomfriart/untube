@@ -34,7 +34,36 @@ Film = namedtuple('Film', 'id path info keys')
 
 changed = threading.Condition()  # one for all: there are never many
 streams = {}  # screen: Stream
-works = {}  # film: what could make it anew
+_clock = time.monotonic
+
+
+class Found(dict):
+    """{video or film: what could make it anew, when something better could not}, for a while.
+
+    A card can be full for a moment, with what other apps ask of it. When it does not even write, that says more about
+    the card than about the video, and it gets another chance soon. What it can not read it will not read later either,
+    but it still does most of the work then."""
+
+    def __init__(self):
+        super().__init__()
+        self._since = {}
+
+    def learn(self, what, way):
+        self[what], self._since[what] = way, _clock()
+
+    def clear(self):
+        super().clear()
+        self._since.clear()
+
+    def of(self, what):
+        """None when nothing failed, or when it is time to try again."""
+        way = self.get(what)
+        if way and _clock() - self._since.get(what, _clock()) > (60 if way == 'processor' else 3600):
+            return self.pop(what, None) and None
+        return way
+
+
+works = Found()
 
 
 class No(Exception):
@@ -43,6 +72,29 @@ class No(Exception):
     def __init__(self, code):
         super().__init__(code)
         self.code = code
+
+
+def clock(seconds):
+    return f'{int(seconds) // 60}:{int(seconds) % 60:02}'
+
+
+def by(way):
+    return 'the processor' if way == 'processor' else 'the graphics card'
+
+
+# What ffmpeg says after the reason, and what it only has to remark on a file.
+ADDED = re.compile(r'Task finished with error|Terminating thread|Nothing was written into|before EOF|Error reinitializing|Error while opening encoder|Error opening (input|output) files?\b|Conversion failed|Last message repeated|mmco: ')
+
+
+def why(said):
+    """The reason in the lines that ffmpeg wrote."""
+    lines = [line for raw in said if (line := re.sub(r' @ 0x[0-9a-f]+', '', raw).strip(' .'))]
+    told = list(dict.fromkeys(line for line in lines if not ADDED.search(line)))
+    return '. '.join(told[-2:] or lines[-1:]) or 'no reason given'
+
+
+# What goes on when something better could not, for the log.
+NOW = {'mixed': 'the processor does the colours, and the card the rest', 'half': 'the processor reads it, and the card still writes', 'processor': 'the processor does it'}
 
 
 # ── What ffmpeg is told ──
@@ -99,7 +151,8 @@ def can(picture, card):
 
 
 def ways(film, card):
-    return [works[film.id]] if film.id in works else can(film.info['picture'], card)
+    there, known = can(film.info['picture'], card), works.of(film.id)
+    return there[there.index(known):] if known in there else there
 
 
 def size(picture, most):
@@ -178,7 +231,7 @@ class Stream:
         self.folder, self.key, self.film, self.how, self.starts = root / key, key, film, how, starts(film, how[0])
         self.card = chip() if how[0] else None
         self.ways = ways(film, self.card) if how[0] else ['as it is']
-        self.proc, self.run, self.made, self.asked, self.touched, self.over = None, 0, 0, 0, time.time(), True
+        self.proc, self.run, self.made, self.first, self.asked, self.touched, self.over = None, 0, 0, 0, 0, time.time(), True
         self.sizes = {}
         self.many = False  # several watch it, and not all at the same moment
         self.disk = threading.Lock()  # held while a piece is written, and to clear the folder
@@ -191,6 +244,17 @@ class Stream:
 
     def _there(self, n):
         return n in self.sizes
+
+    def _refused(self):
+        """Whether what ran last ended with an error before it made anything. What was there from before a jump says nothing about that."""
+        return self.made == self.first and self.proc is not None and bool(self.proc.poll())
+
+    def by_chip(self):
+        return bool(self.how[0]) and self.ways[0] != 'processor'
+
+    def busy(self):
+        """Whether it makes the picture anew at this moment, and does not wait for who watches."""
+        return bool(self.how[0]) and self.runs() and not self._enough()
 
     def _comes(self, n):
         """Whether what runs makes this piece before long. What it made and is no longer there does not come again."""
@@ -226,7 +290,9 @@ class Stream:
         said = open(self.folder / 'said', 'wb')
         with said:
             self.proc = subprocess.Popen(command(self.film, self.how, n, self.starts, self.ways[0], self.card), stdout=subprocess.PIPE, stderr=said, bufsize=0)
-        self.made = n
+        if self.how[0]:
+            logger.info(f'Film {self.film.id} [{self.how[0]}p]: starts at {clock(self.starts[n])}, by {by(self.ways[0])}')
+        self.made = self.first = n
         self.over = False
         threading.Thread(target=self._read, args=(self.run, self.proc, n), daemon=True).start()
 
@@ -275,13 +341,17 @@ class Stream:
     def _failed(self):
         """Whether something else can still make it. The name of the file stays out of the log: it says what somebody watches."""
         try:
-            said = (self.folder / 'said').read_text(errors='replace').replace(str(self.film.path), 'the film')[-400:]
+            said = (self.folder / 'said').read_text(errors='replace').replace(str(self.film.path), 'the film')[-4000:]
         except OSError:
             said = ''
-        logger.warning(f'Film {self.film.id} could not be made ({self.ways[0]}): {re.sub(r"0x[0-9a-f]+", "", said).strip() or "no reason given"}')
+        reason, way = why(said.splitlines()), self.ways[0]
+        what = f'Film {self.film.id}{f" [{self.how[0]}p]" if self.how[0] else ""}'
         if len(self.ways) > 1:
             self.ways.pop(0)
+            logger.error(f'{what}: the graphics card could not make it ({way}): {reason}. Now {NOW[self.ways[0]]}')
+            works.learn(self.film.id, self.ways[0])
             return True
+        logger.error(f'{what}: could not be made ({way}): {reason}')
         return False
 
     def piece(self, n):
@@ -292,6 +362,8 @@ class Stream:
             self.asked, self.touched = n, time.time()
             changed.notify_all()  # there may be room to go on
             if not self._there(n) and not self._comes(n):
+                if self.how[0]:
+                    self.ways = ways(self.film, self.card)
                 self._start(n)
             run, until = self.run, time.time() + WAIT
             while not self._there(n):
@@ -300,7 +372,7 @@ class Stream:
                         raise No(409)
                     run = self.run
                 elif self.over:
-                    if self.sizes or not self._failed():
+                    if self.sizes and not self._refused() or not self._failed():
                         raise No(500)
                     self._start(n)
                     run = self.run
@@ -308,8 +380,6 @@ class Stream:
                     raise No(504)
                 else:
                     changed.wait(until - time.time() + .1)
-            if self.how[0]:
-                works[self.film.id] = self.ways[0]
             self._tidy()
             return self._file(n)
 
@@ -388,8 +458,20 @@ def converts():
     return any(s.how[0] and s.runs() for s in list(streams.values()))
 
 
+def converting():
+    """What makes a picture anew at this moment: 'chip', 'processor', both or nothing. Who is far enough ahead waits."""
+    with changed:
+        return {'chip' if s.by_chip() else 'processor' for s in streams.values() if s.busy()}
+
+
+def by_chip(person, film):
+    """Whether the graphics card converts this film for this person. Without a screen of theirs: whether it would."""
+    with changed:
+        of_them = [s for key, s in streams.items() if key.startswith(f'{person}-') and s.film.id == film and s.how[0]]
+    return any(s.by_chip() for s in of_them) if of_them else works.of(film) != 'processor' and chip() is not None
+
+
 _looked = 0
-_clock = time.monotonic
 
 
 def begin_with(chosen):

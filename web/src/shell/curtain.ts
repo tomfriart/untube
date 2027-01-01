@@ -54,7 +54,7 @@ export async function raise(longest = 2500): Promise<void> {
   } finally { box.remove() }
 }
 
-const fade = (box: HTMLElement, shut: boolean) => [box.animate({ opacity: shut ? [0, 1] : [1, 0] }, { duration: 260, easing: 'ease-out', fill: 'forwards' })]
+const fade = (box: HTMLElement, shut: boolean) => [box.animate({ opacity: shut ? [0, 1] : [1, 0] }, { duration: 260, easing: 'ease-out', fill: 'both' })]
 /** Opens a curtain that is drawn, or closes it: `shut`. */
 export function move(box: HTMLElement, c: Curtain, shut: boolean): Animation[] {
   if (c.fade || (c.out && !shut) || matchMedia('(prefers-reduced-motion: reduce)').matches) return fade(box, shut)

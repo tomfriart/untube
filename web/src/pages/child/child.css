@@ -15,12 +15,20 @@
 /* Under the switch, which stays where all switches are. */
 .from-to { display: flex; flex: 1 0 100%; gap: 8px }
 .hours { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px }
-/* A channel: its name, how the child has it, and its options. The name keeps enough room, else the choice goes below. */
+/* A channel: its name, how the child has it, and its options. The name keeps enough room, else the other two go below. */
 .channel-way { gap: 6px 10px; padding: 12px 14px }
 .channel-way .opt-text { flex: 1 1 84px }
 .channel-way strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden }
-.channel-way .sel { margin-left: auto }
-.channel-way .ib { margin: 0 -8px 0 -6px }
+.way-acts { display: flex; align-items: center; gap: 10px; margin-left: auto }
+.way-acts .ib { margin: 0 -8px 0 -6px }
+@media (max-width: 760px) {
+  .channel-way { gap: 6px 8px; padding: 12px }
+  .channel-way .opt-text { flex-basis: 64px }
+  .way-acts { gap: 8px }
+  /* A long choice goes on below itself. */
+  .way-acts .sel { gap: 6px; max-width: 140px; padding: 0 10px 0 14px; line-height: 1.2; text-align: left }
+  .way-acts .sel .t1 { white-space: normal }
+}
 .two-looks { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 14px }
 .two-looks button { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center }
 .two-looks svg { display: block; width: calc(100% - 8px); margin: 4px 4px 10px; border-radius: 18px }

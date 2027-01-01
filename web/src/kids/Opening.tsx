@@ -14,7 +14,7 @@ const SPRING = 'cubic-bezier(.3,1.35,.5,1)', PAPER = ['#ffcb2e', '#ff8ccb', '#5b
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, still() ? ms / 6 : ms))
 /** Until it is done, or was stopped. */
-const fly = (el: Element, frames: Keyframe[], ms: number) => el.animate ? el.animate(frames, { duration: still() ? 1 : ms, easing: SPRING, fill: 'forwards' }).finished.then(() => {}, () => {}) : Promise.resolve()
+const fly = (el: Element, frames: Keyframe[], ms: number) => el.animate ? el.animate(frames, { duration: still() ? 1 : ms, easing: SPRING, fill: 'both' }).finished.then(() => {}, () => {}) : Promise.resolve()
 
 /** Bits of paper from one place, up and then down. */
 function confetti(box: HTMLElement, x: number, y: number) {

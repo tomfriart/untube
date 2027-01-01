@@ -7,7 +7,7 @@ import { watchNow } from '../direct/open'
 import { api, type ApiError } from '../lib/api'
 import { count, num } from '../lib/format'
 import type { Page } from '../shell/pages'
-import { PageHead } from '../shell/PageHead'
+import { back, PageHead } from '../shell/PageHead'
 import { go, href } from '../shell/router'
 import { Button, IconButton } from '../ui/Button'
 import { Empty } from '../ui/Empty'
@@ -37,7 +37,7 @@ export const Browse: Page = ({ route }) => {
   const id = route.page === 'browse' ? route.channel : '', channel = channelById.value.get(id)
   if (loaded.value && !channel) return <><PageHead title={msg`Channel`} /><Empty icon="subscriptions" title={msg`This channel is not here`} text={msg`It may have been removed.`}><Button kind="fill" href={href({ page: 'feed' })}>{msg`To the feed`}</Button></Empty></>
   return <>
-    <PageHead title={channel?.name || id}><Button icon="video_library" href={href({ page: 'feed', channel: id })}>{msg`Downloaded videos`}</Button></PageHead>
+    <PageHead title={channel?.name || id} lead={back({ page: 'library' })}><Button icon="video_library" href={href({ page: 'feed', channel: id })}>{msg`Downloaded videos`}</Button></PageHead>
     <Mine key={id} id={id} />
   </>
 }
