@@ -111,7 +111,7 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
   const middle = { x: x0 + size / 2, y: y0 + size / 2 }, spot = (i: number) => ({ x: chest.x + (i - (toys.length - 1) / 2) * wide * .29, y: chest.y - wide * (i % 2 ? .3 : .24) }), needs = wanted.map(l => WITH[l]), home = (t: Tool) => lay.at(tools.indexOf(t)), to = spot(n), goes = shines === 'there' ? { translate: `${to.x - middle.x}px ${to.y - middle.y}px`, scale: String(small / size) } : {}
   const tile = Math.max(46, Math.min(box.w, box.h) / 9), floor = top + size * .78, tub = Math.min(room.toy.w, size * 1.36), water = top + size * .87, deep = size * .115
   return (
-    <div ref={field} class="g-wash" onPointerDown={e => down(e)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div ref={field} class="g-wash" data-one="" onPointerDown={e => down(e)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <svg class="g-tiles" aria-hidden="true"><defs><pattern id="g-tile" width={tile} height={tile} patternUnits="userSpaceOnUse"><rect x="1.500" y="1.500" width={tile - 3} height={tile - 3} rx={tile * .14} fill="#fff" opacity=".28" /></pattern></defs><rect width="100%" height="100%" fill="url(#g-tile)" />
         <rect y={floor} width="100%" height="100%" fill="#ffd9a8" /><rect y={floor} width="100%" height="7" fill="#e8b777" />
         <ellipse cx={middle.x} cy={water} rx={tub / 2} ry={deep} fill="#fff" /><ellipse cx={middle.x} cy={water} rx={tub / 2 - 9} ry={deep - size * .02} fill="#7cc8f5" />{room.high && <rect x={chest.x - wide * .66} y={room.shelf.y + room.shelf.h - 13} width={wide * 1.32} height="13" rx="6" fill="#d98f4e" />}</svg>

@@ -258,6 +258,12 @@ class AddressTests(Home):
         self.assertEqual([r.post(at_ + '/games/more', b)[0] for b in ({}, {'minutes': 'x'}, {'minutes': -1})], [400, 400, 400])
         self.assertEqual([self.browser('Noor').post(at_ + '/games/more', {'minutes': 15}), self.t.post(at_ + '/games/more', {'minutes': 15})], [NOT_FOUND, NOT_FOR_KIDS])
 
+    def test_minutes_for_games_taken_back(self):
+        r, at_ = self.r, f'/children/{self.finn}'; kids.stop(self.conn, self.finn, kids.now()); r.post(at_ + '/games/more', {'minutes': 15}); self.assertEqual(self.now()['left'], 15 * MIN)
+        got = r.delete(at_ + '/games/more'); self.assertEqual((got[0], got[1]['play']['left'], got[1]['play']['more'], got[1]['time']['why']), (200, 0, 0, 'stopped')); self.assertEqual(self.now()['left'], 0)
+        r.post(at_ + '/reset'); before = r.get(at_)[1]; r.post(at_ + '/games/more', {'minutes': 15}); after = r.delete(at_ + '/games/more')[1]; self.assertEqual((after['time'], after['play']), (before['time'], before['play'])); self.assertEqual(r.delete(at_ + '/games/more')[0], 200)
+        self.assertEqual([self.browser('Noor').delete(at_ + '/games/more'), self.t.delete(at_ + '/games/more')], [NOT_FOUND, NOT_FOR_KIDS])
+
     def test_a_game_goes_on_where_it_was(self):
         t, at_, state = self.t, '/kids/games/puzzle/saved', {'turn': 7, 'kept': {'placed': ['0', '3']}}
         self.assertEqual(t.get('/kids/games/saved'), (200, {'saved': {}})); self.assertEqual(t.put(at_, {'level': 5, 'state': state}), (200, {'ok': True})); self.assertEqual(t.get('/kids/games/saved')[1], {'saved': {'puzzle': {'level': 5, 'state': state}}})

@@ -54,11 +54,12 @@ function Play({ round: { sheets, wide }, box, w, hint, onGood, onMiss, onDone, o
     if (to > far) { lost.current = false; reached(to) }
     else if (near(line[far]!, p) > reach * 2.4 && !lost.current) { lost.current = true; onMiss() }
   }
+  const lift = (e: PointerEvent) => { if (held.current === e.pointerId) held.current = null }
   // Of all sheets together, so that the pot is full at the last flower.
   const whole = (roads.length === on.road + 1 && on.far === road.length - 1 ? 1 : (on.road + on.far / (road.length - 1)) / roads.length), full = (on.sheet + whole) / sheets.length
   const d = (points: Point[]) => `M${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`, next = road[Math.min(road.length - 1, on.far + 3)]!, ahead = road[Math.min(road.length - 1, on.far + 28)]!
   return (
-    <div class="g-trace" onPointerDown={e => { if (held.current !== null) return; held.current = e.pointerId; lost.current = false; e.currentTarget.setPointerCapture?.(e.pointerId); follow(e) }} onPointerMove={e => { if (held.current === e.pointerId) follow(e) }} onPointerUp={() => { held.current = null }} onPointerCancel={() => { held.current = null }}>
+    <div class="g-trace" data-one="" onPointerDown={e => { if (held.current !== null) return; held.current = e.pointerId; lost.current = false; e.currentTarget.setPointerCapture?.(e.pointerId); follow(e) }} onPointerMove={e => { if (held.current === e.pointerId) follow(e) }} onPointerUp={lift} onPointerCancel={lift}>
       {words && <p class="g-word" style={{ height: `${top}px` }} aria-label={sheets.map(s => s.sign).join('')}>{sheets.map((s, i) => <span key={i} data-on={i < on.sheet ? 'past' : i === on.sheet ? 'now' : undefined}>{s.sign}</span>)}</p>}
       <svg ref={svg} aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
         {roads.map((r, i) => <path key={i} d={d(r)} stroke="#fff" stroke-width={thick} opacity={i === on.road ? 1 : .8} />)}

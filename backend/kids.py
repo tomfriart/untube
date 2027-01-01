@@ -304,6 +304,13 @@ def more_games(conn, child, minutes, now):
         _set_today(conn, child, now, *_today(_row(conn, child), now), for_games_=for_games(conn, child, now) + _minutes(minutes) * 60)
 
 
+def no_more_games(conn, child, now):
+    """What is left of the minutes for games alone is taken back. Nothing else of the day changes."""
+    with schema.step(conn):
+        if for_games(conn, child, now):
+            _set_today(conn, child, now, *_today(_row(conn, child), now), for_games_=0)
+
+
 def more(conn, child, minutes, now):
     """So many minutes more than there are now, for today. Also past the hour, and after a stop."""
     with schema.step(conn):

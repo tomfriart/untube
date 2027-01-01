@@ -58,8 +58,8 @@ export function ChildGames({ child: got, reload }: { child: Child; reload: () =>
         </Section>
         <Section title={msg`Which games`}>
           {GAMES.map(id => { const { level, on } = child.play.games[id], called = WORDS[language].names[id]; return (
-            <Row key={id} lead={<span class="one-game"><Badge of={id} /></span>} title={called} text={grows ? msg`Level ${level} of ${LEVELS}. ${GOOD_FOR[id]}` : GOOD_FOR[id]}>
-              {!grows && on && <Amount label={msg`Level of ${called}`} value={level} min={1} max={LEVELS} unit={OF_ALL} onChange={level => change(id, { level })} />}
+            <Row key={id} lead={<span class="one-game"><Badge of={id} /></span>} title={called} text={!grows ? GOOD_FOR[id] : level > LEVELS ? msg`All ${LEVELS} levels are done. ${GOOD_FOR[id]}` : msg`Level ${level} of ${LEVELS}. ${GOOD_FOR[id]}`}>
+              {!grows && on && <Amount label={msg`Level of ${called}`} value={Math.min(LEVELS, level)} min={1} max={LEVELS} unit={OF_ALL} onChange={level => change(id, { level })} />}
               <Switch label={called} checked={on} onChange={on => change(id, { on })} />
             </Row>
           ) })}

@@ -122,6 +122,17 @@ describe('in Kids', () => {
     await openKids(); const { upright } = await import('../src/lib/screen'); fireEvent.click(await button('Watch The night train')); await waitFor(() => expect(document.querySelector('.viewing')).toBeInTheDocument()); expect(colour()).toBe('#000')
     act(() => { upright.value = true }); expect(colour()).toBe('#8edcff'); act(() => { upright.value = false }); expect(colour()).toBe('#000')
   })
+  it('an iPhone as an app has nothing behind the clock while it lies, so there the strip keeps the sky that it needs again once it stands up; behind the picture it is black', async () => {
+    Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); const html = () => document.documentElement.style.background
+    try {
+      await openKids(); const { upright } = await import('../src/lib/screen'); act(() => { upright.value = false }); fireEvent.click(await button('Watch The night train')); await waitFor(() => expect(document.querySelector('.viewing')).toBeInTheDocument()); expect(colour()).toBe('#8edcff'); expect(html()).toBe('rgb(0, 0, 0)')
+      act(() => { upright.value = true }); expect(colour()).toBe('#8edcff'); expect(html()).toBe('rgb(142, 220, 255)'); act(() => { upright.value = false }); expect(html()).toBe('rgb(0, 0, 0)'); expect(strip().style.backgroundColor).toBe('')
+    } finally { Reflect.deleteProperty(navigator, 'standalone') }
+  })
+  it('behind a player that covers an iPhone it is black, which shows beside it while the phone turns', async () => {
+    vi.resetModules(); const { cover, night } = await import('../src/lib/roof'), html = () => document.documentElement.style.background, page = cover('#8edcff'), day = night(); expect(html()).toBe('rgb(0, 0, 0)'); expect(strip().style.backgroundColor).toBe(''); expect(strip().hasAttribute('popover')).toBe(false)
+    const more = night(); day(); expect(html()).toBe('rgb(0, 0, 0)'); more(); expect(html()).toBe('rgb(142, 220, 255)'); page.leave()
+  })
   it('a present darkens it as it does the rest', async () => {
     const snow = film('snow', 'Snow', 'UCa', { sent: { name: 'Robin' } }); await openKids(hill({ present: { videos: 1, later: 0, from: ['Robin'] } }), { answers: { 'POST /api/kids/present': () => ({ films: [snow], sign: 'open' }) } })
     fireEvent.click(await button('A present with a video')); await waitFor(() => expect(document.querySelector('.opening')).toBeInTheDocument()); expect(colour()).toBe('color-mix(in srgb, #0e2350 62%, #8edcff)')

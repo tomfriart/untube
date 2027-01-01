@@ -134,7 +134,7 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
 
   const open = opened(), needs = kit.filter(k => open.some(j => wants(j, k.id))), inHand = kit.find(k => k.id === tool), next = open.find(j => needs[0] && wants(j, needs[0].id)), aim = !next ? { x: 50, y: 50 } : next.how === 'rub' ? (l => l[Math.floor(l.length / 2)] ?? { x: 50, y: 50 })(left.current[next.id]?.left ?? points('all', next.on)) : next.spots.find((_, i) => !done(next, i) && toolFor(next, i) === needs[0]!.id)!, target = { x: lay.x + aim.x / 100 * size, y: lay.y + aim.y / 100 * size }, pulls = next?.how === 'touch' && next.by === 'down' && tool === needs[0]?.id
   return (
-    <div ref={field} class="bench" onPointerDown={e => down(e)} onPointerMove={e => move(e)} onPointerUp={up} onPointerCancel={up}>
+    <div ref={field} class="bench" data-one={busy ? undefined : ''} onPointerDown={e => down(e)} onPointerMove={e => move(e)} onPointerUp={up} onPointerCancel={up}>
       {back?.(lay)}{aside?.(lay.aside, stand)}
       <button type="button" class="bench-thing" data-all={all ? '' : undefined} aria-label={[label, inHand?.label].filter(Boolean).join(': ')} style={{ left: `${lay.x}px`, top: `${lay.y}px`, width: `${size}px`, height: `${size}px` }} onClick={e => { if (!e.detail && !allNow.current) press() }}>
         <svg class="bench-art" viewBox={`${-EDGE} ${-EDGE} ${100 + 2 * EDGE} ${100 + 2 * EDGE}`} aria-hidden="true">{under(stand)}</svg>

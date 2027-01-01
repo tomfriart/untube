@@ -32,7 +32,7 @@ export class Fullscreen {
   readonly #lying = matchMedia('(orientation: landscape)')
   /** Left by hand while the phone lies: it stays that way until the next turn. */
   #left = false
-  /** It came because the phone was turned: turning it back ends it. */
+  /** It came because the phone was turned: turning it back ends it, but on an iPhone. */
   #turned = false
   /** An iPhone only has it for the bare video, in the player of Apple: never that one. An old iPad has none either. */
   get #never() { return isIPhone || (isIOS && !this.#target?.requestFullscreen) }
@@ -51,14 +51,15 @@ export class Fullscreen {
     const measure = () => { this.above.value = isIOS ? stripAbove(lying.matches) : 0 }
     const cover = (turned = false) => { if (lying.matches && !this.#left && !this.#asks && !this.on.peek() && !current()) void this.enter(turned) }, plays = () => cover()
     // Turning the phone covers the screen, playing or not, and turning it back
-    // ends that. Not every turn is told in the same way, so all of them count.
+    // ends that. An iPhone keeps it until one leaves it by hand, at the wish of who uses it.
+    // Not every turn is told in the same way, so all of them count.
     const turned = () => {
       measure()
       if (lying.matches === was) return
       was = lying.matches; this.#left = false
       clearTimeout(timer)
       // Ours is only a style and follows at once; the browser's own waits for the end of the turn.
-      timer = setTimeout(() => { if (lying.matches) cover(isIOS); else { this.#uncover(); if (isIOS && this.#turned && current() === target) { this.exit(); this.#left = false } } }, isIOS ? 0 : 300)
+      timer = setTimeout(() => { if (lying.matches) cover(isIOS); else if (!isIPhone) { this.#uncover(); if (isIOS && this.#turned && current() === target) { this.exit(); this.#left = false } } }, isIOS ? 0 : 300)
     }
     // Android allows it without a tap only within this very event, so nothing may come in between.
     let lay = across()

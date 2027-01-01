@@ -29,8 +29,11 @@ describe('the strip', () => {
   })
   it('two at the same time: it ends with the last', async () => { reads(true); const { night } = await open(), one = night(), two = night(); one(); expect(shown()).toBe(BLACK); two(); expect(shown()).toBe(PAGE) })
   it('the black is not taken for another theme, which would load the page anew', async () => { reads(true); const { night, outworn } = await open(); touch(); night(); expect(outworn()).toBe(false); expect(shown()).toBe(BLACK) })
-  it.each([['an iPad that no longer looks', 'iPad', false], ['an iPhone', 'iPhone', true]] as const)('%s keeps what it has', async (_, kind, on) => {
-    onIOS(kind); reads(on); const { night } = await open(); touch(); const was = [held(), html(), knock()], day = night(); expect([held(), html(), knock()]).toEqual(was); day(); expect([held(), html(), knock()]).toEqual(was)
+  it('an iPad that no longer looks keeps what it has', async () => {
+    reads(false); const { night } = await open(); touch(); const was = [held(), html(), knock()], day = night(); expect([held(), html(), knock()]).toEqual(was); day(); expect([held(), html(), knock()]).toEqual(was)
+  })
+  it('an iPhone keeps its strip, and has the black only behind the page', async () => {
+    onIOS('iPhone'); reads(true); const { night } = await open(); touch(); const was = held(), behind = html(), day = night(); expect(held()).toBe(was); expect(html()).toBe('rgb(0, 0, 0)'); day(); expect([held(), html()]).toEqual([was, behind])
   })
 })
 

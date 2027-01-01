@@ -2,6 +2,7 @@ import { Figure } from '../../kids/Figure'
 import { ofChild } from '../../kids/looks'
 import { count } from '../../lib/format'
 import { Button } from '../../ui/Button'
+import { ICONS } from '../../ui/icons'
 import { MORE } from '../../ui/more'
 import type { Child } from './Child'
 import { msg } from '../../lib/words'
@@ -11,7 +12,7 @@ const OVER = { '': '', minutes: msg`No time left today`, hours: msg`The day is o
 const MINUTES = [msg`minute`, msg`minutes`] as const, MORE_TIME = 15
 
 /** How much time is left, and what one can do about it now. */
-export function Today({ child, more, forGames, reset, stop }: { child: Child; more: (minutes: number) => void; /** Minutes that the videos do not get. */ forGames: (minutes: number) => void; reset: () => void; stop: () => void }) {
+export function Today({ child, more, forGames, noGames, reset, stop }: { child: Child; more: (minutes: number) => void; /** Minutes that the videos do not get. */ forGames: (minutes: number) => void; /** Takes those back. */ noGames: () => void; reset: () => void; stop: () => void }) {
   const { left, most, watched, why } = child.time, played = child.games ? Math.floor(child.play.played / 60) : 0, together = child.games_time === 'together', [now, seen, all] = [Math.ceil(left / 60), Math.floor(watched / 60), Math.round(Math.max(most, watched) / 60)]
   const given = child.games ? Math.ceil((child.play.more ?? 0) / 60) : 0, plays = child.games && child.play.left !== null && Object.values(child.play.games).some(g => g.on)
   // More minutes than there are today, once somebody gave them.
@@ -24,6 +25,7 @@ export function Today({ child, more, forGames, reset, stop }: { child: Child; mo
       <div class="today-acts">
         <Button class="on-hill" icon="add" aria-label={msg`${MORE_TIME} minutes more`} onClick={() => more(MORE_TIME)}>{msg`${MORE_TIME} minutes`}</Button>
         {plays && <Button class="on-hill light" icon={MORE.extension} aria-label={msg`${MORE_TIME} minutes more for games`} onClick={() => forGames(MORE_TIME)}>{msg`${MORE_TIME} min of games`}</Button>}
+        {given > 0 && <Button class="on-hill light" icon={ICONS.undo} aria-label={msg`Take back ${count(given, ...MINUTES)} for games`} onClick={noGames}>{msg`Take back ${given} min of games`}</Button>}
         {(!!watched || !!played || why === 'stopped' || left > most) && <Button class="on-hill light" icon={MORE.restart_alt} aria-label={msg`Reset today’s time`} onClick={reset}>{msg`Reset`}</Button>}
         {!!left && <Button class="on-hill light" icon={MOON} onClick={stop}>{msg`Stop for today`}</Button>}
       </div>

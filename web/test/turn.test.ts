@@ -33,5 +33,15 @@ describe('an iPhone, where iOS has its blur over the top for that long', () => {
     const z = (of: string) => Number(new RegExp(`\\.${of} \\{[^}]*z-index: (\\d+)`).exec(css)![1]); expect(z('veil')).toBeLessThan(z('roof')); expect(css).toMatch(/\.veil \{[^}]*opacity: 0[^}]*pointer-events: none/)
     for (const [now, was] of [['landscape', 'up'], ['portrait', 'side']]) expect(css).toMatch(new RegExp(`@media \\(orientation: ${now}\\) \\{[^@]*:root\\[data-held=${was}\\] > \\.veil \\{ opacity: 1 \\}`))
   })
+  it('ends where the picture of a video begins, which stands right below the clock', () => {
+    const phone = /@media \(max-width: 760px\) \{([\s\S]*?)\n\}/.exec(readFileSync('src/pages/watch/watch.css', 'utf8'))![1]!; expect(phone).toMatch(/\.stage \{[^}]*margin: var\(--clock\)/)
+    expect(phone).toMatch(/\n {2}\.veil:has\(~ body \.page:not\(\[data-coming\]\) \.stage:not\(\[data-in\]\)\) \{ height: env\(safe-area-inset-top\); background: var\(--strip\) \}/)
+  })
+  it('on its side the strip has the black that it needs again once the phone stands up, as iOS begins with the colour it found last', () => {
+    const watch = readFileSync('src/pages/watch/watch.css', 'utf8'), player = readFileSync('src/player/player.css', 'utf8'), SIDE = '(orientation: landscape) and (max-height: 500px) {'
+    // Not what lies over the top while it turns: without full screen a light page stands below it there.
+    expect(watch.split(`@media ${SIDE}`)[1]?.split('\n')[0]).toBe(' .roof:has(~ body .page:not([data-coming]) .stage:not([data-in])):not(:has(~ body .offline)) { --strip: #000 } }')
+    expect(player.split(`@media (max-width: 760px), ${SIDE}`)[1]?.split('\n}')[0]).toMatch(/:is\(\.roof, \.veil\):has\(~ body \.pseudo\) \{ --strip: #000 \}/)
+  })
   it('not on an iPad, which has no blur there, nor elsewhere', async () => { onIOS('iPad'); await import('../src/lib/roof'); expect(veil()).toBeNull(); offIOS(); vi.resetModules(); await import('../src/lib/roof'); expect(veil()).toBeNull() })
 })

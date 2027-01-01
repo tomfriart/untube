@@ -87,6 +87,8 @@ a.w-ch:hover b { text-decoration: underline }
   /* Flush with the top. No padding in here: Safari adds it to the height of the player as well. And no width of 'auto': in a column (.film-page) Safari then takes the height from the width without the margins, and leaves a black bar on either side. */
   .stage { position: sticky; top: var(--clock); width: calc(100% + 32px); margin: var(--clock) -16px 0; border-radius: 0; box-shadow: 0 calc(-1 * var(--clock)) #000; z-index: 35 }
   :is(.roof, .veil):has(~ body .page:not([data-coming]) .stage:not([data-in])):not(:has(~ body .offline)) { --strip: #000 }
+  /* The picture begins right below the clock, and nothing lies over it while the phone is being turned back. */
+  .veil:has(~ body .page:not([data-coming]) .stage:not([data-in])) { height: env(safe-area-inset-top); background: var(--strip) }
   .w-main { gap: 14px; margin: 16px 0 20px }
   .watch h1 { font-size: 1.5rem }
   .w-by { flex-wrap: nowrap; gap: 8px }
@@ -101,5 +103,7 @@ a.w-ch:hover b { text-decoration: underline }
   .w-main > .grp button { flex: 1 }
   .queue, .chapters { max-height: none; overflow: visible }
 }
+/* On its side a phone has nothing behind the clock, but iOS begins with the colour it found last once the phone stands up again: so there the strip has it already. Nothing of it is seen. */
+@media (orientation: landscape) and (max-height: 500px) { .roof:has(~ body .page:not([data-coming]) .stage:not([data-in])):not(:has(~ body .offline)) { --strip: #000 } }
 /* In a window of its own (pages/child/LookFilm.tsx), on every screen. */
 .stage[data-in=window] { position: relative; top: 0; width: 100%; margin: 0; border-radius: 20px; box-shadow: none }

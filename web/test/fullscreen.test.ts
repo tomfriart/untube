@@ -14,7 +14,16 @@ async function player() {
   return { full, stop, play: () => { video.dispatchEvent(new Event('play')); vi.advanceTimersByTime(500) } }
 }
 
-it('covers the screen when the phone is turned, playing or not, and gives it back', async () => { const { full } = await player(); turn(true); expect(full.on.value).toBe(true); turn(false); expect(full.on.value).toBe(false); turn(true, 'resize'); expect(full.on.value).toBe(true); turn(false, 'resize'); expect(full.on.value).toBe(false) })
+it('covers the screen when an iPhone is turned, playing or not, and stays when it is turned back, until it is left by hand', async () => {
+  for (const how of ['media', 'resize'] as const) {
+    const { full, play, stop } = await player(); turn(true, how); expect(full.on.value).toBe(true); turn(false, how); expect(full.on.value).toBe(true); play(); turn(true, how); turn(false, how); expect(full.on.value).toBe(true)
+    full.toggle(); expect(full.on.value).toBe(false); play(); expect(full.on.value).toBe(false); turn(true, how); expect(full.on.value).toBe(true); stop(); lying = false
+  }
+})
+it('an iPad gives it back at once, as before', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'); vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel'); Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true })
+  try { const { full } = await player(); lying = true; tell.forEach(f => f()); vi.advanceTimersByTime(0); expect(full.pseudo.value).toBe(true); lying = false; tell.forEach(f => f()); vi.advanceTimersByTime(0); expect(full.pseudo.value).toBe(false) } finally { Reflect.deleteProperty(navigator, 'maxTouchPoints') }
+})
 it('stays upright and full when a paused video goes on', async () => { const { full, play } = await player(); full.toggle(); expect(full.on.value).toBe(true); play(); expect(full.on.value).toBe(true); dispatchEvent(new Event('resize')); vi.advanceTimersByTime(500); expect(full.on.value).toBe(true) })
 it('covers the screen when a video starts on a phone that already lies', async () => { lying = true; const { full, play } = await player(); play(); expect(full.on.value).toBe(true) })
 it('does not come back after it was left by hand, until the next turn', async () => { const { full, play } = await player(); turn(true); full.toggle(); expect(full.on.value).toBe(false); play(); expect(full.on.value).toBe(false); turn(false); turn(true); expect(full.on.value).toBe(true) })
@@ -33,7 +42,7 @@ it('knows what lies above an app on the home screen', async () => {
 it('is lifted above the whole page, and put back', async () => {
   const { Fullscreen } = await import('../src/player/fullscreen'), full = new Fullscreen(), box = document.createElement('div'); let open = false
   Object.assign(box, { showPopover: () => { if (!box.hasAttribute('popover')) throw new Error('not a popover'); open = true }, hidePopover: () => { open = false }, matches: (s: string) => s === ':popover-open' && open })
-  full.attach(box, document.createElement('video')); turn(true); expect(open).toBe(true); turn(false); expect(open).toBe(false); expect(box.hasAttribute('popover')).toBe(false); full.toggle(); expect(open).toBe(true); full.toggle(); expect(open).toBe(false)
+  full.attach(box, document.createElement('video')); turn(true); expect(open).toBe(true); turn(false); expect(open).toBe(true); full.toggle(); expect(open).toBe(false); expect(box.hasAttribute('popover')).toBe(false); full.toggle(); expect(open).toBe(true); full.toggle(); expect(open).toBe(false)
 })
 
 /** An Android phone in a browser. It allows a full screen only for a tap, or while it tells that the phone is turned. */
@@ -58,7 +67,7 @@ describe('on Android', () => {
     await spun(true, false); const finger = async (may: boolean, on: Element = box) => { vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { userActivation: { isActive: may } })); allowed = may; on.dispatchEvent(new Event('touchend', { bubbles: true })); allowed = false; await calm() }, button = document.createElement('button'); box.append(button)
     await finger(false); expect(asked).toBe(1); await finger(true, button); expect(asked).toBe(1); await finger(true); expect([full.real.value, full.pseudo.value]).toEqual([true, false])
   })
-  it('and when even that is refused the page stays covered', async () => { await spun(true, false); box.dispatchEvent(new MouseEvent('click')); await calm(); expect([full.real.value, full.pseudo.value]).toEqual([false, true]) })
+  it('and when even that is refused the page stays covered', async () => { await spun(true, false); box.dispatchEvent(new MouseEvent('click')); await calm(); expect([full.real.value, full.pseudo.value]).toEqual([false, true]); await spun(false); expect(full.on.value).toBe(false) })
   it('left by hand it does not come back with a tap', async () => { await spun(true); full.toggle(); expect(full.on.value).toBe(false); await tap(); video.dispatchEvent(new Event('play')); await calm(); expect(full.on.value).toBe(false); await spun(false); await spun(true); expect(full.real.value).toBe(true) })
   describe('while UnTube itself fills the screen', () => {
     const root = document.documentElement

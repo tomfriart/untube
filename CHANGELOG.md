@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.10.3] - 2027-01-01
+### Added
+- Minutes for games can be taken back on their own, without resetting the day of a child
+
+### Changed
+- On an iPhone a video stays in full screen when you turn the phone upright, until you leave it with the button
+
+### Fixed
+- A hand that rests on the screen no longer stands in the way of the finger that plays a game
+- On an iPhone something black or white no longer flashes along the top of a video when you turn the phone back
+- After the last level of a game it says that all levels are done, instead of showing a level that does not exist
+
 ## [4.10.0] - 2027-01-01
 ### Added
 - Minutes for games alone: when the watching time of a child is over you can still give it time to play. They take nothing from the watching time and end with the day. A question for more time can be answered with them as well

@@ -42,11 +42,11 @@ interface Rubbed { at: Area; label: string; /** So many pixels to and fro is all
 /** A place in which a finger goes to and fro. */
 export function Rub({ at: a, label, far, tap = .2, onPart, onStill, off, kind = '', children }: Rubbed) {
   const last = useRef<{ id: number; x: number; y: number; far: number } | null>(null), clicks = useClicks()
-  return <button type="button" class={`ck-rub ${kind}`} aria-label={label} disabled={off} style={boxed(a)}
+  return <button type="button" data-one="" class={`ck-rub ${kind}`} aria-label={label} disabled={off} style={boxed(a)}
     onPointerDown={e => { if (e.button || last.current) return; last.current = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId) }}
     onPointerMove={e => { const l = last.current; if (l?.id !== e.pointerId) return; const d = Math.hypot(e.clientX - l.x, e.clientY - l.y), was = l.far; l.x = e.clientX; l.y = e.clientY; l.far += d; if (l.far > MOVES) onPart((was > MOVES ? d : l.far) / far) }}
     onPointerUp={e => { const l = last.current; if (l?.id !== e.pointerId) return; last.current = null; clicks.mark(e.currentTarget); if (l.far <= MOVES) if (onStill) onStill(); else onPart(tap) }}
-    onPointerCancel={() => { last.current = null }}
+    onPointerCancel={e => { if (last.current?.id === e.pointerId) last.current = null }}
     onClick={e => { if (clicks.free(e.currentTarget)) onPart(tap) }}>{children}</button>
 }
 interface Held { at: Point; size: number; label: string; /** A tap will not do: it is held until the ring is full. Letting go keeps what there is. */ hands: boolean; seconds?: number; onFull: () => void; /** While it is held. */ onHold?: (on: boolean) => void; /** It asks for a finger. */ calls?: boolean; kind?: string; children: ComponentChildren }

@@ -76,7 +76,7 @@ function Slate({ name, at: p, want, label, ready, ghost, shakes, onReady, onOthe
   // Left in the middle of a stroke: then it is read now.
   useEffect(() => { if (inkNow.current.length && !ready) look() }, [])
   return (
-    <button type="button" class={`sum-slate ${shakes ? 'g-no' : ''}`} data-ready={ready ? '' : undefined} aria-label={label} disabled={ready} style={place_(p)}
+    <button type="button" data-one="" class={`sum-slate ${shakes ? 'g-no' : ''}`} data-ready={ready ? '' : undefined} aria-label={label} disabled={ready} style={place_(p)}
       onPointerDown={e => { if (e.button || pen.current !== null || ready) return; pen.current = e.pointerId; later.stop(); e.currentTarget.setPointerCapture?.(e.pointerId); setInk([...inkNow.current, [point(e)]]) }}
       onPointerMove={e => { if (pen.current !== e.pointerId) return; const q = point(e), all = inkNow.current, last = all.at(-1); if (!last) return; const was = last.at(-1)!; if (Math.hypot(q[0] - was[0], q[1] - was[1]) > .01) setInk([...all.slice(0, -1), [...last, q]]) }}
       onPointerUp={e => { if (pen.current !== e.pointerId) return; pen.current = null; look() }} onPointerCancel={e => { if (pen.current === e.pointerId) { pen.current = null; look() } }}

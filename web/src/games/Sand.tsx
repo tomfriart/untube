@@ -21,8 +21,8 @@ export function Sands({ heaps, ...how }: Sandy & { heaps: readonly Heap[] }) {
     const down = (e: PointerEvent) => { fingered.current = true; if (e.button || was || (e.target as Element).closest('.g-carry')) return; was = where(e); finger = e.pointerId; tool.dataset.on = ''; go(was, was, true) }
     const move = (e: PointerEvent) => { if (!was || e.pointerId !== finger) return; const q = where(e); go(q, was, false); was = q }
     const up = (e: PointerEvent) => { if (e.pointerId !== finger) return; was = null; delete tool.dataset.on }
-    field.addEventListener('pointerdown', down); field.addEventListener('pointermove', move); field.addEventListener('pointerup', up); field.addEventListener('pointercancel', up)
-    return () => { field.removeEventListener('pointerdown', down); field.removeEventListener('pointermove', move); field.removeEventListener('pointerup', up); field.removeEventListener('pointercancel', up) }
+    field.dataset.one = ''; field.addEventListener('pointerdown', down); field.addEventListener('pointermove', move); field.addEventListener('pointerup', up); field.addEventListener('pointercancel', up)
+    return () => { delete field.dataset.one; field.removeEventListener('pointerdown', down); field.removeEventListener('pointermove', move); field.removeEventListener('pointerup', up); field.removeEventListener('pointercancel', up) }
   }, [])
   return <>{heaps.map(h => <Patch key={h.id} {...h} {...how} rubs={rubs.current} fingered={fingered} />)}<span class="dino-brush" ref={brush}><Brush /></span></>
 }

@@ -19,7 +19,8 @@ const other = (a: string, b: string) => { const x = a.split('\n'), y = b.split('
 /** All there is to see, but for what only shows the way or says that something is new. */
 const picture = (game: HTMLElement, moves: boolean) => {
   const all = game.cloneNode(true) as HTMLElement; for (const gone of all.querySelectorAll('.g-hand, .g-chop, .roof, .act-eyes, .act-toot, .act-horn, .g-start, .trash-face, .act-monster svg')) gone.remove()
-  // What was picked up lies where it was.
+  // What was picked up lies where it was, and its name is gone with it.
+  if (all.querySelector('.act-carry[aria-pressed=true]')) all.querySelector('.act-word')?.remove()
   for (const thing of all.querySelectorAll(PICKED)) { thing.removeAttribute('aria-pressed'); thing.removeAttribute('disabled'); (thing as HTMLElement).style.removeProperty('--scale'); (thing as HTMLElement).style.removeProperty('--k'); if (thing.matches('.trash-bin, .act-monster')) thing.removeAttribute('data-open') }
   for (const el of all.querySelectorAll('.g-field *')) { el.classList.remove('act-bumps', 'act-rustles', 'calls'); if (!el.classList.length) el.removeAttribute('class'); (el as HTMLElement).style.removeProperty('--o'); if (!el.getAttribute('style')) el.removeAttribute('style') }
   const lines = [ASKS.includes(all.dataset.game as Id) ? '' : all.querySelector('h1')?.textContent ?? ''], skip = new RegExp(`^(?:tabindex|data-(?:calls|idle|hint|light)${moves ? '|style|transform|d|data-good|disabled' : ''})$`)

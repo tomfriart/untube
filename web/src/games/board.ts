@@ -24,7 +24,7 @@ export function useBoard({ goals, fits, open, count, many, tap, onGood, onMiss, 
   const let_go = () => { const h = hold.current; hold.current = null; if (h) { h.el.style.translate = ''; delete h.el.dataset.held } return h }
   /** For what is carried. `at` is its middle. */
   const thing = (id: string, at: Point) => ({
-    'aria-pressed': picked === id, 'data-placed': placed[id] ? '' : undefined, 'data-wrong': wrong === id ? '' : undefined, disabled: !!placed[id],
+    'data-one': 'board', 'aria-pressed': picked === id, 'data-placed': placed[id] ? '' : undefined, 'data-wrong': wrong === id ? '' : undefined, disabled: !!placed[id],
     onPointerDown: (e: PointerEvent) => { if (e.button || now.current[id] || hold.current) return; dragged.current = false; hold.current = { id, pointer: e.pointerId, x: e.clientX, y: e.clientY, at, moves: false, el: e.currentTarget as HTMLElement } },
     onPointerMove: (e: PointerEvent) => {
       const h = hold.current, dx = e.clientX - (h?.x ?? 0), dy = e.clientY - (h?.y ?? 0)
@@ -33,7 +33,7 @@ export function useBoard({ goals, fits, open, count, many, tap, onGood, onMiss, 
       if (h.moves) h.el.style.translate = `${dx}px ${dy}px`
     },
     onPointerUp: (e: PointerEvent) => { if (hold.current?.pointer !== e.pointerId) return; const h = let_go()!; if (h.moves) drop(id, { x: h.at.x + e.clientX - h.x, y: h.at.y + e.clientY - h.y }) },
-    onPointerCancel: let_go,
+    onPointerCancel: (e: PointerEvent) => { if (hold.current?.pointer === e.pointerId) let_go() },
     onClick: () => { if (dragged.current) { dragged.current = false; return } if (tap?.(id)) return; setPicked(picked === id ? '' : id) },
   })
   /** For where it goes. */

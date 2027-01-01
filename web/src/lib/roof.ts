@@ -21,6 +21,8 @@ let kept = '', worn = ''
 const theme = () => `${root.dataset.theme} ${root.dataset.skin}`
 /** An iPad has one colour along the top, whatever comes on screen later. So there a page that lies over another one is a sheet below that colour, and names none of its own. */
 export const sheets = !!strip && ipad
+/** An iPhone as an app has nothing behind the clock while it lies on its side. There the strip keeps the colour that it needs upright: iOS begins with what it found last once the phone stands up again. */
+export const keeps = !!strip && !ipad && (navigator as { standalone?: boolean }).standalone === true
 /** Whether a screen of this colour goes with what is along the top. */
 export const fits = (of: string) => !stays.value || kept === of
 
@@ -71,16 +73,16 @@ function lift() {
   strip!.showPopover()
 }
 
-/** Black along the top of an iPad, for as long as a video covers the app: what it gives back ends that. It has to be the strip that is black, above the player: of what fills the screen iPadOS does not take the colour (`isViewportSized` in LocalFrameView::fixedContainerEdges).
-    Only where it goes on looking; elsewhere nothing changes. */
+/** Black behind the page, for as long as a video covers the app: what it gives back ends that. It shows beside the page while an iPhone is being turned.
+    And on an iPad black along the top. There it has to be the strip that is black, above the player: of what fills the screen iPadOS does not take the colour (`isViewportSized` in LocalFrameView::fixedContainerEdges).
+    Only on one that goes on looking; on another nothing changes. */
 export function night(): () => void {
-  if (!sheets || !unread()) return () => {}
+  if (!strip || (ipad && !unread())) return () => {}
   let on = true; nights++; shade()
   return () => { if (on) { on = false; nights--; shade() } }
 }
 function shade() {
-  strip!.style.backgroundColor = nights ? BLACK : stays.peek()
-  if (nights) lift()
+  if (ipad) { strip!.style.backgroundColor = nights ? BLACK : stays.peek(); if (nights) lift() }
   behind(); look()
 }
 

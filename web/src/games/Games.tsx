@@ -37,6 +37,7 @@ import { planets } from './PlayPlanets'
 import { baby } from './PlayBaby'
 import { caring } from './PlayCaring'
 import { hairdresser } from './PlayHairdresser'
+import { useHands } from './hands'
 import { dentist } from './PlayDentist'
 import { shop } from './PlayShop'
 import { washing } from './PlayWashing'
@@ -69,6 +70,7 @@ function Row({ there, w, onPick }: { there: GameId[]; w: Words; onPick: (g: Game
 export function Games({ onBack }: { onBack: () => void }) {
   const who = me.value!, [to, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), at = to === 'room' || to === 'free' || ready.value ? to : '', w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at === 'sheet' ? 'drawing' : at === 'free' ? 'building' : at === 'room' ? '' : at, home = () => setAt('')
   useEffect(() => { for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, true); return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, wake, true) } }, [])
+  useHands()
   // What was left on another device goes on here; a tap waits for it, but never long.
   useEffect(() => { void load(who.id) }, [who.id])
   useEffect(() => { const gone = () => { if (document.hidden) flush() }; document.addEventListener('visibilitychange', gone); addEventListener('pagehide', flush); return () => { document.removeEventListener('visibilitychange', gone); removeEventListener('pagehide', flush) } }, [])

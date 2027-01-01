@@ -11,6 +11,7 @@ export function useTake<T>({ onTap, onDrop, onTake, onStill = onTap }: Setup<T>)
   const [held, setHeld] = useState<{ what: T; at: Point } | null>(null), hold = useRef<{ pointer: number; x: number; y: number; left: number; top: number; at: Point | null; to: Point } | null>(null), up = useRef<{ el: EventTarget | null; at: number }>({ el: null, at: 0 }), copy = useRef<HTMLElement | null>(null)
   const show = () => { const h = hold.current; if (copy.current && h?.at) copy.current.style.translate = `${h.to.x - h.at.x}px ${h.to.y - h.at.y}px` }
   const from = (what: T) => ({
+    'data-one': 'take',
     onPointerDown: (e: PointerEvent) => { if (e.button || (hold.current && hold.current.pointer !== e.pointerId)) return; const { left, top } = ((e.currentTarget as HTMLElement).closest('.g-field') ?? document.body).getBoundingClientRect(); hold.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, left, top, at: null, to: { x: 0, y: 0 } } },
     onPointerMove: (e: PointerEvent) => {
       const h = hold.current; if (h?.pointer !== e.pointerId) return
@@ -19,7 +20,7 @@ export function useTake<T>({ onTap, onDrop, onTake, onStill = onTap }: Setup<T>)
       show()
     },
     onPointerUp: (e: PointerEvent) => { const h = hold.current; if (h?.pointer !== e.pointerId) return; hold.current = null; up.current = { el: e.currentTarget, at: performance.now() }; setHeld(null); if (h.at) onDrop(what, { x: e.clientX - h.left, y: e.clientY - h.top }); else onStill(what) },
-    onPointerCancel: () => { const h = hold.current; hold.current = null; setHeld(null); if (h?.at) onDrop(what, { x: -1e4, y: -1e4 }) },
+    onPointerCancel: (e: PointerEvent) => { const h = hold.current; if (h?.pointer !== e.pointerId) return; hold.current = null; setHeld(null); if (h?.at) onDrop(what, { x: -1e4, y: -1e4 }) },
     onClick: (e: MouseEvent) => { if (up.current.el !== e.currentTarget || performance.now() - up.current.at > SOON) onTap(what) },
   })
   return { held, from, /** For the copy. */ copy: (el: HTMLElement | null) => { copy.current = el; show() } }

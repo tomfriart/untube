@@ -35,6 +35,10 @@ describe('minutes for games alone', () => {
     const s = await openFinn({ child: over, answers: { 'POST /api/children/4/games/more': c => (s.now.child = { ...s.now.child, play: { ...s.now.child.play, left: 900, more: (c.body as { minutes: number }).minutes * 60 } } as never) } })
     await screen.findByText('No time left today'); expect(screen.queryByText(/^Only for games:/)).toBeNull(); await press(add); await screen.findByText('Only for games: 15 minutes'); screen.getByText('No time left today'); expect(s.sent('POST', '/api/children/4/games/more').map(c => c.body)).toEqual([{ minutes: 15 }]); expect(s.sent('POST', '/api/children/4/more')).toHaveLength(0)
   })
+  it.each([['left', {}], ['over', { time: over.time }], ['stopped', { time: time(0, { why: 'stopped' }) }]])('can be taken back on their own, also with the day %s', async (_, more) => {
+    const s = await openFinn({ child: { ...GAMES, ...more, play: { ...GAMES.play, more: 690 } }, answers: { 'DELETE /api/children/4/games/more': () => (s.now.child = { ...s.now.child, play: { ...s.now.child.play, more: 0 } } as never) } })
+    await screen.findByText('Only for games: 12 minutes'); const back = screen.getByRole('button', { name: 'Take back 12 minutes for games' }); expect(back.textContent).toBe('Take back 12 min of games'); await press('Take back 12 minutes for games'); await waitFor(() => expect(screen.queryByText(/^Only for games:/)).toBeNull()); expect(screen.queryByRole('button', { name: /^Take back/ })).toBeNull(); expect(s.sent('DELETE', '/api/children/4/games/more')).toHaveLength(1); expect(s.sent('POST', '/api/children/4/stop')).toHaveLength(0)
+  })
   it.each([['no games', { games: false }], ['no limit', { games_time: 'free', play: { ...GAMES.play, left: null } }], ['all games off', { play: { ...over.play, games: Object.fromEntries(IDS.map(g => [g, { level: 1, on: false }])) } }]])('nothing to give with %s', async (_, more) => { await openFinn({ child: { ...over, ...more } }); await screen.findByRole('button', { name: '15 minutes more' }); expect(screen.queryByRole('button', { name: add })).toBeNull() })
 })
 
@@ -52,6 +56,12 @@ describe('how it goes', () => {
   })
   it('says so when nothing was played yet', async () => { const { at } = await how({ days: 28, games: {}, signs: [] }); await at.findByText('Nothing yet'); at.getByText('Here you see which games Finn plays, and which letters and numbers go well.') })
   it('without games there is nothing about it', async () => { await open({ games: false }); expect(screen.queryByRole('region', { name: 'How it goes' })).toBeNull() })
+})
+
+describe('a game that is all done', () => {
+  const play = { ...GAMES.play, games: { ...GAMES.play.games, train: { level: 61, on: true } } }
+  it('says that, and not that there is a level 61', async () => { await open({ play }); expect(screen.getByText(/^All 60 levels are done\. /)).toBeInTheDocument(); expect(screen.queryByText(/61/)).toBeNull() })
+  it('and goes on from the last one when a grown-up chooses from where', async () => { const s = await open({ play, games_grow: false }), at = screen.getByRole('group', { name: 'Level of Sorting' }); expect(within(at).getByRole('spinbutton')).toHaveAttribute('aria-valuenow', '60'); await userEvent.click(within(at).getAllByRole('button')[0]!); await waitFor(() => expect(s.sent('PUT', '/api/children/4/games/train').at(-1)?.body).toEqual({ level: 59 })) })
 })
 
 describe('the page about the games', () => {

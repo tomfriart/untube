@@ -60,6 +60,7 @@ function wanted(minutes: unknown): number {
 }
 /** For games alone: they take nothing from what it may watch. */
 export function moreGames(w: World, child: number, minutes: unknown) { const k = kid(w, child), n = wanted(minutes), t = today(k, w.now()); setToday(w, k, t.extra, t.until ? iso(t.until) : '', t.stopped, t.before, forGames(k, w.now()) + n * 60) }
+export function noMoreGames(w: World, child: number) { const k = kid(w, child), t = today(k, w.now()); if (forGames(k, w.now())) setToday(w, k, t.extra, t.until ? iso(t.until) : '', t.stopped, t.before, 0) }
 export function more(w: World, child: number, given: unknown) {
   const minutes = wanted(given), k = kid(w, child), t = time(w, child), had = today(k, w.now()), all = t.left + minutes * 60
   setToday(w, k, Math.max(had.extra, all - t.most + t.watched), iso(Math.max(had.until, w.now() + all * 1000)), false)

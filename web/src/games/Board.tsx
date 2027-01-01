@@ -54,7 +54,7 @@ function Cutting({ k, on, w, cut, onStill }: { k: Kitchen; on: Lying; w: Words; 
   return <>
     {strips.map(([a, b], i) => <span key={a} class="g-strip" aria-hidden="true" style={{ left: `${board.x + left}px`, top: `${board.y + top}px`, width: `${whole}px`, height: `${whole}px`, clipPath: `inset(-5% ${b === on.parts ? -5 : 100 - (from + (to - from) * b / on.parts)}% -5% ${a ? from + (to - from) * a / on.parts : -5}%)`, translate: `${(i - (strips.length - 1) / 2) * gap}px 0` }}><i style={{ rotate: `${turn}deg` }}><Whole name={on.food} /></i></span>)}
     {xs.map((x, i) => !on.cuts.includes(i + 1) && <i key={i} class="g-line" aria-hidden="true" style={{ left: `${x + (strips.findIndex(([a, b]) => a <= i && b > i + 1) - (strips.length - 1) / 2) * gap}px`, top: `${board.y + top - whole * .02}px`, height: `${whole * 1.04}px` }} />)}
-    <button type="button" class="g-cut" aria-label={`${w.cooking.cut}: ${w.food[on.food]}`} style={{ left: `${board.x}px`, top: `${board.y}px`, width: `${board.w}px`, height: `${board.h}px` }}
+    <button type="button" data-one="" class="g-cut" aria-label={`${w.cooking.cut}: ${w.food[on.food]}`} style={{ left: `${board.x}px`, top: `${board.y}px`, width: `${board.w}px`, height: `${board.h}px` }}
       onPointerDown={e => { if (e.button || hold.current) return; const p = place(e); hold.current = { id: e.pointerId, ...p, far: 0, way: 0, moved: false, did: false, to: p }; e.currentTarget.setPointerCapture?.(e.pointerId); setHeld(true) }}
       onPointerMove={e => {
         const h = hold.current; if (h?.id !== e.pointerId) return
@@ -65,7 +65,7 @@ function Cutting({ k, on, w, cut, onStill }: { k: Kitchen; on: Lying; w: Words; 
         h.far += Math.hypot(dx * SIDEWAYS, dy); if (h.far > whole * THROUGH) { h.far = 0; h.way = Math.sign(dy) || 1; h.did = true; cut(along(p.x)) }
       }}
       onPointerUp={e => { const h = hold.current; if (h?.id !== e.pointerId) return; hold.current = null; setHeld(false); up.current = performance.now(); if (!h.moved && onStill) onStill(); else if (!h.moved || !h.did && h.far) tap(along(h.to.x)) }}
-      onPointerCancel={() => { hold.current = null; setHeld(false) }}
+      onPointerCancel={e => { if (hold.current?.id !== e.pointerId) return; hold.current = null; setHeld(false) }}
       onClick={e => { if (performance.now() - up.current > SOON) tap(e.detail ? along(place(e).x) : 0) }} />
     {held ? <span ref={el => { knife.current = el; follow() }} class="g-knife" data-held aria-hidden="true" style={{ left: `${board.x}px`, top: `${board.y}px`, height: `${whole * .95}px` }}><Knife /></span>
       : <span class="g-knife" aria-hidden="true" style={{ left: `${board.x + board.w - Math.min(left * .55, whole * .22)}px`, top: `${board.y + board.h / 2}px`, height: `${whole * .95}px` }}><Knife /></span>}

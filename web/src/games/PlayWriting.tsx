@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Ducks, SignMaker } from './AfterWriting'
 import type { Game, Playing } from './game'
+import { KEEPS } from './hands'
 import { has, joins, keep, long, rather, spent, written } from './ink'
 import type { Point } from './lay'
 import { glyph, isDigit, itemsOf, MIDDLE, type Item } from './letters'
@@ -33,7 +34,7 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
   const { signs, hand, shows, wide } = round, counts = signs.some(isDigit), free = HELP.indexOf(round.help) >= HELP.indexOf('over')
   /** What was done for each letter; which signs are ready; the letter that was touched last; and a sheet that is still looked at. */
   const [, owns, setOwns] = useNow<Readonly<Record<string, Own>>>({}, 'owns'), [, done, setDone] = useNow<number[]>([], 'done'), [, turn, setTurn] = useNow(-1, 'turn'), [stays, setStays] = useState(-1), [no, setNo] = useState(false), [calls, setCalls] = useState(false), [pen_, setPen] = useKept<Pen>(lastPen, 'pen'), [after, setAfter] = useState(false), kind = PENS[pen_]
-  const field = useRef<HTMLDivElement>(null), pen = useRef<number | null>(null), later = useLater(), waits = useRef<ReturnType<typeof setTimeout>>(undefined), rests = useRef(false), lost = useRef(false), gap = useRef(false)
+  const field = useRef<HTMLDivElement>(null), pen = useRef<number | null>(null), /** So many strokes there were when it came down. */ had = useRef(0), later = useLater(), waits = useRef<ReturnType<typeof setTimeout>>(undefined), rests = useRef(false), lost = useRef(false), gap = useRef(false)
   const own = (i: Item) => owns.current[key(i)] ?? NEW, change = (i: Item, next: Partial<Own>) => setOwns({ ...owns.current, [key(i)]: { ...own(i), ...next } }), helpOf = (i: Item) => less(round.help, own(i).more), ended = (i: Item) => { for (let n = i.from; n < i.to; n++) if (!done.current.includes(n)) return false; return true }
   const area = areaOf(box), top = area.y, sheets = useMemo(() => sheetsOf(round, area), [round, box.w, box.h]), sheet: Sheet = sheets.find(s => s.items.some(i => i.from === stays || (stays < 0 && !ended(i)))) ?? sheets.at(-1)!
   const { unit, x: left, y: up } = sheet, current = () => { const open = sheet.items.filter(i => !ended(i)); return (free && open.find(i => i.from === turn.current)) || open[0] }
@@ -96,9 +97,15 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
     const x = (e.clientX - field.current!.getBoundingClientRect().left - left) / unit, off = (o: Item) => beside(o, x) - (o === i && own(o).ink.length ? NEAR : 0), there = sheet.items.filter(o => !free || !ended(o)).reduce((a, b) => off(b) < off(a) ? b : a)
     if (free) { setTurn(there.from); i = there }
     else if (there !== i && beside(i, x) > NEAR) { setCalls(true); later.after(CALLS, () => setCalls(false), true); if (helpOf(i) !== 'road') return }
-    pen.current = e.pointerId; lost.current = false; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); mark(i, e, true)
+    pen.current = e.pointerId; had.current = own(i).ink.length; lost.current = false; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); mark(i, e, true)
   }
-  const lift = (e: PointerEvent) => { if (pen.current !== e.pointerId) return; pen.current = null; const i = current(); if (i) look(i) }
+  const lift = (e: PointerEvent) => {
+    if (pen.current !== e.pointerId) return
+    pen.current = null; const i = current(); if (!i) return
+    // It was a hand that lay there: the dot goes that it left.
+    const { ink } = own(i), dot = ink.slice(had.current); if (e.type === 'pointercancel' && dot.length && dot.every(r => long(r) * unit < KEEPS)) { change(i, { ink: ink.slice(0, had.current) }); return }
+    look(i)
+  }
   /** With the keys the pencil goes along the letter, whatever help there is. */
   const keys = (e: KeyboardEvent) => {
     if (!item || rests.current || !(e.key.startsWith('Arrow') || e.key === ' ' || e.key === 'Enter')) return
@@ -116,7 +123,7 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
   if (after && then === 'ducks') return <Ducks n={Number(numbersOf(round).at(-1))} box={box} w={w} idle={idle} onGood={onGood} onSay={onSay} onDone={() => onDone()} />
   if (after && then === 'sign') return <SignMaker signs={signs} hand={hand} who={who} box={box} w={w} idle={idle} onGood={onGood} onSay={onSay} onDone={() => onDone()} />
   return (
-    <div class="g-write" ref={field} data-help={help} data-pen={pen_} onPointerDown={down} onPointerMove={e => { const i = current(); if (pen.current === e.pointerId && i) mark(i, e, false) }} onPointerUp={lift} onPointerCancel={lift}>
+    <div class="g-write" ref={field} data-one="" data-help={help} data-pen={pen_} onPointerDown={down} onPointerMove={e => { const i = current(); if (pen.current === e.pointerId && i) mark(i, e, false) }} onPointerUp={lift} onPointerCancel={lift}>
       {above && <p class="g-sample" aria-label={signs.map(s => s.sign).join('')} style={{ height: `${top - 14}px`, left: `${Math.max(88, area.x)}px` }}><Written items={itemsOf(signs, hand)} on={i => sheets.length > 1 && !(i.from >= sheet.items[0]!.from && i.from <= sheet.items.at(-1)!.from) ? '#9db4d8' : undefined} /></p>}
       <svg aria-hidden="true">
         {pen_ === 'rainbow' && <defs><Rainbow over={unit * 1.1} /></defs>}

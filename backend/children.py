@@ -821,6 +821,14 @@ def more_for_games(child):
     return _about(child)
 
 
+@addresses.delete('/api/children/<int:child>/games/more')
+@level('member')
+def no_more_for_games(child):
+    _mine(child)
+    kids.no_more_games(g.db, child, kids.now())
+    return _about(child)
+
+
 @addresses.get('/api/children/<int:child>/games/how')
 @level('member')
 def how_the_games_go(child):

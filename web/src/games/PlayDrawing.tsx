@@ -3,6 +3,7 @@ import type { Me } from '../data/me'
 import { Roof } from '../shell/Roof'
 import { FREE, make, PAINT, type Drawing, type Place } from './drawing'
 import type { Game, Playing } from './game'
+import { KEEPS } from './hands'
 import { keeper, settled, useHad, useKeep, useKept, type Bits, type Keeper } from './keep'
 import { grid, inside, type Area, type Box, type Point } from './lay'
 import { Bar, Done } from './Level'
@@ -62,15 +63,17 @@ function useStrokes(keep: Keeper | null, had: Stroke[] | undefined) {
     show: () => { const p = all.current.length ? pen() : null; if (p) for (const s of all.current) draw(p, s) },
     begin: (t: Draws, c: number) => { all.current = short(all.current); all.current.push({ t, c, p: [], ...(t === 'stamp' && { n: nextStamp(all.current) }) }) },
     go: (x: number, y: number) => { const s = all.current.at(-1)!, at = s.p.length; if (!goes(s, x, y)) return; const p = pen(); if (p) draw(p, s, at); tell() },
+    /** The last one was nothing: a hand that lay there. */
+    undo: () => { all.current.pop(); const p = pen(); if (p) { p.clearRect(0, 0, SHEET.w * 2, SHEET.h * 2); for (const s of all.current) draw(p, s) } tell() },
     wipe: () => { all.current = []; pen()?.clearRect(0, 0, SHEET.w * 2, SHEET.h * 2); tell() },
   }
 }
 /** What lies over the sheet, and takes what a finger draws. `draws`: with what; nothing while one fills parts. */
-function Crayon({ strokes: { canvas, begin, go, show }, draws, colour, onDraw }: { strokes: ReturnType<typeof useStrokes>; draws: Draws | undefined; colour: number; onDraw: () => void }) {
-  const finger = useRef<number | null>(null), up = () => { finger.current = null }
+function Crayon({ strokes: { canvas, begin, go, show, undo }, draws, colour, onDraw }: { strokes: ReturnType<typeof useStrokes>; draws: Draws | undefined; colour: number; onDraw: () => void }) {
+  const finger = useRef<{ id: number; x: number; y: number; far: number } | null>(null), up = (e: PointerEvent) => { const f = finger.current; if (f?.id !== e.pointerId) return; finger.current = null; if (e.type === 'pointercancel' && f.far < KEEPS) undo() }
   useEffect(show, [])
   const move = (e: PointerEvent) => { const b = canvas.current!.getBoundingClientRect(), k = SHEET.w * 2 / b.width; go((e.clientX - b.left) * k, (e.clientY - b.top) * k) }
-  return <canvas ref={canvas} width={SHEET.w * 2} height={SHEET.h * 2} data-draws={draws ? '' : undefined} onPointerDown={e => { if (finger.current !== null || !draws) return; finger.current = e.pointerId; e.currentTarget.setPointerCapture?.(e.pointerId); begin(draws, colour); move(e); onDraw() }} onPointerMove={e => { if (finger.current === e.pointerId) move(e) }} onPointerUp={up} onPointerCancel={up} />
+  return <canvas ref={canvas} data-one="" width={SHEET.w * 2} height={SHEET.h * 2} data-draws={draws ? '' : undefined} onPointerDown={e => { if (finger.current !== null || !draws) return; finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId); begin(draws, colour); move(e); onDraw() }} onPointerMove={e => { const f = finger.current; if (f?.id !== e.pointerId) return; f.far = Math.max(f.far, Math.hypot(e.clientX - f.x, e.clientY - f.y)); move(e) }} onPointerUp={up} onPointerCancel={up} />
 }
 
 function Play({ round: d, box, w, hint, onGood, onMiss, onDone, onEarn }: Playing<Drawing>) {

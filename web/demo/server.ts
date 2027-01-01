@@ -236,6 +236,7 @@ const ROUTES: Route[] = [
   route('PUT', 'children/#/puzzle', 'member', a => { const c = childOf(a); kids.kid(a.w, c).puzzle = strings(a.sent.videos); return kids.toPuzzle(a.w, c) }),
   route('PUT', 'children/#/games', 'member', child(({ w, sent }, c) => kids.allFrom(w, c, sent.level))),
   route('POST', 'children/#/games/more', 'member', child(({ w, me: person, sent }, c) => { kids.moreGames(w, c, sent.minutes); kids.settled(w, c, person, 'games', Number(sent.minutes)) })),
+  route('DELETE', 'children/#/games/more', 'member', child(({ w }, c) => kids.noMoreGames(w, c))),
   route('GET', 'children/#/games/how', 'member', a => kids.howItGoes(a.w, childOf(a))),
   route('PUT', 'children/#/games/*', 'member', child(({ w, at, sent }, c) => kids.changeGame(w, c, at[1]!, sent))),
   route('GET', 'children/#/drawings', 'member', a => kids.drawings(a.w, childOf(a))),
