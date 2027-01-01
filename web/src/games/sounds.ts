@@ -101,7 +101,8 @@ export function party() {
   const others = TUNES.map((_, i) => i).filter(i => i !== latest); latest = others[Math.floor(Math.random() * others.length)]!
   const tune = TUNES[latest]!, end = tune.at(-1)![0], t = to.currentTime + .02, ring = (at: number, tone: number, long: number, much: number) => {
     for (const [times, part, type] of [[1, 1, 'triangle'], [2, .4, 'sine'], [3, .16, 'sine']] as const) {
-      const o = to.createOscillator(), g = to.createGain(); o.type = type; o.frequency.value = C * 2 ** (tone / 12) * times
+      const high = C * 2 ** (tone / 12) * times; if (high >= to.sampleRate / 2) continue // nobody can play that, nor hear it
+      const o = to.createOscillator(), g = to.createGain(); o.type = type; o.frequency.value = high
       g.gain.setValueAtTime(.0001, t + at); g.gain.linearRampToValueAtTime(much * part, t + at + .008); g.gain.exponentialRampToValueAtTime(.0001, t + at + long + .15); o.connect(g); g.connect(to.destination); o.start(t + at); o.stop(t + at + long + .2)
     }
   }

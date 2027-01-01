@@ -74,6 +74,12 @@ DEFAULTS = {
     'subtitle_lang': '',
     'playback_rate': 1.0,
     'player_mode': 'custom',
+    # Whether the two below say in which quality a video begins. Without it only what somebody chose in the player counts.
+    'auto_quality': True,
+    # The best quality a video begins in on mobile data; '' is the one on Wi-Fi, which is `playback_quality`.
+    'playback_quality_mobile': '',
+    # The networks that somebody called Wi-Fi, see network.py.
+    'wifi_networks': [],
     'sponsorblock_enabled': False,
     'sponsorblock_categories': 'sponsor,selfpromo,interaction',
     'dearrow_enabled': False,

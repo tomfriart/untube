@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/preact'
+import { act, render, screen, waitFor } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { button, CHILD, dialog, FINN, openFinn, press, ROBIN } from './finn'
@@ -69,6 +69,10 @@ describe('adding a child', () => {
   it('what an admin can do with one', async () => {
     const s = await people({ 'DELETE /api/admin/people/4': () => ({ ok: true }) }, '#admin/people?at=4'); await screen.findByText('Looked after by you'); for (const no of ['Password', 'PIN', 'Devices', 'New channels']) expect(screen.queryByText(no), no).toBeNull(); expect(screen.queryByRole('radiogroup', { name: 'Role' })).toBeNull(); expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '#child/4')
     await press('Remove'); await answer('Remove'); await waitFor(() => expect(s.sent('DELETE', '/api/admin/people/4')).toHaveLength(1))
+  })
+  it.each([[['Robin'], 'Jij zorgt ervoor'], [['Noor', 'Robin'], 'Jij en Noor zorgen ervoor'], [['Noor'], 'Noor zorgt ervoor']])('by whom, in Dutch: %o', async (cared, says) => {
+    as(ROBIN); await people({ 'GET /api/admin/people': () => [row(ROBIN), row(FINN, { cared })] }, '#feed'); const { speak } = await import('../src/lib/words'), { default: DUTCH } = await import('../src/words/nl')
+    act(() => { speak('nl', DUTCH); location.hash = '#admin/people?at=4' }); await screen.findByText(says)
   })
   it('one that others look after', async () => { as(ROBIN); await people({ 'GET /api/admin/people': () => [row(ROBIN), row({ ...FINN, id: 9, name: 'Lou' }, { cared: ['Noor', 'Sam'] })] }, '#admin/people?at=9'); await screen.findByText('Looked after by Noor and Sam'); expect(screen.queryByRole('link', { name: 'Open' })).toBeNull() })
 })

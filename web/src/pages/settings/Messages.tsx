@@ -5,6 +5,7 @@ import { saveSettings, settings } from '../../data/library'
 import { rights } from '../../data/me'
 import { api } from '../../lib/api'
 import { copy } from '../../lib/copy'
+import { moment } from '../../lib/format'
 import { useAct } from '../../ui/act'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/Icon'
@@ -15,9 +16,9 @@ import { TextField } from '../../ui/TextField'
 import { ITEMS } from './catalog'
 import { title } from './fields'
 import { Row, Section, Setting } from './Row'
-import { msg } from '../../lib/words'
+import { msg, said } from '../../lib/words'
 
-interface Phone { on: boolean; /** Through an address of their own. */ own: boolean; topic: string; server: string; address: string; /** The server has a lock. */ login: boolean }
+interface Phone { on: boolean; /** Through an address of their own. */ own: boolean; topic: string; server: string; address: string; /** The server has a lock. */ login: boolean; /** What did not arrive last. */ missed?: { at: string; why: string } | null }
 const PUBLIC = 'https://ntfy.sh', PATH = '/api/me/messages'
 
 function Topic({ phone, trying, onTry }: { phone: Phone; trying: boolean; onTry: () => void }) {
@@ -43,7 +44,7 @@ export function Messages() {
   return (
     <Section name="my_messages">
       <Loaded got={got} what={msg`Your messages`}>{phone => <>
-        <Setting is="my_phone" text={phone.own ? msg`Through your own address below.` : phone.server ? what : msg`An admin has to choose a server for messages first.`}>
+        <Setting is="my_phone" text={phone.own ? msg`Through your own address below.` : phone.server ? what : msg`An admin has to choose a server for messages first.`} warn={phone.missed ? msg`The last message did not arrive (${moment(phone.missed.at)}): ${said(phone.missed.why)}` : undefined}>
           {phone.own ? <div class="opt-acts"><Button busy={busy('try')} onClick={test}>{msg`Try it`}</Button></div> : <Switch label={ITEMS.my_phone.title} checked={phone.on} disabled={!phone.server} onChange={on => { void turn(on) }} />}
         </Setting>
         {phone.topic && <Topic phone={phone} trying={busy('try')} onTry={test} />}

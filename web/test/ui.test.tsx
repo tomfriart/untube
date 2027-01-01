@@ -139,6 +139,12 @@ describe('Menu', () => {
     await userEvent.click(document.body)
     expect(screen.queryByRole('menu')).toBeNull()
   })
+  it('closes when the screen becomes another size, as that of a phone that is turned: it would hang in the wrong place', () => {
+    const wrong = vi.fn(); addEventListener('error', wrong)
+    show(); fireEvent.click(screen.getByRole('button')); expect(screen.getByRole('menu')).toBeTruthy()
+    act(() => { dispatchEvent(new Event('resize')) })
+    removeEventListener('error', wrong); expect(wrong).not.toHaveBeenCalled(); expect(screen.queryByRole('menu')).toBeNull()
+  })
 })
 
 describe('messages', () => {

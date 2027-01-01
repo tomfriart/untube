@@ -526,6 +526,13 @@ class DatabaseTests(unittest.TestCase):
     def _skip(self, vid, reason, cid):
         library.skip(backend._get_conn(), 1, vid, cid, reason)
 
+    def test_an_answer_without_numbers_keeps_the_known_ones(self):
+        self._video('meta-known', view_count=1200, like_count=30, description='All about trains')
+        backend.update_video_metadata_fields('meta-known', 0, 0, '')
+        kept = library.facts(backend._get_conn(), 'meta-known'); self.assertEqual((kept['view_count'], kept['like_count'], kept['description'], kept['metadata_updates']), (1200, 30, 'All about trains', 1))
+        backend.update_video_metadata_fields('meta-known', 1300, 31, 'More about trains')
+        now = library.facts(backend._get_conn(), 'meta-known'); self.assertEqual((now['view_count'], now['like_count'], now['description'], now['metadata_updates']), (1300, 31, 'More about trains', 2))
+
     def test_a_video_that_comes_back_keeps_its_links(self):
         self._video('upsert1', ghost=True)
         conn = backend._get_conn()

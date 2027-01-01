@@ -4,7 +4,7 @@ import { effect } from '@preact/signals'
 import { noRoof, roof, stays, turnRoof } from '../lib/roof'
 import { ios } from '../lib/screen'
 import { read, write } from '../lib/storage'
-import { colours as wanted, glassStrength, guests, painted } from '../theme/theme'
+import { colours as wanted, glassStrength, guests, painted, skin } from '../theme/theme'
 import './ground.css'
 import { blur, N, tone } from './hues'
 
@@ -44,8 +44,10 @@ function put(l: Layer, p: Float32Array, ms = 0) {
   const top = [0, 0, 0]
   for (let i = 0, k = 0; i < p.length; i++) { out.data[k++] = p[i]!; if (i < N * 3) top[i % 3]! += p[i]! / N; if (i % 3 === 2) k++ }
   l.on.getContext('2d')!.putImageData(out, 0, 0)
-  if (ios) turnRoof(top, ms)
+  if (ios && !holes()) turnRoof(top, ms)
 }
+/** In Dot a sheet with holes lies over the colours, and that has the colour of the theme. */
+const holes = () => skin.peek() === 'dot'
 function leave(l: Layer) { l.z = 0; l.plays?.cancel(); l.plays = undefined; l.on.style.visibility = 'hidden' }
 const alone = (l: Layer) => { for (const x of layers) if (x.z && x.z < l.z) leave(x) }
 /** Letters change at once with the theme, so the page has to as well. */
@@ -157,7 +159,7 @@ export function startGround() {
   begun = true
   const page = document.createElement('div'); page.className = 'ground'; page.setAttribute('aria-hidden', 'true'); document.body.prepend(page)
   layers = Array.from({ length: LAYERS }, () => { const on = small(N, N); on.style.visibility = 'hidden'; page.append(on); return { on, z: 0 } })
-  if (ios) { page.classList.add('under-clock'); effect(() => { const c = stays.value || roof.value; if (c) page.style.setProperty('--roof', c) }) }
+  if (ios) { page.classList.add('under-clock'); effect(() => { const c = stays.value || roof.value; if (c) page.style.setProperty('--roof', c); else page.style.removeProperty('--roof') }) }
   root.style.setProperty('--grain', `url(${grain()})`)
   recall()
   document.addEventListener('scroll', soon, true); addEventListener('resize', soon); document.addEventListener('load', soon, true)
@@ -165,5 +167,5 @@ export function startGround() {
   // For what nothing tells of, such as another page coming on screen with pictures that were already there.
   setInterval(() => { if (!document.hidden) look() }, 500)
   effect(() => { if (guests.value.length) look() })
-  effect(() => { painted.value; const now = on(); root.toggleAttribute('data-ground', now); page.hidden = !now; if (!now) return noRoof(); if (shown && newest) replace(newest, colours(shown)); soon() })
+  effect(() => { painted.value; const now = on(); root.toggleAttribute('data-ground', now); page.hidden = !now; if (!now || holes()) noRoof(); if (!now) return; if (shown && newest) replace(newest, colours(shown)); soon() })
 }

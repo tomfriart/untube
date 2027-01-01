@@ -80,7 +80,7 @@ export function Subscriptions() {
   const channelsFrom = (r: { imported: number; skipped: number; total_found: number }) => !r.total_found ? msg`No channels were found in this file` : msg`Imported ${count(r.imported, msg`channel`, msg`channels`)}${r.skipped === 1 ? msg`, 1 was already here` : r.skipped ? msg`, ${r.skipped.toLocaleString(NUMBERS)} were already here` : ''}`
   return <>
     <Setting is="import_opml"><FileButton accept=".opml,.xml" busy={busy('/api/import/opml')} onFile={f => send('/api/import/opml', f, channelsFrom)}>{msg`Choose an OPML file`}</FileButton></Setting>
-    <Setting is="import_takeout"><FileButton accept=".html,.htm,.csv,.txt" busy={busy('/api/import/takeout')} onFile={f => send('/api/import/takeout', f, channelsFrom)}>{msg`Choose subscriptions.html`}</FileButton></Setting>
+    <Setting is="import_takeout"><FileButton accept=".csv,.html,.htm,.txt" busy={busy('/api/import/takeout')} onFile={f => send('/api/import/takeout', f, channelsFrom)}>{msg`Choose subscriptions.csv`}</FileButton></Setting>
   </>
 }
 

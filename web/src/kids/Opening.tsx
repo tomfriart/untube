@@ -77,7 +77,7 @@ export function Opening({ older, sky }: { older: boolean; sky: string }) {
   }
   return (
     <div ref={box} class="opening" data-mode={mode} onClick={tap}>
-      <Roof of={`color-mix(in srgb, #0e2350 62%, ${sky})`} /><div class="dim" /><svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0 L-9-100 L9-100Z" transform={`rotate(${i * 30})`} fill="#fff3b0" />)}</svg>
+      <Roof sheet of={`color-mix(in srgb, #0e2350 62%, ${sky})`} /><div class="dim" /><div class="beams"><svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <path key={i} d="M0 0 L-9-100 L9-100Z" transform={`rotate(${i * 30})`} fill="#fff3b0" />)}</svg></div>
       <button ref={gift} type="button" class="the-gift" aria-label={words.value.unwrap}>
         <Gift step={step} />{mode === 'wait' && <><Sparkles /><i class="here" /><svg class="finger" viewBox="0 0 60 70" aria-hidden="true"><path d="M22 6a6 6 0 0 1 12 0v24l14 5q8 3 7 12l-2 12q-1 7-8 7H27q-6 0-9-5L6 44q-3-6 2-8 5-2 9 3l5 6z" fill="#fff" stroke="#0e2350" stroke-width="3.5" stroke-linejoin="round" /></svg></>}
       </button>

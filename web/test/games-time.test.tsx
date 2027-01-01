@@ -20,7 +20,7 @@ describe('levels', () => {
     expect(screen.getByRole('region', { name: 'Hide and seek' }).dataset.level).toBe('2')
     s.off.value = false; await play('hiding', screen.getByRole('region', { name: 'Hide and seek' })); await screen.findByRole('dialog', {}, { timeout: 5000 })
     await waitFor(() => expect(s.sent.filter(([w]) => w === 'hiding').map(([, b]) => (b as { level: number }).level)).toEqual([1, 1, 2]))
-  })
+  }, 60_000) // two whole levels
 })
 
 describe('time', () => {

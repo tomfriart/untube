@@ -18,6 +18,8 @@ export interface Status {
   channels: { total: number; enabled: number; paused: number; with_errors: number; errors: { id: string; name: string; last_error: string; error_count: number }[] }
   videos: { active: number; missing_subtitles?: number }; downloads: { active: number; queue: number }; subtitles?: { jobs: number }; space?: Room
   storage?: { total_gb: number; free_gb: number; used_pct: number; min_free_gb: number }
+  /** What did not arrive last, on a phone or at the webhook. */
+  messages?: { to: 'phone' | 'webhook'; at: string; why: string } | null
   health: { last_check: string }; ytdlp?: { installed: string; loaded: string; restart_required: boolean }
 }
 export const gb = (n: number) => msg`${n.toLocaleString(NUMBERS, { maximumFractionDigits: n < 10 ? 1 : 0 })} GB`

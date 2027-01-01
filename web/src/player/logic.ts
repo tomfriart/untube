@@ -69,7 +69,9 @@ export const QUALITIES: [string, string][] = [['original', msg`Original`], ['108
 const SIZES = QUALITIES.slice(1)
 /** Only what is smaller than the file: more would add nothing. 0 means not known. `made`: the file itself does not play here, so the first is its own size, or the largest there is. */
 export const qualitiesFor = (height: number, made = false) => made ? SIZES.filter(([q], i) => !height || Number(q) < height || !(Number(SIZES[i + 1]?.[0]) >= height)) : QUALITIES.filter(([q]) => q === 'original' || !height || Number(q) < height)
-export const qualityFor = (wanted: string | undefined, height: number, made = false) => { const all = qualitiesFor(height, made); return (all.find(([q]) => q === wanted) ?? all[0]!)[0] }
+/** The best of `all`, which begins with the best, that is not more than `wanted`. A picture that is not more itself comes as it is. */
+export const atMost = (all: readonly (readonly [string, string])[], wanted: string | undefined, height: number) => { const most = Number(wanted); return (!(most > 0) || (height && height <= most) ? all[0]! : all.find(([q]) => Number(q) <= most) ?? all.at(-1)!)[0] }
+export const qualityFor = (wanted: string | undefined, height: number, made = false) => atMost(qualitiesFor(height, made), wanted, height)
 
 /** Pictures that not every device shows, as one asks a browser for them. An iPad has AV1 only with a recent chip. */
 const ASKS: Record<string, string> = { av1: 'av01.0.08M.08', vp9: 'vp09.00.40.08', hevc: 'hvc1.1.6.L120.90' }

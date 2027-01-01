@@ -93,9 +93,23 @@ class TheWholeWayTests(OidcCase):
     def test_only_a_header_with_the_secret(self):
         self.there.spoil = {'configuration': {'token_endpoint_auth_methods_supported': ['client_secret_basic']}}; self.assertEqual(self.go()['name'], 'Noor')
 
+    def test_how_it_says_that(self):
+        """authentik listens to `prompt` once in a session, and asks two times when there is none yet. How long ago it was always counts."""
+        asked = lambda **how: {k: v[0] for k, v in parse_qs(urlsplit(oidc.begin(self.conf, BACK, **how)[0]).query).items() if k in ('prompt', 'max_age')}  # noqa: E731
+        self.assertEqual((asked(), asked(again=True), asked(again=True, other=True)), ({}, {'max_age': '30'}, {'max_age': '5'}))
+        self.there.spoil = {'configuration': {'authorization_endpoint': self.there.at + '/authorize'}}; oidc.forget()
+        self.assertEqual((asked(), asked(again=True), asked(again=True, other=True)), ({}, {'prompt': 'login', 'max_age': '30'}, {'prompt': 'login', 'max_age': '5'}))
+
+    def test_it_asks_once(self):
+        ask = lambda **more: (self.there.visit(oidc.begin(self.conf, BACK, again=True)[0], **more), self.there.typed)[1]  # noqa: E731
+        self.assertEqual(ask(signs_in='noor'), 1)
+        for _ in range(3):
+            self.there.since -= 3600; self.assertEqual(ask(), 1)
+        self.assertEqual(ask(), 0)  # a moment ago is good enough
+
     def test_the_password_again(self):
-        address, _ = oidc.begin(self.conf, BACK, again=True); self.assertIn('prompt=login', address)
         self.assertTrue(self.go(again=True)['fresh'])
+        self.there.sign_in('noor', ago=3600); self.assertFalse(self.go()['fresh']); self.assertTrue(self.go(again=True)['fresh'])
         self.there.sign_in('noor'); self.assertTrue(self.go()['fresh'])  # typed just now, although it was not asked for
 
 
@@ -153,7 +167,7 @@ class FalseAnswersTests(OidcCase):
         self.conf['secret'] = 'no'; self.assertIn('secret', self.fails('refused'))
 
     def test_the_password_was_not_asked_again(self):
-        self.there.spoil = {'ignores_prompt': True}; self.fails('wrong', again=True)
+        self.there.spoil = {'ignores_prompt': True}; self.fails('again', again=True)
         for changed in ({'auth_time': None}, {'auth_time': 'now'}, {'auth_time': True}):
             self.sign(**changed); self.fails('wrong', again=True)
 

@@ -86,10 +86,11 @@ function Frame({ p, own, full, root, picture, next, onNext, onPrev, over }: Neig
   const click = (e: MouseEvent) => { if (!onControls(e) && !menuWasOpen.current) { p.toggle(); wake() } }
   // A tap shows or hides the controls; two on a side jump, and more taps jump on.
   const touch = (e: TouchEvent) => {
-    if (onControls(e)) return
+    // A finger that was still on it when another page came has nothing left under it.
+    if (onControls(e) || !root.current) return
     e.preventDefault() // no click after it
     if (menuWasOpen.current) return
-    const x = e.changedTouches[0]?.clientX ?? 0, r = root.current!.getBoundingClientRect(), way = x < r.left + r.width / 3 ? -10 : x > r.right - r.width / 3 ? 10 : 0
+    const x = e.changedTouches[0]?.clientX ?? 0, r = root.current.getBoundingClientRect(), way = x < r.left + r.width / 3 ? -10 : x > r.right - r.width / 3 ? 10 : 0
     const last = taps.current, again = Date.now() - last.at < DOUBLE_TAP && Math.abs(x - last.x) < 60 && way !== 0
     const sum = again ? (Math.sign(last.sum) === Math.sign(way) ? last.sum : 0) + way : 0
     taps.current = { at: Date.now(), x, sum }
@@ -213,7 +214,7 @@ function Broken({ p }: { p: Playback }) {
   const smaller = qualitiesFor(p.height.value)[1] ?? QUALITIES[2]!
   return (
     <div class="pc over-all" role="alert"><p>{msg`This video could not be played. The browser may not support this file, or it is missing.`}</p>
-      <div class="dlg-acts"><Button onClick={p.retry}>{msg`Try again`}</Button>{!p.made.value && <Button kind="fill" onClick={() => p.setQuality(smaller[0])}>{msg`Convert to ${smaller[1]}`}</Button>}</div></div>
+      <div class="dlg-acts"><Button onClick={p.retry}>{msg`Try again`}</Button>{!p.made.value && <Button kind="fill" onClick={() => p.setQuality(smaller[0], false)}>{msg`Convert to ${smaller[1]}`}</Button>}</div></div>
   )
 }
 

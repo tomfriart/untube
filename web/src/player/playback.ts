@@ -11,6 +11,7 @@ import { canSetVolume } from './device'
 import { bufferedEnd, chapterAt, chaptersOf, type Chapter, cueLines, mayDo, pickTrack, qualityFor, resumeAt, shows, type Track, unseen } from './logic'
 import { FAR, fitCues, type Fit } from './shift'
 import { Intro, type How, type Part } from './intro'
+import { begins, choose } from './size'
 import { Sponsor } from './sponsor'
 import { openStream } from './stream'
 import { Telling, type Told } from './telling'
@@ -39,6 +40,9 @@ export interface Source {
   counts?: boolean
   /** What it shows before it begins. */
   poster?: string
+  /** For the lock screen, where those are not its poster and its channel: its pictures, the first one that is there, and what it is of. */
+  pictures?: string[]
+  by?: string
   /** What to say when a piece of it does not come, where another quality would not help. */
   lost?: string
   /** Where its pictures for dragging along the line are asked for. */
@@ -213,13 +217,13 @@ export class Playback {
   }
 
   /** The quality one always wants, as far as this video has it. */
-  #wanted = () => qualityFor(settings.peek().playback_quality, this.height.peek(), this.made.peek())
+  #wanted = () => qualityFor(begins(), this.height.peek(), this.made.peek())
   /** The file does not play here: it goes on at the same moment, converted. */
   #convert() {
     const from = this.#ready ? this.time.peek() : this.#goal
     this.made.value = true
     this.quality.value = this.#wanted()
-    this.#start(from, this.#play)
+    this.#start(from, this.#plays())
   }
 
   #start(from: number, play: boolean) {
@@ -258,7 +262,7 @@ export class Playback {
     toast(msg`This quality could not be played. Playing the original file.`, { kind: 'error' })
     const from = this.#ready ? this.time.peek() : this.#goal
     this.quality.value = 'original'
-    this.#start(from, this.#play)
+    this.#start(from, this.#plays())
   }
   #break(why = '') { batch(() => { this.trouble.value = why; this.broken.value = true; this.waiting.value = false }) }
   /** The next way that a film can be played, at the same moment. */
@@ -267,7 +271,7 @@ export class Playback {
     if (next === null) { this.#break(); return }
     const from = this.#ready ? this.time.peek() : this.#goal
     this.quality.value = next
-    this.#start(from, this.#play)
+    this.#start(from, this.#plays())
   }
   /** Ends the conversion on the server, which otherwise goes on for a while. `more`: the next one of this film takes its place. */
   #stopStream(more = false) {
@@ -405,8 +409,8 @@ export class Playback {
   }
 
   #go() { this.el?.play()?.catch(() => { this.waiting.value = false }) }
-  play = () => { if (this.may?.('play') !== false) this.#go() }
-  pause = () => { if (this.may?.('pause') !== false) this.el?.pause() }
+  play = () => { if (this.may?.('play') === false) return; this.#play = true; this.#go() }
+  pause = () => { if (this.may?.('pause') === false) return; this.#play = false; this.el?.pause() }
   toggle = () => { if (this.el?.paused) this.play(); else this.pause() }
   seek = (t: number) => {
     const el = this.el, end = this.duration.peek()
@@ -436,19 +440,23 @@ export class Playback {
     channels.value = channels.peek().map(x => x.id === c.id ? { ...x, playback_speed: rate } : x)
     void background(`/api/channels/${at(c.id)}/speed`, { method: 'PUT', json: { speed: rate } })
   }
-  /** Goes on at the same moment in another quality. */
-  setQuality = (quality: string) => {
+  /** Whether it goes on playing when it comes another way. While that loads it is what was wanted before. */
+  #plays = () => this.playing.peek() || this.broken.peek() || (!this.#ready && this.#play)
+  /** Goes on at the same moment in another quality. `follows`: what comes after it begins in that one too. */
+  setQuality = (quality: string, follows = true) => {
+    if (follows) choose(quality)
     if (quality === this.quality.peek() && !this.broken.peek()) return
-    const from = this.time.peek(), play = this.playing.peek() || this.waiting.peek() || this.broken.peek()
+    const from = this.time.peek(), play = this.#plays()
     this.quality.value = quality
-    if (!this.video.peek()?.source && !this.made.peek()) void saveSettings({ playback_quality: quality }, true)
     this.#start(from, play)
   }
+  /** In the quality of the settings again, this one and what comes after it. */
+  automatic = () => { choose(null); this.setQuality(this.video.peek()?.source?.first() ?? this.#wanted(), false) }
   /** Goes on at the same moment with another sound. */
   setSound = (n: number) => {
     if (n === this.sound.peek()) return
     this.sound.value = n
-    this.#start(this.time.peek(), this.playing.peek() || this.waiting.peek())
+    this.#start(this.time.peek(), this.#plays())
   }
   retry = () => {
     const v = this.video.peek()

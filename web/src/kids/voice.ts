@@ -21,3 +21,4 @@ export function say(text: string) {
   s.cancel(); s.speak(it)
 }
 export const hush = () => speech()?.cancel()
+export const reads = () => !!speech()?.speaking

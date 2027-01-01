@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { VideoDetails } from '../../data/types'
 import { asLook, directAt, isHere, type Direct, type Here } from '../../direct/source'
+import { onLock } from '../../films/list'
 import { asVideo, filmSource, type Film } from '../../films/source'
 import { api } from '../../lib/api'
 import { Player } from '../../player/Player'
@@ -20,7 +21,7 @@ export function LookFilm({ film, tube, wait, onBroken, onFile }: Props) {
   useEffect(() => {
     let wanted = true
     const when = <T,>(does: (got: T) => void) => (got: T) => { if (wanted) does(got) }
-    if (film) api<Film>(`/api/films/${encodeURIComponent(film)}`).then(when(f => setVideo(asVideo(f, { ...filmSource(f), keep: () => {} }, true))), when(() => onBroken('')))
+    if (film) api<Film>(`/api/films/${encodeURIComponent(film)}`).then(when(f => setVideo(asVideo(f, { ...filmSource(f), ...onLock(f), keep: () => {} }, true))), when(() => onBroken('')))
     else api<Direct | Here>(directAt(tube!)).then(when(d => { if (isHere(d)) onFile(d.file); else if (d.sizes.length) setVideo(asLook(d)); else onBroken('') }), when((e: Error) => onBroken(e.message)))
     return () => { wanted = false }
   }, [film, tube])

@@ -1,11 +1,11 @@
 /** What plays at the host, for the player of who watches along. All of it comes from their seat. */
-import { settings } from '../data/library'
 import type { VideoDetails } from '../data/types'
 import { keepPlace } from '../films/seen'
 import { asVideo, filmSource, thisBrowser, type Plays } from '../films/source'
 import { background } from '../lib/api'
 import { qualitiesFor, qualityFor, shows } from '../player/logic'
 import type { Source } from '../player/playback'
+import { begins } from '../player/size'
 import { talk } from './talk'
 
 interface What { title: string; duration: number; /** Whoever watches along has it too. */ mine: boolean }
@@ -14,7 +14,7 @@ export interface OfVideo extends What { id: string; kind: 'video'; /** Its chann
 
 /** The file itself where the browser shows it, or a size that is made for all who watch in it. */
 function videoSource(v: OfVideo, here: string): Omit<Source, 'keep' | 'stop'> {
-  const made = !shows(v.codec), wanted = (converted: boolean) => qualityFor(settings.peek().playback_quality, v.height, converted)
+  const made = !shows(v.codec), wanted = (converted: boolean) => qualityFor(begins(), v.height, converted)
   let fails = made
   return {
     qualities: () => qualitiesFor(v.height, fails), first: () => wanted(made), worse: quality => quality === 'original' ? (fails = true, wanted(true)) : null, made: quality => Number(quality) || 0,

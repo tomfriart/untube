@@ -4,7 +4,7 @@ import { KEPT, type Curtain } from '../shell/curtain'
 
 const PLACE = 'untube_hill'
 /** What was chosen, how much of it was there, the order of the cards, and the one in the middle. */
-export interface Place { only: string; pages: number; order: string[]; id: string; place: number }
+export interface Place { only: string; pages: number; order: string[]; id: string; place: number; /** How far down the older look was. */ top?: number }
 
 /** Whether it could be kept: without that it is better not to begin. */
 export function loadAnew(sky: string, at: Place): boolean {

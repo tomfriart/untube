@@ -1,11 +1,11 @@
 /** A video directly from YouTube, for the player. The server gives it in pieces, and converts nothing. */
-import { settings } from '../data/library'
 import type { VideoDetails } from '../data/types'
 import { asVideo } from '../films/source'
 import { pictureUrl } from '../lib/images'
 import { msg } from '../lib/words'
-import { chaptersOf, languageName } from '../player/logic'
+import { atMost, chaptersOf, languageName } from '../player/logic'
 import type { Source } from '../player/playback'
+import { begins } from '../player/size'
 import { placeOf, setPlace } from './place'
 
 /** What YouTube says of it. */
@@ -19,9 +19,9 @@ export const isHere = (d: Direct | Here): d is Here => 'there' in d
 export const directAt = (id: string) => `/api/direct/${encodeURIComponent(id)}`
 
 export function directSource(d: Direct): Source {
-  const sizes = d.sizes.map(String), most = Number(settings.peek().playback_quality) || Infinity
+  const sizes = d.sizes.map(String), qualities = () => sizes.map((s): [string, string] => [s, `${s}p`])
   return {
-    qualities: () => sizes.map(s => [s, `${s}p`]), first: () => sizes.find(s => Number(s) <= most) ?? sizes.at(-1)!, worse: quality => sizes[sizes.indexOf(quality) + 1] ?? null,
+    qualities, first: () => atMost(qualities(), begins(), d.sizes[0]!), worse: quality => sizes[sizes.indexOf(quality) + 1] ?? null,
     sounds: d.sounds.map(s => s.original ? msg`${languageName(s.lang)} (original)` : languageName(s.lang)), tracks: d.subtitles.map(s => ({ ...s, later: true })), chapters: chaptersOf(d.description, d.duration),
     at: (quality, sound) => ({ url: `${directAt(d.id)}/${quality}-${sound}/index.m3u8`, stream: true }),
     keep: (time, duration) => setPlace(d.id, time, duration), stop: () => {},

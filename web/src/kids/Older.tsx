@@ -8,13 +8,11 @@ import { Maker } from './Maker'
 import './older.css'
 import { Line } from './Parcel'
 import { Pic } from './Pic'
-import { calls, cards, failed, family, fresh, hill, isSeries, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, under, watch, words, type Film } from './state'
+import { calls, cards, down, failed, family, fresh, hill, isSeries, lost, mayPlay, more, ofChannel, only, show, showMore, STARS, touch, under, watch, words, type Film } from './state'
 
 /** So long after the last letter it looks. */
 const STOPPED = 300
 const NEW = '?only=new', UNFINISHED = '?only=unfinished', LOOKS = '?q='
-/** How far down the page was, and with what on it: there it is again after a video. */
-let place = { of: '', top: 0 }
 
 const Card = ({ f }: { f: Film }) => {
   const { colour, ink } = ofChannel(f.channel), w = words.value
@@ -40,14 +38,14 @@ export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void
   const [typed, setTyped] = useState(looked), [picking, setPicking] = useState(false), page = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const channel = channels.find(c => c.id === under(key)), stars = key === STARS
 
-  useLayoutEffect(() => { page.current!.scrollTop = place.of === key ? place.top : 0 }, [key, picking])
+  useLayoutEffect(() => { page.current!.scrollTop = down.of === key ? down.top : 0 }, [key, picking])
   useEffect(() => () => clearTimeout(timer.current), [])
   const began = useRef(fresh.value)
   useEffect(() => { if (fresh.value !== began.current) { began.current = fresh.value; clear(); setPicking(false); page.current!.scrollTop = 0 } }, [fresh.value])
 
   const clear = () => { clearTimeout(timer.current); setTyped('') }
   /** Something else to see: what was typed is over, and it begins at the top. */
-  const choose = (what: string) => { clear(); setPicking(false); place = { of: '', top: 0 }; page.current!.scrollTop = 0; void show(what) }
+  const choose = (what: string) => { clear(); setPicking(false); Object.assign(down, { of: '', top: 0 }); page.current!.scrollTop = 0; void show(what) }
   const type = (text: string) => {
     setTyped(text); setPicking(false); clearTimeout(timer.current)
     timer.current = setTimeout(() => { const q = text.trim(); void show(q ? `${LOOKS}${encodeURIComponent(q)}` : key.startsWith(LOOKS) ? '' : only.peek()) }, STOPPED)
@@ -61,7 +59,7 @@ export function Older({ who, onMe, onAsk, onGames }: { who: Me; onMe: () => void
 
   return (
     <div class="older" onPointerDown={touch} onKeyDown={touch} onInput={touch}>
-      <div class="o-page" ref={page} onScroll={e => { touch(); place = { of: key, top: e.currentTarget.scrollTop } }}>
+      <div class="o-page" ref={page} onScroll={e => { touch(); Object.assign(down, { of: key, top: e.currentTarget.scrollTop }) }}>
         <header class="o-head">
           <button type="button" class="o-me" aria-label={who.name} onClick={onMe}><Figure look={ofChild(who)} mood={short ? 'sleepy' : 'awake'} /></button>
           <h1>{w.hi(who.name)}</h1>

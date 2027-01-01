@@ -53,6 +53,19 @@ describe('watching', () => {
   it('it is over while it is paused', async () => { clock(); const { k } = await watch(); await press('Pause'); k.now.hill = hill({ sign: 'two', time: time(0), videos: [] }); k.now.goes_on = false; await later(16_000); await screen.findByRole('heading', { name: 'All done for today' }); expect(k.sent('GET', '/api/kids/now').at(-1)!.query).toEqual({ video: 'train' }) })
   it('taken away while it plays: back to the others', async () => { const { m, k } = await watch(openKids(hill(), { answers: { 'POST /api/kids/playing': () => refuse(404, { error: 'Not found' }) } })); k.now.hill = hill({ sign: 'two', videos: FILMS.slice(1) }); await act(() => m.run(10)); await button(/^Watch What lives/) })
   it('at the end it goes home by itself', async () => { clock(); const { m, k } = await watch(); await act(() => m.end()); expect(told(k).at(-1)).toMatchObject({ time: 600 }); await later(3000); await button('Next video'); expect(document.querySelector('video')).toBeNull() })
+  it('it ended, and another one was opened at once: that one stays', async () => {
+    clock(); const { m } = await watch(); await act(() => m.end()); await press('Back to all videos', 'Watch The night train'); await waitFor(() => expect(m.el()).not.toBeNull()); await act(() => m.ready()); await later(3000)
+    expect(document.querySelector('video')).not.toBeNull(); expect(location.hash).toBe('#watch/train')
+  })
+  it('it ended, and the child plays it again: it does not go home', async () => {
+    clock(); const { m } = await watch(); await act(() => m.end()); await press('Play'); await later(3000); expect(document.querySelector('video')).not.toBeNull()
+  })
+  it('an answer from before it was opened does not close it', async () => {
+    clock(); let asks = 0, answer = (_: unknown) => {}; const m = media(), slow = () => ++asks === 1 ? { time: time(40), goes_on: false, sign: 'one' } : asks === 2 ? new Promise(r => { answer = r }) : { time: time(40), goes_on: true, sign: 'one' }
+    await openKids(hill(), { answers: { 'GET /api/kids/now': slow as never } }); await button('Watch The night train'); await later(31_000); expect(asks).toBe(2)
+    await press('Watch The night train'); await waitFor(() => expect(m.el()).not.toBeNull()); await act(() => m.ready()); await act(async () => { answer({ time: time(40), goes_on: false, sign: 'one' }); await new Promise(r => setTimeout(r, 30)) })
+    expect(document.querySelector('video')).not.toBeNull(); expect(location.hash).toBe('#watch/train')
+  })
   it('passes over what sponsors paid for', async () => { const { m } = await watch(openKids(hill(), { answers: { 'GET /api/sponsorblock/train': () => [{ segment: [125, 200], category: 'sponsor', actionType: 'skip' }] } })); await act(async () => {}); await act(() => m.run(6)); expect(m.el().currentTime).toBeGreaterThanOrEqual(200) })
   it('does not play: says so, and again', async () => { const { m } = await watch(); await act(() => m.fail()); await screen.findByText('This video does not work.'); await press('Try again'); await act(() => m.ready()); expect(m.el().paused).toBe(false); expect(screen.queryByText('This video does not work.')).toBeNull() })
   it('an address of a video that is not there leads to the hill', async () => { await openKids(hill(), { hash: '#watch/other' }); await button('Watch The night train'); expect(location.hash).toBe('#feed') })

@@ -35,8 +35,20 @@ class WhatTests(Playing):
     def test_who_watches_what_and_where(self):
         self.assertEqual(self.now(), {'plays': [], 'chip': None, 'most': filmstream.MOST}); self.tell(self.noor); [w] = self.now()['plays']
         self.assertEqual({k: w[k] for k in ('title', 'of', 'at', 'duration', 'paused', 'how', 'device', 'thumbnail')}, {
-            'title': 'Restoring a rowing boat', 'of': 'Harbour Workshop', 'at': 60, 'duration': 600, 'paused': False, 'how': 'copy', 'device': {'name': 'A browser', 'kind': 'computer'}, 'thumbnail': 'https://i.ytimg.com/vi/boat/hq.jpg'})
+            'title': 'Restoring a rowing boat', 'of': 'Harbour Workshop', 'at': 60, 'duration': 600, 'paused': False, 'how': 'copy', 'device': {'name': 'A browser', 'kind': 'computer'},
+            'thumbnail': '/api/admin/videos/boat/thumb'}, 'the picture that UnTube has itself, also when the video is gone from YouTube')
         self.assertEqual(w['who'], people.card(self.conn, self.who['Noor'])); self.assertNotIn('film', w)
+
+    def test_its_picture_comes_for_as_long_as_it_plays(self):
+        """Also of what only one person has. Of nothing else: what somebody has is theirs."""
+        backend.THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+        for vid in ('boat', 'kite'): (backend.THUMBS_DIR / f'{vid}.jpg').write_bytes(b'picture')
+        kit.fill(self.conn, 'videos', {'id': 'kite', 'title': 'Kites', 'channel_id': 'UCa', 'channel_name': 'Harbour Workshop', 'duration': 600})
+        look = lambda who, vid='boat': who.get(f'/api/admin/videos/{vid}/thumb').status_code  # noqa: E731
+        self.assertEqual(look(self.robin), 404); self.tell(self.noor); [w] = self.now()['plays']
+        self.assertEqual((self.robin.get(w['thumbnail']).data, look(self.noor), look(self.robin, 'kite')), (b'picture', 403, 404))
+        people.save_settings(self.conn, self.who['Noor'], {'incognito': True}, server=False); self.assertEqual(look(self.robin), 404)
+        people.save_settings(self.conn, self.who['Noor'], {'incognito': False}, server=False); self.assertEqual(look(self.robin), 200); self.time += nowplaying.PLAYS + 1; self.assertEqual(look(self.robin), 404)
 
     def test_a_child_too(self):
         self.tell(self.finn); self.assertEqual(self.plays(), [('Finn', 'Restoring a rowing boat', 'Harbour Workshop', 60, False)])

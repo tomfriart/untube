@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import cleaning
@@ -244,6 +245,63 @@ class BinTests(Cleaned):
         self.addCleanup(backend.remove_dl, 'new')
         self.assertFalse(self.file.exists())
         told.assert_called_once()
+
+
+
+class CountedTests(Cleaned):
+    def test_a_folder_that_can_not_be_read(self):
+        """As with a wrong PUID, or a disk that is going: then that page still says the rest."""
+        real = Path.iterdir
+        def no(folder): return (_ for _ in ()).throw(PermissionError(13, 'Permission denied')) if folder == backend.DOWNLOADS_DIR else real(folder)  # noqa: E704
+        with mock.patch.object(Path, 'iterdir', no):
+            self.assertEqual([backend.app.test_client().get(f'/api/storage{at}', headers=kit.KEY).status_code for at in ('', '/status')], [200, 200])
+
+    def test_a_file_that_goes_away_meanwhile(self):
+        """A download gives its file another name just when UnTube counts."""
+        folder = backend.DOWNLOADS_DIR / 'Channel A'; folder.mkdir()
+        (folder / 'a.mp4').write_bytes(b'x' * 1000); (folder / 'b.mp4.part').write_bytes(b'x' * 50); (folder / 'c.mp4').write_bytes(b'x' * 24)
+        real, asked = os.stat, []
+
+        def stat(path, *a, **kw):
+            if str(path).endswith('.part'):
+                asked.append(path)
+                if len(asked) != 1: raise FileNotFoundError(path)
+            return real(path, *a, **kw)
+        disk = mock.Mock(return_value={'free': 0, 'total': 0, 'used': 0, 'days_until_full': None})
+        with mock.patch.object(os, 'stat', stat), mock.patch.object(backend, '_disk', disk):
+            said = [backend.app.test_client().get(address, headers=kit.KEY) for address in ('/api/storage', '/api/storage/status') if asked.clear() is None]
+        self.assertEqual([s.status_code for s in said], [200, 200])
+        for bytes_ in (said[0].get_json()['Channel A'], disk.call_args.args[0]):
+            self.assertIn(bytes_, (1024, 1074))  # with or without that one, and never without the others
+
+
+class CheckedTests(Cleaned):
+    """The library beside the files."""
+
+    def admin(self, method, **more):
+        return backend.app.test_client().open('/api/library/reconcile', method=method, headers=kit.KEY, **more)
+
+    def test_without_the_disk_nobody_loses_what_they_have(self):
+        """A disk that did not start leaves an empty folder behind. Then every video is without its file."""
+        self.video('a', ME, self.noor); self.video('b')
+        for path in backend.DOWNLOADS_DIR.rglob('*.mp4'):
+            path.unlink()
+        found = self.admin('GET').get_json()
+        self.assertEqual((len(found['missing']), found['empty']), (2, True))
+        said = self.admin('POST', json={'action': 'mark_missing_ghost'})
+        self.assertEqual((said.status_code, 'not one video' in said.get_json()['error']), (409, True))
+        self.assertEqual([kit.state(v) for v in 'ab'], ['active', 'active'])
+
+    def test_when_others_are_there_it_is_gone(self):
+        self.video('a', ME, self.noor); self.video('b')
+        next(backend.DOWNLOADS_DIR.rglob('*a*.mp4')).unlink()
+        found = self.admin('GET').get_json()
+        self.assertEqual(([m['id'] for m in found['missing']], found['empty']), (['a'], False))
+        self.assertEqual(self.admin('POST', json={'action': 'mark_missing_ghost'}).get_json()['affected'], 1)
+        self.assertEqual([kit.state(v) for v in 'ab'], ['removed', 'active'])
+
+    def test_a_library_without_videos_is_in_order(self):
+        self.assertFalse(self.admin('GET').get_json()['empty'])
 
 
 if __name__ == '__main__':

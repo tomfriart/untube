@@ -22,6 +22,8 @@
 /* In the middle of the screen, over everything. */
 .opening { position: absolute; inset: 0; z-index: 6; overflow: hidden; cursor: pointer; touch-action: none }
 .dim { position: absolute; inset: 0; background: #0e2350; opacity: .62; transition: opacity .4s; animation: dim .4s }
+/* Not up to the edge: behind the clock there is one even colour. */
+.beams { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(transparent, #000 150px); mask-image: linear-gradient(transparent, #000 150px) }
 .rays { position: absolute; left: 50%; top: 52%; width: 150vmax; height: 150vmax; margin: -75vmax; opacity: .16; transition: opacity .4s }
 .kids .the-gift { position: absolute; left: 50%; top: 53%; display: block; width: min(40vh, 52vw); height: min(44vh, 57.2vw); margin: max(-22vh, -28.6vw) 0 0 max(-20vh, -26vw); padding: 0; background: none; outline-offset: 5vh; transition: opacity .3s, scale .35s, translate .5s cubic-bezier(.3, 1.35, .5, 1) }
 [data-mode=burst] .the-gift { translate: 0 24vh; scale: .8 }

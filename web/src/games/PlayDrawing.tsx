@@ -138,7 +138,7 @@ export function Sheet({ who, w, over, onHome, onRoom }: { who: Me; w: Words; ove
   useEffect(() => { if (over && !drawn) onHome() }, [over, drawn])
   return (
     <section class="g-game" style={{ '--back': drawing.back[0], '--deco': drawing.back[1] }} aria-label={w.blank} data-game="sheet">
-      <Roof of={drawing.back[0]} />
+      <Roof sheet of={drawing.back[0]} />
       <Bar w={w} onHome={onHome}><h1 class="g-task">{w.draw.blank}</h1></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <div class="g-draw" style={{ '--now': PAINT[now]! }}>
         <div class="g-sheet act-paper" data-dances={dances ? '' : undefined} style={{ left: `${sheet.x}px`, top: `${sheet.y}px`, width: `${sheet.w}px`, height: `${sheet.h}px` }}><svg ref={svg} viewBox={`0 0 ${SHEET.w} ${SHEET.h}`} aria-hidden="true"><path d={`M0 0h${SHEET.w}v${SHEET.h}H0z`} fill="#fff" /></svg><Crayon canvas={canvas} draws={tool} colour={PAINT[now]!} onDraw={() => setDrawn(true)} /></div>
@@ -149,7 +149,7 @@ export function Sheet({ who, w, over, onHome, onRoom }: { who: Me; w: Words; ove
         <Paints colours={FREE} now={now} area={paints} w={w} onPick={setNow} />
         {how === 'failed' && <p class="g-failed" role="alert">{w.notKept}</p>}
       </div>}</div>
-      {how === 'hangs' && <Done who={who} level={1} text={w.hangs} w={w} over={over} onAgain={wipe} onHome={over ? onHome : onRoom} />}
+      {how === 'hangs' && <Done back={drawing.back[0]} who={who} level={1} text={w.hangs} w={w} over={over} onAgain={wipe} onHome={over ? onHome : onRoom} />}
     </section>
   )
 }

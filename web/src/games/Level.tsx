@@ -65,21 +65,22 @@ export function Level<R>({ game, who, onHome, onSheet }: { game: Game<R>; who: M
   if (picking) return <Steps id={game.id} open={Math.max(1, far)} who={who} w={w} at={level} onPick={go} onBack={() => setPicking(false)} onSheet={onSheet} />
   return (
     <section ref={field} class="g-game" style={{ '--back': back, '--deco': paint || game.back[1] }} aria-label={w.names[game.id]} data-game={game.id} data-level={level}>
-      <Roof of={won ? `color-mix(in srgb, #0e2350 50%, ${back})` : back} />
+      <Roof sheet of={back} />
       <Bar w={w} onHome={onHome} end={<button type="button" class="g-round g-step" aria-label={`${w.levels}. ${w.level(level)}`} onClick={() => setPicking(true)}><Grown level={level} /><b>{level}</b></button>}><Task text={text || game.task(round, w, asked)} lines={lines} w={w} names={!!game.names} sounds={game.id !== 'music'} /></Bar>
       <div class="g-field" ref={ref}>{box.w > 0 && <game.Play key={`${level}.${turn}`} round={round} box={box} look={ofChild(who)} who={who.id} w={w} hint={!won && (slow || wrong >= WRONG || (level === 1 && !good))} idle={!won && idle} onGood={() => { setGood(good + 1); setWrong(0) }} onMiss={() => setWrong(n => n + 1)} onSign={noted} onDone={done} onTurn={setAsked} onSay={setText} onPaint={setPaint} onEarn={earn} onFree={onSheet} />}</div>
-      {won && <Done who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
+      {won && <Done back={game.id === 'building' ? undefined : back} who={who} level={level} text={level === LEVELS ? w.all : but ? w.done : game.end?.(w, round) ?? w.done} but={but} w={w} over={out} onNext={next ? () => go(level + 1) : undefined} onAgain={() => go(level)} onHome={onHome} />}
     </section>
   )
 }
 
 const PAPER = [[12, 18, 34], [88, 20, 40], [9, 84, 30], [82, 70, 24], [28, 12, 24], [73, 11, 30], [7, 48, 26], [93, 48, 26], [24, 88, 28], [70, 90, 30]] as const
 /** No points, and nothing to lose. */
-export function Done({ who, level, text, but, w, over, onNext, onAgain, onHome }: { who: Me; level: number; text: string; /** What went wrong all the same. */ but?: string; w: Words; /** The time is up. */ over?: boolean; onNext?: (() => void) | undefined; onAgain: () => void; onHome: () => void }) {
+export function Done({ back, who, level, text, but, w, over, onNext, onAgain, onHome }: { /** The colour along the top of the page that it lies over, where it darkens that. */ back?: string | undefined; who: Me; level: number; text: string; /** What went wrong all the same. */ but?: string; w: Words; /** The time is up. */ over?: boolean; onNext?: (() => void) | undefined; onAgain: () => void; onHome: () => void }) {
   const first = useRef<HTMLButtonElement>(null)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
   return (
     <div class="g-done" role="dialog" aria-label={text}>
+      {back && <Roof sheet of={`color-mix(in srgb, #0e2350 50%, ${back})`} />}
       {PAPER.map(([x, y, r], i) => { const { shape, colour } = nth(i); return <i key={x} aria-hidden="true" style={{ left: `${x}%`, top: `${y}%`, '--r': r, background: colour, clipPath: `var(--x-${shape})`, animationDelay: `${i * 40}ms` }} /> })}
       <div class="g-won">
         <div class="g-glad"><Figure look={ofChild(who)} glad /><Grown level={Math.min(LEVELS, level + 1)} /></div>

@@ -12,7 +12,7 @@ import { Note, useTries } from './tries'
 import { msg } from '../lib/words'
 
 /** How it went at the service, as the server tells it. */
-export type Arrived = { what: 'in'; person: number; look: Inside['look'] } | { what: 'first'; as: string; name: string; /** Whether an account is made by itself. */ new: boolean; /** Somebody here with the same name, who may be the same person. */ same?: string } | { what: 'no-access'; as: string } | { what: 'down' } | { what: 'failed'; why: 'lost' | 'refused' | 'wrong' }
+export type Arrived = { what: 'in'; person: number; look: Inside['look'] } | { what: 'first'; as: string; name: string; /** Whether an account is made by itself. */ new: boolean; /** Somebody here with the same name, who may be the same person. */ same?: string } | { what: 'no-access'; as: string } | { what: 'down' } | { what: 'failed'; why: 'lost' | 'refused' | /** It let somebody through who had to sign in once more. */ 'again' | 'wrong' }
 /** What the door does around going there. */
 export interface Ways { /** What the service is called. */ service: string; /** Everybody signs in with it; only one admin still has a password too. */ only: boolean; onLeave: () => void; onDown: () => void; onOff: () => void }
 
@@ -58,7 +58,7 @@ export const Again = ({ who, ways, onPassword }: { who: Guest; ways: Ways; onPas
   <><Person who={who} /><div class="sign">
     <Continue ways={ways} />
     {who.password && <Button kind="text" onClick={onPassword}>{msg`Password instead`}</Button>}
-    <p class="door-note mut">{msg`${ways.service} asks for your password again.`}{!who.pin && msg` Choose a PIN under Settings, You, and this goes faster.`}</p>
+    <p class="door-note mut">{msg`${ways.service} asks you to sign in again.`}{!who.pin && msg` Choose a PIN under Settings, You, and this goes faster.`}</p>
   </div></>
 )
 
@@ -70,8 +70,8 @@ export const NoAccess = ({ as, ways, onOwn }: { as: string; ways: Ways; onOwn: (
   <Told title={msg`No access yet`} text={msg`${ways.service} knows you as ${as}, but you are in none of the groups that may use this UnTube. An admin can change that.`}><Continue ways={ways} icon={false} other>{msg`Use another account`}</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
 )
 
-export function Failed({ why, ways, onOwn }: { why: 'lost' | 'refused' | 'wrong'; ways: Ways; onOwn: () => void }) {
-  const text = why === 'lost' ? msg`You came back in another browser, or it took too long. Begin again here.` : msg`${why === 'refused' ? msg`${ways.service} said no.` : msg`What ${ways.service} said did not hold.`} An admin finds the reason under Admin, System, Log.`
+export function Failed({ why, ways, onOwn }: { why: 'lost' | 'refused' | 'again' | 'wrong'; ways: Ways; onOwn: () => void }) {
+  const text = why === 'lost' ? msg`You came back in another browser, or it took too long. Begin again here.` : why === 'again' ? msg`${ways.service} let you through without asking who you are. Sign out there, then try again here.` : msg`${why === 'refused' ? msg`${ways.service} said no.` : msg`What ${ways.service} said did not hold.`} An admin finds the reason under Admin, System, Log.`
   return <Told title={msg`That did not work`} text={text}><Continue ways={ways} icon={false}>{msg`Try again`}</Continue><Instead ways={ways} onOwn={onOwn} /></Told>
 }
 

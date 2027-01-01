@@ -107,8 +107,9 @@
 .viewing .meadow { display: none }
 .viewing { position: relative; display: flex; flex-direction: column; height: 100% }
 .screen { position: relative; flex: 1; min-height: 0; background: #000 }
-/* An iPad lays its blur over so much of the page below the clock (lib/roof.ts): over black, and not over the picture. */
-.viewing.bare .screen { padding-top: 40px }
+/* An iPad lays its blur over so much of the page below the clock (lib/roof.ts): over black, and not over the picture. Upright too, as the black behind the clock stays then. */
+.viewing.bare .screen { background: #000 }
+.viewing[data-under] .screen { padding-top: 40px }
 .screen video { display: block; width: 100%; height: 100%; object-fit: contain }
 .broken { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; background: #1e1c5c; color: #fff; font-size: 1.75rem; font-weight: 800; text-align: center }
 .kids .broken .big { background: #ffcb2e; color: #453200 }
@@ -151,7 +152,7 @@
 .leaving h1 { font-size: 1.875rem }
 /* Making the own figure: on the left how it looks, on the right what it is made of; upright below each other.
    All of it is in sight, the way out too: so --all is how high it is, and what the device itself takes at the top and the bottom does not count. A child that can read has a line more. */
-.making { --wide: 1180; --all: 830; --u: min(1px, 100vw / var(--wide), (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--all)); display: grid; grid-template-columns: auto auto; place-content: safe center; align-items: center; justify-items: center; gap: calc(28 * var(--u)) calc(64 * var(--u)); --each: max(44px, calc(92 * var(--u))) }
+.making { --wide: 1180; --all: 830; --u: min(1px, 100vw / var(--wide), (100dvh - var(--lid, 0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / var(--all)); display: grid; grid-template-columns: auto auto; place-content: safe center; align-items: center; justify-items: center; gap: calc(28 * var(--u)) calc(64 * var(--u)); --each: max(44px, calc(92 * var(--u))) }
 .shown { display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)) }
 .making .big-me { width: calc(370 * var(--u)) }
 .making h1 { max-width: calc(420 * var(--u)); font-size: clamp(1.5rem, calc(42 * var(--u)), 2.625rem) }
@@ -199,6 +200,11 @@
 .whose { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
 .kids .whose button { min-height: 48px; padding: 0 22px; background: color-mix(in srgb, var(--on) 14%, transparent); font-size: 1.0625rem; font-weight: 700 }
 .kids .whose [aria-checked=true], .kids .with-password .big { background: var(--p); color: var(--op) }
+
+/* An iPad has one colour behind the clock, from the first touch on (lib/roof.ts). What lies over the hill is a sheet below it there, with that colour around it; and where the sky has become another one, the hill begins with it. */
+.kids[data-sheets] { --lid: 12px; background: linear-gradient(var(--behind) 44px, transparent 170px), var(--sky) }
+.kids[data-sheets] :is(.own-page, .g-game, .g-steps) { top: var(--lid); border-radius: 30px 30px 0 0 }
+.kids[data-sheets] .dim { -webkit-mask-image: linear-gradient(transparent, #000 150px); mask-image: linear-gradient(transparent, #000 150px) }
 
 /* A tablet or phone upright. */
 @media (max-aspect-ratio: 1/1) {

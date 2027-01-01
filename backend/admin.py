@@ -8,6 +8,7 @@ import games
 import kids
 import library
 import messages
+import nowplaying
 import oidc
 import outside
 import people
@@ -80,7 +81,7 @@ def _rows():
     service, accounts = outside.conf(g.db), {r['person']: r['name'] for r in g.db.execute('SELECT person, name FROM accounts')}
     there = lambda p: {'outside': {'name': service['name'], 'as': accounts.get(p['id']), 'group': outside.group_of(g.db, p['id'])}} if service['on'] and p['role'] != 'child' else {}  # noqa: E731
     rows = g.db.execute('SELECT p.id, p.role, p.space_gb, p.quality, p.asks, p.last_here, p.pin_digits, p.password, p.may_look, p.cinema, (SELECT COUNT(*) FROM signins WHERE person = p.id) AS devices FROM people p ORDER BY p.id').fetchall()
-    return [{**people.card(g.db, r['id']), **there(r), 'password': bool(r['password']), 'space': {'used': used[r['id']], 'most': r['space_gb']}, 'only': only[r['id']], 'quality': r['quality'], 'asks': bool(r['asks']),
+    return [{**people.card(g.db, r['id']), **there(r), 'password': bool(r['password']), 'space': {'used': used.get(r['id'], 0), 'most': r['space_gb']}, 'only': only.get(r['id'], 0), 'quality': r['quality'], 'asks': bool(r['asks']),
                      'last_here': r['last_here'], 'devices': r['devices'], 'pin': bool(r['pin_digits']), 'may_look': bool(r['may_look']), 'cinema': bool(r['cinema']), 'first': r['id'] == first, 'cared': _cared(r['id'])} for r in rows]
 
 
@@ -267,10 +268,10 @@ def delete_now(vid=None):
 
 
 @addresses.get('/api/admin/videos/<vid>/thumb')
-@level('admin')
+@level('admin', again=False)
 def picture(vid):
-    """The pictures on these pages, also of what is not in one's own list. Of nothing else."""
-    return server.picture(vid) if library.on_storage(g.db, vid) else no(404, 'This picture is not here.')
+    """The pictures on these pages and of what plays now, also of what is not in one's own list. Of nothing else."""
+    return server.picture(vid) if library.on_storage(g.db, vid) or nowplaying.shows(g.db, vid) else no(404, 'This picture is not here.')
 
 
 # ── Downloads ──

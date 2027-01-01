@@ -46,10 +46,10 @@ export function Menu({ label, items, head, trigger, onClose, pick }: Props) {
   useEffect(() => {
     if (!open) return
     const outside = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) close(false) }
-    const scrolled = (e: Event) => { if (!menu.current?.contains(e.target as Node)) close(false) }
+    const scrolled = (e: Event) => { if (!menu.current?.contains(e.target as Node)) close(false) }, turned = () => close(false)
     document.addEventListener('pointerdown', outside)
-    addEventListener('scroll', scrolled, true); addEventListener('resize', scrolled)
-    return () => { document.removeEventListener('pointerdown', outside); removeEventListener('scroll', scrolled, true); removeEventListener('resize', scrolled) }
+    addEventListener('scroll', scrolled, true); addEventListener('resize', turned)
+    return () => { document.removeEventListener('pointerdown', outside); removeEventListener('scroll', scrolled, true); removeEventListener('resize', turned) }
   }, [open])
 
   const keys = (e: KeyboardEvent) => {

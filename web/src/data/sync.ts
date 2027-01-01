@@ -96,6 +96,8 @@ async function poll() {
 /** Asks right away, for example after a change made here. */
 export function refreshNow() { if (running && visible()) void poll() }
 
+/** The device says so before its network really works: what fails now is soon tried again, not after the long pause of before. Only once the loss is on the page: a device that keeps saying so would never get there. */
+const back = () => { if (!online.peek()) failures = 0; refreshNow() }
 const shown = () => { if (visible()) refreshNow(); else clearTimeout(timer) }
 
 export function startSync(): () => void {
@@ -103,12 +105,12 @@ export function startSync(): () => void {
   failures = 0
   have = []
   document.addEventListener('visibilitychange', shown)
-  addEventListener('online', refreshNow)
+  addEventListener('online', back)
   refreshNow()
   return () => {
     running = false
     clearTimeout(timer)
     document.removeEventListener('visibilitychange', shown)
-    removeEventListener('online', refreshNow)
+    removeEventListener('online', back)
   }
 }

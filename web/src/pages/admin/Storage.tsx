@@ -21,7 +21,7 @@ const size = (n: number) => n ? bytes(n) : '0 GB', people = (n: number) => count
 
 function Uses({ s }: { s: Stored }) {
   const parts = [...s.people.map(p => ({ key: String(p.id), name: p.name, bytes: p.bytes, part: String(tintOf(p)) })), ...(s.bin.bytes ? [{ key: 'bin', name: msg`Bin`, bytes: s.bin.bytes, part: 'bin' }] : [])], all = parts.reduce((n, p) => n + p.bytes, 0)
-  const says = parts.map(p => `${p.key === 'bin' ? 'bin' : p.name} ${size(p.bytes)}`).join(', '), full = s.days_until_full
+  const says = parts.map(p => `${p.key === 'bin' ? p.name.toLowerCase() : p.name} ${size(p.bytes)}`).join(', '), full = s.days_until_full
   return (
     <Marked name="storage" class="panel">
       <div class="uses">

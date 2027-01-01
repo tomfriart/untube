@@ -35,7 +35,7 @@ ADMIN = {
     'POST /api/admin/people/<int:person>/password', 'POST /api/admin/people/<int:person>/look-after', 'POST /api/admin/people/<int:person>/member', 'DELETE /api/admin/people/<int:person>/pin', 'DELETE /api/admin/people/<int:person>/devices', 'GET /api/admin/settings', 'GET /api/admin/idle', 'PUT /api/admin/idle', 'GET /api/admin/sign-in', 'PUT /api/admin/sign-in', 'POST /api/admin/sign-in/try', 'DELETE /api/admin/people/<int:person>/outside', 'PUT /api/admin/settings',
     'GET /api/admin/downloads', 'GET /api/admin/requests', 'POST /api/admin/requests/<int:request_id>', 'PUT /api/admin/downloads', 'PUT /api/admin/downloads/<vid>', 'DELETE /api/admin/downloads/<vid>',
     'GET /api/admin/ntfy', 'PUT /api/admin/ntfy', 'GET /api/admin/answers', 'GET /api/admin/cards', 'GET /api/admin/films', 'PUT /api/admin/films', 'POST /api/admin/films/look',
-    'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin', 'GET /api/admin/videos/<vid>/thumb',
+    'GET /api/admin/storage', 'GET /api/admin/bin', 'POST /api/admin/bin/<vid>', 'DELETE /api/admin/bin/<vid>', 'DELETE /api/admin/bin',
     'GET /api/version', 'GET /api/export', 'POST /api/import', 'POST /api/app/restart', 'POST /api/several', 'DELETE /api/several',
 }
 CHILD = {
@@ -44,14 +44,14 @@ CHILD = {
     # A child only what it was given, and a member nothing without Cinema: films.film() says so.
     'GET /api/films/<i>', 'GET /api/films/<i>/board', 'GET /api/films/<i>/board.webp', 'GET /api/films/<i>/file', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/index.m3u8', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/begin.mp4', 'GET /api/films/<i>/<tab>/<int:size>-<int:sound>/<int:n>.m4s', 'POST /api/films/stop/<tab>', 'GET /api/films/<i>/subtitles/<key>.vtt',
 }
-CHECK = {'GET /api/now', 'GET /api/now/card', 'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/look', 'POST /api/films/look', 'GET /api/films/title/<int:n>/own', 'GET /api/films/title/<int:n>/which', 'GET /api/films/title/<int:n>/posters', 'GET /api/films/posters/<name>', 'PUT /api/films/title/<int:n>', 'PUT /api/films/title/<int:n>/poster', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
+CHECK = {'GET /api/now', 'GET /api/admin/videos/<vid>/thumb', 'GET /api/now/card', 'POST /api/check-now', 'POST /api/channels/<cid>/check', 'GET /api/films/look', 'POST /api/films/look', 'GET /api/films/title/<int:n>/own', 'GET /api/films/title/<int:n>/which', 'GET /api/films/title/<int:n>/posters', 'GET /api/films/posters/<name>', 'PUT /api/films/title/<int:n>', 'PUT /api/films/title/<int:n>/poster', 'PUT /api/children/<int:child>/films/<int:n>'}  # for admins, without the password again
 CINEMA = {
     'GET /api/films/titles', 'GET /api/films/home', 'GET /api/films/find', 'GET /api/films/any', 'PUT /api/films/<i>/progress', 'PUT /api/films/<i>/subtitles/<key>', 'PUT /api/films/seen', 'DELETE /api/films/going/<int:n>', 'GET /api/films/title/<int:n>', 'GET /api/films/pictures/<name>', 'GET /api/films/pictures/small/<name>', 'GET /api/films/stills/<name>', 'GET /api/children/<int:child>/films',
 }  # for admins, and for a member whom an admin lets into Cinema
 AGAIN = {'PUT /api/me/password', 'POST /api/me/outside', 'DELETE /api/me/outside'}  # for members, after the password
 MEMBER = {
     'POST /api/together', 'GET /api/together/way', 'POST /api/together/<code>/in', 'DELETE /api/together/<code>', 'GET /api/together/<code>/picture',
-    'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin',
+    'GET /api/me/outside', 'POST /api/door/prove/away', 'PUT /api/me/pin', 'PUT /api/me/network',
     'GET /api/children/<int:child>', 'PUT /api/children/<int:child>', 'POST /api/children/<int:child>/more', 'POST /api/children/<int:child>/present', 'POST /api/children/<int:child>/stop', 'PUT /api/children/<int:child>/pin',
     'GET /api/children/wishes', 'POST /api/children/wishes/<int:wish>', 'GET /api/children/<int:child>/find', 'GET /api/children/<int:child>/find/youtube', 'GET /api/children/<int:child>/watched', 'GET /api/children/<int:child>/films/<i>/picture',
     'GET /api/children/<int:child>/videos', 'PUT /api/children/<int:child>/videos/<vid>/channel', 'POST /api/children/<int:child>/videos', 'DELETE /api/children/<int:child>/videos/<vid>', 'GET /api/children/<int:child>/videos/<vid>/thumb',
@@ -408,7 +408,7 @@ class SettingsTests(AccessCase):
         self.conn.execute('UPDATE people SET space_gb = 1 WHERE id = ?', (noor,)); self.conn.commit()
         backend.log_activity(noor, 'info', 'storage', 'about her'); backend.log_activity(None, 'info', 'check', 'about the server'); backend.log_activity(1, 'info', 'storage', 'about him')
         got = kit.client('Noor').get('/api/status').get_json()
-        self.assertEqual(set(got), {'ok', 'generated_at', 'channels', 'videos', 'downloads', 'space', 'health', 'last_activity'})
+        self.assertEqual(set(got), {'ok', 'generated_at', 'channels', 'videos', 'downloads', 'space', 'health', 'last_activity', 'messages'})
         self.assertEqual((got['channels']['total'], got['videos'], got['space'], got['last_activity']['message']), (1, {'active': 1, 'ghost': 0}, {'used': 2 * 1024 ** 3, 'most': 1, 'full': True}, 'about her'))
         self.assertEqual([a['message'] for a in kit.client('Noor').get('/api/activity').get_json()], ['about her'])
         self.assertEqual([a['message'] for a in kit.client('Noor').get('/api/activity?category=check').get_json()], [])

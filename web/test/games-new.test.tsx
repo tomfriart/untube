@@ -158,6 +158,11 @@ describe('washing', () => {
   const rub = (game: HTMLElement, times = 1) => { const { field, e } = on(game); fireEvent.pointerDown(field, e(-.55, -.5)); over(game, times); fireEvent.pointerUp(field, e(0, 0)) }
   const wash = async (game: HTMLElement, name: RegExp, times = 12) => { click(tool(game, name)); rub(game, times); await pause(20) }
 
+  it('a tool that was just taken when one goes home falls without a word', async () => {
+    const wrong: unknown[] = [], note = (e: ErrorEvent) => { e.preventDefault(); wrong.push(e.error) }; addEventListener('error', note)
+    const { game } = await at('washing', 1), { e } = on(game); fireEvent.pointerDown(tool(game, /^Brush/), e(0, 0)); click(screen.getByRole('button', { name: 'Back to the games' }))
+    await new Promise(go => requestAnimationFrame(() => setTimeout(go, 30))); removeEventListener('error', note); expect(wrong).toEqual([])
+  })
   it('one takes the brush oneself: without anything in the hand nothing comes off, and the brush calls', async () => {
     const { game } = await at('washing', 1); expect(task()).toBe('Wash it clean'); expect(tools(game).map(t => [t.dataset.with, t.disabled])).toEqual([['brush', false], ['shower', true]]); expect(chosen(game)).toBeUndefined()
     rub(game, 12); await pause(20); expect(off(game)).toBe(0); expect(calls(game)).toEqual(['brush']); expect(game.querySelector('.g-using')).toBeNull()

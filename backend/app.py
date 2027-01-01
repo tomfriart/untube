@@ -1,4 +1,4 @@
-import os, re, json, uuid, threading, logging, time, sqlite3, subprocess, signal
+import errno, os, re, json, uuid, threading, logging, time, sqlite3, subprocess, signal
 import shutil
 import glob
 from collections import deque
@@ -9,6 +9,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 
 from flask import Flask, Response, abort, g, jsonify, request, send_file, send_from_directory
 from flask_cors import CORS
+from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 from werkzeug.utils import safe_join
 import yt_dlp
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -22,6 +23,7 @@ import filmlist
 import films
 import filmstream
 import move7
+import network
 import asking
 import browsing
 import checking
@@ -55,7 +57,7 @@ import watching
 import wishes
 from access import level
 from helpers import (
-    is_permanent_error, normalize_channel_url, retry_delay,
+    channels_in, is_permanent_error, normalize_channel_url, plain_error, retry_delay,
     safe_filename, safe_folder, subtitle_glob_pattern, subtitle_lang,
     effective_max_duration, duration_limit_raised,
 )
@@ -137,6 +139,30 @@ def _json_object():
     return d if isinstance(d, dict) else {}
 
 
+def _body():
+    """The same, but what is no object is refused."""
+    d = request.json
+    if d is not None and not isinstance(d, dict):
+        raise BadRequest
+    return d or {}
+
+
+def _text(d, key, default=''):
+    """A text out of what was sent, without what is around it."""
+    said = default if d.get(key) is None else d[key]
+    if not isinstance(said, str):
+        raise BadRequest
+    return said.strip()
+
+
+def _ids(d, key):
+    """The ids of videos out of what was sent."""
+    said = d.get(key) or []
+    if not isinstance(said, list) or not all(isinstance(i, str) for i in said):
+        raise BadRequest
+    return said
+
+
 DATA_DIR = Path(os.environ.get('DATA_DIR', './data'))
 DOWNLOADS_DIR = Path(os.environ.get('DOWNLOADS_DIR', './downloads'))
 DB_PATH = DATA_DIR / 'db.sqlite'
@@ -165,7 +191,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.8.1'
+APP_VERSION = '4.9.0'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -478,7 +504,7 @@ def update_video_metadata_fields(vid, view_count, like_count, description):
     conn = _get_conn()
     with conn:
         conn.execute(
-            'UPDATE videos SET view_count=?, like_count=?, description=?,'
+            "UPDATE videos SET view_count = COALESCE(NULLIF(?, 0), view_count), like_count = COALESCE(NULLIF(?, 0), like_count), description = COALESCE(NULLIF(?, ''), description),"
             ' metadata_updates=COALESCE(metadata_updates,0)+1,'
             ' metadata_updated_at=? WHERE id=?',
             (view_count, like_count, description,
@@ -637,7 +663,7 @@ def _judge(job, video, *, done=()):
 
 def _try_later(job, channel, error):
     """After a failure. When it never can work, or after the last try, it is skipped with the reason."""
-    vid, title = job['video_id'], job['title'] or job['video_id']
+    vid, title, error = job['video_id'], job['title'] or job['video_id'], plain_error(error)
     if not is_permanent_error(error):
         if downloads.put_off(_get_conn(), vid, error):
             logger.warning(f'  {vid} is tried again later')
@@ -645,13 +671,13 @@ def _try_later(job, channel, error):
         logger.error(f"  Giving up on {vid} after {downloads.TRIES} attempts: {error}")
         log_activity(None, 'error', 'download',
                      f"Gave up on '{title}' after {downloads.TRIES} attempts",
-                     {'video_id': vid, 'channel_id': channel['id'], 'error': str(error)[:300]})
+                     {'video_id': vid, 'channel_id': channel['id'], 'error': error[:300]})
         if server().get('notify_failures', True):
             messages.about_server(
                 _get_conn(), 'download_failed', 'Download failed',
-                f"{title} gave up after {downloads.TRIES} attempts: {str(error)[:200]}",
+                f"{title} gave up after {downloads.TRIES} attempts: {error[:200]}",
                 {'id': vid, 'channel_id': channel['id'], 'channel_name': channel['name'], 'thumbnail': job['thumbnail']})
-    downloads.give_up(_get_conn(), vid, str(error)[:300])
+    downloads.give_up(_get_conn(), vid, error[:300])
 
 
 def _stop(person, vids):
@@ -771,8 +797,8 @@ def get_channel_info(url):
         def _fetch():
             with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'playlist_items': '1',
                                    'ignoreerrors': True}) as ydl:
-                # A channel with only Shorts has no page with videos.
-                return ydl.extract_info(url.rstrip('/') + '/videos', download=False) or ydl.extract_info(url.rstrip('/') + '/shorts', download=False)
+                # A channel with only Shorts has no page with videos, and one that is only live neither of them.
+                return next((info for page in ('videos', 'shorts', 'streams') if (info := ydl.extract_info(f"{url.rstrip('/')}/{page}", download=False))), None)
         info = _retry(_fetch, label=f'get_channel_info({url})')
         if not info:
             return None
@@ -855,20 +881,21 @@ def fetch_channel_videos(channel_url, max_items=30):
     try:
         def _fetch():
             with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True,
-                                    'ignoreerrors': True,
                                     'playlist_items': f'1-{max_items}'}) as ydl:
                 return ydl.extract_info(target, download=False)
-        info = _retry(_fetch, label=f'fetch_channel_videos({base})')
+        info = _fetch()  # a channel that does not answer has its turn again later (_schedule_channel_retry)
         if not info:
             return [], 'YouTube returned no channel data (the channel may be unavailable)'
-        for e in ((info or {}).get('entries') or []):
+        for e in (info.get('entries') or []):
             if e and e.get('id'):
                 videos.append(_stub(e))
         logger.info(f"  {len(videos)} stubs from {base}")
         return videos, ''
     except Exception as e:
+        if 'does not have a videos tab' in str(e):
+            return [], ''  # only Shorts there, or live ones
         logger.error(f"Fetch error for {base}: {e}")
-        return [], str(e)
+        return [], plain_error(e)
 
 
 def fetch_channel_shorts(channel_url, most):
@@ -1712,7 +1739,7 @@ class _Looks:
             found, age = self._answers[stub['id']].result(timeout=seconds)
         except Exception as e:
             logger.error(f"  Pre-check of {stub['id']} failed: {e!r}")
-            return checking.Looked(stub, False, -1, (checking.NEVER if is_permanent_error(e) else '') + (str(e) or repr(e)))
+            return checking.Looked(stub, False, -1, (checking.NEVER if is_permanent_error(e) else '') + plain_error(e))
         return checking.Looked(found, age is not None and age <= days, -1 if age is None else age, '')
 
 
@@ -1734,7 +1761,12 @@ def check_for_new_videos(channel_id=None, retry_ids=None, retry_attempt=0, perso
         for ch in following.to_check(_get_conn(), channel_id or None, person if channel_id else None, of):
             if retry_ids and ch['id'] not in retry_ids:
                 continue
-            went = _check_channel(ch, known, looks)
+            try:
+                went = _check_channel(ch, known, looks)
+            except Exception as e:  # what went wrong with one keeps nobody from the others
+                logger.exception(f"  The check of {ch['name']} went wrong")
+                _record_channel_result(ch['id'], plain_error(e))
+                went = 'failed'
             if went == 'failed':
                 failed.append(ch['id'])
             elif went == 'new':
@@ -1817,6 +1849,9 @@ def _check_channel(ch, known, looks):
     _record_channel_result(cid, err)
     if err:
         return 'failed'
+    if (not ch['thumbnail'] or ch['name'] == cid) and time.time() - _unknown.get(cid, 0) > 86400:
+        _unknown[cid] = time.time()
+        _get_to_know(ch, url)
     went = ''
     for f in ch['followers']:
         person, pages = f['person'], [page[:f['most']] for page in (stubs, [] if checking.skips_shorts(f['wish'], f['settings']) else shorts) if page] or [[]]
@@ -1844,6 +1879,17 @@ def _check_channel(ch, known, looks):
             logger.info(f"  Auto-switched '{ch['name']}' to 'latest' mode")
     _wake()
     return went
+
+
+_unknown = {}  # when YouTube was last asked about a channel without a picture or a name: once a day is enough
+
+
+def _get_to_know(ch, url):
+    """How a channel looks, and how it is called when nobody knows: one out of a list that somebody read in. Before its videos come, whose folder has that name."""
+    info = get_channel_info(url) or {}
+    new = {k: info[k] for k in ('name', 'thumbnail', 'subscriber_count') if info.get(k) and (ch['name'] == ch['id'] if k == 'name' else not ch[k])}
+    following.change(_get_conn(), ch['followers'][0]['person'], ch['id'], new)
+    ch.update(new)
 
 
 def _take(person, stub, f):
@@ -1913,6 +1959,19 @@ def refresh_all_metadata():
 @app.errorhandler(413)
 def too_large(e):
     return jsonify({'error': f'File too large (max {MAX_UPLOAD_MB}MB)'}), 413
+
+
+@app.errorhandler(BadRequest)
+@app.errorhandler(UnsupportedMediaType)
+@app.errorhandler(OverflowError)
+@app.errorhandler(UnicodeEncodeError)
+@app.errorhandler(sqlite3.ProgrammingError)
+@app.errorhandler(OSError)
+def cannot_be(e):
+    """What was asked can not be read, or holds what no library can: a number without end, half a letter, a name as long as a page, a list where a text belongs."""
+    if isinstance(e, sqlite3.ProgrammingError) and 'binding parameter' not in str(e) or isinstance(e, OSError) and e.errno != errno.ENAMETOOLONG:
+        raise e
+    return jsonify({'error': 'That can not be read.'}), e.code if isinstance(e, UnsupportedMediaType) else 400
 
 
 @app.route('/api/channels', methods=['GET'])
@@ -1992,7 +2051,7 @@ def r_upd(cid):
     ch = following.channel(_get_conn(), me(), cid)
     if not ch:
         return jsonify({'error': 'Not found'}), 404
-    updates = dict(request.json or {})
+    updates = _body()
     if not access.is_admin():  # the rest is the same for everybody
         updates = {k: v for k, v in updates.items() if k in following.WISHES}
     if 'url' in updates:
@@ -2261,7 +2320,7 @@ def r_dl_queue():
 @level('member')
 def r_dl_queue_priority(vid):
     try:
-        priority = max(0, min(100, int((request.json or {}).get('priority', 0))))
+        priority = max(0, min(100, int(_body().get('priority', 0))))
     except Exception:
         return jsonify({'error': 'Invalid priority'}), 400
     if not downloads.prioritise(_get_conn(), me(), vid, priority):
@@ -2419,7 +2478,7 @@ def _is_there(vid):
 @level('member')
 def r_oneoff():
     import re
-    url = (request.json or {}).get('url', '').strip()
+    url = _text(_body(), 'url')
     if not url:
         return jsonify({'error': 'URL required'}), 400
     m = (re.search(r'[?&]v=([A-Za-z0-9_-]+)', url)
@@ -2486,10 +2545,13 @@ def r_import():
         data = json.loads(request.files['file'].read())
     except Exception:
         return jsonify({'error': 'Invalid JSON'}), 400
-    if data.get('version') != 1:
+    if not isinstance(data, dict) or data.get('version') != 1:
         return jsonify({'error': 'Unsupported backup version'}), 400
+    channels, times = data.get('channels') or [], data.get('watch_progress') or {}
+    if not (isinstance(channels, list) and all(isinstance(c, dict) for c in channels) and isinstance(times, dict) and all(isinstance(t, (int, float)) and abs(t) < 1e9 for t in times.values())):
+        return jsonify({'error': 'That can not be read.'}), 400
     imported_channels = 0
-    for ch in data.get('channels', []):
+    for ch in channels:
         if ch.get('id') and following.follow(_get_conn(), me(), ch):
             imported_channels += 1
     if isinstance(data.get('settings'), dict):
@@ -2499,7 +2561,7 @@ def r_import():
             save_settings(_apply_settings(data['settings'], get_settings(), other=True))
         except (TypeError, ValueError) as e:
             return jsonify({'error': f'Invalid setting in backup: {e}'}), 400
-    imported_wp = watching.import_times(_get_conn(), me(), data.get('watch_progress') or {})
+    imported_wp = watching.import_times(_get_conn(), me(), times)
     return jsonify({'ok': True, 'imported_channels': imported_channels, 'imported_watch_progress': imported_wp})
 
 
@@ -2621,6 +2683,19 @@ def r_upd_settings():
         return jsonify({'error': f'Invalid setting value: {e}'}), 400
     save_settings(s, server=not access.signing_in())
     return jsonify(_own_settings() if access.signing_in() else {**s, **_shelves()})
+
+
+@app.route('/api/me/network', methods=['PUT'])
+@level('member')
+def r_call_network():
+    """Whether the network of now is Wi-Fi, for a device that can not tell. Every answer says what it counts as."""
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict) or not isinstance(d.get('wifi'), bool):
+        return jsonify({'error': 'Say whether it is Wi-Fi.'}), 400
+    address = access.address()
+    if address:
+        network.call(_get_conn(), me(), address, d['wifi'])
+    return jsonify({'ok': True})
 
 
 def _apply_settings(d, s, other=False):
@@ -2753,17 +2828,28 @@ def _disk(media):
     return {'free': free, 'total': total, 'used': used, 'days_until_full': days_until_full}
 
 
+def _by_folder():
+    """How many bytes the files in each folder with downloads take. One that goes away while UnTube counts, as when a download is ready, counts for nothing."""
+    def weight(folder):
+        total = 0
+        for at, _, names in os.walk(folder):
+            for name in names:
+                try:
+                    total += os.stat(os.path.join(at, name)).st_size
+                except OSError:
+                    pass
+        return total
+    try:
+        return {folder.name: weight(folder) for folder in DOWNLOADS_DIR.iterdir() if folder.is_dir()}
+    except OSError:  # it is not there, or UnTube may not read it: the disk itself still has something to say
+        return {}
+
+
 @app.route('/api/storage/status', methods=['GET'])
 @level('admin')
 def r_storage_status():
     s = get_settings()
-    media_bytes = 0
-    try:
-        for ch_dir in DOWNLOADS_DIR.iterdir():
-            if ch_dir.is_dir():
-                media_bytes += sum(f.stat().st_size for f in ch_dir.rglob('*') if f.is_file())
-    except Exception:
-        pass
+    media_bytes = sum(_by_folder().values())
     disk = _disk(media_bytes)
     total, used, free = disk['total'], disk['used'], disk['free']
     return jsonify({
@@ -2865,6 +2951,12 @@ def _scan_library_reconcile():
     return missing, untracked, duplicates
 
 
+def _disk_away(missing, untracked):
+    """Not one video has its file, and no other one is there either. Then the disk with the downloads did not start, rather than that somebody deleted them all."""
+    there = _get_conn().execute("SELECT COUNT(*) FROM videos WHERE file_path != ''").fetchone()[0]
+    return len(missing) == there and there > 1 and not untracked
+
+
 @app.route('/api/library/reconcile', methods=['GET'])
 @level('admin')
 def r_library_reconcile():
@@ -2873,15 +2965,18 @@ def r_library_reconcile():
         'missing': missing,
         'untracked': untracked,
         'duplicates': duplicates,
+        'empty': _disk_away(missing, untracked),
     })
 
 
 @app.route('/api/library/reconcile', methods=['POST'])
 @level('admin')
 def r_library_reconcile_action():
-    action = str((request.json or {}).get('action') or '')
+    action = str(_body().get('action') or '')
     missing, untracked, duplicates = _scan_library_reconcile()
     if action == 'mark_missing_ghost':
+        if _disk_away(missing, untracked):
+            return jsonify({'error': 'UnTube finds not one video in the folder with the downloads. Is that disk connected?'}), 409
         # The media file is gone, for everybody who had it; its leftover
         # subtitles and storyboard go too.
         for row in missing:
@@ -2927,7 +3022,7 @@ def r_cleanup_preview():
 @app.route('/api/storage/cleanup', methods=['POST'])
 @level('admin')
 def r_cleanup_run():
-    d = request.json or {}
+    d = _body()
     do_parts = bool(d.get('parts'))
     do_orphans = bool(d.get('orphans'))
     if not (do_parts or do_orphans):
@@ -3073,7 +3168,7 @@ def r_backup_restore():
 
 
 def _restore_backup():
-    payload = request.get_json(silent=True) or {}
+    payload = _json_object()
     given = lambda key: str(payload.get(key) or request.form.get(key) or '').strip()  # noqa: E731
     upload, name, sent = request.files.get('file'), given('name'), None
     if upload is not None:
@@ -3197,7 +3292,7 @@ def _playlist_stub(entry, fallback_channel=''):
 @app.route('/api/playlists/import/preview', methods=['POST'])
 @level('member')
 def r_playlist_import_preview():
-    d = request.json or {}
+    d = _body()
     url = str(d.get('url') or '').strip()
     try:
         limit = max(1, min(100, int(d.get('limit', 50))))
@@ -3207,12 +3302,12 @@ def r_playlist_import_preview():
         return jsonify({'error': 'Enter a YouTube video, playlist, or channel URL'}), 400
     try:
         with yt_dlp.YoutubeDL({
-            **base_opts(), 'extract_flat': True, 'ignoreerrors': True,
+            **base_opts(), 'extract_flat': True,
             'playlist_items': f'1-{limit}',
         }) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
-        return jsonify({'error': str(e)[:400]}), 400
+        return jsonify({'error': plain_error(e)[:400]}), 400
     if not info:
         return jsonify({'error': 'YouTube returned no data for that URL'}), 400
     entries = info.get('entries')
@@ -3233,7 +3328,7 @@ def r_playlist_import_preview():
 def r_playlist_import():
     if refused := _no_lists():
         return refused
-    d = request.json or {}
+    d = _body()
     videos = d.get('videos') or []
     if not isinstance(videos, list) or not videos:
         return jsonify({'error': 'Select at least one video'}), 400
@@ -3279,18 +3374,18 @@ def r_playlists():
 @app.route('/api/playlists', methods=['POST'])
 @level('member')
 def r_create_playlist():
-    d = request.json or {}
-    name = (d.get('name') or '').strip()
+    d = _body()
+    name = _text(d, 'name')
     if not name:
         return jsonify({'error': 'Name is required'}), 400
-    return jsonify(playlists.make(_get_conn(), me(), name, d.get('description', ''))), 201
+    return jsonify(playlists.make(_get_conn(), me(), name, _text(d, 'description'))), 201
 
 
 @app.route('/api/playlists/<pl_id>', methods=['PUT'])
 @level('member')
 def r_update_playlist(pl_id):
-    d = request.json or {}
-    changed = playlists.change(_get_conn(), me(), pl_id, name=d.get('name'), description=d.get('description'))
+    d = _body()
+    changed = playlists.change(_get_conn(), me(), pl_id, name=_text(d, 'name'), description=None if d.get('description') is None else _text(d, 'description'))
     return jsonify(changed) if changed else (jsonify({'error': 'Playlist not found'}), 404)
 
 
@@ -3304,7 +3399,7 @@ def r_delete_playlist(pl_id):
 @app.route('/api/playlists/<pl_id>/videos', methods=['POST'])
 @level('member')
 def r_add_to_playlist(pl_id):
-    video_ids = (request.json or {}).get('video_ids', [])
+    video_ids = _ids(_body(), 'video_ids')
     if not video_ids:
         return jsonify({'error': 'No video IDs provided'}), 400
     added = playlists.put_in(_get_conn(), me(), pl_id, video_ids, _cinema())
@@ -3323,7 +3418,7 @@ def r_remove_from_playlist(pl_id, video_id):
 @app.route('/api/playlists/<pl_id>/reorder', methods=['PUT'])
 @level('member')
 def r_reorder_playlist(pl_id):
-    order = (request.json or {}).get('order', [])
+    order = _ids(_body(), 'order')
     if not order:
         return jsonify({'error': 'No order provided'}), 400
     playlists.order(_get_conn(), me(), pl_id, order)
@@ -3347,11 +3442,11 @@ def r_tags():
 @app.route('/api/tags', methods=['POST'])
 @level('member')
 def r_create_tag():
-    d = request.json or {}
-    name = (d.get('name') or '').strip()
+    d = _body()
+    name = _text(d, 'name')
     if not name:
         return jsonify({'error': 'Name is required'}), 400
-    color = (d.get('color') or '#6366f1').strip()
+    color = _text(d, 'color') or '#6366f1'
     tag_id = rules.make_tag(_get_conn(), me(), name, color)
     if tag_id is None:
         return jsonify({'error': 'Tag already exists'}), 409
@@ -3361,8 +3456,8 @@ def r_create_tag():
 @app.route('/api/tags/<int:tag_id>', methods=['PUT'])
 @level('member')
 def r_update_tag(tag_id):
-    d = request.json or {}
-    if not rules.change_tag(_get_conn(), me(), tag_id, **{k: d[k] or '' for k in ('name', 'color') if k in d}):
+    d = _body()
+    if not rules.change_tag(_get_conn(), me(), tag_id, **{k: _text(d, k) for k in ('name', 'color') if k in d}):
         return jsonify({'error': 'Tag already exists'}), 409
     return jsonify({'ok': True})
 
@@ -3383,7 +3478,7 @@ def r_channel_tags(cid):
 @app.route('/api/channels/<cid>/tags', methods=['POST'])
 @level('member')
 def r_add_channel_tag(cid):
-    tag_id = (request.json or {}).get('tag_id')
+    tag_id = _body().get('tag_id')
     if not tag_id:
         return jsonify({'error': 'tag_id required'}), 400
     if not rules.tag_channel(_get_conn(), me(), cid, tag_id):
@@ -3409,11 +3504,11 @@ def r_rules():
 @app.route('/api/rules', methods=['POST'])
 @level('member')
 def r_create_rule():
-    d = request.json or {}
-    if not (d.get('pattern') or '').strip():
+    d = _body()
+    if not _text(d, 'pattern'):
         return jsonify({'error': 'Pattern is required'}), 400
     try:
-        rule_id = rules.make_rule(_get_conn(), me(), name=d.get('name'), pattern=d['pattern'], match_type=d.get('match_type', 'contains'),
+        rule_id = rules.make_rule(_get_conn(), me(), name=_text(d, 'name'), pattern=d['pattern'], match_type=d.get('match_type', 'contains'),
                                   field=d.get('field', 'title'), action=d.get('action', 'tag'), tag_id=d.get('tag_id'))
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
@@ -3423,9 +3518,9 @@ def r_create_rule():
 @app.route('/api/rules/<int:rule_id>', methods=['PUT'])
 @level('member')
 def r_update_rule(rule_id):
-    d = request.json or {}
+    d = _body()
     try:
-        rules.change_rule(_get_conn(), me(), rule_id, **{k: d[k] for k in ('name', 'pattern', 'match_type', 'field', 'action', 'tag_id', 'enabled') if k in d})
+        rules.change_rule(_get_conn(), me(), rule_id, **{k: _text(d, k) if k in ('name', 'pattern') else d[k] for k in ('name', 'pattern', 'match_type', 'field', 'action', 'tag_id', 'enabled') if k in d})
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
     return jsonify({'ok': True})
@@ -3461,8 +3556,8 @@ def r_archive_video(vid):
 @app.route('/api/watch-later', methods=['POST'])
 @level('member')
 def r_add_watch_later():
-    d = request.json or {}
-    video_id = d.get('video_id', '').strip()
+    d = _body()
+    video_id = _text(d, 'video_id')
     bucket = d.get('bucket', 'today')
     if not video_id:
         return jsonify({'error': 'video_id required'}), 400
@@ -3530,7 +3625,7 @@ def r_test_notifications():
 @app.route('/api/watch-stats', methods=['POST'])
 @level('member')
 def r_add_watch_stats():
-    body = request.json or {}
+    body = _body()
     try:
         n = int(body.get('seconds', 0))
     except (TypeError, ValueError):
@@ -3610,8 +3705,8 @@ def r_channel_health(cid):
                         'url': fresh.get('url'), 'last_checked': fresh.get('last_checked'),
                         'error_count': fresh.get('error_count', 0)})
     except Exception as e:
-        _record_channel_result(cid, str(e))
-        return jsonify({'ok': False, 'error': str(e)})
+        _record_channel_result(cid, plain_error(e))
+        return jsonify({'ok': False, 'error': plain_error(e)})
 
 
 def _on_youtube(ch, words, most, start=0, shorts=False):
@@ -3736,8 +3831,7 @@ ASK_AT_ONCE = 10  # questions, so that the admins keep an overview
 @level('member')
 def r_manual_download():
     d = _json_object()
-    video_ids = [str(v) for v in (d.get('video_ids') or []) if v] if isinstance(d.get('video_ids'), list) else []
-    channel_id = d.get('channel_id', '')
+    video_ids, channel_id = [v for v in _ids(d, 'video_ids') if v], _text(d, 'channel_id')
 
     if not video_ids or not channel_id:
         return jsonify({'error': 'video_ids and channel_id required'}), 400
@@ -3849,32 +3943,20 @@ def r_comments(vid):
 def r_import_takeout():
     if refused := _no_lists():
         return refused
-    import csv
-    import io
-    import re
     if 'file' not in request.files:
         return jsonify({'error': 'No file provided'}), 400
     try:
-        raw = request.files['file'].read().decode('utf-8')
-    except Exception:
+        found = channels_in(request.files['file'].read().decode('utf-8-sig'))
+    except ValueError:
         return jsonify({'error': 'Could not read file'}), 400
-    channel_ids = set()
-    for line in raw.splitlines():
-        m = re.search(r'channel/([A-Za-z0-9_-]+)', line)
-        if m:
-            channel_ids.add(m.group(1))
-            continue
-        m2 = re.search(r'Channel ID[:\s]+([A-Za-z0-9_-]+)', line)
-        if m2:
-            channel_ids.add(m2.group(1))
     imported = 0
     skipped = 0
-    for cid in channel_ids:
-        if following.follow(_get_conn(), me(), {'id': cid, 'name': cid, 'url': f'https://www.youtube.com/channel/{cid}'}):
+    for cid, name in found.items():
+        if following.follow(_get_conn(), me(), {'id': cid, 'name': name or cid, 'url': f'https://www.youtube.com/channel/{cid}'}):
             imported += 1
         else:
             skipped += 1
-    return jsonify({'ok': True, 'imported': imported, 'skipped': skipped, 'total_found': len(channel_ids)})
+    return jsonify({'ok': True, 'imported': imported, 'skipped': skipped, 'total_found': len(found)})
 
 
 # ─── Smart Retention ────────────────────────────────────────────
@@ -3938,8 +4020,11 @@ def _enforce_channel_retention():
 @app.route('/api/channels/<cid>/speed', methods=['PUT'])
 @level('member')
 def r_set_channel_speed(cid):
-    d = request.json or {}
-    speed = float(d.get('speed', 1.0))
+    d = _body()
+    try:
+        speed = float(d.get('speed', 1.0))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'The speed must be a number'}), 400
     speed = max(0.25, min(4.0, speed))
     following.change(_get_conn(), me(), cid, {'playback_speed': speed})
     return jsonify({'ok': True, 'speed': speed})
@@ -4794,6 +4879,7 @@ def r_status():
             'restart_required': _ytdlp_restart_required,
         },
         'scheduler': jobs,
+        'messages': messages.missed(conn, me()),
         'last_activity': dict(last_activity) if last_activity else None,
     }
     if access.signing_in():
@@ -4887,13 +4973,7 @@ def r_app_restart():
 @app.route('/api/storage', methods=['GET'])
 @level('member')
 def r_storage():
-    sizes = {}
-    if DOWNLOADS_DIR.exists():
-        for ch_dir in DOWNLOADS_DIR.iterdir():
-            if ch_dir.is_dir():
-                total = sum(f.stat().st_size for f in ch_dir.rglob('*') if f.is_file())
-                sizes[ch_dir.name] = total
-    conn = _get_conn()
+    sizes, conn = _by_folder(), _get_conn()
     if len(people.everyone(conn)) > 1:  # the names of channels say what somebody watches
         mine = {safe_folder(c['name']) for c in following.channels(conn, me())}
         sizes = {name: size for name, size in sizes.items() if name in mine}

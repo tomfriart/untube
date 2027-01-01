@@ -45,6 +45,7 @@ class Standin:
         self.accounts = json.loads(json.dumps(ACCOUNTS))
         self.signing, self.kid, self.keys = KEYS[0], 'one', {'keys': [public(KEYS[0], 'one')]}
         self.who, self.since, self.session = None, 0, ''  # who has a session there, when the password was typed, and what the session is called
+        self.login, self.before, self.typed = 0, None, 0  # which time of signing in this is, which one it was when somebody had to do it again, and how often that was on one visit
         self.tells = tells  # where it says that somebody signed out
         self.codes, self.asked, self.spoil = {}, [], {}
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -53,7 +54,18 @@ class Standin:
         self.server.shutdown(); self.server.server_close()
 
     def sign_in(self, name, ago=0):
-        self.who, self.since, self.session = name, int(time.time()) - ago, secrets.token_hex(32)
+        self.who, self.since, self.session, self.before = name, int(time.time()) - ago, secrets.token_hex(32), None
+        self.login += 1
+
+    def asks_again(self, asked):
+        """Whether somebody with a session has to sign in once more. As authentik does it: `prompt` counts once in a session, and `max_age` every time."""
+        if self.spoil.get('ignores_prompt'):
+            return False
+        old = int(asked.get('max_age') or 0) and time.time() - self.since > int(asked['max_age'])
+        if old or asked.get('prompt') == 'login' and self.before in (None, self.login):
+            self.before = self.login
+            return True
+        return False
 
     def goodbye(self, **changed):
         """What it says when the session that is open there ends. None takes something out."""
@@ -78,13 +90,16 @@ class Standin:
         self.codes[code] = {**asked, 'who': name, 'since': self.since, 'sid': self.session}
         return asked['redirect_uri'] + '?' + urlencode({'code': code, 'state': asked['state'], **self.spoil.get('back', {})})
 
-    def visit(self, address):
-        """A browser that has a session there, or types the password because it has to. Returns where it is sent."""
+    def visit(self, address, signs_in=None):
+        """A browser that has a session there, or types the password because it has to. `signs_in`: nobody has a session there yet, and this is who comes. Returns where it is sent."""
         at = urlsplit(address); asked = {k: v[0] for k, v in parse_qs(at.query).items()}
         assert at.path == '/application/o/authorize/' and asked['client_id'] == self.client and asked['redirect_uri'] in self.backs and asked['response_type'] == 'code', asked
         assert 'openid' in asked['scope'].split() and asked['code_challenge_method'] == 'S256' and len(asked['code_challenge']) == 43 and len(asked['state']) > 20 and len(asked['nonce']) > 20
-        if asked.get('prompt') == 'login' and not self.spoil.get('ignores_prompt'):
-            self.since = int(time.time())
+        self.typed = 0
+        if signs_in:
+            self.sign_in(signs_in); self.typed += 1
+        while self.asks_again(asked):  # every time it is back at the same address
+            self.since, self.login, self.typed = int(time.time()), self.login + 1, self.typed + 1
         return self.go_back(asked, self.who)
 
     def claims(self, code):
@@ -155,7 +170,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(400, 'This address is not known here.', 'text/plain')
         if 'as' in asked:
             s.sign_in(asked.pop('as'))
-        elif s.who is None or s.ask or asked.get('prompt') == 'login':
+        elif s.who is None or s.ask or s.asks_again(asked):
             rest = html.escape(query)
             links = ''.join(f'<p><a id="{n}" href="?{rest}&amp;as={n}">Go on as {n}</a></p>' for n in s.accounts)
             return self.answer(200, f'<!doctype html><meta name="viewport" content="width=device-width"><title>Made-up service</title><h1>A made-up service for tests</h1>{links}', 'text/html')

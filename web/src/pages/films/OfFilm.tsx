@@ -1,6 +1,6 @@
 /** What stands under a film or episode that plays: what it is of, what it is about, and how it gets here. */
 import type { ComponentChildren } from 'preact'
-import { whichOne, within, type Place } from '../../films/list'
+import { ofWhat, within, type Place } from '../../films/list'
 import { sizeName, type Film, type Way } from '../../films/source'
 import type { Playback } from '../../player/playback'
 import { msg } from '../../lib/words'
@@ -20,12 +20,12 @@ const HOW: Record<Way, (f: Film, chosen: boolean) => string> = {
   convert: (f, chosen) => msg`${f.chip ? msg`The graphics chip` : msg`The processor`} of the server ${chosen ? msg`makes the picture smaller` : msg`converts the picture, as this browser or screen can not show it`}.${f.chip ? '' : msg` That is a lot of work.`}`,
 }
 
-export function OfFilm({ f, p, source, at, children }: { f: Film; p: Playback; source: { way: (quality: string, sound: number) => Way; first: () => string }; at: Place; /** What follows on it. */ children?: ComponentChildren }) {
-  const about = [f.series, f.season === null ? '' : whichOne(f).replace(/^S/, 's')].filter(Boolean).join(', ')
+export function OfFilm({ f, p, source, at, children }: { f: Film; p: Playback; source: { way: (quality: string, sound: number) => Way; qualities: () => [string, string][] }; at: Place; /** What follows on it. */ children?: ComponentChildren }) {
+  const about = ofWhat(f)
   return <>
     {about && <p><a class="ci-of" href={within(at, f.of)}>{about}</a></p>}
     {f.text && <p class="title-text">{f.text}</p>}
     {children}
-    <details class="ci-how"><summary>{msg`How it plays`}</summary><p class="mut">{inWords(f, p.sound.value)}</p><p class="mut">{HOW[source.way(p.quality.value, p.sound.value)](f, source.first() === 'original')}</p></details>
+    <details class="ci-how"><summary>{msg`How it plays`}</summary><p class="mut">{inWords(f, p.sound.value)}</p><p class="mut">{HOW[source.way(p.quality.value, p.sound.value)](f, source.qualities()[0]?.[0] === 'original')}</p></details>
   </>
 }

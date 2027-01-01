@@ -330,6 +330,18 @@ class SubtitleTests(Case):
         key = next(s['key'] for s in self.get(i).get_json()['subtitles'] if s['key'][0] == 'i')
         self.assertTrue(self.get(f'{i}/subtitles/{key}.vtt').get_data(as_text=True).startswith('WEBVTT'))
 
+    def test_from_inside_another_file_of_the_same_film(self):
+        """A better version takes its place while UnTube runs."""
+        i, path = self.look()['The night train (2019)'], self.media / 'films/The night train (2019)/The night train (2019).mkv'
+        says = lambda: self.get(f'{i}/subtitles/i0.vtt').get_data(as_text=True)
+        self.assertIn('Er is nog iemand aan boord', says())
+        words, other = self.media / 'other.srt', self.media / 'films/other.mkv'
+        words.write_text(SRT.format('wissel'))
+        clips.ffmpeg('-i', path, '-i', words, '-map', '0:v', '-map', '0:a', '-map', '1:s', '-c', 'copy', other)
+        os.replace(other, path)
+        self.assertEqual(self.look()['The night train (2019)'], i)
+        self.assertIn('Wat een wissel', says())
+
     def test_while_they_are_taken_out(self):
         i = self.look()['The night train (2019)']
         key = next(s['key'] for s in self.get(i).get_json()['subtitles'] if s['key'][0] == 'i')

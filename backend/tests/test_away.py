@@ -173,7 +173,7 @@ class NotInTests(AwayCase):
         self.connected('noor'); self.there.sign_in('noor', ago=3600); outside.save(self.conn, {'groups': []}); b = self.there_and_back(); self.assertEqual((self.arrived(b)['what'], self.me(b)), ('no-access', None))
 
     def test_another_account(self):
-        b = Away(); self.assertNotIn('prompt=login', b.leave()[1]['to']); self.assertIn('prompt=login', b.leave(other=True)[1]['to'])
+        b = Away(); self.assertNotIn('max_age', b.leave()[1]['to']); self.assertIn('max_age=5', b.leave(other=True)[1]['to'])
         self.there.sign_in('tess', ago=3600); self.there_and_back(b); self.assertEqual(self.arrived(b)['what'], 'no-access'); b.leave(other=True); self.assertIsNone(self.arrived(b))  # gone again, and came home by itself
 
     def test_it_does_not_answer(self):
@@ -223,11 +223,17 @@ class SharedDevicesTests(AwayCase):
     def test_a_session_there_opens_no_profile(self):
         """Whoever holds the tablet could open it otherwise: a child, for one."""
         self.connected(); b = Away(); b.sign_in('Sam', 'the password of Sam'); b.post('/door/leave')
-        self.assertIn('prompt=login', b.leave()[1]['to'])
+        self.assertIn('max_age=30', b.leave()[1]['to'])
         self.there.spoil = {'ignores_prompt': True}
         with self.assertLogs('app', logging.WARNING): self.there_and_back(b)
-        self.assertEqual((self.arrived(b), self.me(b)), ({'what': 'failed', 'why': 'wrong'}, None))
+        self.assertEqual((self.arrived(b), self.me(b)), ({'what': 'failed', 'why': 'again'}, None))
         self.there.spoil = {}; self.there_and_back(b); self.assertEqual((self.me(b), [p['name'] for p in b.door()['people']], b.get('/me')[1]['shared']), ('Noor', ['Noor', 'Sam'], True))
+
+    def test_out_and_in_again(self):
+        """The same evening, with the session there still open: every time it asks, and every time they get in."""
+        self.connected(); b = Away(); b.sign_in('Sam', 'the password of Sam'); b.post('/door/leave'); self.there.sign_in('noor', ago=3600)
+        for _ in range(3):
+            b.land(self.there.visit(b.leave()[1]['to'])); self.assertEqual(self.me(b), 'Noor'); b.post('/door/leave'); self.there.since -= 3600
 
     def test_not_from_the_kids_look(self):
         self.connected('robin'); kids.add(self.conn, self.who['Finn'], 1, 'en'); b = Away(); b.sign_in('Robin', ROBIN); to = b.leave()[1]['to']; b.post('/door/open', {'person': self.who['Finn']}); self.assertEqual(self.me(b), 'Finn')
@@ -278,7 +284,7 @@ class MyOwnTests(AwayCase):
 
     def test_connecting(self):
         self.assertEqual(self.mine(), {'name': 'authentik', 'as': None, 'since': None})
-        self.assertEqual(self.go(), ((303, '/#settings/you'), {'back': True, 'bad': ''})); self.assertEqual(self.asked['prompt'], ['login'])  # not with whoever has a session open there
+        self.assertEqual(self.go(), ((303, '/#settings/you'), {'back': True, 'bad': ''})); self.assertEqual(self.asked['max_age'], ['5'])  # not with whoever has a session open there, nor who signed in there a moment ago
         got = self.mine(); self.assertEqual((got['as'], got['since'][:4]), ('noor', str(self.moment.year))); self.assertEqual(self.noor.get('/me/outside')[1], {'back': False, 'bad': ''})  # said once
         self.assertEqual((self.me(self.noor), self.me(self.there_and_back())), ('Noor', 'Noor'))
         self.tellNothing()
@@ -344,7 +350,7 @@ class ItIsYouTests(AwayCase):
         self.there.sign_in(account, ago=3600); return b.land(self.there.visit(got['to']))
 
     def test_it_is_them(self):
-        self.assertFalse(self.sure()); self.assertEqual(self.go(), (303, '/#admin/people')); self.assertEqual(self.asked['prompt'], ['login'])
+        self.assertFalse(self.sure()); self.assertEqual(self.go(), (303, '/#admin/people')); self.assertEqual(self.asked['max_age'], ['30'])
         self.assertTrue(self.sure()); self.assertEqual((self.how(), self.how()), ({'back': True, 'bad': ''}, {'back': False, 'bad': ''})); self.assertEqual(self.sessions(), [None])  # they came with a password of here
         self.later(minutes=16); self.assertFalse(self.sure())
 
@@ -352,7 +358,14 @@ class ItIsYouTests(AwayCase):
         self.go(account='noor'); self.assertFalse(self.sure()); self.assertEqual(self.how()['bad'], 'You signed in there as noor, and that is another account than yours.'); self.assertEqual(self.me(self.robin), 'Robin')
 
     def test_an_open_session_there_is_not_enough(self):
-        self.there.spoil = {'ignores_prompt': True}; self.go(); self.assertFalse(self.sure()); self.assertIn('Log', self.how()['bad'])
+        self.there.spoil = {'ignores_prompt': True}; self.go(); self.assertFalse(self.sure()); self.assertEqual(self.how()['bad'], 'authentik let you through without asking who you are. Sign out there, and try again.')
+
+    def test_once_more_in_the_same_session(self):
+        """An hour later, and another hour, and nobody signed out there in the meantime."""
+        self.go(); self.assertTrue(self.sure()); self.how()
+        for _ in range(2):
+            self.forget_proof(); self.there.since -= 3600; self.assertFalse(self.sure())
+            self.robin.land(self.there.visit(self.robin.post('/door/prove/away', {'at': self.AT})[1]['to'])); self.assertEqual((self.how(), self.sure()), ({'back': True, 'bad': ''}, True))
 
     def test_no_access_any_more(self):
         self.there.accounts['robin']['groups'] = []; self.addCleanup(self.there.accounts['robin'].update, groups=['untube-admins', 'family']); self.go(); self.assertFalse(self.sure()); self.assertIn('no access', self.how()['bad'])

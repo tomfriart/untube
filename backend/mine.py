@@ -186,7 +186,7 @@ def my_data():
 @addresses.get('/api/me/messages')
 @level('member')
 def my_messages():
-    return jsonify(messages.about(g.db, g.person))
+    return jsonify({**messages.about(g.db, g.person), 'missed': messages.missed(g.db, g.person, own=True)})
 
 
 @addresses.put('/api/me/messages')

@@ -4,7 +4,11 @@ import { QUALITIES } from '../../player/logic'
 import { Select } from '../../ui/Select'
 import { ITEMS } from './catalog'
 import { Choice, Num, Pick, playable, title, Toggle } from './fields'
-import { Section, Setting } from './Row'
+import { Row, Section, Setting } from './Row'
+import { api } from '../../lib/api'
+import { moves, seen, told } from '../../lib/network'
+import { Button } from '../../ui/Button'
+import { toast } from '../../ui/Toast'
 import { msg } from '../../lib/words'
 
 const KINDS = [['sponsor', msg`Sponsor`], ['selfpromo', msg`Self-promotion`], ['interaction', msg`Interaction`], ['intro', msg`Intro`], ['outro', msg`Outro`], ['music_offtopic', msg`Non-music`]] as const
@@ -24,8 +28,27 @@ const SKIPS: [string, string][] = [['5', msg`After 5 seconds`], ['3', msg`After 
 
 /** What was chosen and is too much by now counts as the best there is. */
 function Watching() {
-  const all = playable(QUALITIES), now = String(settings.value.playback_quality ?? 'original')
-  return <Setting is="playback_quality"><Select label={title('playback_quality')} value={all.some(([q]) => q === now) ? now : all[1]?.[0] ?? 'original'} options={all} onChange={playback_quality => { void saveSettings({ playback_quality }) }} /></Setting>
+  const s = settings.value, all = playable(QUALITIES), within = (q: string) => all.some(([x]) => x === q) ? q : all[1]?.[0] ?? 'original'
+  return (
+    <>
+      <Toggle is="auto_quality" />
+      {s.auto_quality !== false && <>
+        <Setting is="playback_quality"><Select label={title('playback_quality')} value={within(String(s.playback_quality ?? 'original'))} options={all} onChange={playback_quality => { void saveSettings({ playback_quality }) }} /></Setting>
+        <Setting is="playback_quality_mobile"><Select label={title('playback_quality_mobile')} value={s.playback_quality_mobile ? within(s.playback_quality_mobile) : ''} options={[['', msg`As on Wi-Fi`], ...all]} onChange={playback_quality_mobile => { void saveSettings({ playback_quality_mobile }) }} /></Setting>
+        <Here />
+      </>}
+    </>
+  )
+}
+
+/** What a phone or tablet counts as at this moment. One that does not know it itself can be told. */
+function Here() {
+  const name = msg`This network`
+  if (!moves || !(told.value || seen.value)) return null
+  if (told.value) return <Row title={name} text={told.value === 'wifi' ? msg`This device is on Wi-Fi.` : msg`This device is on mobile data.`} />
+  if (seen.value === 'home') return <Row title={name} text={msg`The same network as UnTube, so this counts as Wi-Fi.`} />
+  const known = seen.value === 'known', say = () => api('/api/me/network', { method: 'PUT', json: { wifi: !known } }).catch((e: Error) => { toast(e.message, { kind: 'error' }) })
+  return <Row title={name} text={known ? msg`You said that this is Wi-Fi.` : msg`UnTube does not know this network, so it counts as mobile data.`}><Button onClick={() => { void say() }}>{known ? msg`It is not Wi-Fi` : msg`It is Wi-Fi`}</Button></Row>
 }
 
 export function Playback() {

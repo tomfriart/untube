@@ -20,8 +20,8 @@ describe('in the player', () => {
     expect(screen.queryByRole('alert')).toBeNull(); location.hash = '#rejected'; await waitFor(() => expect(s.sent('POST', '/api/hls/x/1080/stop')).toHaveLength(1))
   })
   it.each([['av1', []], ['h264', ['av01']], ['', ['av01']], [undefined, ['av01']]])('plays the file itself where it can: %s', async (codec, not) => { plays(...not); const s = await watch({ more: { ...(codec !== undefined && { codec }) } }); expect(src(s.media)).toBe(FILE); s.media.ready(); await settle(); expect(src(s.media)).toBe(FILE) })
-  it('offers every size but the file, and a smaller one is only for this video', async () => {
-    const s = await watch({ more: { codec: 'av1' } }); s.media.ready(); await userEvent.click(button('Quality: 1080p')); expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['1080p', '720p', '480p', '360p'])
+  it('offers every size but the file, and a smaller one changes no setting', async () => {
+    const s = await watch({ more: { codec: 'av1' } }); s.media.ready(); await userEvent.click(button('Quality: 1080p')); expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['Automatic1080p', '1080p', '720p', '480p', '360p'])
     await userEvent.click(within(screen.getByRole('menu')).getByText('480p')); await waitFor(() => expect(src(s.media)).toBe('/api/hls/x/480/index.m3u8')); await settle(); expect(s.sent('PUT', '/api/settings')).toEqual([])
   })
   it('the size one always wants stays', async () => { const s = await watch({ more: { codec: 'av1' }, settings: { playback_quality: '480' } }); expect(src(s.media)).toBe('/api/hls/x/480/index.m3u8') })

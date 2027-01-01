@@ -85,8 +85,8 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
   }
   const inToy = (p: Point): Point => ({ x: (p.x - x0) / size * 100, y: (p.y - y0) / size * 100 })
   const move = (e: PointerEvent) => {
-    const h = hold.current; if (h?.id !== e.pointerId) return
-    const b = field.current!.getBoundingClientRect(), p = { x: e.clientX - b.left, y: e.clientY - b.top }, q = inToy(p)
+    const h = hold.current, f = field.current; if (h?.id !== e.pointerId || !f) return // one can be home by the next picture
+    const b = f.getBoundingClientRect(), p = { x: e.clientX - b.left, y: e.clientY - b.top }, q = inToy(p)
     if (sprite.current) sprite.current.style.translate = `${p.x}px ${p.y}px`
     const from = h.last ?? q; h.last = q
     if (q.x < -EDGE || q.y < -EDGE || q.x > 100 + EDGE || q.y > 100 + EDGE) return

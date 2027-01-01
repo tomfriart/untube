@@ -23,7 +23,7 @@ import { msg, NUMBERS } from '../../lib/words'
 
 const AND = new Intl.ListFormat(NUMBERS)
 /** By whom, starting with who reads it. */
-const by = (names: string[], me: string | undefined) => AND.format([...names.filter(n => n === me).map(() => 'you'), ...names.filter(n => n !== me)])
+const by = (names: string[], me: string | undefined) => AND.format([...names.filter(n => n === me).map(() => msg`you`), ...names.filter(n => n !== me)])
 
 export interface Person extends Card { space: { used: number; /** GB; 0 is no limit. */ most: number }; /** Bytes of what nobody else has. */ only: number; quality: string; asks: boolean; last_here: string; devices: number; pin: boolean; /** Whether an admin let this member into Cinema. */ cinema?: boolean; /** Longest an admin of all. */ first: boolean; /** Who looks after a child. Not there before version 3.1. */ cared?: string[]; /** Whether a member may look after children. */ may_look?: boolean; /** Not there before version 3.8. */ password?: boolean
   /** Who they are at the service people sign in with; not there while there is none. `group`: where their role comes from, '' as everyone else there, null when it is chosen here. */ outside?: { name: string; as: string | null; group: string | null } }

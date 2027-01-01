@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 from flask import g, has_request_context, jsonify, request
 
+import network
 import people
 import schema
 import signing
@@ -77,6 +78,11 @@ def signing_in():
 def where():
     """The address somebody comes from, as nginx in this container saw it."""
     return request.remote_addr if request.remote_addr not in ('127.0.0.1', '::1') else request.headers.get('X-Real-IP') or request.remote_addr
+
+
+def address():
+    """The address of somebody's own device, as far as the proxies on the way pass it on. See network.whose: never to decide what somebody may."""
+    return network.whose(request.headers.get('X-Came-By'), where())
 
 
 def cookie_name():
@@ -246,4 +252,6 @@ def guard(app, conn, key, origins):
             answer.cache_control.public, answer.cache_control.private = None, True
         if g.get('on') and request.path.startswith('/api/') and 'Cache-Control' not in answer.headers:
             answer.headers['Cache-Control'] = 'no-store'
+        if g.get('person') and request.path.startswith('/api/'):
+            answer.headers['X-Network'] = network.of(g.db, g.person, address())  # the quality a video begins in goes by it
         return answer

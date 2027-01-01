@@ -19,7 +19,7 @@ interface Disk { total_gb: number; free_gb: number; used_pct: number; media_gb: 
 interface Pieces { folder: string; chosen: string; error: string; free: number }
 interface FileInfo { path: string; size?: number }
 interface Cleanup { parts: FileInfo[]; orphans: FileInfo[]; parts_bytes: number; orphans_bytes: number }
-interface Scan { missing: { id: string; title: string; file_path: string }[]; untracked: FileInfo[]; duplicates: { video_id: string; title: string; keep: string; files: FileInfo[] }[] }
+interface Scan { missing: { id: string; title: string; file_path: string }[]; untracked: FileInfo[]; duplicates: { video_id: string; title: string; keep: string; files: FileInfo[] }[]; /** Not one video has its file: then the disk is away, rather than that all are deleted. */ empty?: boolean }
 
 const gb = (n: number) => `${Math.round(n * 10 ** (n < 10 ? 1 : 0)) / 10 ** (n < 10 ? 1 : 0)}`.replace(/\B(?=(\d{3})+$)/g, ',') + ' GB'
 const MOST = 50
@@ -84,13 +84,13 @@ function Health({ changed }: { changed: () => void }) {
   }
   const parts = scan && [scan.missing.length && msg`${count(scan.missing.length, msg`video`, msg`videos`)} without a file`, scan.untracked.length && msg`${count(scan.untracked.length, msg`file`, msg`files`)} without a video`, scan.duplicates.length && msg`${count(scan.duplicates.length, msg`video`, msg`videos`)} with double files`].filter(Boolean)
   return (
-    <Setting is="library_check" text={!scan ? undefined : parts!.length ? <><span>{parts!.join(', ')}</span>
+    <Setting is="library_check" text={!scan ? undefined : scan.empty ? msg`There is not one video in the folder with the downloads. Is that disk connected?` : parts!.length ? <><span>{parts!.join(', ')}</span>
       <Files name={msg`Videos without a file`} files={scan.missing.map(x => `${x.title}: ${x.file_path}`)} />
       <Files name={msg`Files without a video`} files={scan.untracked.map(x => `${x.path} (${bytes(x.size)})`)} />
       <Files name={msg`Double files`} files={scan.duplicates.flatMap(g => g.files.filter(f => f.path !== g.keep).map(f => msg`${f.path}, keeps ${g.keep}`))} />
     </> : msg`Everything is in order`}>
       <div class="opt-acts">
-        {scan && scan.missing.length > 0 && <Button busy={busy('repair')} onClick={() => { void repair('mark_missing_ghost') }}>{msg`Mark as deleted`}</Button>}
+        {scan && !scan.empty && scan.missing.length > 0 && <Button busy={busy('repair')} onClick={() => { void repair('mark_missing_ghost') }}>{msg`Mark as deleted`}</Button>}
         {scan && scan.duplicates.length > 0 && <Button busy={busy('repair')} onClick={() => { void repair('delete_duplicates') }}>{msg`Delete double files`}</Button>}
         <Button icon="search" busy={busy('scan')} onClick={() => { void look() }}>{busy('scan') ? msg`Checking` : msg`Check`}</Button>
       </div>

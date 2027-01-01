@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { video, type Answer } from './library'
+import { asData, lockScreen, noLockScreen, picture } from './lock'
 import { fakeMedia } from './media'
 import { openApp } from './open'
 import { details, settle } from './watching'
@@ -52,8 +53,8 @@ describe('a video directly from YouTube', () => {
     await open({ about: { sizes: [], sounds: [] } }); await screen.findByText('YouTube has no picture of this video that every browser can play. Keep it, and UnTube downloads it.'); expect(film()).toBeNull(); expect(button('Keep it')).toBeEnabled()
   })
   it.each([['original', 1080], ['1080', 1080], ['720', 720], ['480', 360], ['240', 360]])('with %s as playback quality it starts in %s', async (playback_quality, size) => { await playing({ settings: { playback_quality } }); expect(src()).toBe(PLAYS(size)) })
-  it('another quality goes on at the same moment, and changes nothing for other videos', async () => {
-    const s = await playing({ settings: { playback_quality: '720' } }); s.media.run(61); await press('Quality: 720p'); expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['1080p', '720p', '360p'])
+  it('another quality goes on at the same moment, and changes no setting', async () => {
+    const s = await playing({ settings: { playback_quality: '720' } }); s.media.run(61); await press('Quality: 720p'); expect(within(screen.getByRole('menu')).getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['Automatic720p', '1080p', '720p', '360p'])
     await userEvent.click(within(screen.getByRole('menu')).getByText('1080p')); await waitFor(() => expect(src()).toBe(PLAYS(1080))); s.media.ready(); expect(s.media.el().currentTime).toBe(61); expect(s.lib.settings.value.playback_quality).toBe('720')
   })
   it('the original sound first, and others to choose from', async () => {
@@ -75,8 +76,8 @@ describe('a video directly from YouTube', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'About' })); await screen.findByRole('region', { name: 'About this video' }); expect(screen.queryByRole('region', { name: 'Chapters' })).toBeNull()
   })
   it('the lock screen shows its name, its channel and its picture', async () => {
-    const s = { metadata: null as { title: string; artist: string; artwork: { src: string }[] } | null, playbackState: 'none', setActionHandler: () => {} }; vi.stubGlobal('MediaMetadata', class { constructor(d: object) { Object.assign(this, d) } }); Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: s })
-    try { await playing(); expect(s.metadata).toMatchObject({ title: 'The train through the kelp', artist: 'Kelp and Steam' }); expect(s.metadata!.artwork[0]!.src).toMatch(/^http.*\/api\/thumb\?url=/) } finally { vi.unstubAllGlobals(); delete (navigator as { mediaSession?: unknown }).mediaSession }
+    const s = lockScreen()
+    try { await playing({ answers: { 'GET /api/thumb': picture('kelp') } }); expect(s.metadata).toMatchObject({ title: 'The train through the kelp', artist: 'Kelp and Steam' }); await waitFor(() => expect(s.metadata!.artwork).toEqual(asData('kelp'))) } finally { noLockScreen() }
   })
   it('the menu is small beside it, as beside every video', async () => { await playing(); expect(screen.getByRole('navigation', { name: 'Main' })).toHaveClass('mini') })
   it('a newer UnTube waits until it is over', async () => {

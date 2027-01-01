@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/preact
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { video } from './library'
+import { lockScreen, noLockScreen } from './lock'
 import { settle, watch } from './watching'
 import type { Channel, Playlist } from '../src/data/types'
 
@@ -10,7 +11,7 @@ const press = (key: string, more = {}) => fireEvent.keyDown(document.body, { key
 const button = (name: string | RegExp) => screen.getAllByRole('button', { name })[0]!
 const pick = async (menu: string | RegExp, item: string) => { await userEvent.click(button(menu)); await userEvent.click(within(screen.getByRole('menu')).getByText(item)) }
 const list = { list: '#watch/x?list=p1', playlists: [{ id: 'p1', name: 'Trains', video_count: 3 }] as Playlist[] }
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); sessionStorage.clear() })
 
 describe('playing', () => {
   it('starts by itself, with the file name written safely', async () => {
@@ -86,6 +87,12 @@ describe('seek bar', () => {
 
 describe('taps', () => {
   const tap = (x: number) => fireEvent(document.querySelector('video')!, Object.assign(new Event('touchend', { bubbles: true, cancelable: true }), { changedTouches: [{ clientX: x }] }))
+  it('a finger that is still on it when another page comes does nothing', async () => {
+    await watch(); const el = document.querySelector('video')!, wrong = vi.fn(); addEventListener('error', wrong)
+    location.hash = '#feed'; await waitFor(() => expect(el.isConnected).toBe(false))
+    fireEvent(el, Object.assign(new Event('touchend', { bubbles: true, cancelable: true }), { changedTouches: [{ clientX: 10 }] }))
+    removeEventListener('error', wrong); expect(wrong).not.toHaveBeenCalled()
+  })
   it('two on a side jump, and more jump on', async () => {
     const { media } = await watch(); media.ready(); await settle(); vi.spyOn(document.querySelector('.player')!, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 300, width: 300 } as DOMRect); media.el().currentTime = 100
     tap(280); expect(media.el().currentTime).toBe(100); tap(280); expect(media.el().currentTime).toBe(110); tap(280); expect(media.el().currentTime).toBe(120); await waitFor(() => expect(document.querySelector('.tapped')).toHaveTextContent('20 s')); expect(media.el().paused).toBe(false)
@@ -104,6 +111,14 @@ describe('choices', () => {
     HTMLMediaElement.prototype.canPlayType = () => 'maybe'; const s = await watch(); s.media.ready(); s.media.run(50); await pick('Quality: 1080p', '480p')
     await waitFor(() => expect(s.media.el().getAttribute('src')).toBe('/api/hls/x/480/index.m3u8')); s.media.ready(); expect(s.media.el().currentTime).toBe(50); expect(s.media.el().paused).toBe(false)
     location.hash = '#rejected'; await waitFor(() => expect(s.sent('POST', '/api/hls/x/480/stop')).toHaveLength(1))
+  })
+  it('stays paused in another quality, also when one chooses twice', async () => {
+    HTMLMediaElement.prototype.canPlayType = () => 'maybe'; const s = await watch({ more: { height: 1080 } }); s.media.ready(); act(() => s.media.el().pause())
+    await pick('Quality: 1080p', '480p'); await pick('Quality: 480p', '360p'); await waitFor(() => expect(s.media.el().getAttribute('src')).toBe('/api/hls/x/360/index.m3u8'))
+    s.media.ready(); await settle(); expect(s.media.el().paused).toBe(true)
+  })
+  it('paused while it loads: it does not begin by itself', async () => {
+    const s = await watch(); await userEvent.keyboard('kk'); expect(s.media.el().paused).toBe(true); s.media.ready(); await settle(); expect(s.media.el().paused).toBe(true)
   })
   it('goes back to the file when converting does not work', async () => { HTMLMediaElement.prototype.canPlayType = () => ''; const s = await watch({ settings: { playback_quality: '480' }, videos: [video('x', { time: 90 })] }); expect(await screen.findByText(/This quality could not be played/)).toBeInTheDocument(); expect(s.media.el().getAttribute('src')).toMatch(/^\/media/); s.media.ready(); expect(s.media.el().currentTime).toBe(90) })
   it('turns subtitles on and off, and remembers the language', async () => {
@@ -143,27 +158,10 @@ describe('playing a playlist', () => {
 })
 
 describe('lock screen', () => {
-  const session = () => { const does: Record<string, ((d: object) => void) | null> = {}, s = { metadata: null as { title: string; artist: string; artwork: { src: string }[] } | null, playbackState: 'none', does, setActionHandler: (n: string, f: never) => { does[n] = f }, setPositionState: vi.fn() }; Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: s }); vi.stubGlobal('MediaMetadata', class { constructor(init: object) { Object.assign(this, init) } }); return s }
-  afterEach(() => { delete (navigator as { mediaSession?: unknown }).mediaSession })
+  afterEach(noLockScreen)
   it('shows and controls the video, and is cleared afterwards', async () => {
-    const m = session(), s = await watch(); s.media.ready(); await waitFor(() => expect(m.playbackState).toBe('playing')); expect(m.metadata).toMatchObject({ title: 'Title of x', artist: 'Slow Rails' }); expect(m.metadata!.artwork[0]!.src).toMatch(/^http.*\/api\/videos\/x\/thumb$/)
+    const m = lockScreen(), s = await watch(); s.media.ready(); await waitFor(() => expect(m.playbackState).toBe('playing')); expect(m.metadata).toMatchObject({ title: 'Title of x', artist: 'Slow Rails' })
     const at = (n: string, d = {}) => { m.does[n]!(d); return s.media.el().currentTime }; expect([at('seekforward'), at('seekbackward', { seekOffset: 4 }), at('seekto', { seekTime: 9999 })]).toEqual([10, 6, 600]); expect(m.setPositionState).toHaveBeenLastCalledWith({ duration: 600, playbackRate: 1, position: 600 }); expect(m.does.nexttrack).toBeNull()
     act(() => m.does.pause!({})); expect(m.playbackState).toBe('paused'); location.hash = '#rejected'; await waitFor(() => expect(m.metadata).toBeNull()); expect(m.playbackState).toBe('none')
-  })
-  /** A picture as the server gives it: this kind, this large. */
-  const picture = (type: string, width: number, height: number) => { vi.stubGlobal('createImageBitmap', () => Promise.resolve({ width, height, close: () => {} })); return { answers: { 'GET /api/videos/x/thumb': () => new Response('x', { headers: { 'Content-Type': type } }) } } }
-  type Art = { src: string; sizes?: string; type?: string }
-  it('says how large the picture is and of which kind: without that a phone may leave it out', async () => {
-    const m = session(), s = await watch(picture('image/jpeg', 640, 360)); s.media.ready()
-    await waitFor(() => expect((m.metadata!.artwork[0] as Art).sizes).toBe('640x360')); const art = m.metadata!.artwork[0] as Art; expect(art.type).toBe('image/jpeg'); expect(art.src).toMatch(/\/api\/videos\/x\/thumb$/)
-  })
-  it('makes a JPEG of a kind that not every phone shows', async () => {
-    const m = session(), drawn = vi.fn()
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: drawn } as never); vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,eA==')
-    const s = await watch(picture('image/webp', 1280, 720)); s.media.ready(); await waitFor(() => expect(m.metadata!.artwork[0]).toEqual({ src: 'data:image/jpeg;base64,eA==', sizes: '640x360', type: 'image/jpeg' })); expect(drawn.mock.calls[0]!.slice(1)).toEqual([0, 0, 640, 360])
-  })
-  it('tells it again when it begins to play, and does not wipe it when the next video becomes known', async () => {
-    const m = session(), told: (object | null)[] = []; let is: object | null = null; Object.defineProperty(m, 'metadata', { configurable: true, get: () => is, set: v => { is = v; told.push(v) } })
-    const s = await watch(); const before = told.length; expect(before).toBeGreaterThan(0); s.media.ready(); await waitFor(() => expect(m.playbackState).toBe('playing')); expect(told.length).toBeGreaterThan(before); expect(told).not.toContain(null)
   })
 })

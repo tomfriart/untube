@@ -7,7 +7,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from helpers import (  # noqa: E402
     duration_limit_raised,
     effective_max_duration,
+    channels_in,
     is_permanent_error,
+    plain_error,
     normalize_channel_url,
     retry_delay,
     safe_filename,
@@ -17,6 +19,39 @@ from helpers import (  # noqa: E402
     evaluate_rules,
     rule_matches,
 )
+
+
+class ChannelsInTests(unittest.TestCase):
+    """What Google Takeout makes of somebody's subscriptions."""
+
+    def test_the_table_of_now(self):
+        table = ('\ufeffKanaal-ID,Kanaal-URL,Kanaaltitel\r\nUCtrains,http://www.youtube.com/channel/UCtrains,Night Trains\r\n'
+                 'UCbread_-1,http://www.youtube.com/channel/UCbread_-1,"Bread, butter & ""jam"""\r\n\r\nUCsame,http://www.youtube.com/channel/UCsame,UCsame\r\nUCtrains,http://www.youtube.com/channel/UCtrains,Again\r\n')
+        self.assertEqual(list(channels_in(table).items()), [('UCtrains', 'Night Trains'), ('UCbread_-1', 'Bread, butter & "jam"'), ('UCsame', '')])
+
+    def test_the_page_of_before(self):
+        """All of it may be on one line."""
+        page = '<html><ul><li><a href="http://www.youtube.com/channel/UCtrains">Night Trains</a></li><li><a href="https://www.youtube.com/channel/UCbread" class="x">Bread &amp; butter</a></li></ul></html>'
+        self.assertEqual(list(channels_in(page).items()), [('UCtrains', 'Night Trains'), ('UCbread', 'Bread & butter')])
+
+    def test_only_addresses_or_something_else(self):
+        self.assertEqual(channels_in('https://www.youtube.com/channel/UCa\nhttps://www.youtube.com/channel/UCb/videos\nChannel ID: UCc'), {'UCa': '', 'UCb': '', 'UCc': ''})
+        self.assertEqual(channels_in('"half a quote, https://www.youtube.com/channel/UCa\nhttps://www.youtube.com/channel/UCb'), {'UCa': '', 'UCb': ''})
+        for nothing in ('', 'Channel Id,Channel Url,Channel Title', 'a\x00b', '<p>x</p>'):
+            self.assertEqual(channels_in(nothing), {})
+
+
+class PlainErrorTests(unittest.TestCase):
+    def test_only_what_went_wrong(self):
+        """Without who says it, and without what a programmer sees of it."""
+        for said, plain in (
+            ('ERROR: [youtube:tab] @abc/videos: Unable to download API page: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)', 'Unable to download API page: HTTP Error 404: Not Found'),
+            ('ERROR: [youtube] dQw4w9WgXcQ: Video unavailable. This video is private', 'Video unavailable. This video is private'),
+            ('\x1b[0;31mERROR:\x1b[0m [youtube] dQw4w9WgXcQ: Private video', 'Private video'),
+            ('ERROR: unable to download video data: HTTP Error 403: Forbidden', 'unable to download video data: HTTP Error 403: Forbidden'),
+            ('database is locked', 'database is locked'), ('The pieces [1] and [2]: gone', 'The pieces [1] and [2]: gone'), ('ERROR: ', 'ERROR:'), ('', ''), (ValueError('x'), 'x'), (ValueError(), 'ValueError()'),
+        ):
+            self.assertEqual(plain_error(said), plain)
 
 
 class FilenameTests(unittest.TestCase):

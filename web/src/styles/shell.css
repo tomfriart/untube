@@ -11,10 +11,18 @@
    thing 4 px down. Behind the clock it then paints that colour. This strip only names the
    colour: clipped to its text, of which there is none, it paints nothing itself, so the page
    runs on up to the clock. Never hide it and lay nothing over it: lib/roof.ts tells why. */
-.roof { position: fixed; inset: 0 0 auto; z-index: 2147483647; height: max(12px, env(safe-area-inset-top)); background-color: var(--roof, var(--sf)); -webkit-background-clip: text; background-clip: text; pointer-events: none }
+.roof, .veil { --strip: var(--roof, var(--sf)) }
+.roof { position: fixed; inset: 0 0 auto; z-index: 2147483647; height: max(12px, env(safe-area-inset-top)); background-color: var(--strip); -webkit-background-clip: text; background-clip: text; pointer-events: none }
 /* An icon from before version 1.5.3 lets the page run on behind the clock. There it is painted. */
 .roof::before { content: ''; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top); background-color: inherit }
-@media (min-width: 761px) { :root[data-skin=expressive] > .roof { background-color: var(--roof, var(--c2)) } }
+/* Around the pane. On its side an iPhone has nothing behind the clock: there the strip keeps the colour that it needs again once it is turned back. */
+@media (min-width: 761px) { :root[data-skin=expressive] > .veil { --strip: var(--roof, var(--c2)) } }
+@media (min-width: 761px) and (min-height: 501px) { :root[data-skin=expressive] > .roof { --strip: var(--roof, var(--c2)) } }
+/* While an iPhone is being turned iOS lays its blur over the top 105 px of the app, and no page can help that. All there is below it then is the colour of the page; what stands there comes back after it. */
+.veil { position: absolute; inset: 0 0 auto; z-index: 2147483645; height: 110px; background: linear-gradient(var(--strip) 60%, transparent); opacity: 0; transition: opacity .25s; pointer-events: none }
+/* And nothing glides to its new place. `data-held` is how the device was held until a moment ago (lib/turn.ts), so all of this holds from the first picture after the turn on. */
+@media (orientation: landscape) { :root[data-held=up] *, :root[data-held=up] *::before, :root[data-held=up] *::after { transition: none !important } :root[data-held=up] > .veil { opacity: 1 } }
+@media (orientation: portrait) { :root[data-held=side] *, :root[data-held=side] *::before, :root[data-held=side] *::after { transition: none !important } :root[data-held=side] > .veil { opacity: 1 } }
 .knock { position: fixed; left: 0; top: 0; width: 0; height: 0 }
 .skip { position: fixed; left: 12px; top: 12px; z-index: 80 }
 .skip:not(:focus) { transform: translateY(-80px) }

@@ -153,7 +153,9 @@ export const ITEMS = describe({
 
   language: { tab: 'appearance', title: msg`Language of UnTube`, text: msg`Names of videos stay as they are.`, words: msg`taal dutch english nederlands engels translate` },
   player_mode: { tab: 'playback', title: msg`Player`, text: msg`UnTube's player shows chapters and sponsored parts. The other one is your browser's.`, words: msg`custom default native controls` },
-  playback_quality: { tab: 'playback', title: msg`Playback quality`, text: msg`A smaller one is made while you watch, for slow connections.`, words: msg`hls original 720 1080 stream` },
+  auto_quality: { tab: 'playback', title: msg`Automatic quality`, text: msg`Videos begin in the quality you set below. What you choose in the player goes first, until you close UnTube. Without this only what you choose counts.`, words: msg`playback quality original 720 1080 manual` },
+  playback_quality: { tab: 'playback', title: msg`Quality on Wi-Fi`, text: msg`At most, also on a cable. A smaller one is made while you watch.`, words: msg`playback hls original 720 1080 stream slow connection`, under: 'auto_quality' },
+  playback_quality_mobile: { tab: 'playback', title: msg`Quality on mobile data`, text: msg`At most. An iPhone or iPad does not say which network it is on, so there it can be wrong.`, words: msg`playback 4g 5g cellular roaming data original 720 480`, under: 'auto_quality' },
   player_rounded: { tab: 'playback', title: msg`Round corners`, text: msg`Of the player on a computer or tablet. Off makes them square, as on a phone.`, words: msg`rounded square corners edges player border` },
   autoplay: { tab: 'playback', title: msg`Start by itself`, text: msg`Plays a video as soon as you open it.`, words: msg`autoplay automatic` },
   loop_video: { tab: 'playback', title: msg`Repeat`, text: msg`Starts the video again when it ends.`, words: msg`loop` },
@@ -218,7 +220,7 @@ export const ITEMS = describe({
   export: { tab: 'system', title: msg`Export`, text: msg`Channels, settings and watch progress in one file.`, words: msg`json download` },
   import: { tab: 'system', title: msg`Import`, text: msg`From a file made with Export.`, words: msg`json upload` },
   import_opml: { tab: 'system', then: 'channels', title: msg`Subscriptions from another program`, text: msg`An OPML file.`, words: msg`import opml xml rss` },
-  import_takeout: { tab: 'system', then: 'channels', title: msg`Subscriptions from Google Takeout`, text: msg`The file subscriptions.html.`, words: msg`import youtube html` },
+  import_takeout: { tab: 'system', then: 'channels', title: msg`Subscriptions from Google Takeout`, text: msg`The file subscriptions.csv, with the names of your channels.`, words: msg`import youtube csv html` },
 })
 export type ItemName = keyof typeof ITEMS
 

@@ -154,6 +154,16 @@ describe('no connection', () => {
     server.down = false; await wait(30_000)
     expect(m.online.value).toBe(true); reset(); await wait(15_000); expect(polls()).toBe(1)
   })
+  it('tries again soon when the network is not there yet as the device says that it is back online', async () => {
+    const m = await start(); server.down = true; await wait(200_000); expect(m.online.value).toBe(false)
+    dispatchEvent(new Event('online')); await wait(500); expect(m.online.value).toBe(false)
+    server.down = false; await wait(2000); expect(m.online.value).toBe(true)
+  })
+  it('says that the connection is gone also when the device keeps saying that it is online', async () => {
+    const m = await start(); server.down = true
+    for (let i = 0; i < 4; i++) { dispatchEvent(new Event('online')); await wait(500) }
+    expect(m.online.value).toBe(false)
+  })
   it('tries at once when the device is back online or the person asks', async () => {
     const m = await start(); server.down = true; await wait(60_000); expect(m.online.value).toBe(false)
     server.down = false; dispatchEvent(new Event('online')); await wait(0); expect(m.online.value).toBe(true)

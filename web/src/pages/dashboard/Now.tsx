@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { useGet } from '../../data/get'
+import { calledHere } from '../../door/device'
 import { rights, type Card } from '../../data/me'
 import { linesOf, pictureOf, whichOne, type Card as Film } from '../../films/list'
 import { Portrait } from '../../kids/Portrait'
@@ -45,7 +46,7 @@ export function Now() {
           <li key={p.id} class="opt">
             <span class="now-still">{src && <img key={src} src={src} alt="" decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />}<i style={{ width: `${p.duration ? at / p.duration * 100 : 0}%` }} />{p.paused && <span class="now-rests"><Icon name={MORE.pause} size={22} /><span class="sr">{msg`Paused`}</span></span>}</span>
             <span class="opt-text now-what"><strong>{title}</strong>{of && <span class="mut">{of}</span>}<span class="mut now-at">{p.paused ? msg`Paused at ${time}` : p.duration ? msg`${time} of ${duration(p.duration)}` : time}, {how(p)}</span></span>
-            <span class="now-who"><Portrait who={p.who} size={36} /><span><strong>{p.who.name}</strong>{p.device && <span class="mut"><Icon name={machine(p.device.kind)} size={16} />{p.device.name}</span>}</span></span>
+            <span class="now-who"><Portrait who={p.who} size={36} /><span><strong>{p.who.name}</strong>{p.device && <span class="mut"><Icon name={machine(p.device.kind)} size={16} />{calledHere(p.device.name)}</span>}</span></span>
           </li>
         )
       })}</ul>

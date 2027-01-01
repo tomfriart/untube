@@ -38,4 +38,5 @@ describe('while something works', () => {
 })
 describe('the end of a level', () => {
   it('is a tune and somebody who is glad, not the same every time', async () => { const seen = new Set<string>(); for (let i = 0; i < 12; i++) { tones.length = heard.length = 0; s.party(); await go(); expect(tones.length).toBeGreaterThan(6); expect(heard.length).toBeGreaterThan(0); seen.add(tones.map(Math.round).join()) } expect(seen.size).toBeGreaterThan(1) })
+  it('has no tone that a device can not play', async () => { for (let i = 0; i < 12; i++) { s.party(); await go() } expect(tones.length).toBeGreaterThan(6); expect(Math.max(...tones)).toBeLessThan(44100 / 2) })
 })

@@ -11,7 +11,7 @@ const pick = async (menu: string | RegExp, item: string) => { await userEvent.cl
 const AAC = [{ n: 0, codec: 'aac', channels: 2, lang: 'en', title: '', says: 'mp4a.40.2' }], TWO = [...AAC, { ...AAC[0]!, n: 1, lang: 'nl' }]
 let asked: [string, string][] = [], subtitles: (() => Response)[] = []
 beforeEach(() => {
-  vi.resetModules(); localStorage.clear(); asked = []; subtitles = []
+  vi.resetModules(); localStorage.clear(); sessionStorage.clear(); asked = []; subtitles = []
   HTMLMediaElement.prototype.canPlayType = () => 'maybe'
   vi.stubGlobal('fetch', async (url: string, how: RequestInit = {}) => { asked.push([how.method ?? 'GET', url]); return url.includes('/subtitles/') ? subtitles.shift()?.() ?? new Response('', { status: 404 }) : new Response(String(how.body ?? '{}')) })
 })
@@ -19,7 +19,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(
 
 async function play(f: Film, can: Partial<Can> = {}) {
   const media = fakeMedia(5400), { Player } = await import('../src/player/Player'), { Playback } = await import('../src/player/playback'), { asVideo, filmSource } = await import('../src/films/source'), { settings } = await import('../src/data/library')
-  settings.value = { player_mode: 'custom', autoplay: true, playback_quality: '480', sponsorblock_enabled: true }
+  settings.value = { player_mode: 'custom', autoplay: true, playback_quality: '1080', sponsorblock_enabled: true }
   const p = new Playback(), source = filmSource(f, 'tab123', { file: () => true, stream: () => true, hdr: false, ...can }), stop = vi.spyOn(source, 'stop')
   const shown = render(<Player p={p} video={asVideo(f, source)} />); await waitFor(() => expect(media.el().getAttribute('src')).toBeTruthy())
   return { media, p, stop, shown, src: () => media.el().getAttribute('src'), settings }
@@ -33,9 +33,9 @@ describe('a film', () => {
   it('in pieces, and the server hears when nobody watches any more', async () => {
     const s = await play(film()); expect(s.src()).toBe('/api/films/f1/tab123/0-0/index.m3u8?from=0'); s.media.ready(); expect(s.stop).not.toHaveBeenCalled(); s.shown.unmount(); expect(s.stop).toHaveBeenCalled()
   })
-  it('another size goes on at the same moment, and changes nothing for videos', async () => {
+  it('another size goes on at the same moment, and changes no setting', async () => {
     const s = await play(film()); s.media.ready(); s.media.run(61); await pick('Quality: 1080p, original', '720p'); await waitFor(() => expect(s.src()).toBe('/api/films/f1/tab123/720-0/index.m3u8?from=61')); s.media.ready(); expect(s.media.el().currentTime).toBe(61)
-    expect(s.settings.value.playback_quality).toBe('480'); expect(button('Quality: 720p')).toBeInTheDocument()
+    expect(s.settings.value.playback_quality).toBe('1080'); expect(button('Quality: 720p')).toBeInTheDocument()
   })
   it('another sound goes on at the same moment', async () => {
     const s = await play(film({ box: 'mp4', sounds: TWO })); s.media.ready(); s.media.run(61); await pick('Sound: English', 'Dutch'); await waitFor(() => expect(s.src()).toBe('/api/films/f1/tab123/0-1/index.m3u8?from=61')); expect(button('Sound: Dutch')).toBeInTheDocument()

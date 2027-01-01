@@ -65,7 +65,7 @@ describe('coming back', () => {
     const s = await knock({ arrived: { what: 'no-access', as: 'tess' } }); await heading('No access yet'); screen.getByText('authentik knows you as tess, but you are in none of the groups that may use this UnTube. An admin can change that.')
     await press('Use another account'); await waitFor(() => expect(s.page.leave).toHaveBeenCalled()); expect(s.sent('POST', '/api/door/away').map(c => c.body)).toEqual([{ stays: true, device: DEVICE, other: true }])
   })
-  it.each([['lost', /came back in another browser, or it took too long/], ['refused', /authentik said no.*Admin, System, Log/], ['wrong', /did not hold.*Admin, System, Log/]])('failed: %s', async (why, text) => {
+  it.each([['lost', /came back in another browser, or it took too long/], ['refused', /authentik said no.*Admin, System, Log/], ['wrong', /did not hold.*Admin, System, Log/], ['again', /authentik let you through without asking who you are\. Sign out there/]])('failed: %s', async (why, text) => {
     const s = await knock({ arrived: { what: 'failed', why } }); await heading('That did not work'); screen.getByText(text); await press('Back'); await screen.findByRole('checkbox'); expect(s.sent('DELETE', '/api/door/arrived')).toHaveLength(1); await press('Continue with authentik')
   })
   it('its answer did not come', async () => { await knock({ arrived: { what: 'down' } }); await heading('authentik does not answer') })
@@ -92,7 +92,7 @@ describe('the first time', () => {
 })
 
 describe('who is watching', () => {
-  const NOOR = card(2, 'Noor', 0, { outside: true }), TESS = card(5, 'Tess', 0, { outside: true, password: false }), ROBIN = card(1, 'Robin', 4, { outside: true }), people = [ROBIN, NOOR, card(3, 'Sam'), TESS], NOTE = 'authentik asks for your password again. Choose a PIN under Settings, You, and this goes faster.'
+  const NOOR = card(2, 'Noor', 0, { outside: true }), TESS = card(5, 'Tess', 0, { outside: true, password: false }), ROBIN = card(1, 'Robin', 4, { outside: true }), people = [ROBIN, NOOR, card(3, 'Sam'), TESS], NOTE = 'authentik asks you to sign in again. Choose a PIN under Settings, You, and this goes faster.'
   it('without a PIN: authentik, or the password of here', async () => {
     const s = await knock({ people }); await press('Noor'); await heading('Noor'); screen.getByText(NOTE); expect(buttons()).toEqual(['Back to who’s watching', 'Continue with authentik', 'Password instead']); await press('Password instead'); screen.getByLabelText('Password'); await press('Back'); await press('Continue with authentik')
     await waitFor(() => expect(s.page.leave).toHaveBeenCalled()); expect(s.sent('POST', '/api/door/away').map(c => c.body)).toEqual([{ stays: true, device: DEVICE }])
@@ -100,7 +100,7 @@ describe('who is watching', () => {
   it('somebody without a password has only authentik', async () => { await knock({ people }); await press('Tess'); await heading('Tess'); expect(buttons()).toEqual(['Back to who’s watching', 'Continue with authentik']) })
   it('who is not connected types a password', async () => { await knock({ people }); await press('Sam'); await heading('Sam'); screen.getByLabelText('Password'); expect(buttons()).toEqual(['Back to who’s watching', 'Show the password', 'Open']) })
   it('a PIN comes first, authentik behind it', async () => {
-    await knock({ people }); await press('Robin'); await heading('Robin'); await press('Another way'); await screen.findByRole('button', { name: 'Continue with authentik' }); screen.getByText('authentik asks for your password again.'); await press('Password instead'); screen.getByLabelText('Password'); await press('Back'); await press('Back to the PIN'); screen.getByRole('img', { name: '0 of 4 digits' })
+    await knock({ people }); await press('Robin'); await heading('Robin'); await press('Another way'); await screen.findByRole('button', { name: 'Continue with authentik' }); screen.getByText('authentik asks you to sign in again.'); await press('Password instead'); screen.getByLabelText('Password'); await press('Back'); await press('Back to the PIN'); screen.getByRole('img', { name: '0 of 4 digits' })
   })
   it('someone else: the button too, and back', async () => { await knock({ people }); await press('Someone else'); await heading('Sign in to UnTube'); await screen.findByRole('button', { name: 'Continue with authentik' }); await press('Name and password instead'); await press('Back'); await press('Back to who’s watching'); await heading('Who’s watching?') })
 })

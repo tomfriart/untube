@@ -1,19 +1,23 @@
 import { render } from 'preact'
 import { App } from './app'
-import { door } from './data/me'
+import { door, me } from './data/me'
 import { startSync } from './data/sync'
 import { startUpdates } from './data/update'
 import { again } from './lib/again'
 import { startSettling } from './lib/settle'
 import { installShapes } from './lib/shapes'
+import { startTurning } from './lib/turn'
 import { startWhole } from './shell/whole'
 import { initTheme } from './theme/theme'
 
 const themed = initTheme(!!door.peek())
+// index.html began with the sky of a child, who is not here after all.
+if (door.peek() || me.peek()?.role !== 'child') document.documentElement.style.background = ''
 installShapes()
 startSync()
 startUpdates()
 startSettling()
+startTurning()
 startWhole()
 again()
 // Two fingers on an iPhone, which looks at neither index.html nor touch-action for it.

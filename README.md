@@ -596,6 +596,14 @@ whoever got a link to [watch along](#watching-together).
   controls of your browser.
 - UnTube's player shows chapters, SponsorBlock segments and storyboard previews
   on the seek bar, and has menus for subtitles, speed and quality.
+- What you choose under Quality goes along to the next video, film or episode until you
+  close UnTube; "Automatic" in that menu goes back to your settings. Settings → Playback
+  has the best quality on Wi-Fi and the best one on mobile data, and a switch to turn
+  both off. Android says which of the two it is on. An iPhone or iPad does not, so there
+  UnTube goes by the address: the network UnTube itself is on counts as Wi-Fi, and any
+  other one as mobile data until you say on that page that it is Wi-Fi. That holds for
+  your own Wi-Fi too when you open UnTube by a public address. Behind a reverse proxy
+  this needs the `X-Forwarded-For` header; without it everything counts as Wi-Fi.
 - Keyboard: `Space`/`K` play or pause, `←`/`→` seek 5 s, `J`/`L` seek 10 s,
   `0`–`9` jump to a part of the video, `↑`/`↓` volume, `M` mute,
   `F` fullscreen, `C` subtitles, `<`/`>` speed, `Shift`+`→` next in the
@@ -605,8 +613,9 @@ whoever got a link to [watch along](#watching-together).
 - Settings → Playback → Round corners gives the player square corners when it is off.
 - In a playlist, UnTube's player counts down before the next video (Settings →
   Playback → Pause between playlist videos; 0 plays it right away).
-- While a video plays, the lock screen and notification shade show its title,
-  channel and thumbnail, with play/pause, seeking and, in a playlist,
+- While something plays, a video, a film, an episode or what a child watches, the
+  lock screen and notification shade show its title and picture, with play/pause,
+  seeking and, in a playlist,
   next/previous. Nothing in UnTube pauses playback when the app is in the
   background; whether audio keeps playing there is up to the browser.
 

@@ -36,6 +36,9 @@ export class Reel {
   /** What the admins see while it plays. */
   readonly #telling = new Telling(() => this.#began && !this.el.ended && !this.broken.peek() ? { video: this.film.id, time: this.time.peek(), duration: this.length.peek(), paused: this.el.paused, made: this.#made ? Number(MADE) : this.#source?.made?.(this.#quality, this.#sound) ?? 0 } : null)
   #began = false
+  /** It goes home by itself a moment after the end, unless something else happens first. */
+  #leaves: ReturnType<typeof setTimeout> | undefined
+  #left = false
 
   constructor(readonly film: Film, readonly el: HTMLVideoElement) { this.#made = !film.film && !shows(film.codec) }
 
@@ -49,9 +52,9 @@ export class Reel {
         if (this.time.peek() && !(this.#hls && this.time.peek() === this.#from)) el.currentTime = this.time.peek()
         this.#last = el.currentTime; this.#ready = true; this.play(); this.tell()
       },
-      timeupdate: this.#tick, seeking: () => this.#sponsor.jumped(),
-      play: () => { this.playing.value = this.#began = true; this.#telling.changed() }, pause: () => { this.playing.value = false; this.#telling.changed(); if (this.#ready && !el.ended) this.tell() },
-      seeked: () => this.#telling.changed(), ended: () => { this.#telling.over(); this.tell(); setTimeout(home, AFTER) },
+      timeupdate: this.#tick, seeking: () => { clearTimeout(this.#leaves); this.#sponsor.jumped() },
+      play: () => { clearTimeout(this.#leaves); this.playing.value = this.#began = true; this.#telling.changed() }, pause: () => { this.playing.value = false; this.#telling.changed(); if (this.#ready && !el.ended) this.tell() },
+      seeked: () => this.#telling.changed(), ended: () => { this.#telling.over(); this.tell(); this.#leaves = setTimeout(home, AFTER) },
       // Perhaps because the time is over: then the answer leads away from here.
       error: () => { if (!this.#hls && el.getAttribute('src')) { if (this.#source) this.#worse(); else if (!this.#made && mayDo(el)) this.#convert(); else this.#fails() } },
     }
@@ -63,6 +66,7 @@ export class Reel {
     if (!film.film) void this.#sponsor.load(film.id)
     void this.#open()
     return () => {
+      clearTimeout(this.#leaves); this.#left = true
       if (this.#played >= .5) this.tell()
       names.forEach(([n, f]) => el.removeEventListener(n, f))
       document.removeEventListener('visibilitychange', hidden)
@@ -121,9 +125,9 @@ export class Reel {
     if (!this.#ready) return
     const seconds = Math.min(MOST, Math.round(this.#played))
     this.#played -= seconds; this.#since = 0
-    saying(api<Now>('/api/kids/playing', { method: 'POST', json: { video: this.film.id, time: Math.round(this.time.peek() * 10) / 10, seconds, ...(this.film.film && { duration: Math.round(this.length.peek()) }) }, keepalive: true }).then(heard, (e: ApiError) => {
+    saying(api<Now>('/api/kids/playing', { method: 'POST', json: { video: this.film.id, time: Math.round(this.time.peek() * 10) / 10, seconds, ...(this.film.film && { duration: Math.round(this.length.peek()) }) }, keepalive: true }).then(now => heard(now, this.film.id), (e: ApiError) => {
       this.#played += seconds
-      if (e.status === 404) home() // it was taken away
+      if (e.status === 404 && !this.#left) home() // it was taken away
     }))
   }
 

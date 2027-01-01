@@ -40,7 +40,7 @@ const HOMES: [string, string, string, string][] = [
   ['settings/downloads', '-', 'settings/channels', 'check_now'], ['settings/downloads', '-', 'admin/downloads', 'skip_shorts max_video_duration'],
   ['-', 'settings/channels', 'settings/channels', 'elsewhere asked'],
   ['-', '-', 'admin/requests', 'answered'],
-  ['settings/playback', 'settings/playback', 'settings/playback', 'player captions sponsors dearrow below player_mode playback_quality player_rounded autoplay loop_video playlist_countdown subtitle_size subtitle_bg sponsorblock_enabled sponsorblock_categories dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled'],
+  ['settings/playback', 'settings/playback', 'settings/playback', 'player captions sponsors dearrow below player_mode auto_quality playback_quality playback_quality_mobile player_rounded autoplay loop_video playlist_countdown subtitle_size subtitle_bg sponsorblock_enabled sponsorblock_categories dearrow_enabled dearrow_titles dearrow_thumbnails comments_enabled'],
   ['settings/channels', 'settings/channels', 'settings/channels', 'channel_list'], ['settings/tags', 'settings/tags', 'settings/tags', 'tag_list'], ['settings/rules', 'settings/rules', 'settings/rules', 'rule_list'],
   ['-', 'settings/appearance', 'settings/appearance', 'door_calm'],
   ['-', '-', '-', 'whole_screen'], // on Android alone, see whole.test.tsx
@@ -126,11 +126,15 @@ describe('alone', () => {
     if (tab === 'system') { const at = now.indexOf('Converting'), next = now.indexOf('yt-dlp'); expect(at).toBeGreaterThan(0); expect(next).toBeGreaterThan(at); now.splice(at, next - at) }
     // Skipping intros came with 4.3.0: its section, and the line in the contents.
     if (tab === 'playback') { const at = now.lastIndexOf('Intros and endings'), next = now.lastIndexOf('Titles and pictures'); expect(next).toBeGreaterThan(at); expect(at).toBeGreaterThan(0); now.splice(at, next - at); now = now.filter(l => l !== 'Intros and endings') }
+    // Since 4.9.0 there is a quality for Wi-Fi and one for mobile data, where one quality stood.
+    if (tab === 'playback') { const cut = (lines: readonly string[], from: string) => { const at = lines.indexOf(from), next = lines.indexOf('Start by itself'); expect(at).toBeGreaterThan(0); expect(next).toBeGreaterThan(at); return [...lines.slice(0, at), ...lines.slice(next)] }; now = cut(now, 'Automatic quality'); was = cut(was, 'Playback quality') }
     // The time one watched is on the dashboard since 4.3.1, and one of the two addresses of UnTube has another name.
     if (tab === 'playback') { const at = was.indexOf('Watch time'); expect(at).toBeGreaterThan(0); expect(now).not.toContain('Watch time'); was = was.slice(0, at) }
     if (tab === 'downloads') { expect(now).toContain('Address in messages'); now = now.map(l => l.replaceAll('Address in messages', 'Address of UnTube')) }
     // Since 4.7.0 "Skip Shorts" says that Shorts come when it is off.
     if (tab === 'downloads') { const more = ' When this is off, the Shorts of your channels come too.'; expect(now.some(l => l.includes(more))).toBe(true); now = now.map(l => l.replace(more, '')) }
+    // Google makes a table of the subscriptions since then, no longer a page.
+    if (tab === 'system') { expect(now).toContain('Choose subscriptions.csv'); now = now.map(l => l.replace('subscriptions.csv, with the names of your channels.', 'subscriptions.html.').replace('Choose subscriptions.csv', 'Choose subscriptions.html').replace('[subscriptions.csv]', '[subscriptions.html]')) }
     // A card says when a video came, no longer how often it was watched.
     // A sentence is one text since there is another language, no longer pieces: what counts is what one reads.
     const read = (lines: readonly string[]) => lines.join(' ').replace(/ ([.,])/g, '$1')

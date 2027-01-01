@@ -94,4 +94,9 @@ if [ "$PUID" != "0" ] || [ "$PGID" != "0" ]; then
     find /app/downloads -xdev \( ! -user "$PUID" -o ! -group "$PGID" \) \
         -exec chown "$PUID:$PGID" {} + 2>/dev/null || true
 fi
+# What nginx writes about every request would grow for as long as the container is there: a monitor or a tunnel asks every few seconds. Once it is large it begins anew, and the one before is kept.
+while sleep 3600; do
+    find /var/log/nginx -name '*.log' -size +20M -exec mv {} {}.1 \; -exec nginx -s reopen \; 2>/dev/null || true
+done &
+
 exec /usr/bin/supervisord -n -c /etc/supervisor/conf.d/supervisord.conf

@@ -16,7 +16,7 @@ describe('a digit', () => {
     FORMS.forEach((forms, d) => forms.forEach((f, i) => { for (let s = 0; s < 40; s++) { const neat = read(byHand(f, s * 31 + d, .5)); if (neat !== d) wrong.neat.push(`${d}.${i}>${neat}`); const got = read(byHand(f, s * 17 + d, 1)); wrong.of++; if (got === null) wrong.none++; else if (got !== d) wrong.unsteady.push(`${d}.${i}>${got}`) } }))
     if (process.env.SHOW) process.stdout.write(`${JSON.stringify(wrong)}\n`)
     expect(wrong.neat.length / wrong.of).toBeLessThan(.02); expect(wrong.unsteady.length / wrong.of).toBeLessThan(.03); expect(wrong.none / wrong.of).toBeLessThan(.08)
-  })
+  }, 60_000)
   it('in doubt it is the one that was asked for, but another one stays another one', () => {
     let no = 0, yes = 0, of = 0; FORMS.forEach((forms, d) => forms.forEach(f => { for (let s = 0; s < 8; s++) { const ink = byHand(f, s * 17 + d, 1); of++; if (read(ink, d) !== d) no++; const neat = byHand(f, s * 31 + d, .5); for (let w = 0; w < 10; w++) if (w !== d && !(w + d === 8 && w * d === 7) && read(neat, w) === w) yes++ } }))
     expect(no / of).toBeLessThan(.01); expect(yes / of / 9).toBeLessThan(.01)

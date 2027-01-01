@@ -24,6 +24,7 @@ WAIT, MOST = 10, 1_000_000  # seconds and bytes of one answer
 LONGEST = 16_000  # characters of a token
 HOUR, AGAIN = 3600, 10  # how long an answer is kept, and one that failed
 OFF = 60  # seconds that two clocks may differ
+JUST, OTHER = 30, 5  # seconds after signing in there that nobody has to do it again, and when somebody wants to come as somebody else
 FEW = 8  # that may wait for it at the same time: the server answers 32 at once, and not only about this
 SIGNED = ('RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512', 'ES256', 'ES384', 'ES512', 'EdDSA')
 NO_KEY = 'It signs without a key pair. Choose a “Signing Key” for the provider there.'
@@ -32,7 +33,7 @@ clock = time.monotonic
 
 
 class Trouble(Exception):
-    """`what`: down (no answer, or no such service), refused (it said no) or wrong (what it said does not hold)."""
+    """`what`: down (no answer, or no such service), refused (it said no), again (it let somebody through who had to sign in once more) or wrong (what it said does not hold)."""
 
     def __init__(self, what, text):
         super().__init__(text)
@@ -169,19 +170,28 @@ def _key(url, kid):
 
 # ── There and back ──
 
-def begin(conf, back, again=False):
-    """(the address to go to, what to remember). `again`: it has to ask for the password, also when a session is open there."""
+def _authentik(there):
+    return urlsplit(there['authorization_endpoint']).path.endswith('/application/o/authorize/')
+
+
+def begin(conf, back, again=False, other=False):
+    """(the address to go to, what to remember). `again`: it has to ask who somebody is, also when a session is open there; `other`: because they want to come as somebody else."""
     there = about(conf['issuer'])
     trip = {'state': secrets.token_urlsafe(32), 'nonce': secrets.token_urlsafe(32), 'verifier': secrets.token_urlsafe(48), 'back': back, 'again': again, 'at': time.time()}
     challenge = base64.urlsafe_b64encode(hashlib.sha256(trip['verifier'].encode()).digest()).decode().rstrip('=')
     asked = {'response_type': 'code', 'client_id': conf['client'], 'redirect_uri': back, 'scope': 'openid profile', 'state': trip['state'], 'nonce': trip['nonce'],
-             'code_challenge': challenge, 'code_challenge_method': 'S256', **({'prompt': 'login'} if again else {})}
+             'code_challenge': challenge, 'code_challenge_method': 'S256'}
+    if again:
+        asked['max_age'] = OTHER if other else JUST
+        # authentik listens to `prompt` once in a session and lets everybody through after that, and it asks two times when there is no session yet.
+        if not _authentik(there):
+            asked['prompt'] = 'login'
     address = there['authorization_endpoint']
     return f"{address}{'&' if '?' in address else '?'}{urlencode(asked)}", trip
 
 
 def finish(conf, trip, args):
-    """Who came back. `fresh`: their password was typed on this trip."""
+    """Who came back. `fresh`: they signed in there on this trip, with a password or a passkey."""
     if not _equal(args.get('state'), trip['state']):
         raise Trouble('wrong', 'This is not the answer to what was asked.')
     there = about(conf['issuer'])
@@ -253,14 +263,20 @@ def _checked(conf, there, trip, token):
         raise Trouble('wrong', 'The token is for another application.')
     if not _equal(claims['nonce'], trip['nonce']):
         raise Trouble('wrong', 'The token belongs to another time of signing in.')
+    if trip['again'] and _when(claims) is None:
+        raise Trouble('wrong', 'It does not say when somebody signed in.')
     if trip['again'] and not _typed(claims, trip):
-        raise Trouble('wrong', 'It did not ask for the password again.')
+        raise Trouble('again', 'It did not ask to sign in again.')
     return claims
 
 
-def _typed(claims, trip):
+def _when(claims):
     at = claims.get('auth_time')
-    return type(at) in (int, float) and at >= trip['at'] - OFF
+    return at if type(at) in (int, float) else None
+
+
+def _typed(claims, trip):
+    return (_when(claims) or 0) >= trip['at'] - OFF
 
 
 # ── A session there is over ──

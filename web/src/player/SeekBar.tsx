@@ -6,7 +6,7 @@ import type { Playback, Storyboard } from './playback'
 import { msg } from '../lib/words'
 
 /** How often dragging moves the picture along. Converted video only follows on
-    release: there every jump starts a new conversion on the server. */
+    release: there every jump starts a new conversion on the server. Nor while others watch along: they would jump with every bit of it. */
 const LIVE_EVERY = 250
 const share = (t: number, from: number, to: number) => to > from ? Math.min(1, Math.max(0, (t - from) / (to - from))) : 0
 
@@ -43,7 +43,7 @@ export function SeekBar({ p, scrub, onUse }: { p: Playback; /** Where the viewer
   const move = (e: PointerEvent) => {
     if (scrub.peek() === null) { if (e.pointerType === 'mouse' && end) hover.value = timeAt(e.clientX); return }
     scrub.value = timeAt(e.clientX)
-    if (p.quality.peek() === 'original' && performance.now() - lastLive.current >= LIVE_EVERY) { lastLive.current = performance.now(); if (p.el) p.el.currentTime = scrub.peek()! }
+    if (!p.tied && p.quality.peek() === 'original' && performance.now() - lastLive.current >= LIVE_EVERY) { lastLive.current = performance.now(); if (p.el) p.el.currentTime = scrub.peek()! }
   }
   const up = (e: PointerEvent) => { const to = scrub.peek(); if (to === null) return; scrub.value = null; if (e.type !== 'pointercancel') p.seek(to); hover.value = null; onUse() }
   const keys = (e: KeyboardEvent) => {

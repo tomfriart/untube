@@ -3,7 +3,9 @@
 Keeping these separate from app.py makes them easy to unit test without
 starting Flask, the scheduler, or opening the database.
 """
+import csv
 import glob
+import html
 import re
 from urllib.parse import urlparse
 
@@ -45,6 +47,12 @@ def is_permanent_error(err):
     return any(marker in msg for marker in PERMANENT_ERROR_MARKERS)
 
 
+def plain_error(err):
+    """What went wrong, as a person reads it: without the colours of a terminal, which part of yt-dlp says it about which video, and what a programmer sees of it."""
+    said = re.sub(r'\x1b\[[\d;]*m', '', str(err) or (repr(err) if isinstance(err, Exception) else ''))
+    return re.sub(r'^ERROR: (\[[\w:+-]+\] (\S+: )?)?(?=\S)|\s*\(caused by .*', '', said, flags=re.S).strip()
+
+
 # ── Retry scheduling ─────────────────────────────────────────────────
 
 def retry_delay(attempt, base=30 * 60, cap=12 * 3600):
@@ -55,6 +63,21 @@ def retry_delay(attempt, base=30 * 60, cap=12 * 3600):
 
 
 # ── Channel URLs ─────────────────────────────────────────────────────
+
+def channels_in(text):
+    """The channels in somebody's subscriptions out of Google Takeout, in that order, each with its name or ''. Google makes a table of them, and made a page of links before. A plain list of addresses will do too."""
+    there = re.compile(r'channel/([A-Za-z0-9_-]+)')
+    names = {cid: html.unescape(name) for cid, name in re.findall(there.pattern + r'[^<>]*>([^<]*)</a>', text)}
+    if not names:
+        try:
+            for row in csv.reader(text.replace('\0', '').splitlines()):
+                for cell in row:
+                    if found := there.search(cell):
+                        names.setdefault(found[1], next((c for c in reversed(row) if c not in (cell, found[1])), ''))
+        except csv.Error:
+            pass  # no table
+    return {cid: '' if '/' in names.get(cid, '') else names.get(cid, '').strip() for cid in re.findall(there.pattern + r'|Channel ID[:\s]+([A-Za-z0-9_-]+)', text) for cid in [cid[0] or cid[1]]}
+
 
 _VIDEO_PATHS = ('/watch', '/shorts/', '/embed/', '/live/', '/clip/')
 _TAB_SUFFIXES = ('/videos', '/shorts', '/streams', '/featured', '/playlists', '/community')

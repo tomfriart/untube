@@ -97,6 +97,10 @@ describe('storage', () => {
     await press('Check', 'library_check'); expect(await inRow('library_check').findByText('1 video without a file, 1 file without a video, 1 video with double files')).toBeInTheDocument(); expect(row('library_check')).toHaveTextContent('R/d2.mp4')
     await press('Mark as deleted'); await answer('Mark as deleted'); await said('1 video marked as deleted'); await press('Delete double files'); await answer('Delete double files'); await said('1 double file deleted'); expect(s.sent('POST', '/api/library/reconcile').map(c => c.body)).toEqual([{ action: 'mark_missing_ghost' }, { action: 'delete_duplicates' }])
   })
+  it('does not offer to forget all videos when the disk with them is away', async () => {
+    await open({ 'GET /api/library/reconcile': () => ({ missing: [{ id: 'g', title: 'Lost', file_path: 'R/lost.mp4' }, { id: 'h', title: 'Lost too', file_path: 'R/two.mp4' }], untracked: [], duplicates: [], empty: true }) }); await press('Check', 'library_check')
+    expect(await inRow('library_check').findByText(/not one video/)).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Mark as deleted' })).toBeNull(); expect(row('library_check')).not.toHaveTextContent('R/lost.mp4')
+  })
   it('a healthy library has nothing to repair', async () => { await open({ 'GET /api/library/reconcile': () => ({ missing: [], untracked: [], duplicates: [] }) }); await press('Check', 'library_check'); expect(await inRow('library_check').findByText('Everything is in order')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Mark as deleted' })).toBeNull() })
 })
 

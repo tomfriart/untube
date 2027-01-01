@@ -87,6 +87,10 @@ def checked(d, s):
         s['sponsorblock_categories'] = people.sponsor_categories(sponsor_categories)
     if 'playback_quality' in d:
         s['playback_quality'] = d['playback_quality']
+    if 'auto_quality' in d:
+        s['auto_quality'] = bool(d['auto_quality'])
+    if str(d.get('playback_quality_mobile')) in ('', 'original', *QUALITIES):
+        s['playback_quality_mobile'] = str(d['playback_quality_mobile'])
     if 'player_mode' in d and d['player_mode'] in ('default', 'custom'):
         s['player_mode'] = d['player_mode']
     if 'new_badge_days' in d:

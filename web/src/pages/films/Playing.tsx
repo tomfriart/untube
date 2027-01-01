@@ -5,7 +5,7 @@ import { addTo } from '../../data/actions'
 import { settings } from '../../data/library'
 import { useGet } from '../../data/get'
 import { back } from '../../films/back'
-import { partName, small, stillOf, whichOne, type Opened, type Place, type Which } from '../../films/list'
+import { onLock, partName, small, stillOf, whichOne, type Opened, type Place, type Which } from '../../films/list'
 import { mixed } from '../../films/mix'
 import { asVideo, filmSource, type Film } from '../../films/source'
 import { useFilm } from '../../films/useFilm'
@@ -42,7 +42,7 @@ export function One({ id, at, start, mix }: How & { id: string }) {
 const NOTHING = () => {}
 const None = () => null
 function Playing({ f, at, start, mix, coming }: How & { f: Film; coming: boolean }) {
-  const p = useMemo(() => new Playback(true), []), { source, video } = useMemo(() => { const source = filmSource(f); return { source, video: asVideo(f, mix ? { ...source, keep: NOTHING } : source, start || !!mix) } }, [f]), page = useRef<HTMLDivElement>(null), first = useRef(true)
+  const p = useMemo(() => new Playback(true), []), { source, video } = useMemo(() => { const source = { ...filmSource(f), ...onLock(f) }; return { source, video: asVideo(f, mix ? { ...source, keep: NOTHING } : source, start || !!mix) } }, [f]), page = useRef<HTMLDivElement>(null), first = useRef(true)
   const all = useGet<Opened>(mix ? `/api/films/title/${f.of}` : null).data.value?.videos, order = useMemo(() => mix && all ? mixed(all, mix) : [], [all, mix])
   const next = mix ? order[order.findIndex(v => v.id === f.id) + 1] : f.next, to = next && { ...at, id: next.id, ...(mix && { mix }) }, onNext = useMemo(() => to ? () => go(to, { replace: true }) : undefined, [next?.id, mix])
   const after = useMemo(() => next ? asVideo({ id: next.id, title: next.season === null ? partName(next) : [whichOne(next), next.title].filter(Boolean).join(': '), duration: 0, time: 0 }) : undefined, [next?.id])

@@ -39,6 +39,13 @@ export const large = (name: string) => `/api/films/pictures/${name}`
 export const stillOf = (v: { still: string }) => `/api/films/stills/${v.still}`
 /** The one picture for it in a list of videos. */
 export const pictureOf = (v: Pick<Card, 'kind' | 'still' | 'backdrop'>) => v.kind === 'film' && v.backdrop ? small(v.backdrop) : stillOf(v)
+/** Of which series an episode is, and which one: "Tidewatch, season 1, episode 2". */
+export const ofWhat = (f: { series: string } & Pick<Which, 'season' | 'episode' | 'until'>) => [f.series, f.season === null ? '' : whichOne(f).replace(/^S/, 's')].filter(Boolean).join(', ')
+/** What a locked phone shows of the one that plays. */
+export const onLock = (f: Pick<Card, 'still' | 'backdrop'> & Pick<Which, 'season' | 'episode' | 'until'> & { series: string }) => {
+  const still = stillOf(f), wide = f.backdrop ? [small(f.backdrop)] : []
+  return { pictures: f.series ? [still, ...wide] : [...wide, still], by: ofWhat(f) }
+}
 
 export const films = (x: number) => count(x, msg`film`, msg`films`), series = (x: number) => msg`${num(x)} series`
 /** "12 films", or what holds for both. */

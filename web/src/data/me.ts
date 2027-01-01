@@ -25,7 +25,7 @@ export interface Me extends Card {
 type At = 'who' | 'sign-in'
 
 /** What this browser keeps of a person. The theme and the narrow menu belong to the device. */
-const OWN = ['untube_view', 'feed_ghosts', 'untube_glass_colours', 'untube_api_key', 'untube_direct']
+const OWN = ['untube_view', 'feed_ghosts', 'untube_glass_colours', 'untube_api_key', 'untube_direct', 'untube_sky']
 const ME = 'untube_me', DOOR = 'untube_door', HERE = 'untube_here'
 
 const isMe = (v: unknown): v is Me => !!v && typeof (v as Me).id === 'number' && typeof (v as Me).name === 'string'

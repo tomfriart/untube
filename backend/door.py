@@ -157,14 +157,14 @@ def _arrived(service):
     return got
 
 
-def _away(service, again, behind='', **more):
-    """Where to go to sign in with the service, and this browser remembers that it left. `behind`: where in UnTube that began."""
+def _away(service, again, behind='', other=False, **more):
+    """Where to go to sign in with the service, and this browser remembers that it left. `behind`: where in UnTube that began; `other`: with another account than the one that is open there."""
     here = access.here()
     at = service['address'] or here
     if at != here:  # the service knows only that one, and only there this browser remembers that it left
         return jsonify({'to': f'{at}/{behind}'})
     try:
-        to, trip = oidc.begin(service, at + outside.BACK, again=again)
+        to, trip = oidc.begin(service, at + outside.BACK, again=again, other=other)
     except oidc.Trouble as e:
         logger.warning('Signing in with %s: %s', service['name'], e)
         return no(502, f"{service['name']} does not answer.")
@@ -183,7 +183,8 @@ def go_away():
     if g.role == 'child':
         return FOR_GROWN_UPS()
     # Somebody signed in on this device before: an open session there must not be enough for whoever holds it now.
-    return _away(service, bool(g.device) or sent.get('other') is True, stays=sent.get('stays') is True, device=_short(sent.get('device')))
+    other = sent.get('other') is True
+    return _away(service, bool(g.device) or other, other=other, stays=sent.get('stays') is True, device=_short(sent.get('device')))
 
 
 @addresses.get('/signed-in')
@@ -235,7 +236,8 @@ def _asked_there(service, trip):
         who = oidc.finish(service, trip, request.args)
     except oidc.Trouble as e:
         logger.warning('Signing in with %s: %s', service['name'], e)
-        raise ValueError(str(e) if trip['for'] == 'try' else f"{service['name']} does not answer." if e.what == 'down' else 'That did not work. An admin finds the reason under Admin, System, Log.') from None
+        raise ValueError(str(e) if trip['for'] == 'try' else f"{service['name']} does not answer." if e.what == 'down' else f"{service['name']} let you through without asking who you are. Sign out there, and try again." if e.what == 'again'
+                         else 'That did not work. An admin finds the reason under Admin, System, Log.') from None
     role = outside.role_of(service, who['groups'])
     if not role and trip['for'] != 'try':
         raise ValueError(f"{who['username']} has no access to UnTube in {service['name']}.")
@@ -294,7 +296,7 @@ def _off():
 def connect_me():
     """It always asks who one is there: with an open session of somebody else this would connect the wrong one."""
     service = outside.conf(g.db)
-    return _away(service, True, YOU, **{'for': 'connect'}, person=g.person) if service['on'] else _off()
+    return _away(service, True, YOU, other=True, **{'for': 'connect'}, person=g.person) if service['on'] else _off()
 
 
 @addresses.post('/api/door/prove/away')

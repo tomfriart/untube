@@ -44,6 +44,9 @@ describe('messages on my phone', () => {
     vi.stubGlobal('navigator', navigatorWith({ clipboard: undefined })); await open(NOOR, topic('abc')); document.execCommand = () => false
     await press('Copy', 'topic'); expect(await inRow('topic').findByRole('alert')).toHaveTextContent('This browser does not let UnTube copy. Select the topic above.'); vi.unstubAllGlobals()
   })
+  it('says so when the last one did not arrive, until one does', async () => {
+    const at = new Date().toISOString(); await open(NOOR, { ...topic('topic1'), missed: { to: 'phone', at, why: 'The ntfy server does not answer.' } }); expect(row('my_phone')).toHaveTextContent(/The last message did not arrive \(today at [\d:]+\): The ntfy server does not answer\./)
+  })
   it('needs a server', async () => { await open(NOOR, { ...OFF, server: '' }); expect(toggle()).toBeDisabled(); expect(row('my_phone')).toHaveTextContent('An admin has to choose a server for messages first.') })
   it('a member has no address of their own', async () => { await open(NOOR); expect(document.querySelector('[data-at=ntfy_url]')).toBeNull() })
 })

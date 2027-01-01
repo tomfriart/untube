@@ -1,6 +1,7 @@
 /** Requests to UnTube's server, including asking for the API key when needed. */
 import { signal } from '@preact/signals'
 import { change, door, idle, knock, me } from '../data/me'
+import { heard } from './network'
 import { msg, said } from './words'
 
 export class ApiError extends Error {
@@ -84,6 +85,7 @@ export async function api<T = unknown>(path: string, { method = 'GET', json, for
       if ((e as Error).name === 'AbortError') throw e
       throw new ApiError(0, msg`No connection to UnTube.`)
     }
+    heard(r.headers.get('X-Network'))
     const body = await r.json().catch(() => undefined) as (ApiError['more'] & { error?: unknown }) | undefined
     if (r.status === 401 && body?.door && !restarting.peek() && !(outside && path.startsWith('/api/door'))) {
       // The page goes, so nobody waits for an answer any more.

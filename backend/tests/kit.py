@@ -32,7 +32,17 @@ import signing  # noqa: E402
 
 KEY = {'X-API-Key': 'testkey'}
 backend.workers.stop(0)  # no test starts a download by itself
-REAL_METHOD, signing.METHOD = signing.METHOD, 'scrypt:1024:8:1'  # the real one takes 60 ms each time
+
+
+def instead(where, name, other):
+    """The real one. This file can be read twice, as `kit` and as `tests.kit`: the second time the other one is there already."""
+    real = where.__dict__.setdefault(f'the real {name}', getattr(where, name))
+    setattr(where, name, other)
+    return real
+
+
+REAL_GET_TO_KNOW = instead(backend, '_get_to_know', lambda ch, url: None)  # nor asks YouTube how a channel looks
+REAL_METHOD = instead(signing, 'METHOD', 'scrypt:1024:8:1')  # the real one takes 60 ms each time
 
 
 # People. Robin, the first admin, is always person 1.

@@ -4,7 +4,8 @@ import type { Source } from '../player/playback'
 import type { Fit } from '../player/shift'
 import type { Which } from './list'
 import { keepPlace } from './seen'
-import { languageName, type Chapter, type Track } from '../player/logic'
+import { atMost, languageName, type Chapter, type Track } from '../player/logic'
+import { begins } from '../player/size'
 import type { VideoDetails } from '../data/types'
 import { api, background } from '../lib/api'
 import { msg } from '../lib/words'
@@ -38,7 +39,9 @@ export function wayFor({ box, picture: p, sounds, copies }: Pick<Film, 'box' | '
   return copies && can.stream(`video/mp4; codecs="${p.says}, ${AAC}"`) ? 'copy' : 'convert'
 }
 
-export const sizeName = ({ width: w, height: h }: Film['picture']) => w > 2600 || h > 1600 ? '4K' : w > 1280 || h > 720 ? '1080p' : w > 854 || h > 480 ? '720p' : `${h}p`
+/** A film is often wider than a screen, so its height alone says too little. */
+const sizeOf = ({ width: w, height: h }: Film['picture']) => w > 2600 || h > 1600 ? 2160 : w > 1280 || h > 720 ? 1080 : w > 854 || h > 480 ? 720 : h
+export const sizeName = (p: Film['picture']) => sizeOf(p) === 2160 ? '4K' : `${sizeOf(p)}p`
 const CHANNELS: Record<number, string> = { 1: 'mono', 6: '5.1', 7: '6.1', 8: '7.1' }
 const soundName = (s: Sound) => [languageName(s.lang), s.title || CHANNELS[s.channels]].filter(Boolean).join(', ')
 
@@ -59,7 +62,7 @@ export function filmSource(f: Plays, tab = Math.random().toString(36).slice(2, 1
   const original = () => !failed.has('copy') && way('original', 0) !== 'convert'
   const qualities = (): [string, string][] => [...(original() ? [['original', msg`${sizeName(f.picture)}, original`] as [string, string]] : []), ...sizes.map(s => [s, `${s}p`] as [string, string])]
   return {
-    way, qualities, first: () => qualities()[0]![0], sounds: f.sounds.map(soundName), tracks: tracksOf(f, path), chapters: f.chapters, skips: f.skips, board: `${path}/board`,
+    way, qualities, first: () => atMost(qualities(), begins(), sizeOf(f.picture)), sounds: f.sounds.map(soundName), tracks: tracksOf(f, path), chapters: f.chapters, skips: f.skips, board: `${path}/board`,
     moved: (key, fit) => background(`${path}/subtitles/${key}`, { method: 'PUT', json: fit }),
     at(quality, sound, from) {
       const w = way(quality, sound)

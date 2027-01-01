@@ -73,7 +73,7 @@ describe('backups', () => {
 })
 
 describe('moving data', () => {
-  it.each([['Choose a file', 'untube.json', '/api/import', { imported_channels: 3, imported_watch_progress: 1 }, 'Imported 3 channels and the progress of 1 video'], ['Choose an OPML file', 's.opml', '/api/import/opml', { imported: 2, skipped: 1, total_found: 3 }, 'Imported 2 channels, 1 was already here'], ['Choose subscriptions.html', 'subscriptions.html', '/api/import/takeout', { imported: 0, skipped: 0, total_found: 0 }, 'No channels were found in this file']])('%s', async (label, file, path, got, said) => {
+  it.each([['Choose a file', 'untube.json', '/api/import', { imported_channels: 3, imported_watch_progress: 1 }, 'Imported 3 channels and the progress of 1 video'], ['Choose an OPML file', 's.opml', '/api/import/opml', { imported: 2, skipped: 1, total_found: 3 }, 'Imported 2 channels, 1 was already here'], ['Choose subscriptions.csv', 'subscriptions.csv', '/api/import/takeout', { imported: 0, skipped: 0, total_found: 0 }, 'No channels were found in this file']])('%s', async (label, file, path, got, said) => {
     const s = await open({ [`POST ${path}`]: () => got }); await upload(label, file); expect(await screen.findByText(said)).toBeInTheDocument(); expect(s.sent('POST', path)[0]!.body).toMatchObject({ file: expect.any(File) })
   })
   it('says why a file is refused', async () => { await open({ 'POST /api/import': () => new Error('Unsupported backup version') }); await upload('Choose a file', 'x.json'); expect(await screen.findByRole('alert')).toHaveTextContent('Not imported: Unsupported backup version') })

@@ -1,5 +1,36 @@
 # Changelog
 
+## [4.9.0] - 2027-01-01
+### Added
+- The quality you choose in the player goes along to the next video, film or episode, until you close UnTube. "Automatic" in the same menu goes back to your settings
+- Settings → Playback: the best quality on Wi-Fi and the best one on mobile data. An iPhone or iPad does not tell which network it is on, so there UnTube goes by the address and can be wrong; you can say that a network is Wi-Fi. "Automatic quality" turns it all off, and then only what you choose counts
+- A locked phone shows the name and the picture of a film, an episode and what a child watches as well
+
+### Changed
+- On an iPad the pages of a child away from the videos are sheets below the bar behind the clock, so that bar looks the same everywhere
+- With the colours of the videos on, the large panel of Expressive follows them as well
+- A new version of UnTube waits until a child is done with a game, a question or a present
+- A message that can not be delivered goes again a little later, and the dashboard and Settings say it when your ntfy server or webhook does not take them
+- Channels that come in from Google Takeout get their picture at the first check, and their name too when the file does not have it
+- The log of all requests inside the container begins anew once it is large
+
+### Fixed
+- The picture on a locked phone could disappear: it goes along as a whole now, so that a phone that sleeps has nothing left to get
+- The list of people could give an error when somebody was added at that moment
+- Turning an iPhone showed a blur and flashes along the top
+- On an iPhone held upright a film or an episode had a black bar on either side
+- "It's you?" went wrong with authentik the second time, most of all with a passkey
+- In Kids a video could close by itself when it was opened shortly after another one, and playing it again right at its end sent the child back to the start
+- Pictures in the games had the wrong size after the screen was turned, and a menu hung in the wrong place
+- A paused video began to play when its quality was changed, or when it had to be converted
+- While watching together, dragging along the line made everybody jump with every bit of it
+- One channel that failed could stop the check of those after it. The page of a channel now shows the real reason, and a channel with only Shorts or only live videos is not called unavailable any more
+- Subtitles inside a film stayed the old ones when its file was replaced
+- "Mark as deleted" is refused while the disk with the downloads is not there
+- A wrong file to restore from, or a playlist that YouTube refuses, gave an error without a reason
+- After a lost connection it took up to half a minute before the page was back
+- "Now playing" on the dashboard had no picture of a video that is gone from YouTube
+
 ## [4.8.1] - 2026-12-31
 ### Added
 - Correct a film or series: the number or the link of its page on themoviedb.org works too, next to its title

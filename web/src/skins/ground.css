@@ -15,11 +15,11 @@
   :is(.page, .rail) :is(.dlg, .palette, .menu, .toast, .dragged, .pull-in) { --c1: var(--k1); --c2: var(--k2); --c3: var(--k3); --c4: var(--k4) }
 }
 @media (min-width: 761px) {
-  :root[data-ground][data-skin=expressive] .pane { background: color-mix(in srgb, var(--sf) 48%, transparent) }
+  /* Only so much that one still sees the sheet: it is most of the page, and the colours have to show in it as well. */
+  :root[data-ground][data-skin=expressive] .pane { background: color-mix(in srgb, var(--sf) 12%, transparent) }
 }
 
 /* Dot: a sheet full of small holes lies over them. */
 :root[data-ground][data-skin=dot] {
   .ground::after { background: radial-gradient(circle, transparent 1.5px, var(--sf) 2.1px) 0 0 / 7px 7px }
-  > .roof { background-color: var(--sf) }
 }

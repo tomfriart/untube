@@ -40,6 +40,11 @@ describe('what is not up to who watches', () => {
   it('playing, pausing and jumping, however one tries', () => {
     show(true); media.ready(); const tried = no(); key('k'); expect(media.el().paused).toBe(true); void media.el().play(); key('k'); key('j'); key('5'); p.playFrom(100); expect([media.el().paused, media.el().currentTime]).toEqual([false, 5]); expect(tried).toEqual(['play', 'pause', 'jump', 'jump', 'jump', 'play'])
   })
+  it.each([['may not', false, [], 5], ['may: the others hear of it once', true, ['jumped'], 300]])('dragging along the line, for who %s', (_, may, told, end) => {
+    show(true); media.ready(); p.may = () => may; heard = []; const bar = screen.getByRole('slider', { name: 'Position' }); vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 600, width: 600 } as DOMRect)
+    const at = (type: string, x: number) => fireEvent(bar, Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX: x, button: 0, pointerId: 1, pointerType: 'touch' }))
+    at('pointerdown', 50); at('pointermove', 90); at('pointermove', 300); expect(media.el().currentTime).toBe(5); at('pointerup', 300); expect([media.el().currentTime, heard]).toEqual([end, told])
+  })
   it('another quality is', () => { show(true); media.ready(); const tried = no(); void media.el().play(); p.setQuality('720'); media.ready(); expect([p.quality.value, media.el().paused, media.el().currentTime, tried]).toEqual(['720', false, 5, []]) })
 })
 

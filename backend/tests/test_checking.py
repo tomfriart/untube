@@ -1,4 +1,5 @@
 """One download for everybody who wants a video, each with their own limits, rules and messages."""
+import io
 import re
 import unittest
 from unittest import mock
@@ -12,6 +13,7 @@ import people
 import rules
 
 backend = kit.backend
+REAL_FETCH, REAL_GET_TO_KNOW = backend.fetch_channel_videos, kit.REAL_GET_TO_KNOW
 ME = 1
 GB = 1024 ** 3
 
@@ -367,6 +369,21 @@ class CheckTests(Two):
         with backend.check_running: backend.check_for_new_videos(of=self.kim)
         self.assertEqual(backend._pending_checks, {(None, None, self.kim)}); backend._pending_checks.clear()
 
+    def test_one_that_goes_wrong_does_not_stop_the_others(self):
+        """Something nobody thought of, in the first of two channels."""
+        following.follow(self.conn, self.kim, {'id': 'UCk', 'name': 'K', 'url': 'https://www.youtube.com/@k'})
+        real = backend.fetch_channel_videos
+
+        def channel(url, most):
+            if url.endswith('@a'): raise ValueError('a shape of page nobody thought of')
+            return real(url, most)
+        self.patch(backend, 'fetch_channel_videos', channel)
+        with mock.patch.object(backend, '_schedule_channel_retry') as later, mock.patch.object(backend.clockwork, 'done') as done, self.assertLogs(backend.logger, 'ERROR'): backend.check_for_new_videos()
+        self.assertEqual((self.asked, len(self.wanted(self.kim))), ([('https://www.youtube.com/@k', 10)], 1))
+        self.assertEqual((following.facts(self.conn, 'UCa')['error_count'], following.facts(self.conn, 'UCa')['last_error'], following.facts(self.conn, 'UCk')['error_count']), (1, 'a shape of page nobody thought of', 0))
+        later.assert_called_once_with(['UCa'], 1); done.assert_called_once()
+        self.assertFalse(backend.check_running.locked())
+
     def test_paused_for_everybody(self):
         self.conn.execute("UPDATE channels SET paused = 1"); self.conn.commit()
         backend.check_for_new_videos(); backend.check_for_new_videos(retry_ids=['UCa'], retry_attempt=1)
@@ -470,6 +487,52 @@ class CheckTests(Two):
         with mock.patch.object(backend, '_schedule_channel_retry') as later: backend.check_for_new_videos()
         later.assert_not_called(); self.assertEqual((len(shorts), self.wanted(ME), following.facts(self.conn, 'UCa')['error_count']), (1, ['ago00'], 0))
 
+    def test_what_youtube_says_of_a_channel(self):
+        """One that has no page for videos is no channel that fails, and of one that does one hears why."""
+        says = backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = mock.Mock()
+        for what, why in (('This channel does not have a videos tab', ''), ('HTTP Error 404: Not Found', 'HTTP Error 404: Not Found')):
+            says.side_effect = backend.yt_dlp.utils.DownloadError(f'ERROR: [youtube:tab] @a: {what}')
+            films, err = REAL_FETCH('https://www.youtube.com/@a', 10)
+            self.assertEqual((films, why in err, bool(err)), ([], True, bool(why)))
+            self.assertFalse(backend.yt_dlp.YoutubeDL.call_args.args[0].get('ignoreerrors'))  # with it, it only says so in the log
+
+    def test_what_youtube_says_of_a_link(self):
+        says = backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = mock.Mock(side_effect=backend.yt_dlp.utils.DownloadError('ERROR: [youtube] aaaaaaaaaaa: Private video. Sign in if you have been given access to it'))
+        said = self.ask('POST', '/playlists/import/preview', json={'url': 'https://www.youtube.com/watch?v=aaaaaaaaaaa'})
+        self.assertEqual((said.status_code, said.get_json()['error'], says.call_count), (400, 'Private video. Sign in if you have been given access to it', 1))
+        self.assertFalse(backend.yt_dlp.YoutubeDL.call_args.args[0].get('ignoreerrors'))
+
+    def test_channels_out_of_google_takeout(self):
+        """That says how they are called, and nothing of a picture. With the first look at a channel comes the rest."""
+        table = 'Channel Id,Channel Url,Channel Title\nUCtrains,http://www.youtube.com/channel/UCtrains,Night Trains\nUCnumber,http://www.youtube.com/channel/UCnumber,UCnumber\n'
+        got = self.ask('POST', '/import/takeout', data={'file': (io.BytesIO(table.encode()), 'subscriptions.csv')}).get_json()
+        self.assertEqual((got['imported'], got['total_found'], [following.facts(self.conn, c)['name'] for c in ('UCtrains', 'UCnumber')]), (2, 2, ['Night Trains', 'UCnumber']))
+        asked = []
+        self.patch(backend, 'get_channel_info', lambda url: asked.append(url) or {'id': 'x', 'name': 'What YouTube calls it', 'url': url, 'thumbnail': f'{url}.jpg', 'subscriber_count': 7})
+        self.patch(backend, '_get_to_know', REAL_GET_TO_KNOW)
+        for _ in range(2): backend.check_for_new_videos('UCtrains', person=ME); backend.check_for_new_videos('UCnumber', person=ME)
+        self.assertEqual([(f['name'], f['thumbnail'], f['subscriber_count']) for f in (following.facts(self.conn, c) for c in ('UCtrains', 'UCnumber'))],
+                         [('Night Trains', 'https://www.youtube.com/channel/UCtrains.jpg', 7), ('What YouTube calls it', 'https://www.youtube.com/channel/UCnumber.jpg', 7)])
+        self.assertEqual(asked, ['https://www.youtube.com/channel/UCtrains', 'https://www.youtube.com/channel/UCnumber'])  # once
+
+    def test_a_channel_that_youtube_does_not_describe(self):
+        self.patch(backend, 'get_channel_info', lambda url: None); self.patch(backend, '_get_to_know', REAL_GET_TO_KNOW); before = following.facts(self.conn, 'UCa')['name']
+        backend.check_for_new_videos(); self.assertEqual((following.facts(self.conn, 'UCa')['name'], len(self.wanted(ME))), (before, 12))
+
+    def test_it_is_not_asked_again_at_every_check(self):
+        asked = []; self.patch(backend, 'get_channel_info', lambda url: asked.append(url)); self.patch(backend, '_get_to_know', REAL_GET_TO_KNOW); self.patch(backend, '_unknown', {})
+        for _ in range(3): backend.check_for_new_videos('UCa', person=ME)
+        self.assertEqual(len(asked), 1); later = backend.time.time() + 86400 + 1
+        with mock.patch.object(backend.time, 'time', lambda: later): backend.check_for_new_videos('UCa', person=ME)
+        self.assertEqual(len(asked), 2)
+
+    def test_what_youtube_says_is_told_in_plain_words(self):
+        said = 'ERROR: [youtube] abc123: Join this channel to get access to members-only content'; plain = 'Join this channel to get access to members-only content'
+        looks = backend._Looks(); looks._answers['abc123'] = backend.Future(); looks._answers['abc123'].set_exception(backend.yt_dlp.utils.DownloadError(said))
+        self.assertTrue(looks._looked({'id': 'abc123'}, 3).error.endswith(plain)); self.assertNotIn('ERROR', looks._looked({'id': 'abc123'}, 3).error)
+        self.patch(backend, 'get_channel_info', mock.Mock(side_effect=backend.yt_dlp.utils.DownloadError(said)))
+        self.assertEqual(self.ask('GET', '/channels/UCa/health').get_json()['error'], plain)
+
     def test_no_shorts_there_is_no_fault(self):
         self.with_shorts(); backend.check_for_new_videos()
         self.assertEqual((self.wanted(ME), following.facts(self.conn, 'UCa')['error_count']), (self.ids, 0))
@@ -493,6 +556,10 @@ class CheckTests(Two):
         def page(url, download): opened.append(url); return {'channel_id': 'UCs', 'channel': 'Snow', 'channel_url': 'https://www.youtube.com/@s'} if url.endswith('/shorts') else None  # noqa: E704
         backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = page
         self.assertEqual(backend.get_channel_info('https://www.youtube.com/@s')['name'], 'Snow'); self.assertEqual(opened, ['https://www.youtube.com/@s/videos', 'https://www.youtube.com/@s/shorts'])
+
+    def test_adding_a_channel_that_is_only_live(self):
+        page = lambda url, download: {'channel_id': 'UCs', 'channel': 'Snow', 'channel_url': 'https://www.youtube.com/@s'} if url.endswith('/streams') else None  # noqa: E731
+        backend.yt_dlp.YoutubeDL.return_value.__enter__.return_value.extract_info = page; self.assertEqual(backend.get_channel_info('https://www.youtube.com/@s')['name'], 'Snow')
 
     def test_a_channel_that_fails_fails_once(self):
         self.patch(backend, 'fetch_channel_videos', lambda url, most: ([], 'HTTP Error 404: Not Found'))

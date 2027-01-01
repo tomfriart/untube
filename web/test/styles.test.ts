@@ -105,3 +105,8 @@ it('no shadow lies on something of which the inside is moved out', () => {
     for (const [on, body] of rules) if (/(^|[;\s])filter: drop-shadow/.test(body) && /^\.[\w-]+$/.test(on)) for (const [child, inner] of rules) if (child.startsWith(`${on} > `) && /(^|[;\s])translate: /.test(inner)) wrong.push(`${on}: ${child}`) }
   expect(wrong).toEqual([])
 })
+
+it('on a phone the player says how wide it is: in a column Safari takes its height from the text beside it, and a film stood between two black bars', () => {
+  const css = readFileSync('src/pages/watch/watch.css', 'utf8'), phone = css.slice(css.indexOf('@media (max-width: 760px)')), rule = /\n  \.stage \{[^}]*\}/.exec(phone)![0], side = Number(/margin: \S+ -(\d+)px 0/.exec(rule)![1])
+  expect(rule).toContain(`width: calc(100% + ${2 * side}px)`)
+})

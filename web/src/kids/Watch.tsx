@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
 import { LARGE, sized } from '../lib/images'
-import { bare } from '../lib/roof'
+import { bare, blurs, fits, stays } from '../lib/roof'
 import { upright } from '../lib/screen'
+import { tells } from '../player/session'
 import { Roof } from '../shell/Roof'
 import { Figure } from './Figure'
 import { ofChild } from './looks'
@@ -10,7 +11,7 @@ import { Path } from './Path'
 import { Pic } from './Pic'
 import { Land } from './Sky'
 import { Reel } from './reel'
-import { home, star, words, type Film } from './state'
+import { home, skyNow, star, words, type Film } from './state'
 
 /** On a phone on its side the buttons lie over the picture, for so long. */
 const SHOWN = 3000
@@ -18,9 +19,10 @@ const SHOWN = 3000
 export function Watch({ film, who }: { film: Film; who: Me }) {
   const el = useRef<HTMLVideoElement>(null), [reel, setReel] = useState<Reel>(), [touched, touch] = useState(0), [quiet, setQuiet] = useState(false), w = words.value
   useEffect(() => { const r = new Reel(film, el.current!); setReel(r); return r.start() }, [film.id])
-  const playing = !!reel?.playing.value, lies = !upright.value
-  const [above, setAbove] = useState(false)
-  useLayoutEffect(() => setAbove(lies && bare()), [lies])
+  useEffect(() => reel && tells(() => ({ title: film.title, by: '', pictures: [film.picture] }), () => reel.playing.value), [reel])
+  const playing = !!reel?.playing.value, lies = !upright.value, [above, setAbove] = useState(false), dark = lies || !fits(skyNow())
+  // What an iPad has black along the top stays so until the video is left, also when it is turned.
+  useLayoutEffect(() => { if (dark) setAbove(bare()) }, [dark, stays.value])
   useEffect(() => {
     setQuiet(false)
     if (!playing) return undefined
@@ -36,8 +38,8 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
 
   return (
     // A tap on the picture never pauses: little hands touch it all the time.
-    <div class={`viewing ${quiet ? 'quiet' : ''} ${above ? 'bare' : ''}`} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
-      {lies && <Roof of="#000" />}<Land />
+    <div class={`viewing ${quiet ? 'quiet' : ''} ${above ? 'bare' : ''}`} data-under={above && blurs() || undefined} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
+      {(lies || above) && <Roof of="#000" />}<Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
         <video ref={el} playsInline disableRemotePlayback preload="auto" poster={sized(film.picture, LARGE)} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />

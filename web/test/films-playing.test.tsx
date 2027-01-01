@@ -1,7 +1,7 @@
 /** The page on which a film or an episode plays. */
 import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { GOING, heading, HOME, open, part } from './cinema'
 import { film } from './film'
 
@@ -56,11 +56,6 @@ describe('around it', () => {
     screen.getByText('The graphics chip of the server converts the picture, as this browser or screen can not show it.'); screen.getByText('MKV, H.265 in 10 bit, 4K, HDR, sound in Dolby Digital 5.1')
   })
   it('and when it is only made smaller', async () => { await open('#films/f1'); await screen.findByText(/The picture comes as it is, in pieces/); await userEvent.click(screen.getByRole('button', { name: /^Quality/ })); await userEvent.click(await screen.findByRole('menuitemradio', { name: '480p' })); await screen.findByText('The graphics chip of the server makes the picture smaller.') })
-  it('the lock screen gets its title, and no picture that is not there', async () => {
-    const s = { metadata: null as Record<string, unknown> | null, playbackState: 'none', setActionHandler: () => {}, setPositionState: () => {} }
-    vi.stubGlobal('MediaMetadata', class { constructor(d: object) { Object.assign(this, d) } }); Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: s })
-    try { await open('#films/f1'); await waitFor(() => expect(s.metadata?.title).toBe('The night train')); expect(s.metadata!.artwork).toBeUndefined() } finally { vi.unstubAllGlobals(); delete (navigator as { mediaSession?: unknown }).mediaSession }
-  })
   it('one that is not there, and once more', async () => {
     let there = false, go: (() => void) | undefined; await open('#films/f7', { answers: { 'GET /api/films/f7': () => there ? new Promise(done => { go = () => done(film({ id: 'f7' })) }) : notThere() } }); await screen.findByText(/This film is not there/); there = true; await userEvent.click(screen.getByRole('button', { name: 'Try again' })); await waitFor(() => expect(document.querySelector('.wait')).toHaveTextContent('Loading')); go!(); await heading('The night train')
   })

@@ -5,6 +5,7 @@ import { spent } from '../lib/roof'
 import { left, loadAnew } from './anew'
 import { limit } from '../data/sync'
 import { api, type ApiError } from '../lib/api'
+import { read as kept } from '../lib/storage'
 import type { GameId } from '../games/list'
 import { go, route } from '../shell/router'
 import { nth, ofTint } from './looks'
@@ -48,6 +49,8 @@ export const only = signal(''), cards = signal<Film[]>([])
 /** The card in the middle, and its place for when it is taken away. */
 const middle = signal({ id: '', place: 0 })
 export const at = computed(() => { const i = cards.value.findIndex(f => f.id === middle.value.id); return i < 0 ? Math.max(0, Math.min(middle.value.place, cards.value.length - 1)) : i })
+/** How far down the page of the older look was, and with what on it: there it is again after a video. */
+export const down = { of: '', top: 0 }
 let touched = Date.now()
 export const touch = () => { touched = Date.now() }
 export const move = (to: number) => { const place = Math.max(0, Math.min(cards.peek().length - 1, to)); touched = Date.now(); middle.value = { id: cards.peek()[place]?.id ?? '', place } }
@@ -148,12 +151,12 @@ export function landed() {
   void load().catch(() => {})
 }
 
-/** Every answer about the time comes here. */
-export function heard(now: Now) {
+/** Every answer about the time comes here. `about`: the video it was asked for. One that was opened since then does not hear that it has to stop. */
+export function heard(now: Now, about = '') {
   const last = hill.peek()
   if (!last) return
   batch(() => { hill.value = { ...last, time: now.time, coming: now.coming ?? null, present: now.present ?? null, games: now.games ?? null }; lost.value = false })
-  if (film.peek() && !now.goes_on) home()
+  if (film.peek() && film.peek()!.id === about && !now.goes_on) home()
   else if (now.sign !== last.sign || failed.peek()) void load().catch(() => {})
 }
 
@@ -194,8 +197,8 @@ export async function ask() {
   try {
     if (!hill.peek() || (!film.peek() && Date.now() - touched > REST)) await load()
     else {
-      const got = await api<Now>(`/api/kids/now${film.peek() ? `?video=${encodeURIComponent(film.peek()!.id)}` : ''}`, { signal: limit() })
-      if (mine === asked && running) heard(got)
+      const about = film.peek()?.id, got = await api<Now>(`/api/kids/now${about ? `?video=${encodeURIComponent(about)}` : ''}`, { signal: limit() })
+      if (mine === asked && running) heard(got, about)
     }
   } catch (e) { if ((e as ApiError).name !== 'AbortError') lost.value = true; wait = RETRY }
   if (mine === asked && running) { clearTimeout(timer); timer = setTimeout(ask, wait || (hill.peek()?.asks.time === 'asked' || hill.peek()?.coming?.progress ? WAITS : CALM)) }
@@ -219,20 +222,29 @@ const follow = () => {
 /** The page is about to be loaded anew: until then only the sky. */
 export const away = signal(false)
 let going = false
-/** Only when UnTube answers, or there might be no page at all. */
-async function again() {
+/** Only when UnTube answers, or there might be no page at all. `still`: whether nothing else happened while it was asked. */
+async function again(still = () => true) {
   try { await api('/api/kids/now', { signal: limit() }) } catch { return false }
+  if (!still()) return false
   const key = only.peek(), next = isSeries(key) // in a series the next episode is in the middle
-  return going = loadAnew(skyNow(), { only: key, pages, order: cards.peek().map(f => f.id), ...next ? { id: '', place: 0 } : middle.peek() })
+  return going = loadAnew(skyNow(), { only: key, pages, order: cards.peek().map(f => f.id), ...next ? { id: '', place: 0 } : middle.peek(), top: down.of === key ? down.top : 0 })
 }
 
-const SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: '#17184a' }
-export const skyNow = () => { const part = hill.value?.time.part ?? 'day'; return SKY[part !== 'night' && hill.value?.look === 'older' ? 'older' : part] }
+/** The same when only the hour has changed the sky. Whether it goes: not without UnTube, and not where nobody sees it. */
+export const renew = async (still: () => boolean) => document.visibilityState !== 'hidden' && await again(still)
+
+/** In the older look there is no land below it. */
+export const OLDER = '#17184a'
+const SKY = { day: '#8edcff', evening: '#ffac7d', night: '#1e1c5c', older: OLDER }
+/** Until UnTube has answered it is the one of the last time, which index.html began with. */
+const which = () => { const h = hill.value, was = h ? '' : kept('untube_sky', '', (v): v is string => typeof v === 'string'); return h ? h.time.part !== 'night' && h.look === 'older' ? 'older' : h.time.part : (Object.keys(SKY) as (keyof typeof SKY)[]).find(k => SKY[k] === was) ?? 'day' }
+export const skyNow = () => SKY[which()]
+export const partNow = () => { const now = which(); return hill.value?.time.part ?? (now === 'older' ? 'day' : now) }
 
 export function startKids(): () => void {
   running = true
   const was = left()
-  if (was) batch(() => { only.value = was.only; pages = was.pages; order = was.order; middle.value = { id: was.id, place: was.place } })
+  if (was) batch(() => { only.value = was.only; pages = was.pages; order = was.order; middle.value = { id: was.id, place: was.place }; down.of = was.only; down.top = Number(was.top) || 0 })
   document.addEventListener('visibilitychange', ask)
   addEventListener('online', ask)
   void ask()

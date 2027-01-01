@@ -7,6 +7,7 @@ import math
 import re
 import threading
 import time
+from urllib.parse import quote
 
 from flask import Blueprint, abort, g, jsonify, request
 
@@ -94,11 +95,20 @@ def stopped(tab):
 
 # ── What the admins see ──
 
+def shows(conn, vid):
+    """Whether somebody watches this at this moment, as the admins see it."""
+    with _lock:
+        _sweep(_now())
+        by = {person for (person, _), p in _plays.items() if p['video'] == vid}
+    return any(not people.settings(conn, person)['incognito'] for person in by & set(people.everyone(conn)))
+
+
 def _what(conn, person, p):
     """Its title and picture, and how it gets there; None when there is no such video."""
     how = {'how': 'made' if p['made'] else 'copy', 'chip': False}
     if v := library.facts(conn, p['video']):
-        return {**how, 'chip': bool(p['made']) and conversions.by_chip(p['video'], p['made'], person), 'title': v['title'], 'of': v['channel_name'], 'thumbnail': v['thumbnail']}
+        return {**how, 'chip': bool(p['made']) and conversions.by_chip(p['video'], p['made'], person), 'title': v['title'], 'of': v['channel_name'],
+                'thumbnail': f"/api/admin/videos/{quote(p['video'], safe='')}/thumb"}  # its own picture, also of what is gone from YouTube
     if film := filmrows.one(conn, p['video']):
         return {**how, 'title': film['title'], 'of': film['name'], 'thumbnail': '', 'film': film, 'chip': bool(p['made'] and filmstream.works.get(p['video']) != 'processor' and filmstream.chip())}
     if v := direct.told(p['video']):

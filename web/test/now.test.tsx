@@ -7,7 +7,7 @@ import { openApp } from './open'
 
 const NOOR = { ...ROBIN, id: 2, name: 'Noor', role: 'member' }, FINN = { id: 4, name: 'Finn', role: 'child', shape: 'sun', tint: 6, photo: 0 }
 const face = ({ id, name, role, shape, tint, photo }: typeof NOOR) => ({ id, name, role, shape, tint, photo })
-const VIDEO = { id: '2-aaaaaaaa', who: face(NOOR), title: 'The night train', of: 'Slow Rails', thumbnail: 'https://i.ytimg.com/vi/x/hq.jpg', at: 65, duration: 600, made: 0, paused: false, how: 'copy', chip: false, device: { name: 'Phone of Noor', kind: 'phone' } }
+const VIDEO = { id: '2-aaaaaaaa', who: face(NOOR), title: 'The night train', of: 'Slow Rails', thumbnail: '/api/admin/videos/x/thumb', at: 65, duration: 600, made: 0, paused: false, how: 'copy', chip: false, device: { name: 'Phone of Noor', kind: 'phone' } }
 const STORM = card('f2', 'Tidewatch', { of: 3, kind: 'series', folder: 'series', season: 1, episode: 4, until: 4, title: 'The north side' })
 const EPISODE = { ...VIDEO, id: '1-bbbbbbbb', who: face(ROBIN as typeof NOOR), title: 'The north side', of: 'Tidewatch', thumbnail: '', film: STORM, at: 1200, duration: 2640, made: 1080, how: 'made', chip: true, device: { name: 'Television', kind: 'computer' } }
 const answer = (plays: object[], more: object = {}) => ({ plays, chip: plays.some(p => (p as typeof VIDEO).chip) ? 'Intel' : null, most: 3, ...more })
@@ -23,7 +23,7 @@ afterEach(() => { vi.useRealTimers() })
 describe('now playing', () => {
   it('says who watches what, where, and how far', async () => {
     await open([VIDEO]); const [row] = await rows(); for (const text of ['The night train', 'Slow Rails', '1:05 of 10:00, direct play', 'Noor', 'Phone of Noor']) within(row!).getByText(text)
-    const img = row!.querySelector('img')!; expect(img.getAttribute('src')).toBe(`/api/thumb?url=${encodeURIComponent(VIDEO.thumbnail)}&w=360`); act(() => { img.dispatchEvent(new Event('error')) }); expect(img.style.visibility, 'no broken picture').toBe('hidden'); expect(within(await box()).queryByText(/conversions/)).toBeNull()
+    const img = row!.querySelector('img')!; expect(img.getAttribute('src')).toBe('/api/admin/videos/x/thumb?w=360'); act(() => { img.dispatchEvent(new Event('error')) }); expect(img.style.visibility, 'no broken picture').toBe('hidden'); expect(within(await box()).queryByText(/conversions/)).toBeNull()
   })
   it('it comes above all figures, right below the shortcuts', async () => { await open([VIDEO]); expect(document.querySelector('.dash > nav')!.nextElementSibling).toBe(await box()) })
   it('an episode: its series and which one, and what converts it', async () => {
@@ -47,7 +47,7 @@ describe('now playing', () => {
     for (const who of [NOOR, null]) { localStorage.clear(); const s = await open([VIDEO], { who }); await waitFor(() => expect(s.sent('GET', '/api/status')).not.toHaveLength(0)); await new Promise(r => setTimeout(r, 60)); expect(s.sent('GET', '/api/now')).toEqual([]); document.body.innerHTML = '' }
   })
   it('in Dutch', async () => {
-    await open([EPISODE, { ...VIDEO, paused: true }]); await box(); const { speak } = await import('../src/lib/words'), { default: DUTCH } = await import('../src/words/nl'); act(() => speak('nl', DUTCH)); act(() => { document.dispatchEvent(new Event('visibilitychange')) }); const b = await screen.findByRole('region', { name: 'Wordt nu bekeken' }); within(b).getByText('Seizoen 1, aflevering 4: The north side'); within(b).getByText(/^20:0\d van 44:00, omgezet naar 1080p door de grafische chip$/)
-    within(b).getByText('Gepauzeerd op 1:05, direct afgespeeld'); within(b).getByText('Grafische chip van Intel: 1 van 3 omzettingen tegelijk')
+    await open([EPISODE, { ...VIDEO, paused: true, device: { name: 'Windows computer', kind: 'computer' } }]); await box(); const { speak } = await import('../src/lib/words'), { default: DUTCH } = await import('../src/words/nl'); act(() => speak('nl', DUTCH)); act(() => { document.dispatchEvent(new Event('visibilitychange')) }); const b = await screen.findByRole('region', { name: 'Wordt nu bekeken' }); within(b).getByText('Seizoen 1, aflevering 4: The north side'); within(b).getByText(/^20:0\d van 44:00, omgezet naar 1080p door de grafische chip$/)
+    within(b).getByText('Windows-computer'); within(b).getByText('Gepauzeerd op 1:05, direct afgespeeld'); within(b).getByText('Grafische chip van Intel: 1 van 3 omzettingen tegelijk')
   })
 })

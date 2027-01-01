@@ -412,7 +412,9 @@ def overview():
 @level('admin')
 def change():
     """`{key}`, `{intros}` for looking where those are, `{intros_all}` for all of them now, `{folder, kind}` with '' for the kind that UnTube finds itself, or `{folder, shown}` with the name of its own place in the menu."""
-    said = request.get_json(silent=True) or {}
+    said = request.get_json(silent=True)
+    if not isinstance(said, dict):
+        return jsonify({'error': 'Say what to change.'}), 400
     if what := next((k for k in ('intros', 'intros_all') if k in said), None):
         yes = said[what]
         if not isinstance(yes, bool):
@@ -696,19 +698,20 @@ def _take_out(f, folder):
 
 
 def _inside(f, n):
-    """The file with these subtitles; None while they are being taken out."""
-    folder = pieces.root(g.db, server.data()) / 'texts' / f.id
+    """The file with these subtitles; None while they are being taken out. Another file of the same film says something else."""
+    key = f'{f.id}.{_changed(f)}'
+    folder = pieces.root(g.db, server.data()) / 'texts' / key
     path = folder / f'{n}.vtt'
     if path.exists():
         return path
-    work = _texts.get(f.id)
+    work = _texts.get(key)
     if work is None:
         def run():
             try:
                 _take_out(f, folder)
             finally:
-                _texts.pop(f.id, None)
-        work = _texts[f.id] = threading.Thread(target=run, daemon=True)
+                _texts.pop(key, None)
+        work = _texts[key] = threading.Thread(target=run, daemon=True)
         work.start()
     work.join(PATIENCE)
     if path.exists():

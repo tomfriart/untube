@@ -201,14 +201,59 @@ def _hook(url, data):
     _post(url, json.dumps(data).encode('utf-8'), {'Content-Type': 'application/json'})
 
 
+PAUSES = (20, 120, 600)  # seconds until it goes again, when the server is away for a moment, such as while it is updated
+ONCE = 1  # more, when it may have arrived: two of the same are better than none, and four are not
+_missed = {}  # by address, until something arrives there again
+
+
+def _again(e):
+    """How many times more it may go after this. Without a connection (URLError) it can not have arrived; when only the answer did not come, it may have."""
+    if isinstance(e, urllib.error.HTTPError):
+        return ONCE if e.code == 504 else len(PAUSES) if e.code == 429 or e.code >= 500 else 0
+    return len(PAUSES) if isinstance(e, urllib.error.URLError) else ONCE if isinstance(e, OSError) else 0
+
+
+def _try(send, *what):
+    """(what went wrong or 'ok', how many times more it may go). missed() knows it from then on."""
+    try:
+        send(*what)
+        _missed.pop(what[0], None)
+        return 'ok', 0
+    except Exception as e:
+        why = str(e) or type(e).__name__
+        if isinstance(e, OSError) and not isinstance(e, urllib.error.HTTPError):
+            why = 'The ntfy server does not answer.' if send is _phone else 'The webhook does not answer.'
+        _missed[what[0]] = {'at': schema.now(), 'why': why}
+        return why, _again(e)
+
+
+def _deliver(send, *what):
+    for n in range(len(PAUSES) + 1):
+        why, more = _try(send, *what)
+        if why == 'ok':
+            return
+        if n >= more:
+            break
+        time.sleep(PAUSES[n])
+    logger.warning(f"{'ntfy' if send is _phone else 'Webhook'} notification failed: {why}")
+
+
 def _soon(send, *what):
-    """Sends it on the side. A server that is away is only worth a line in the log."""
-    def run():
-        try:
-            send(*what)
-        except Exception as e:
-            logger.warning(f"{'ntfy' if send is _phone else 'Webhook'} notification failed: {e}")
-    threading.Thread(target=run, daemon=True).start()
+    """Sends it on the side."""
+    threading.Thread(target=_deliver, args=(send, *what), daemon=True).start()
+
+
+def missed(conn, person, own=False):
+    """What did not arrive last on someone's phone: {to, at, why}, or None. An admin hears that about everybody and about the webhook too, as it is mostly the server of all."""
+    if not _missed:
+        return None
+    everybody = [(r[0], r[1]) for r in conn.execute('SELECT id, role FROM people ORDER BY id != ?, id', (person,)).fetchall()]
+    admin = (person, 'admin') in everybody and not own
+    for one, _ in everybody if admin else everybody[:1]:
+        if gone := _missed.get(address(conn, one)):  # another one can arrive at any moment
+            return {'to': 'phone', **gone}
+    gone = _missed.get(_webhook(conn)) if admin else None
+    return {'to': 'webhook', **gone} if gone else None
 
 
 # ── What about ──
@@ -305,21 +350,13 @@ def disk_low(conn, free_gb, minimum_gb):
 
 # ── Trying it ──
 
-def _tried(send, *what):
-    try:
-        send(*what)
-        return 'ok'
-    except Exception as e:
-        return str(e) or type(e).__name__
-
-
 def try_it(conn, person):
     """Sends a test to someone's phone: 'ok', what went wrong, or '' without an address. Tapping it opens UnTube, which checks that address too."""
     to = address(conn, person)
     language = of(conn, person)
-    return _tried(_phone, to, say(language, 'UnTube test'), say(language, 'UnTube test notification'), '', app_link(conn), _token(conn, to)) if to else ''
+    return _try(_phone, to, say(language, 'UnTube test'), say(language, 'UnTube test notification'), '', app_link(conn), _token(conn, to))[0] if to else ''
 
 
 def try_webhook(conn):
     hook = _webhook(conn)
-    return _tried(_hook, hook, {'channel': 'UnTube', 'title': say(of(conn, people.first_admin(conn)), 'Test notification'), 'type': 'test', 'url': app_link(conn)}) if hook else ''
+    return _try(_hook, hook, {'channel': 'UnTube', 'title': say(of(conn, people.first_admin(conn)), 'Test notification'), 'type': 'test', 'url': app_link(conn)})[0] if hook else ''

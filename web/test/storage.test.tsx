@@ -1,5 +1,5 @@
 /** Admin, Storage: who uses how much, what several people have, and the bin. */
-import { screen, waitFor, within } from '@testing-library/preact'
+import { act, screen, waitFor, within } from '@testing-library/preact'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { leaves } from '../src/lib/format'
@@ -31,6 +31,7 @@ const look = async () => { await userEvent.click(inRow('the_bin').getByRole('but
 beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 
 describe('who uses how much', () => {
+  it('reads the bin aloud in Dutch too', async () => { await open(); const { speak } = await import('../src/lib/words'), { default: DUTCH } = await import('../src/words/nl'); await act(async () => { speak('nl', DUTCH); location.hash = '#feed' }); await waitFor(() => expect(screen.queryByRole('img', { name: /Robin 14 GB/ })).toBeNull()); await act(async () => { location.hash = '#admin/storage' }); await waitFor(() => expect(screen.getByRole('img', { name: /Robin 14 GB/ })).toHaveAccessibleName('Robin 14 GB, Noor 12 GB, Sam 6 GB, prullenbak 3 GB')) })
   it('a part for each and the bin, with names and sizes in words', async () => {
     await open(); panel().getByRole('heading', { name: '35 GB of videos' }); const bar = panel().getByRole('img'); expect(bar).toHaveAccessibleName('Robin 14 GB, Noor 12 GB, Sam 6 GB, bin 3 GB')
     const parts = [...bar.children] as HTMLElement[]; expect(parts.map(p => [p.textContent, p.style.flexGrow])).toEqual([['R', '0.4'], ['N', '0.342857'], ['S', '0.171429'], ['', '0.0857143']]); expect(new Set(parts.map(p => p.dataset.part)).size).toBe(4)
