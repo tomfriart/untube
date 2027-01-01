@@ -45,20 +45,27 @@ export function time(w: World, child: number) {
   if (!left) for (let days = why === 'early' ? 0 : 1; days < 8 && !again; days++) { const day = at(now, '12:00', days); if (most(k, day)) again = { days, weekday: weekday(day), at: k.set.opens as string } }
   return { left, most: all, watched, part: left > EVENING ? 'day' : left ? 'evening' : 'night', why, back: again }
 }
-function toPlay(w: World, child: number) {
+const forGames = (k: Kid, now: number) => k.day === dayOf(now) ? k.more ?? 0 : 0
+function byItself(w: World, child: number) {
   const k = kid(w, child), now = w.now(), t = today(k, now)
   if (k.set.games_time === 'together') return time(w, child).left
   const ends = [t.stopped ? 0 : null, untilItCloses(k, now, t.until), k.set.games_time === 'own' ? (k.set.games_minutes as number) * 60 - inGames(k, now) : null].filter(n => n !== null)
   return ends.length ? Math.max(0, Math.min(...ends)) : null
 }
-const setToday = (w: World, k: Kid, extra: number, until: string, stopped: boolean, before = today(k, w.now()).before) => { Object.assign(k, { before, day: dayOf(w.now()), extra, until, stopped }) }
-export function more(w: World, child: number, minutes: unknown) {
+function toPlay(w: World, child: number) { const left = byItself(w, child); return left === null ? null : left + forGames(kid(w, child), w.now()) }
+const setToday = (w: World, k: Kid, extra: number, until: string, stopped: boolean, before = today(k, w.now()).before, more = forGames(k, w.now())) => { Object.assign(k, { before, more, day: dayOf(w.now()), extra, until, stopped }) }
+function wanted(minutes: unknown): number {
   if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 1440) throw new No(400, 'Choose a number of minutes, at most a day.')
-  const k = kid(w, child), t = time(w, child), had = today(k, w.now()), wanted = t.left + minutes * 60
-  setToday(w, k, Math.max(had.extra, wanted - t.most + t.watched), iso(Math.max(had.until, w.now() + wanted * 1000)), false)
+  return minutes
 }
-export function reset(w: World, child: number) { const k = kid(w, child), day = dayOf(w.now()), { until } = today(k, w.now()); setToday(w, k, 0, until ? iso(until) : '', false, [k.watched[day] ?? 0, k.played[day] ?? 0]) }
-export function stop(w: World, child: number) { const k = kid(w, child), t = time(w, child); setToday(w, k, t.watched - t.most, '', true); k.last = { video: '', at: '', rest: 0 } }
+/** For games alone: they take nothing from what it may watch. */
+export function moreGames(w: World, child: number, minutes: unknown) { const k = kid(w, child), n = wanted(minutes), t = today(k, w.now()); setToday(w, k, t.extra, t.until ? iso(t.until) : '', t.stopped, t.before, forGames(k, w.now()) + n * 60) }
+export function more(w: World, child: number, given: unknown) {
+  const minutes = wanted(given), k = kid(w, child), t = time(w, child), had = today(k, w.now()), all = t.left + minutes * 60
+  setToday(w, k, Math.max(had.extra, all - t.most + t.watched), iso(Math.max(had.until, w.now() + all * 1000)), false)
+}
+export function reset(w: World, child: number) { const k = kid(w, child), day = dayOf(w.now()), { until } = today(k, w.now()); setToday(w, k, 0, until ? iso(until) : '', false, [k.watched[day] ?? 0, k.played[day] ?? 0], 0) }
+export function stop(w: World, child: number) { const k = kid(w, child), t = time(w, child); setToday(w, k, t.watched - t.most, '', true, undefined, 0); k.last = { video: '', at: '', rest: 0 } }
 
 // ── What may play ──
 
@@ -214,26 +221,35 @@ export function unwrap(w: World, child: number, some?: Set<string>) { for (const
 const inMenu = (k: Kid, game: string) => { const g = k.games[game]; if (!g) throw missing(); return g }
 export function games(w: World, child: number) {
   const k = kid(w, child)
-  return k.set.games ? { aloud: k.set.games_aloud, sounds: k.set.games_sounds !== false, puzzle: puzzle(w, child).map(v => w.facts.get(v)!.thumbnail!), left: toPlay(w, child), finish: !!k.set.finish && !today(k, w.now()).stopped, open: Object.fromEntries(Object.entries(k.games).filter(([, g]) => g.on).map(([name, g]) => [name, g.level])), grow: !!k.set.games_grow } : null
+  return k.set.games ? { aloud: k.set.games_aloud, sounds: k.set.games_sounds !== false, puzzle: puzzle(w, child).map(v => w.facts.get(v)!.thumbnail!), left: toPlay(w, child), finish: !!k.set.finish && !today(k, w.now()).stopped, open: Object.fromEntries(Object.entries(k.games).filter(([, g]) => g.on).map(([name, g]) => [name, g.level])) } : null
 }
 const ofDay = (w: World, k: Kid, game: string) => { const days = k.days[game] ??= {}; return days[dayOf(w.now())] ??= [0, 0] }
 export function played(w: World, child: number, seconds: unknown, game: string) {
   const k = kid(w, child), n = Math.max(0, Math.min(REPORT, Math.trunc(number(seconds)))), day = dayOf(w.now())
+  const given = k.set.games_time !== 'free' || !byItself(w, child) ? Math.min(n, forGames(k, w.now())) : 0
   if (game in k.games && n) ofDay(w, k, game)[0] += n
   k.played[day] = (k.played[day] ?? 0) + n
+  if (given) Object.assign(k, { more: forGames(k, w.now()) - given, before: [k.before[0], k.before[1] + given] })
   return howItIs(w, child, '')
 }
 export function finished(w: World, child: number, game: string, level: unknown) {
   const k = kid(w, child), g = inMenu(k, game)
   ofDay(w, k, game)[1]++
-  if (level === g.level && g.level <= LEVELS && k.set.games_grow) g.level++
+  if (level === g.level && g.level <= LEVELS) g.level++
   return { games: games(w, child) }
 }
+const levelOf = (level: unknown) => { if (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > LEVELS) throw new No(400, `Choose a level from 1 to ${LEVELS}.`); return level }
+export function allFrom(w: World, child: number, level: unknown) { const n = levelOf(level); const k = kid(w, child); for (const g of Object.values(k.games)) g.level = n; k.saves = k.saves?.sheet ? { sheet: k.saves.sheet } : {} }
+/** Where it left its games, and an empty sheet to draw on. */
+const canLeave = (k: ReturnType<typeof kid>, game: string) => { if (game !== 'sheet') inMenu(k, game) }, drop = (k: ReturnType<typeof kid>, game: string) => { k.saves = Object.fromEntries(Object.entries(k.saves ?? {}).filter(([g]) => g !== game)) }
+export const saved = (w: World, child: number) => ({ saved: kid(w, child).saves ?? {} })
+export function save(w: World, child: number, game: string, { level, state }: { level?: unknown; state?: unknown }) { const k = kid(w, child); canLeave(k, game); k.saves = { ...k.saves, [game]: { level: levelOf(level), state: state as object } }; return { ok: true } }
+export function forget(w: World, child: number, game: string) { const k = kid(w, child); canLeave(k, game); drop(k, game); return { ok: true } }
 export function changeGame(w: World, child: number, game: string, { on, level }: { on?: unknown; level?: unknown }) {
   const g = inMenu(kid(w, child), game)
-  if (level !== undefined && (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > LEVELS)) throw new No(400, `Choose a level from 1 to ${LEVELS}.`)
+  const n = level === undefined ? g.level : levelOf(level); if (level !== undefined) drop(kid(w, child), game)
   if (typeof on === 'boolean') g.on = on
-  if (typeof level === 'number') g.level = level
+  g.level = n
 }
 export function note(w: World, child: number, signs: unknown) {
   const k = kid(w, child), today_ = dayOf(w.now())
@@ -291,7 +307,7 @@ const fresh = (w: World, child: number) => Object.entries(w.state.lines[child] ?
 export function waiting(w: World, person: number, child?: number) {
   const those = childrenOf(w, person).filter(c => child === undefined || c === child)
   return [
-    ...w.state.wishes.filter(r => those.includes(r.person) && isOpen(w, r)).map(r => { const t = time(w, r.person); return { ...shown(w, r), ...(r.kind === 'time' && { watched: t.watched, most: t.most, closes: kid(w, r.person).set.closes }) } }),
+    ...w.state.wishes.filter(r => those.includes(r.person) && isOpen(w, r)).map(r => { const t = time(w, r.person); return { ...shown(w, r), ...(r.kind === 'time' && { watched: t.watched, most: t.most, closes: kid(w, r.person).set.closes, games: !!kid(w, r.person).set.games && toPlay(w, r.person) !== null }) } }),
     ...those.flatMap(c => fresh(w, c).map(([id, l]) => { const v = w.facts.get(id)!; return { id, kind: 'new', who: card(w, c), made: l.since, title: v.title, channel: v.channel_name, duration: v.duration, file: v.file_path, adult: false } })).sort((a, b) => a.made < b.made ? -1 : a.made > b.made ? 1 : 0),
   ]
 }
@@ -305,8 +321,8 @@ export function answer(w: World, wish: number, person: number, what: string, min
   if (!r) throw missing()
   looksAfter(w, person, r.person)
   if (!isOpen(w, r)) return { done: false }
-  close(w, r, what, person, what === 'more' ? minutes : undefined)
-  if (what === 'more') more(w, r.person, minutes); else if (what === 'end') more(w, r.person, Number(r.facts.left) + 2)
+  close(w, r, what, person, what === 'more' || what === 'games' ? minutes : undefined)
+  if (what === 'more') more(w, r.person, minutes); else if (what === 'games') moreGames(w, r.person, minutes); else if (what === 'end') more(w, r.person, Number(r.facts.left) + 2)
   return { done: true }
 }
 export function judge(w: World, child: number, vid: string, person: number, what: string) {
@@ -338,7 +354,7 @@ export function about(w: World, person: number, child: number) {
     ...card(w, child), ...k.set, time: time(w, child), space, guardians: does.map(p => ({ ...card(w, p), called: k.called[p]! })), could: Object.values(w.state.people).filter(p => p.role === 'admin' && !does.includes(p.id)).map(p => card(w, p.id)),
     channels: k.channels.map(c => ({ ...c, videos: active(w, c.how === 'no' ? person : child, c.id).length })), own: k.shelves.map(s => ({ ...s, videos: s.videos.filter(v => KEEPS.includes(lines[v]?.state ?? '')).length })),
     wishes: waiting(w, person, child), singles: singles(w, child).length, present: inside(w, child), films: w.state.people[person]!.role === 'admin' ? { given: Object.keys(k.films).length } : null,
-    play: { played: inGames(k, w.now()), left: toPlay(w, child), games: k.games, drawings: k.drawings.length },
+    play: { played: inGames(k, w.now()), left: toPlay(w, child), more: forGames(k, w.now()), games: k.games, drawings: k.drawings.length },
   }
 }
 const nowhere = (k: Kid, vid: string) => { for (const s of k.shelves) s.videos = s.videos.filter(v => v !== vid) }

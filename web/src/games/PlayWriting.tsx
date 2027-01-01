@@ -8,7 +8,7 @@ import { glyph, isDigit, itemsOf, MIDDLE, type Item } from './letters'
 import { Hand, useLater } from './parts'
 import { areaOf, INK, lastPen, line, Lines, Pens, PENS, Rainbow, Written, type Pen } from './pens'
 import type { Road } from './roads'
-import { useNow } from './scene'
+import { useKept, useNow } from './scene'
 import { HELP, LESS, makeName, makeNumbers, makeWriting, sheetsOf, THICK, type Help, type Sheet, type Writing } from './writing'
 
 /** So many points further a finger may be on the road; so long it waits before it helps, and before the next sheet. */
@@ -24,13 +24,15 @@ type Then = 'alive' | 'ducks' | 'sign'
 /** What was done for one letter: the ink, in the height of a capital; how far along the road; and how much more help it got. */
 interface Own { ink: Road[]; far: { stroke: number; at: number }; more: number }
 const NEW: Own = { ink: [], far: { stroke: 0, at: 0 }, more: 0 }, key = (i: Item) => `${i.from}-${i.to}`, beside = (i: Item, x: number) => Math.max(0, i.x - x, x - i.x - i.glyph.wide)
+/** Finer than one can see, and it has to be written down. */
+const fine = (n: number) => Math.round(n * 1e3) / 1e3
 const less = (help: Help, n: number): Help => n ? less(LESS[help], n - 1) : help
 
 function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone, onTurn, onSay, onPaint, onEarn, then }: Playing<Writing> & { then: Then }) {
   /** By oneself, one begins with whichever letter one likes; with the help that comes before that, from the first to the last. */
   const { signs, hand, shows, wide } = round, counts = signs.some(isDigit), free = HELP.indexOf(round.help) >= HELP.indexOf('over')
   /** What was done for each letter; which signs are ready; the letter that was touched last; and a sheet that is still looked at. */
-  const [, owns, setOwns] = useNow<Readonly<Record<string, Own>>>({}), [, done, setDone] = useNow<number[]>([]), [, turn, setTurn] = useNow(-1), [stays, setStays] = useState(-1), [no, setNo] = useState(false), [calls, setCalls] = useState(false), [pen_, setPen] = useState<Pen>(lastPen), [after, setAfter] = useState(false), kind = PENS[pen_]
+  const [, owns, setOwns] = useNow<Readonly<Record<string, Own>>>({}, 'owns'), [, done, setDone] = useNow<number[]>([], 'done'), [, turn, setTurn] = useNow(-1, 'turn'), [stays, setStays] = useState(-1), [no, setNo] = useState(false), [calls, setCalls] = useState(false), [pen_, setPen] = useKept<Pen>(lastPen, 'pen'), [after, setAfter] = useState(false), kind = PENS[pen_]
   const field = useRef<HTMLDivElement>(null), pen = useRef<number | null>(null), later = useLater(), waits = useRef<ReturnType<typeof setTimeout>>(undefined), rests = useRef(false), lost = useRef(false), gap = useRef(false)
   const own = (i: Item) => owns.current[key(i)] ?? NEW, change = (i: Item, next: Partial<Own>) => setOwns({ ...owns.current, [key(i)]: { ...own(i), ...next } }), helpOf = (i: Item) => less(round.help, own(i).more), ended = (i: Item) => { for (let n = i.from; n < i.to; n++) if (!done.current.includes(n)) return false; return true }
   const area = areaOf(box), top = area.y, sheets = useMemo(() => sheetsOf(round, area), [round, box.w, box.h]), sheet: Sheet = sheets.find(s => s.items.some(i => i.from === stays || (stays < 0 && !ended(i)))) ?? sheets.at(-1)!
@@ -40,7 +42,8 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
   useEffect(() => () => clearTimeout(waits.current), [])
   useEffect(() => onPaint(kind.back), [pen_])
   // Turned: what lies there is another sheet, so what is not ready begins again.
-  useEffect(() => { if (rests.current) return; const all = sheets.flatMap(s => s.items).filter(ended); setOwns(Object.fromEntries(all.map(i => [key(i), own(i)]))) }, [box.w, box.h])
+  const turned = useRef(false)
+  useEffect(() => { if (!turned.current) { turned.current = true; return } if (rests.current) return; const all = sheets.flatMap(s => s.items).filter(ended); setOwns(Object.fromEntries(all.map(i => [key(i), own(i)]))) }, [box.w, box.h])
 
   /** Only what one writes without the letter leading the hand, and only the first time. */
   const tell = (i: Item, good: boolean) => { if (free && !own(i).more && i.to - i.from === 1) onSign(signs[i.from]!.sign.toLowerCase(), 'write', good) }
@@ -53,7 +56,7 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
     if (next) { lookAgain(next); return }
     rests.current = true; setStays(i.from); later.after(PAUSE, () => { rests.current = false; setStays(-1); if (counts) onTurn(sheets.indexOf(sheet) + 1) })
   }
-  const again = (i: Item) => { tell(i, false); clearTimeout(waits.current); pen.current = null; setNo(true); later.after(420, () => setNo(false)); change(i, { ink: [], far: NEW.far, more: own(i).more + (helpOf(i) === 'road' ? 0 : 1) }); onMiss() }
+  const again = (i: Item) => { tell(i, false); clearTimeout(waits.current); pen.current = null; setNo(true); later.after(420, () => setNo(false), true); change(i, { ink: [], far: NEW.far, more: own(i).more + (helpOf(i) === 'road' ? 0 : 1) }); onMiss() }
   /** As many strokes as it has, and still not the letter: a little later it begins anew. */
   const lookAgain = (i: Item) => { clearTimeout(waits.current); if (helpOf(i) !== 'inside' && helpOf(i) !== 'road' && own(i).ink.length >= i.glyph.strokes.length) waits.current = setTimeout(() => again(i), WAITS) }
   /** A stroke is finished: is it the letter? */
@@ -75,7 +78,7 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
     ready(i, strokes)
   }
   const mark = (i: Item, e: PointerEvent, begins: boolean) => {
-    const b = field.current!.getBoundingClientRect(), p: [number, number] = [(e.clientX - b.left - left) / unit - i.x, (e.clientY - b.top - up) / unit], strokes = i.glyph.strokes, help = helpOf(i)
+    const b = field.current!.getBoundingClientRect(), p: [number, number] = [fine((e.clientX - b.left - left) / unit - i.x), fine((e.clientY - b.top - up) / unit)], strokes = i.glyph.strokes, help = helpOf(i)
     if (help === 'road') { follow(i, p); return }
     const on = help === 'inside' ? keep(p, strokes, thick * .3 / unit) : p, { ink } = own(i)
     if (begins) gap.current = true
@@ -92,7 +95,7 @@ function Write({ round, box, w, who, hint, idle, onGood, onMiss, onSign, onDone,
     // The letter that is touched; one that was begun already has a little more room around it.
     const x = (e.clientX - field.current!.getBoundingClientRect().left - left) / unit, off = (o: Item) => beside(o, x) - (o === i && own(o).ink.length ? NEAR : 0), there = sheet.items.filter(o => !free || !ended(o)).reduce((a, b) => off(b) < off(a) ? b : a)
     if (free) { setTurn(there.from); i = there }
-    else if (there !== i && beside(i, x) > NEAR) { setCalls(true); later.after(CALLS, () => setCalls(false)); if (helpOf(i) !== 'road') return }
+    else if (there !== i && beside(i, x) > NEAR) { setCalls(true); later.after(CALLS, () => setCalls(false), true); if (helpOf(i) !== 'road') return }
     pen.current = e.pointerId; lost.current = false; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); mark(i, e, true)
   }
   const lift = (e: PointerEvent) => { if (pen.current !== e.pointerId) return; pen.current = null; const i = current(); if (i) look(i) }

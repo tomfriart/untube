@@ -14,12 +14,12 @@ const middle = (a: Area): Point => ({ x: a.x + a.w / 2, y: a.y + a.h * .55 }), W
 
 function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Dressing>) {
   const t = w.dressing, later = useLater(), lay = layDressing(box, round), { dolls, hangs, photo } = round, two = dolls.length > 1
-  const [on, onNow, setOn] = useNow<number[]>([]), [picked, pickedNow, setPicked] = useNow(-1), [no, , setNo] = useNow(-1), [mood, moodNow, setMood] = useNow<Record<number, Mood>>({}), [over, , setOver] = useNow(false), [out, , setOut] = useNow(false), [jumps, jumpsNow, setJumps] = useNow(0), [up, upNow, setUp] = useNow(-1)
+  const [on, onNow, setOn] = useNow<number[]>([], 'on'), [picked, pickedNow, setPicked] = useNow(-1), [no, , setNo] = useNow(-1), [mood, moodNow, setMood] = useNow<Record<number, Mood>>({}), [over, , setOver] = useNow(false, 'over'), [out, , setOut] = useNow(false), [jumps, jumpsNow, setJumps] = useNow(0), [up, upNow, setUp] = useNow(-1)
   const wants = hangs.filter(h => h.for >= 0).length, ready = on.length === wants
   /** What has to go on first, and still hangs there. */
   const before = ({ name, for: of }: Hanging) => (FIRST[name] ?? []).find(f => hangs.some((h, k) => h.name === f && h.for === of && !onNow.current.includes(k)))
-  const feel = (d: number, m: Mood) => { setMood({ ...moodNow.current, [d]: m }); later.after(SAYS, () => { if (moodNow.current[d] === m) setMood({ ...moodNow.current, [d]: 'calm' }) }) }
-  const refuse = (i: number, d: number, m: Mood, says: string) => { setNo(-1); requestAnimationFrame(() => setNo(i)); later.after(500, () => setNo(-1)); feel(d, m); onSay(says); onMiss() }
+  const feel = (d: number, m: Mood) => { setMood({ ...moodNow.current, [d]: m }); later.after(SAYS, () => { if (moodNow.current[d] === m) setMood({ ...moodNow.current, [d]: 'calm' }) }, true) }
+  const refuse = (i: number, d: number, m: Mood, says: string) => { setNo(-1); requestAnimationFrame(() => setNo(i)); later.after(500, () => setNo(-1), true); feel(d, m); onSay(says); onMiss() }
   const put = (i: number, d: number) => {
     setPicked(-1); if (onNow.current.includes(i) || onNow.current.length === wants) return
     if (photo === 'turns') setOver(true)

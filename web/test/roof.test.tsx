@@ -35,6 +35,35 @@ describe('the colour goes along with the page', () => {
   })
 })
 
+describe('what opens over everything', () => {
+  /** The top layer of a browser, which jsdom has not: what came last lies highest. */
+  const layer: Element[] = [], out = (e: Element) => { const i = layer.indexOf(e); if (i >= 0) layer.splice(i, 1) }, matches = Element.prototype.matches
+  const names = ['showPopover', 'hidePopover', 'showModal', 'close'] as const, proto = HTMLElement.prototype as unknown as Record<string, unknown>, dialog = HTMLDialogElement.prototype as unknown as Record<string, unknown>, had = [proto.showPopover, proto.hidePopover, dialog.showModal, dialog.close]
+  beforeEach(() => {
+    layer.length = 0; proto.showPopover = function (this: HTMLElement) { if (!this.hasAttribute('popover') || layer.includes(this)) throw new Error('not now'); layer.push(this) }; proto.hidePopover = function (this: HTMLElement) { out(this) }
+    dialog.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); layer.push(this) }; dialog.close = function (this: HTMLDialogElement) { this.removeAttribute('open'); out(this) }
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s) { return s === ':popover-open' ? layer.includes(this) : matches.call(this, s) })
+  })
+  afterEach(() => { cleanup(); names.forEach((n, i) => { const o = i < 2 ? proto : dialog; if (had[i]) o[n] = had[i]; else delete o[n] }) })
+  const windows = async () => { vi.resetModules(); const { Dialog } = await import('../src/ui/Dialog'), { Menu } = await import('../src/ui/Menu'), { Fullscreen } = await import('../src/player/fullscreen'); return { Dialog, Menu, Fullscreen } }
+
+  it.each(['iPad', 'iPhone'] as const)('on an %s', async kind => {
+    onIOS(kind); const only = strip(), { Dialog, Menu } = await windows(), all = (first: boolean, second: boolean) => <><Dialog open={first} title="One" onClose={() => {}}><Menu label="More" items={[{ label: 'Rename', onSelect: () => {} }]} trigger={p => <button type="button" {...p}>More</button>} /></Dialog><Dialog open={second} title="Two" onClose={() => {}}>And</Dialog></>
+    const highest = () => layer.at(-1), { rerender } = render(all(true, false)), above = kind === 'iPad'
+    expect(highest() === only).toBe(above); fireEvent.click(screen.getByText('More')); expect(document.querySelector('.menu')).toBeTruthy(); expect(highest() === only).toBe(above); rerender(all(true, true)); expect(layer.filter(e => e.tagName === 'DIALOG')).toHaveLength(2); expect(highest() === only).toBe(above)
+    rerender(all(false, false)); expect(layer.filter(e => e.isConnected)).toEqual(above ? [only] : []); expect(strip()).toBe(only); expect(only.isConnected).toBe(true) // it never goes, also not with what it lay above
+  })
+  // So it was in every version in which the bar was right: in a moment in which iOS looks, it finds the player, which is black.
+  it('but not over the player that covers the app', async () => {
+    onIOS('iPad'); vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); const { Fullscreen } = await windows(), full = new Fullscreen(), box = document.body.appendChild(document.createElement('div')), leave = full.attach(box, document.createElement('video'))
+    full.toggle(); await waitFor(() => expect(full.pseudo.value).toBe(true)); expect(layer.at(-1)).toBe(box); full.toggle(); expect(layer).toEqual([]); expect(strip().isConnected).toBe(true); leave(); box.remove()
+  })
+  it('there is one way to open any of it, which sees to this', () => {
+    const own = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f) && !['lib/roof.ts', 'player/fullscreen.ts'].includes(f)).filter(f => readFileSync(`src/${f}`, 'utf8').split('\n').some(l => /\.show(Modal|Popover)\(/.test(l) && !/\bover\(/.test(l))); expect(own).toEqual([])
+    const css = readFileSync('src/styles/shell.css', 'utf8'); expect(css).toMatch(/\.roof::backdrop \{ display: none \}/) // else iOS takes that for a layer over the page
+  })
+})
+
 describe('on an iPad', () => {
   const held = () => strip().style.backgroundColor
   it('the colour stays from the first touch on, as iOS does not look again', async () => {
@@ -43,9 +72,22 @@ describe('on an iPad', () => {
     strip().style.backgroundColor = 'rgb(1, 2, 3)'; act(() => { fireEvent.pointerDown(document.body) }); expect(stays.value).toBe('rgb(1, 2, 3)'); const [knock] = asked()
     act(() => turnRoof([9, 9, 9])); expect(held()).toBe('rgb(1, 2, 3)'); expect(colour()).toBe('rgb(1 2 3)'); expect(asked()[0]).toBe(knock); expect(strip()).toBe(only)
   })
+  // An iPad takes that colour for the bar whenever it does not count the strip, as under a player that covers the app. Until 4.8.1 it was that of the theme, which is black or nearly so in the dark; 4.8.2 laid the colours of the videos there.
+  it('behind the page is the colour of the theme, whatever the page has', async () => {
+    const html = () => document.documentElement.style.background; onIOS('iPad'); vi.resetModules(); const { turnRoof } = await import('../src/lib/roof'), { Roof } = await import('../src/shell/Roof'); const { rerender } = render(<Roof />); act(() => turnRoof([1, 2, 3])); expect(colour()).toBe('rgb(1 2 3)'); expect(html()).toBe('')
+    strip().style.backgroundColor = 'rgb(1, 2, 3)'; act(() => { fireEvent.pointerDown(document.body) }); act(() => turnRoof([9, 9, 9])); expect(html()).toBe(''); rerender(<Roof of="#123456" />); expect(html()).toBe('')
+  })
   it('a key counts as a touch', async () => { onIOS('iPad'); vi.resetModules(); const { stays } = await import('../src/lib/roof'); strip().style.backgroundColor = 'rgb(4, 5, 6)'; fireEvent.keyDown(document.body, { key: 'a' }); expect(stays.value).toBe('rgb(4, 5, 6)') })
   it('an iPhone goes on looking', async () => {
     vi.resetModules(); const { turnRoof, stays } = await import('../src/lib/roof'), { Roof } = await import('../src/shell/Roof'); render(<Roof />); fireEvent.pointerDown(document.body); act(() => turnRoof([9, 9, 9])); expect(colour()).toBe('rgb(9 9 9)'); expect(stays.value).toBe('')
+  })
+})
+
+describe('nobody but a child that watches takes it away', () => {
+  // An iPad that loses the strip after the first touch lays its blur over the app until the page is loaded anew: also beside a video of a grown-up, and after the whole screen.
+  it('not a player, and not the whole screen', () => {
+    const all = (readdirSync('src', { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f) && f !== 'lib/roof.ts'), uses = (what: RegExp) => all.filter(f => what.test(readFileSync(`src/${f}`, 'utf8')))
+    expect(uses(/import \{[^}]*\bbare\b[^}]*\} from '[./]*lib\/roof'/)).toEqual(['kids/Watch.tsx']); expect(readFileSync('src/lib/roof.ts', 'utf8').match(/strip!?\??\.remove\(\)/g)).toHaveLength(1)
   })
 })
 
@@ -57,7 +99,7 @@ describe('it is there from the start', () => {
   })
   it('no style ever hides it, sets it lower or lets it go', () => {
     for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.css'))) for (const [, rule, body] of css(file).matchAll(/([^{}]*\.roof[^{}:]*(?::has\([^{}]*)?)\{([^{}]*)\}/g)) {
-      expect(`${file}${rule}${/display|visibility|opacity|clip-path|transform/.exec(body!)?.[0] ?? ''}`).toBe(`${file}${rule}`); if (/z-index|position/.test(body!)) expect(file).toBe('styles/shell.css')
+      expect(`${file}${rule}${/display(?!: block)|visibility|opacity|clip-path|transform/.exec(body!)?.[0] ?? ''}`).toBe(`${file}${rule}`); if (/z-index|position/.test(body!)) expect(file).toBe('styles/shell.css')
     }
   })
 })

@@ -1,21 +1,31 @@
-/** Puzzle: a drawing or the picture of an own video; when it is whole it fills the screen and comes to life. */
+/** Puzzle: the child chooses a drawing or the picture of a video; when it is whole it fills the screen and comes to life. */
 import { useEffect, useState } from 'preact/hooks'
-import { LARGE, sized } from '../lib/images'
+import { CARD, LARGE, sized } from '../lib/images'
 import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { grid, inside, sides } from './lay'
 import { Living, LIVING } from './Living'
 import { says } from './chatter'
 import { at, Hand, useLater } from './parts'
-import { KNOB, make, outline, WIDE, type Puzzle } from './puzzle'
-import { useNow } from './scene'
+import { KNOB, make, outline, shows, WIDE, type Choice, type Puzzle } from './puzzle'
+import { useKept, useNow } from './scene'
+import type { Words } from './words'
 
 /** From the last piece until it is large; then everything in it comes to life by itself, one after another, within this time, and it goes on for a while. A child may tap along, and never has to. */
 const GROWS = 650, WAVE = 2400, AT_MOST = 380, PLAYS = 2400
-function Play({ round, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Playing<Puzzle>) {
-  const { cols, rows, order, faint, scene } = round, n = cols * rows, t = w.whole, later = useLater(), [picture, setPicture] = useState(round.picture && sized(round.picture, LARGE)), [whole, wholeNow, setWhole] = useNow(false), [turned, over, setTurned] = useNow(round.turned), [go, goes, setGo] = useNow<Readonly<Record<number, number>>>({})
+/** Four of them, as large as they can be: then a child sees what is on them. */
+const EDGE = 20, GAP = .94
+function Play(p: Playing<Puzzle>) {
+  const { round, box, w, hint, idle, onSay } = p, { choices } = round, [mine, setMine] = useKept(choices.length > 1 ? -1 : 0, 'mine'), [none, setNone] = useState<readonly number[]>([]), of = choices.map((c, i): Choice => none.includes(i) ? { ...c, picture: '' } : c)
+  useEffect(() => { if (choices.length > 1) onSay(mine < 0 ? w.whole.which : doing(round, w)) }, [mine])
+  if (of[mine]) return <Pieces {...p} {...of[mine]} />
+  const lies = grid(of.length, { x: EDGE, y: EDGE, w: box.w - 2 * EDGE, h: box.h - 2 * EDGE }, WIDE), high = lies.size * GAP
+  return <>{of.map(({ picture, scene }, i) => <button type="button" key={i} class="act-pick" data-drawn={picture ? undefined : ''} aria-label={w.whole.choice(i + 1)} style={at(lies.at(i), high * WIDE, high)} onClick={() => setMine(i)}>{picture ? <img src={sized(picture, CARD)} alt="" draggable={false} onError={() => setNone([...none, i])} /> : <svg viewBox="0 0 400 300" aria-hidden="true"><Living name={scene} /></svg>}</button>)}{(hint || idle) && <Hand from={lies.at(0)} />}</>
+}
+function Pieces({ round, picture: of, scene, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Playing<Puzzle> & Choice) {
+  const { cols, rows, order, faint } = round, n = cols * rows, t = w.whole, later = useLater(), [picture, setPicture] = useState(of && sized(of, LARGE)), [whole, wholeNow, setWhole] = useNow(false), [turned, over, setTurned] = useNow(round.turned, 'turned'), [go, goes, setGo] = useNow<Readonly<Record<number, number>>>({})
   // One that can not be had is not a riddle.
-  useEffect(() => { if (!round.picture) return; const i = new Image(); i.onerror = () => setPicture(''); i.src = picture! }, [])
+  useEffect(() => { if (!of) return; const i = new Image(); i.onerror = () => setPicture(''); i.src = picture! }, [])
   const [half, tray] = sides(box, box.w > box.h ? .6 : .48), pic = inside(whole ? { x: 0, y: 0, ...box } : half, WIDE), cw = pic.w / cols, ch = pic.h / rows, edge = Math.min(cw, ch) * KNOB, pw = cw + 2 * edge, ph = ch + 2 * edge
   const lies = grid(n, tray, pw / ph), scale = Math.min(1, lies.size * .98 / ph), there = (i: number) => ({ x: pic.x + (i % cols + .5) * cw, y: pic.y + (Math.floor(i / cols) + .5) * ch }), home = (i: number) => lies.at(order.indexOf(i)), all = Array.from({ length: n }, (_, i) => i)
   const { placed, picked, thing, goal } = useBoard({
@@ -44,4 +54,5 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Pl
     </>
   )
 }
-export const puzzle: Game<Puzzle> = { id: 'puzzle', make, task: (r, w) => r.turned.length ? w.whole.turn : w.puzzle, end: w => w.whole.done, back: ['#cbb8ff', '#cbb8ff'], Play }
+const doing = (r: Puzzle, w: Words) => r.turned.length ? w.whole.turn : w.puzzle
+export const puzzle: Game<Puzzle> = { id: 'puzzle', make, shows, task: (r, w) => r.choices.length > 1 ? w.whole.which : doing(r, w), end: w => w.whole.done, back: ['#cbb8ff', '#cbb8ff'], Play }

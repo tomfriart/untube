@@ -15,7 +15,7 @@ import { counter, twice, type Burger, type Layer } from './treats'
 const WHO = 0, SERVED = 1200
 const fries = (l: Layer) => l === 'patty' || l === 'egg'
 export function PlayBurger({ round, box, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Burger>) {
-  const { layers, shelf, hands } = round, later = useLater(), k = counter(box, true), [pan, plate] = twice(k.work), [put, putNow, setPut] = useNow(0), [closed, closedNow, setClosed] = useNow(false), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later), [open, look] = useHides(round.hides, later)
+  const { layers, shelf, hands } = round, later = useLater(), k = counter(box, true), [pan, plate] = twice(k.work), [put, putNow, setPut] = useNow(0, 'put'), [closed, closedNow, setClosed] = useNow(false), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later), [open, look] = useHides(round.hides, later)
   const full = put === layers.length
   const p = panIn(pan), stack = inside(plate, 120 / tallOf(layers)), on = middleOf(plate), lies = grid(full ? 1 : shelf.length, k.side), size = Math.min(lies.size * .94, full ? 190 : 150)
   const lay = () => { setPut(putNow.current + 1); sound('plop'); onGood(); if (putNow.current === layers.length) onTurn(1) }

@@ -5,7 +5,7 @@ import { make, type Asked, type Counting, type Picked } from './counting'
 import type { Game, Playing } from './game'
 import { grid, near, sides, type Point } from './lay'
 import { at, Hand, Hills, useLater } from './parts'
-import { Carry, Friend, Meadow, Tap, useNow } from './scene'
+import { Carry, Friend, Meadow, Tap, useGoesOn, useNow } from './scene'
 import { sound } from './sounds'
 
 const RED = '#f2543d', GREEN = '#8ac926', HUES = [RED, GREEN], WANTS = ['red', 'green']
@@ -32,16 +32,16 @@ type Where = 'tree' | 'basket' | 'mouth' | 'gone'
 interface Fruit { c: number; where: Where; /** Which came first. */ order: number }
 type MoodOf = 'waits' | 'eats' | 'glad' | 'full' | 'more'
 function Play({ round: { of, asks, tree: [reds, greens], easy }, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay, onEarn }: Playing<Counting>) {
-  const t = w.counting, later = useLater(), nr = useRef(0), told = useRef(-1), n = reds + greens, wide = box.w > box.h, [tree, side] = sides(box, wide ? .54 : .5)
-  const [apples, now, setApples] = useNow<Fruit[]>(() => Array.from({ length: n }, (_, i) => ({ c: greens && (i % 2 ? Math.floor(i / 2) < greens : i / 2 >= reds) ? 1 : 0, where: 'tree', order: 0 })))
-  const [turn, turnNow, setTurn] = useNow(0), [eaten, eatenNow, setEaten] = useNow([0, 0]), [mood, moodNow, setMood] = useNow<MoodOf>('waits'), [given, givenNow, setGiven] = useNow(false), [bite, , setBite] = useNow(false), [walks, , setWalks] = useNow(false)
+  const t = w.counting, later = useLater(), back = useRef(useGoesOn()), [, told, setTold] = useNow(-1, 'told'), n = reds + greens, wide = box.w > box.h, [tree, side] = sides(box, wide ? .54 : .5)
+  const [apples, now, setApples] = useNow<Fruit[]>(() => Array.from({ length: n }, (_, i) => ({ c: greens && (i % 2 ? Math.floor(i / 2) < greens : i / 2 >= reds) ? 1 : 0, where: 'tree', order: 0 })), 'apples'), nr = useRef(Math.max(0, ...apples.map(a => a.order)))
+  const [turn, turnNow, setTurn] = useNow(0, 'turn'), [eaten, eatenNow, setEaten] = useNow([0, 0], 'eaten'), [mood, moodNow, setMood] = useNow<MoodOf>('waits', 'mood'), [given, givenNow, setGiven] = useNow(false), [bite, , setBite] = useNow(false), [walks, , setWalks] = useNow(false)
   const ask = asks[turn]!, wantOf = (a: Asked) => a.how === 'both' ? [a.a!, a.b!] : [a.want, 0], want = wantOf(ask), dots = ask.how === 'dots' || ask.how === 'both' ? want.filter(m => m > 0) : null, ground = GROUND[of], lay = grid(n, { x: tree.x + tree.w * .08, y: tree.y + tree.h * (of === 'apples' ? .07 : of === 'berries' ? .2 : .1), w: tree.w * .84, h: tree.h * (of !== 'apples' ? .76 : wide ? .58 : .62) }), size = Math.min(Math.max(lay.size * .88, Math.min(40, lay.size * .97)), 112)
   const queue = asks.length > turn + 1, big = Math.min(side.h * .46, side.w * .36), guest: Point = { x: side.x + side.w * (queue ? .74 : .78), y: side.y + side.h * .7 }, bw = Math.min(side.w * .36, side.h * .5, 230), home = { x: side.x + side.w * .2, y: side.y + side.h - bw * .4 }, basket = given ? { x: guest.x - big * .5 - bw * .38, y: Math.min(home.y, guest.y + big * .3) } : home
   const inside = apples.map((a, i) => ({ ...a, i })).filter(a => a.where === 'basket').sort((a, b) => a.order - b.order), rack = grid(Math.max(6, inside.length), { x: basket.x - bw * .4, y: basket.y - bw * .36, w: bw * .8, h: bw * .42 })
   const set = (i: number, where: Where) => setApples(now.current.map((a, k) => k === i ? { ...a, where, order: ++nr.current } : a)), left = () => { const wants = wantOf(asks[turnNow.current]!); return [wants[0]! - eatenNow.current[0]!, wants[1]! - eatenNow.current[1]!] }
   const has = (c: number) => inside.filter(a => a.c === c).length, enough = [0, 1].every(c => has(c) === want[c]! - eaten[c]!), over = [0, 1].some(c => has(c) > want[c]! - eaten[c]!)
   const first = ask.how === 'both' ? t.two : t.ask[of]
-  useEffect(() => { onSay(first) }, [turn])
+  useEffect(() => { if (back.current) { back.current = false; return } onSay(first) }, [turn])
   const pick = (i: number, where: 'tree' | 'basket') => {
     if (givenNow.current || moodNow.current === 'glad' || now.current[i]!.where === where) return
     set(i, where); onGood()
@@ -57,7 +57,7 @@ function Play({ round: { of, asks, tree: [reds, greens], easy }, box, w, hint, i
       if (i !== undefined) { set(i, 'mouth'); setBite(true); sound('crunch', { loud: .6 }); later.after(BITE, () => { set(i, 'gone'); const e = [...eatenNow.current]; e[now.current[i]!.c]!++; setEaten(e); setBite(false); onGood() }); later.after(Math.max(BITE + 20, pace), eat); return }
       const rest = now.current.some(a => a.where === 'basket'), short = l[0]! + l[1]!
       // Only where it counts by itself, and not a sum: that one is about more than the number.
-      if (told.current !== turnNow.current) { told.current = turnNow.current; if (!easy && !hint && ['dots', 'number', 'both'].includes(ask.how)) wantOf(ask).forEach((n, c) => { if (n) onSign(`${n}`, 'know', !l[c] && !now.current.some(a => a.where === 'basket' && a.c === c)) }) }
+      if (told.current !== turnNow.current) { setTold(turnNow.current); if (!easy && !hint && ['dots', 'number', 'both'].includes(ask.how)) wantOf(ask).forEach((n, c) => { if (n) onSign(`${n}`, 'know', !l[c] && !now.current.some(a => a.where === 'basket' && a.c === c)) }) }
       if (rest) { setMood('full'); onMiss(); onSay(short ? t.others : t.full); later.after(700, () => setApples(now.current.map(a => a.where === 'basket' ? { ...a, where: 'tree' } : a))) }
       later.after(rest ? 1700 : 300, () => {
         setGiven(false)

@@ -1,5 +1,5 @@
 /** Learning the dinosaurs: from under the sand, by their shadow, their little one, what they eat, what only they have, in halves, by their bones, and digging those up. */
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { loadMore, speaks } from '../kids/sound'
 import { useBoard, type Goal } from './board'
@@ -26,7 +26,7 @@ const EDGE = 6
 const Land = () => <><svg class="dino-far" viewBox="0 0 200 110" aria-hidden="true"><path d="M8 110Q56 96 78 34 88 26 100 32 112 26 122 34 144 96 192 110z" fill="#b59ad1" /><path d="M78 34Q88 26 100 32 112 26 122 34 126 48 118 44 112 56 106 46 98 60 92 46 84 54 78 46z" fill="#ff8a5c" /><g class="dino-smoke" fill="#fff"><circle cx="98" cy="18" r="9" /><circle cx="110" cy="9" r="7" /><circle cx="89" cy="8" r="6" /></g></svg><Meadow from={.42} colours={['#7fcf7a', '#a5dd8c']} /></>
 
 function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, onSay, onEarn, onTurn }: Playing<Dig>) {
-  const t = w.dinos, { kind, shown, things, bites, shut, grains, brings, helps } = round, later = useLater(), naming = useNaming(), lay = layDinos(box, round), [free, freeNow, setFree] = useNow<readonly string[]>([]), [cracks, cracksNow, setCracks] = useNow<Readonly<Record<string, number>>>({}), [hungry, , setHungry] = useNow<Dino | ''>(''), [end, , setEnd] = useNow(false), [alive, , setAlive] = useNow(false), [film, , setFilm] = useNow(false), [star, starNow, setStar] = useNow<Dino | ''>(''), last = useRef(shown[0]!)
+  const t = w.dinos, { kind, shown, things, bites, shut, grains, brings, helps } = round, later = useLater(), naming = useNaming(), lay = layDinos(box, round), [free, freeNow, setFree] = useNow<readonly string[]>([], 'free'), [cracks, cracksNow, setCracks] = useNow<Readonly<Record<string, number>>>({}, 'cracks'), [hungry, , setHungry] = useNow<Dino | ''>('', 'hungry'), [end, , setEnd] = useNow(false), [alive, , setAlive] = useNow(false), [film, , setFilm] = useNow(false), [star, starNow, setStar] = useNow<Dino | ''>(''), [, last, setLast] = useNow<Dino>(shown[0]!, 'last')
   // What is said in the film is there before it begins.
   useEffect(() => { if (speaks.peek()) void loadMore('film') }, [])
   const heaps: Heap[] = (kind === 'sand' ? shown.map((d, i) => ({ id: d as string, at: lay.places[i]!, wide: lay.wide, high: lay.high })) : kind === 'build' ? things.map((x, i) => ({ id: x.id, at: lay.tray(i), wide: lay.long, high: lay.lies })) : []).filter(x => !free.includes(x.id)), of = shown[0]!, placeOf = (d: Dino) => lay.places[shown.indexOf(d)]!, thingOf = (id: string) => things.find(x => x.id === id)!, open = (id: string) => !shut || (cracks[id] ?? 0) >= OPEN, liesAt = (id: string) => lay.tray(things.findIndex(x => x.id === id))
@@ -47,7 +47,7 @@ function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, on
     if (d === newest) reads(wait); else { naming.name(t.name[newest], wait); naming.then(wait + 700, () => reads(0)) }
   }
   /** Its name, and then its own voice: not through each other. */
-  const roars = (d: Dino) => { naming.name(t.name[d]); naming.then(0, newest => { if (newest) sound(d) }) }
+  const roars = (d: Dino) => { naming.name(t.name[d]); naming.then(0, newest => { if (newest) sound(d) }, undefined, true) }
   const { placed, picked, thing, goal } = useBoard({
     goals, many: kind === 'eat', count: things.length,
     open: (g, taken) => kind !== 'eat' || taken.filter(x => x === g).length < bites,
@@ -55,7 +55,7 @@ function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, on
     tap: id => { if (kind !== 'eggs' || (cracksNow.current[id] ?? (shut ? 0 : OPEN)) >= OPEN) return false; const n = (cracksNow.current[id] ?? 0) + 1; setCracks({ ...cracksNow.current, [id]: n }); sound(n === OPEN ? 'chirp' : 'chop'); return true },
     onGood: (id, g) => {
       onGood(); if (kind === 'build') { sound('plop'); onSay(t.bone[thingOf(id).what as Bone]); return }
-      const d = g as Dino; last.current = d; sound(kind === 'eat' ? 'munch' : 'plop'); if (kind === 'eat') setHungry('')
+      const d = g as Dino; setLast(d); sound(kind === 'eat' ? 'munch' : 'plop'); if (kind === 'eat') setHungry('')
       // Of the last one the whole sentence is said.
       if (Object.keys(placed).length + 1 === things.length) return
       onSay(kind === 'eat' ? t.eats[d] : kind === 'eggs' ? t.little : t.about[d]); if (kind === 'bones' || kind === 'shadow') roars(d); else if (kind !== 'eat' || fed(d) + 1 === bites) naming.name(t.name[d], kind === 'eat' ? MUNCH : 0)
@@ -67,7 +67,7 @@ function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, on
   const found = (id: string) => {
     setFree([...freeNow.current, id]); onGood(); const all = freeNow.current.length === (kind === 'sand' ? shown.length : things.length)
     if (kind !== 'sand') { sound('plop'); if (all) { onSay(''); onTurn(1) } return }
-    last.current = id as Dino; if (all) tells(); else { roars(id as Dino); onSay(t.about[id as Dino]) }
+    setLast(id as Dino); if (all) tells(); else { roars(id as Dino); onSay(t.about[id as Dino]) }
   }
   const first = things.find(x => !placed[x.id]), buried = kind === 'sand' ? shown.find(d => !free.includes(d)) : kind === 'build' ? things.find(x => !free.includes(x.id))?.id : undefined
   const fed = (d: Dino) => Object.values(placed).filter(g => g === d).length

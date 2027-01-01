@@ -16,15 +16,15 @@ import { msg } from '../../lib/words'
 
 const LATE = msg`Not needed any more: it was answered already, or the day is over`, FIRST = msg`Somebody answered this already`
 
-const CHOICES = [15, 30, 60]
+const CHOICES = [15, 30, 60], FOR_GAMES = 15
 
 interface Props<T> { w: T; after: () => unknown; /** Puts it off, where it lies over another page. */ later?: () => void; /** Says for whom it is: where those of all children stand. */ named?: boolean }
 export const OneWish = ({ w, ...rest }: Props<Wish>) => w.kind === 'new' ? <NewVideo w={w} {...rest} /> : <Asked w={w} {...rest} />
 
 function Asked({ w, after, later }: Props<Thing | Time>) {
   const { act, busy } = useAct(after), { name, id } = w.who, title = w.kind === 'time' ? w.film ? msg`${name} is in the middle of a film` : msg`${name} asks for more time` : msg`${name} would like: ${thing(w)}`
-  const waits = ['no', 'end', ...CHOICES.map(String)].some(busy)
-  const say = (answer: 'more' | 'end' | 'no', done: string, minutes?: number) => { void act(minutes ? String(minutes) : answer, msg`Not answered`, async () => { const got = await api<{ done: boolean }>(`/api/children/wishes/${w.id}`, { method: 'POST', json: { answer, ...(minutes && { minutes }) } }); refreshNow(); return got }, got => got.done ? done : LATE) }
+  const waits = ['no', 'end', 'games', ...CHOICES.map(String)].some(busy)
+  const say = (answer: 'more' | 'games' | 'end' | 'no', done: string, minutes?: number) => { void act(answer === 'more' ? String(minutes) : answer, msg`Not answered`, async () => { const got = await api<{ done: boolean }>(`/api/children/wishes/${w.id}`, { method: 'POST', json: { answer, ...(minutes && { minutes }) } }); refreshNow(); return got }, got => got.done ? done : LATE) }
   return (
     <section class="ask" aria-label={title}>
       <div class="with">
@@ -34,7 +34,8 @@ function Asked({ w, after, later }: Props<Thing | Time>) {
       </div>
       <div class="acts-row">
         {w.kind === 'time' ? <><Button busy={busy('no')} disabled={waits} onClick={() => say('no', msg`You said no`)}>{msg`No`}</Button>{(w.film ? [15] : CHOICES).map(n => <Button key={n} {...(!w.film && n === 15 && { kind: 'fill' })} aria-label={msg`${n} minutes`} busy={busy(String(n))} disabled={waits} onClick={() => say('more', msg`${name} has ${n} minutes more`, n)}>{msg`${n} min`}</Button>)}
-            {w.film && <Button kind="fill" busy={busy('end')} disabled={waits} onClick={() => say('end', msg`${name} may see the end`)}>{msg`To the end`}</Button>}</>
+            {w.film && <Button kind="fill" busy={busy('end')} disabled={waits} onClick={() => say('end', msg`${name} may see the end`)}>{msg`To the end`}</Button>}
+            {w.games && <Button aria-label={msg`${FOR_GAMES} minutes, only for games`} busy={busy('games')} disabled={waits} onClick={() => say('games', msg`${name} may play games for ${FOR_GAMES} minutes more`, FOR_GAMES)}>{msg`${FOR_GAMES} min of games`}</Button>}</>
           : <><Button busy={busy('no')} onClick={() => say('no', msg`You said not now`)}>{msg`Not now`}</Button><Button kind="fill" href={href({ page: 'child', id: String(id), videos: true, wish: w.id })}>{msg`Find something`}</Button></>}
       </div>
     </section>

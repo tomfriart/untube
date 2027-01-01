@@ -76,7 +76,7 @@ export function Kids() {
   }, [old])
   return (
     <main class="kids" lang={there?.language ?? 'en'} data-part={part} data-sheets={sheets || undefined} data-busy={!!at || !!opening.value || undefined} style={{ '--behind': stays.value || sky }} onContextMenu={e => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
-      <Roof of={sky} />
+      <Roof behind of={sky} />
       {!there ? <>{sky !== OLDER && <Land />}<i hidden data-wait={!lost.value || undefined} />{lost.value && <div class="nothing" role="alert"><p>{w.down}</p><button type="button" class="big" onClick={() => { void ask() }}>{w.again}</button></div>}</>
         : plays ? <Watch key={plays.id} film={plays} who={who} />
         : away.value ? <Land />

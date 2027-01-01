@@ -1,6 +1,6 @@
 /** What the games in a scene share: a finger that carries or pulls, friends, grass, and what goes on by itself. */
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import { Figure, type Mood } from '../kids/Figure'
 import { nth, type Look } from '../kids/looks'
 import type { Point } from './lay'
@@ -54,8 +54,7 @@ export function useFrames(f: (seconds: number) => void, on: boolean) {
   const now = useRef(f); now.current = f
   useEffect(() => { if (!on) return undefined; let id = 0, was = 0; const go = (t: number) => { now.current(was ? Math.min(.05, (t - was) / 1000) : 0); was = t; id = requestAnimationFrame(go) }; id = requestAnimationFrame(go); return () => cancelAnimationFrame(id) }, [on])
 }
-/** A state that what happens later can read as it is by then. */
-export function useNow<S>(first: S | (() => S)): [S, { current: S }, (next: S) => void] { const [s, set] = useState(first), ref = useRef(s); return [s, ref, next => { ref.current = next; set(() => next) }] }
+export { useGoesOn, useHad, useKeep, useKept, useNow } from './keep'
 
 /** Grass from here down, so that whatever stands on it stands on something. */
 export const Meadow = ({ from, colours = ['#33bd74', '#5dd88b'] }: { from: number; colours?: readonly [string, string] }) => { const y = from * 700; return <svg class="act-land" viewBox="0 0 1180 700" preserveAspectRatio="none" aria-hidden="true"><path d={`M0 ${y + 14}Q300 ${y - 46} 600 ${y + 6}T1180 ${y}V700H0z`} fill={colours[0]} /><path d={`M0 ${y + 70}Q380 ${y + 14} 740 ${y + 60}T1180 ${y + 50}V700H0z`} fill={colours[1]} /></svg> }

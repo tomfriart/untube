@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.10.0] - 2027-01-01
+### Added
+- Minutes for games alone: when the watching time of a child is over you can still give it time to play. They take nothing from the watching time and end with the day. A question for more time can be answered with them as well
+- A child can leave a game and go on later where it was, also on another device. The card of that game shows it, and picking a level begins it anew
+- The child chooses the picture of a puzzle, out of four
+
+### Changed
+- "From level" takes the place of "I choose" on the page of a child: you say from which level a game goes on, for each game or for all at once, and the levels grow from there
+- Choosing pictures for the puzzle shows large, whole pictures, twelve at a time, with the chosen ones first
+- On an iPad with UnTube on the home screen the bar with the clock is black while a video is in full screen, and has its own colour again after that
+- On such an iPad the page is no longer loaded anew after each video of a child, and the black room above the picture is gone
+
+### Fixed
+- On an iPad a menu or a window could leave a blurred, glowing bar along the top until UnTube was opened again
+- In Sorting waste the thing under the finger stayed behind when it came from the belt
+- In Drawing the hand that helps could point beside the right place
+
 ## [4.9.0] - 2027-01-01
 ### Added
 - The quality you choose in the player goes along to the next video, film or episode, until you close UnTube. "Automatic" in the same menu goes back to your settings

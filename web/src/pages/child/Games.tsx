@@ -21,10 +21,10 @@ import { useKept } from './kept'
 import { PuzzlePictures } from './PuzzlePictures'
 import { language, msg } from '../../lib/words'
 
-export interface GamesOf { games: boolean; games_time: 'together' | 'own' | 'free'; /** A day, when they have minutes of their own. */ games_minutes: number; /** A finished level opens the next. */ games_grow: boolean; /** A voice says what to do. */ games_aloud: boolean; /** Tools, animals and the end of a level can be heard. */ games_sounds: boolean; play: { /** Seconds today. */ played: number; left: number | null; drawings: number; games: Record<GameId, { level: number; on: boolean }> } }
+export interface GamesOf { games: boolean; games_time: 'together' | 'own' | 'free'; /** A day, when they have minutes of their own. */ games_minutes: number; /** Who looks after the child leaves the level to it, or says from which one each game goes on. A finished level opens the next either way. */ games_grow: boolean; /** A voice says what to do. */ games_aloud: boolean; /** Tools, animals and the end of a level can be heard. */ games_sounds: boolean; play: { /** Seconds today. */ played: number; /** With what was given for games alone. */ left: number | null; more?: number; drawings: number; games: Record<GameId, { level: number; on: boolean }> } }
 interface Drawing { id: number; made: string; picture: string }
 const STEP = 5, DAY = 24 * 60, MINUTES: [string, string] = [msg`minute`, msg`minutes`]
-const TIME = [['together', msg`With the videos`], ['own', msg`Own minutes`], ['free', msg`No limit`]] as const, GROW = [['grow', msg`Grows by itself`], ['choose', msg`I choose`]] as const
+const TIME = [['together', msg`With the videos`], ['own', msg`Own minutes`], ['free', msg`No limit`]] as const, GROW = [['grow', msg`Grows by itself`], ['from', msg`From level`]] as const, OF_ALL: [string, string] = [msg`of ${LEVELS}`, msg`of ${LEVELS}`]
 const GOOD_FOR: Record<GameId, string> = {
   puzzle: msg`Looking closely, fitting`, drawing: msg`Colours, a steady hand`, racing: msg`Reacting, colours, numbers`, building: msg`Looking closely, what comes first`, cooking: msg`Following a recipe, counting`, washing: msg`What goes with what, a steady hand`, shapes: msg`Circle, square, triangle`, train: msg`What belongs together`, pairs: msg`Remembering`,
   counting: msg`Numbers, small sums`, sums: msg`Adding up to 20, writing the answer`, shop: msg`Reading a list, counting coins`, dentist: msg`A steady hand, brushing teeth`, hairdresser: msg`A steady hand, colours in a row`, caring: msg`Caring for animals, what a vet does`, baby: msg`Caring for a baby, what it needs`, planets: msg`The planets, their row and how large they are`, dinos: msg`Dinosaurs: what they have, what they eat and their bones. Pictures by TotalDino and others, from Wikimedia Commons`, trash: msg`Which waste goes where, taking apart`, differences: msg`Looking closely, remembering`, dressing: msg`Clothes and weather, what goes on first`, tracing: msg`Lines, digits, capitals`, writing: msg`Letters, printed and joined-up`, numbers: msg`Writing 1 to 100`, name: msg`Writing their own name`, first: msg`Letters and sounds, first words`, next: msg`Seeing a pattern`, music: msg`Listening, repeating`, hiding: msg`Looking around`,
@@ -34,7 +34,7 @@ const HOW_LONG = { together: () => msg`together with the videos`, own: (c: Child
 export const howGames = (c: Child) => c.games ? msg`${GAMES.filter(g => c.play.games[g].on).length} of ${GAMES.length}, ${HOW_LONG[c.games_time](c)}` : msg`Off`
 
 export function ChildGames({ child: got, reload }: { child: Child; reload: () => Promise<unknown> }) {
-  const { at, child, save } = useKept(got, reload), { name, games_time: time, games_grow: grows } = child
+  const { at, child, save } = useKept(got, reload), { name, games_time: time, games_grow: grows } = child, [all, setAll] = useState<number | null>(null)
   const change = (id: GameId, patch: { on?: boolean; level?: number }) => { void save({ play: { ...child.play, games: { ...child.play.games, [id]: { ...child.play.games[id], ...patch } } } }, () => api<Child>(`${at}/games/${id}`, { method: 'PUT', json: patch })) }
   return (
     <div class="about-child">
@@ -48,12 +48,18 @@ export function ChildGames({ child: got, reload }: { child: Child; reload: () =>
           {time === 'own' && <Row title={msg`Minutes for games`} text={msg`Every day.`}><Amount label={msg`Minutes for games`} value={child.games_minutes} max={DAY} step={STEP} unit={MINUTES} none={msg`No time`} onChange={games_minutes => { void save({ games_minutes }) }} /></Row>}
         </Section>
         <Section title={msg`Level`}>
-          <Row wide title={msg`How hard`} text={grows ? msg`A finished level opens the next. Easier ones can always be played again.` : msg`You say below how far each game is open. ${name} can play every level up to there.`}><ButtonGroup label={msg`How hard`} value={grows ? 'grow' : 'choose'} options={GROW} onChange={how => { void save({ games_grow: how === 'grow' }) }} /></Row>
+          <Row wide title={msg`How hard`} text={grows ? msg`A finished level opens the next. Easier ones can always be played again.` : msg`Say below from which level each game goes on. A finished level opens the next, and easier ones can always be played again.`}><ButtonGroup label={msg`How hard`} value={grows ? 'grow' : 'from'} options={GROW} onChange={how => { void save({ games_grow: how === 'grow' }) }} /></Row>
+          {!grows && <Row title={msg`All games`} text={msg`From the same level, in one go.`}><Button aria-label={msg`Choose for all games`} onClick={() => setAll(1)}>{msg`Choose`}</Button></Row>}
+          <Dialog open={all !== null} title={msg`All games from level`} onClose={() => setAll(null)}>
+            <p>{msg`Every game goes on from here, also where ${name} is further now.`}</p>
+            <div class="pair"><span class="lbl">{msg`Level`}</span><Amount label={msg`Level`} value={all ?? 1} min={1} max={LEVELS} unit={OF_ALL} onChange={setAll} /></div>
+            <div class="dlg-acts"><Button kind="text" onClick={() => setAll(null)}>{msg`Cancel`}</Button><Button kind="fill" onClick={() => { const level = all ?? 1; setAll(null); void save({ play: { ...child.play, games: Object.fromEntries(Object.entries(child.play.games).map(([g, v]) => [g, { ...v, level }])) as typeof child.play.games } }, () => api<Child>(`${at}/games`, { method: 'PUT', json: { level } })) }}>{msg`Use for all games`}</Button></div>
+          </Dialog>
         </Section>
         <Section title={msg`Which games`}>
           {GAMES.map(id => { const { level, on } = child.play.games[id], called = WORDS[language].names[id]; return (
             <Row key={id} lead={<span class="one-game"><Badge of={id} /></span>} title={called} text={grows ? msg`Level ${level} of ${LEVELS}. ${GOOD_FOR[id]}` : GOOD_FOR[id]}>
-              {!grows && on && <Amount label={msg`Level of ${called}`} value={level} min={1} max={LEVELS} unit={[msg`of ${LEVELS}`, msg`of ${LEVELS}`]} onChange={level => change(id, { level })} />}
+              {!grows && on && <Amount label={msg`Level of ${called}`} value={level} min={1} max={LEVELS} unit={OF_ALL} onChange={level => change(id, { level })} />}
               <Switch label={called} checked={on} onChange={on => change(id, { on })} />
             </Row>
           ) })}

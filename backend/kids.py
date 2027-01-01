@@ -270,8 +270,14 @@ def stopped(conn, child, now):
     return _today(_row(conn, child), now)[2]
 
 
-def to_play(conn, child, now):
-    """How long it may play games, in seconds; None when there is no end. The hours of the day and a stop count for games too."""
+def for_games(conn, child, now):
+    """Seconds for games alone that somebody gave today, as far as they are left."""
+    row = _row(conn, child)
+    return row['games_more'] if row['day'] == now.date().isoformat() else 0
+
+
+def _by_itself(conn, child, now):
+    """How long it may play games without what somebody gave for them; None when there is no end. The hours of the day and a stop count for games too."""
     row = _row(conn, child)
     if row['games_time'] == 'together':
         return time(conn, child, now)['left']
@@ -280,9 +286,22 @@ def to_play(conn, child, now):
     return max(0, min(ends)) if ends else None
 
 
-def _set_today(conn, child, now, extra, until, stopped, before=None):
+def to_play(conn, child, now):
+    """How long it may play games, in seconds; None when there is no end."""
+    left = _by_itself(conn, child, now)
+    return None if left is None else left + for_games(conn, child, now)
+
+
+def _set_today(conn, child, now, extra, until, stopped, before=None, for_games_=None):
     watched, played = before or _before(_row(conn, child), now)
-    conn.execute('UPDATE kids SET day = ?, extra = ?, until = ?, stopped = ?, watched_before = ?, played_before = ? WHERE person = ?', (now.date().isoformat(), extra, until, stopped, watched, played, child))
+    more_ = for_games(conn, child, now) if for_games_ is None else for_games_
+    conn.execute('UPDATE kids SET day = ?, extra = ?, until = ?, stopped = ?, watched_before = ?, played_before = ?, games_more = ? WHERE person = ?', (now.date().isoformat(), extra, until, stopped, watched, played, more_, child))
+
+
+def more_games(conn, child, minutes, now):
+    """So many minutes more for games alone, for today: also once the watching is over, past the hour, and after a stop. They take nothing from what it may watch."""
+    with schema.step(conn):
+        _set_today(conn, child, now, *_today(_row(conn, child), now), for_games_=for_games(conn, child, now) + _minutes(minutes) * 60)
 
 
 def more(conn, child, minutes, now):
@@ -297,14 +316,14 @@ def reset(conn, child, now):
     """The day begins anew: all minutes are there again, for the games too, and nothing was given or taken. When it closes stays as it was."""
     with schema.step(conn):
         row = conn.execute('SELECT seconds_watched FROM watch_stats WHERE person = ? AND date = ?', (child, now.date().isoformat())).fetchone()
-        _set_today(conn, child, now, 0, _today(_row(conn, child), now)[1], False, (row[0] if row else 0, games.played(conn, child, now)))
+        _set_today(conn, child, now, 0, _today(_row(conn, child), now)[1], False, (row[0] if row else 0, games.played(conn, child, now)), 0)
 
 
 def stop(conn, child, now):
     """Nothing plays any more today, also not to its end."""
     with schema.step(conn):
         t = time(conn, child, now)
-        _set_today(conn, child, now, t['watched'] - t['most'], '', True)
+        _set_today(conn, child, now, t['watched'] - t['most'], '', True, for_games_=0)
         conn.execute("UPDATE kids SET last_video = '', last_at = '' WHERE person = ?", (child,))
 
 
@@ -363,7 +382,13 @@ def stays(conn, child, now):
 
 def played_a_game(conn, child, seconds, now, game=''):
     """So long since the last time, and which one. It also counts while a level is finished after the time is up."""
-    games.add_seconds(conn, child, max(0, min(REPORT, int(seconds))), now.date(), game)
+    seconds = max(0, min(REPORT, int(seconds)))
+    with schema.step(conn):
+        # What was given for games goes first, and does not count for the day. Where only the hour ends it, it waits for that.
+        given = min(seconds, for_games(conn, child, now)) if _row(conn, child)['games_time'] != 'free' or not _by_itself(conn, child, now) else 0
+        games.add_seconds(conn, child, seconds, now.date(), game)
+        if given:
+            conn.execute('UPDATE kids SET games_more = games_more - ?, played_before = played_before + ? WHERE person = ?', (given, given, child))
 
 
 # ── The hill ──

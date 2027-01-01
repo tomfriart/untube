@@ -1,5 +1,6 @@
 /** Putting things where they belong: with a finger, or by tapping what goes and then where, or with the keys. */
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { useNow } from './keep'
 import { near, type Point } from './lay'
 
 /** Less is a finger that does not hold still. */
@@ -8,14 +9,14 @@ export interface Goal { id: string; at: Point; /** So near is on it. */ reach: n
 interface Setup { goals: Goal[]; fits: (thing: string, goal: string) => boolean; /** Whether something can go there already, with these places taken. */ open?: (goal: string, taken: string[]) => boolean; /** Of all things. */ count: number; /** More than one goes in. */ many?: boolean; /** What a tap does before it picks something up; true when that was all. */ tap?: (id: string) => boolean; onGood: (thing: string, goal: string) => void; onMiss: (thing: string, goal: string) => void; onDone: () => void }
 
 export function useBoard({ goals, fits, open, count, many, tap, onGood, onMiss, onDone }: Setup) {
-  const [placed, setPlaced] = useState<Readonly<Record<string, string>>>({}), [picked, setPicked] = useState(''), [wrong, setWrong] = useState(''), now = useRef(placed), hold = useRef<{ id: string; pointer: number; x: number; y: number; at: Point; moves: boolean; el: HTMLElement } | null>(null), dragged = useRef(false)
+  const [placed, now, setPlaced] = useNow<Readonly<Record<string, string>>>({}, 'placed'), [picked, setPicked] = useState(''), [wrong, setWrong] = useState(''), hold = useRef<{ id: string; pointer: number; x: number; y: number; at: Point; moves: boolean; el: HTMLElement } | null>(null), dragged = useRef(false)
   useEffect(() => { if (!wrong) return undefined; const t = setTimeout(() => setWrong(''), 500); return () => clearTimeout(t) }, [wrong])
   const free = (goal: string) => { const taken = Object.values(now.current); return (many || !taken.includes(goal)) && (!open || open(goal, taken)) }
   const put = (id: string, goal: string) => {
     setPicked('')
     if (now.current[id] || !free(goal)) return
     if (!fits(id, goal)) { setWrong(id); onMiss(id, goal); return }
-    now.current = { ...now.current, [id]: goal }; setPlaced(now.current); onGood(id, goal)
+    setPlaced({ ...now.current, [id]: goal }); onGood(id, goal)
     if (Object.keys(now.current).length === count) onDone()
   }
   /** On this place, or on one beside it that is right: a finger is not exact. */

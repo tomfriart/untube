@@ -32,7 +32,7 @@ function Together({ box }: { box: Playing<Sky>['box'] }) {
 }
 
 function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, onSay, onEarn, onTurn }: Playing<Sky>) {
-  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), naming = useNaming(), lay = laySky(box, round), [star, starNow, setStar] = useNow<Planet | ''>(''), end = !!star, had = useRef<Planet[]>([]), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
+  const t = w.planets, { kind, shown, tray, asks, list } = round, later = useLater(), naming = useNaming(), lay = laySky(box, round), [star, starNow, setStar] = useNow<Planet | ''>(''), end = !!star, [, had, setHad] = useNow<readonly Planet[]>([], 'had'), [away, , setAway] = useNow(false), [turn, turnNow, setTurn] = useNow(0, 'turn'), [glad, gladNow, setGlad] = useNow<Planet | ''>(''), [no, , setNo] = useNow(''), [rides, ridesNow, setRides] = useNow(false), left = useRef<Point>({ x: 0, y: 0 })
   const placeOf = (p: Planet) => lay.places[shown.indexOf(p)]!, liesAt = (p: Planet) => lay.tray(tray.indexOf(p))
   /** How large it is drawn within its place: in the row one sees which is large, and where they only have to be known they are all as large. */
   const scale = (p: Planet) => kind === 'match' || kind === 'flight' ? 1 : kind === 'size' ? SCALE[p] : .3 + SCALE[p] * .7
@@ -41,18 +41,18 @@ function Play({ round, box, w, look, who, hint, idle, onGood, onMiss, onDone, on
   useEffect(() => { if (speaks.peek()) void loadMore('sky') }, [])
   const { placed, picked, thing, goal } = useBoard({
     goals: shown.map((p, i) => ({ id: p, at: lay.places[i]!, reach: lay.size * .8 })), fits: (a, b) => a === b, count: tray.length,
-    onGood: p => { had.current.push(p as Planet); sound('plop'); onSay(t.about[p as Planet]); naming.name(t.is[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
+    onGood: p => { setHad([...had.current, p as Planet]); sound('plop'); onSay(t.about[p as Planet]); naming.name(t.is[p as Planet]); onGood() }, onMiss: p => { onSay(t.that[p as Planet]); onMiss() }, onDone: finish,
   })
-  const shows = () => { setAway(false); later.after(AGAIN, () => { if (!starNow.current) setAway(true) }) }
-  useEffect(() => { if (round.away) later.after(round.away * 1000, () => { if (!starNow.current) setAway(true) }) }, [])
+  const shows = () => { setAway(false); later.after(AGAIN, () => { if (!starNow.current) setAway(true) }, true) }
+  useEffect(() => { if (round.away) later.after(round.away * 1000, () => { if (!starNow.current) setAway(true) }, true) }, [])
   const next: Planet | undefined = kind === 'who' ? (glad ? undefined : asks[turn] && ANSWER[asks[turn]!]) : kind === 'flight' ? list[turn] : undefined
   const answer = (p: Planet) => {
     if (gladNow.current || starNow.current) return
-    if (p !== ANSWER[asks[turnNow.current]!]) { onSay(t.that[p]); setNo(p); later.after(450, () => setNo('')); onMiss(); return }
-    had.current.push(p); setGlad(p); sound('ding'); onSay(t.about[p]); naming.name(t.is[p], RINGS); onGood()
+    if (p !== ANSWER[asks[turnNow.current]!]) { onSay(t.that[p]); setNo(p); later.after(450, () => setNo(''), true); onMiss(); return }
+    setHad([...had.current, p]); setGlad(p); sound('ding'); onSay(t.about[p]); naming.name(t.is[p], RINGS); onGood()
     if (turnNow.current + 1 === asks.length) finish(); else naming.then(TELLS, () => { setGlad(''); setTurn(turnNow.current + 1); onSay(''); onTurn(turnNow.current) })
   }
-  const visit = () => { const p = list[turnNow.current]; if (!p) return; had.current.push(p); setTurn(turnNow.current + 1); const last = turnNow.current === list.length; sound(last ? 'ding' : 'swish'); onSay(t.about[p]); naming.name(t.is[p], last ? RINGS : 0); onGood(); if (last) finish() }
+  const visit = () => { const p = list[turnNow.current]; if (!p) return; setHad([...had.current, p]); setTurn(turnNow.current + 1); const last = turnNow.current === list.length; sound(last ? 'ding' : 'swish'); onSay(t.about[p]); naming.name(t.is[p], last ? RINGS : 0); onGood(); if (last) finish() }
   const over = (q: Point) => { const p = list[turnNow.current]; if (p && near(q, placeOf(p)) < lay.size * .52) visit() }
   /** Left on another one: it says who it is, and the rocket goes back to where it was. */
   const lands = (q: Point) => { over(q); const p = shown.find(p => near(q, placeOf(p)) < lay.size * .52); if (p && !list.slice(0, turnNow.current).includes(p)) { onSay(t.that[p]); onMiss() } }

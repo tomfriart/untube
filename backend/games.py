@@ -1,8 +1,9 @@
 """The games in the Kids look: which there are for a child, how far it is, and the drawings it hung up.
 
 What a level asks is up to the device (web/src/games). Here a level is a number: a child may play all up to the
-one that is open, and finishing that one opens the next, unless a grown-up chooses. How long it may play is in kids.py.
+one that is open, and finishing that one opens the next. A grown-up may say from which one a game goes on. How long it may play is in kids.py.
 """
+import json
 import re
 from datetime import timedelta
 from urllib.parse import quote
@@ -15,6 +16,7 @@ GAMES = ('puzzle', 'differences', 'drawing', 'dressing', 'hairdresser', 'caring'
 LEVELS = 60  # as in web/src/games/chance.ts
 HANG = 100  # so many drawings are kept; the oldest goes for a new one
 DAYS, RECENT, AT_ONCE = 28, 8, 200  # how far back the time of a game is counted, how many times of a letter are kept, and how many a device tells in one go
+SAVED_MOST = 200_000  # letters of a game that was left
 SIGN, SKILLS = re.compile(r'[a-z]|\d|[1-9]\d|100', re.ASCII), ('know', 'write')
 
 
@@ -43,11 +45,11 @@ def all_of(conn, child):
 
 
 def how(conn, child, now):
-    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `grow`: finishing a level opens the next. `aloud`: a voice names the letters and numbers. `sounds`: tools and animals can be heard. `puzzle`: the pictures a grown-up chose for it."""
+    """What the device of a child has to know; None without games. `left`: seconds, or None when there is no end. `aloud`: a voice names the letters and numbers. `sounds`: tools and animals can be heard. `puzzle`: the pictures a grown-up chose for it."""
     s = kids.of(conn, child)
     if not s['games']:
         return None
-    return {'aloud': s['games_aloud'], 'sounds': s['games_sounds'], 'puzzle': [f'/api/kids/videos/{quote(v)}/picture' for v in puzzle(conn, child)], 'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}, 'grow': bool(s['games_grow'])}
+    return {'aloud': s['games_aloud'], 'sounds': s['games_sounds'], 'puzzle': [f'/api/kids/videos/{quote(v)}/picture' for v in puzzle(conn, child)], 'left': kids.to_play(conn, child, now), 'finish': s['finish'] and not kids.stopped(conn, child, now), 'open': {name: g['level'] for name, g in all_of(conn, child).items() if g['on']}}
 
 
 def _game(name):
@@ -64,8 +66,18 @@ def finished(conn, child, name, level, now):
     _game(name)
     with schema.step(conn):
         _add_to_day(conn, child, name, now.date(), 'levels', 1)
-        if level == all_of(conn, child)[name]['level'] <= LEVELS and kids.of(conn, child)['games_grow']:
+        if level == all_of(conn, child)[name]['level'] <= LEVELS:
             _set(conn, child, name, 'open', level + 1)
+
+
+def begin_all_at(conn, child, level):
+    """All of them go on from this level."""
+    if type(level) is not int or not 1 <= level <= LEVELS:
+        raise ValueError(f'Choose a level from 1 to {LEVELS}.')
+    with schema.step(conn):
+        for name in GAMES:
+            _set(conn, child, name, 'open', level)
+            _forget(conn, child, name)
 
 
 def change(conn, child, name, *, on=None, level=None):
@@ -78,6 +90,43 @@ def change(conn, child, name, *, on=None, level=None):
             _set(conn, child, name, 'off', not on)
         if level is not None:
             _set(conn, child, name, 'open', level)
+            _forget(conn, child, name)
+
+
+# ── Where it left a game ──
+
+# An empty sheet to draw on has no level, and is no game to choose, but it can be left as well.
+LEFT = (*GAMES, 'sheet')
+
+
+def _forget(conn, child, name):
+    conn.execute('DELETE FROM game_saves WHERE person = ? AND game = ?', (child, name))
+
+
+def _left(name):
+    if name not in LEFT:
+        raise LookupError(name)
+
+
+def saved(conn, child):
+    """Of each game that it left in the middle: the level, and what the device wrote about it."""
+    return {r['game']: {'level': r['level'], 'state': json.loads(r['state'])} for r in conn.execute('SELECT game, level, state FROM game_saves WHERE person = ? ORDER BY game', (child,)) if r['game'] in LEFT}
+
+
+def save(conn, child, name, level, state):
+    """One for each game: the last. What is in `state` is up to the device."""
+    _left(name)
+    if type(level) is not int or not 1 <= level <= LEVELS or not isinstance(state, dict) or len(text := json.dumps(state)) > SAVED_MOST:
+        raise ValueError('What should be kept of this game?')
+    with schema.step(conn):
+        conn.execute('INSERT INTO game_saves (person, game, level, state, at) VALUES (?,?,?,?,?) ON CONFLICT(person, game) DO UPDATE SET level = excluded.level, state = excluded.state, at = excluded.at', (child, name, level, text, schema.now()))
+
+
+def forget(conn, child, name):
+    """It is finished, or begins anew."""
+    _left(name)
+    with schema.step(conn):
+        _forget(conn, child, name)
 
 
 # ── The pictures of the puzzle ──
@@ -154,5 +203,5 @@ def take_down(conn, child, n):
 def grown(conn, child):
     """A member has no games."""
     with schema.step(conn):
-        for table in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs', 'puzzle_pictures'):
+        for table in ('games', 'play_stats', 'drawings', 'game_days', 'game_signs', 'puzzle_pictures', 'game_saves'):
             conn.execute(f'DELETE FROM {table} WHERE person = ?', (child,))

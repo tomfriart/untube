@@ -26,6 +26,10 @@ describe('a question for more time', () => {
     expect(c.getAllByRole('button').map(b => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Later', 'No', '15 minutes', '30 minutes', '60 minutes'])
     await userEvent.click(c.getByRole('button', { name: '30 minutes' })); await toast('Finn has 30 minutes more'); expect(s.sent('POST', '/api/children/wishes/7').map(x => x.body)).toEqual([{ answer: 'more', minutes: 30 }]); await waitFor(() => expect(card()).toBeNull())
   })
+  it('only for games, where the child has them', async () => {
+    const s = await open('#feed', [{ ...MORE, games: true }]); await waitFor(() => expect(card()).toBeInTheDocument()); await userEvent.click(within(card()!).getByRole('button', { name: '15 minutes, only for games' }))
+    await toast('Finn may play games for 15 minutes more'); expect(s.sent('POST', '/api/children/wishes/7').map(x => x.body)).toEqual([{ answer: 'games', minutes: 15 }])
+  })
   it('later: away until there is another one', async () => {
     const s = await open(); await waitFor(() => expect(card()).toBeInTheDocument()); await userEvent.click(within(card()!).getByRole('button', { name: 'Later' })); expect(card()).toBeNull(); expect(s.sent('POST', '/api/children/wishes/7')).toHaveLength(0)
     s.hear([MORE, { ...MORE, id: 9 }], 'second'); await waitFor(() => expect(card()).toBeInTheDocument())

@@ -33,12 +33,12 @@ function One({ spot: { x, y, s }, put, unit, high, label, found, no, off, glad, 
 }
 
 function Play({ round: { pictures, curtain }, box, w, hint, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Differences>) {
-  const t = w.differences, later = useLater(), [turn, turnNow, setTurn] = useNow(0), [found, foundNow, setFound] = useNow<number[]>([]), [mended, mendedNow, setMended] = useNow<number[]>([]), [no, , setNo] = useNow(''), [side, sideNow, setSide] = useNow<'was' | 'is'>('was'), [closed, closedNow, setClosed] = useNow(false), [all, allNow, setAll] = useNow(false)
+  const t = w.differences, later = useLater(), [turn, turnNow, setTurn] = useNow(0, 'turn'), [found, foundNow, setFound] = useNow<number[]>([], 'found'), [mended, mendedNow, setMended] = useNow<number[]>([], 'mended'), [no, , setNo] = useNow(''), [side, sideNow, setSide] = useNow<'was' | 'is'>('was', 'side'), [closed, closedNow, setClosed] = useNow(false), [all, allNow, setAll] = useNow(false)
   const { place, spots, different } = pictures[turn]!, lay = layPictures(box, curtain), looks = curtain && side === 'was'
   const begin = () => { setTurn(turnNow.current + 1); setFound([]); setMended([]); setAll(false); setSide('was'); setNo(''); onSay(''); onTurn(turnNow.current) }
   const tap = (picture: number, i: number) => {
     if (looks || closedNow.current || allNow.current || foundNow.current.includes(i)) return
-    if (!different.includes(i)) { const id = `${picture}.${i}`; setNo(''); requestAnimationFrame(() => setNo(id)); setNo(id); later.after(NO, () => setNo('')); onSay(curtain ? t.stayed : t.same); onMiss(); return }
+    if (!different.includes(i)) { const id = `${picture}.${i}`; setNo(''); requestAnimationFrame(() => setNo(id)); setNo(id); later.after(NO, () => setNo(''), true); onSay(curtain ? t.stayed : t.same); onMiss(); return }
     setFound([...foundNow.current, i]); onGood(); onSay(curtain ? t.changed : ''); later.after(MENDS, () => setMended([...mendedNow.current, i]))
     if (foundNow.current.length < different.length) return
     const last = turnNow.current === pictures.length - 1; if (last) onEarn()

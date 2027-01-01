@@ -12,7 +12,7 @@ import type { Words } from './words'
 const COOKS = 1.6, TICK = 80
 export interface InPan<T> { what: T; side: 0 | 1; /** How done this side is, from 0 to 1. */ heat: number }
 export function useFry<T>(onServe: (what: T) => void) {
-  const [fry, now, setFry] = useNow<InPan<T> | null>(null), swiped = useRef(0), hot = !!fry && fry.heat >= 1
+  const [fry, now, setFry] = useNow<InPan<T> | null>(null, 'fry'), swiped = useRef(0), hot = !!fry && fry.heat >= 1
   useEvery(TICK, () => { const f = now.current; if (f && f.heat < 1) setFry({ ...f, heat: Math.min(1, f.heat + TICK / 1000 / COOKS) }) }, !!fry && !hot)
   useEffect(() => fry ? runs('fry') : undefined, [!fry])
   return {

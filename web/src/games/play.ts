@@ -22,11 +22,11 @@ async function tell() {
     while (levels.length) { const [game, level] = levels[0]!, { games } = await api<{ games: GamesNow }>(`/api/kids/games/${game}`, { method: 'POST', json: { level }, signal: limit() }); levels.shift(); if (!levels.length && hill.peek()) batch(() => { hill.value = { ...hill.peek()!, games }; opened.value = {} }) }
   } catch { lost.value = true } finally { telling = false }
 }
-/** The next level is there at once, unless a grown-up chooses which one is. */
+/** The next level is there at once. */
 export function finished(game: GameId, level: number) {
   const open = openOf(game)
   if (!open) return
-  if (open === level && level <= LEVELS && hill.peek()?.games?.grow) opened.value = { ...opened.peek(), [game]: level + 1 }
+  if (open === level && level <= LEVELS) opened.value = { ...opened.peek(), [game]: level + 1 }
   levels.push([game, level]); void tell(); void tellSigns()
 }
 

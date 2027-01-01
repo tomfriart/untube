@@ -7,7 +7,7 @@ import type { Playing } from './game'
 import { inside, type Area } from './lay'
 import { BITES, Meal } from './Meal'
 import { Hand } from './parts'
-import { Carry, useEvery, useNow } from './scene'
+import { Carry, useEvery, useKept, useNow } from './scene'
 import { runs } from './sounds'
 import { Glass, JUICE, MixFoot, MixJar } from './treats-drawn'
 
@@ -15,7 +15,7 @@ const WHO = 4, SERVED = 1200, /** Seconds until the glass is full. */ POURS = 1.
 /** The jug on its foot, and the glass beside it. */
 function placesIn(work: Area) { const { x, y, w, h } = inside(work, 1.25), wide = h * .56; return { jar: { x: x + w * .06, y, w: wide, h: h * .7 }, foot: { x: x + w * .06, y: y + h * .69, w: wide, h: h * .28 }, glass: { x: x + w - h * .42, y: y + h * .43, w: h * .385, h: h * .54 } } }
 export function PlaySmoothie({ round, box, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Cooking>) {
-  const { want, parts, hands } = round, [mixes, setMixes] = useState(false), [mixed, setMixed] = useState(false), [poured, pouredNow, setPoured] = useNow(0), [above, setAbove] = useState(false), [eats, setEats] = useState(false)
+  const { want, parts, hands } = round, [mixes, setMixes] = useState(false), [mixed, setMixed] = useKept(false, 'mixed'), [poured, pouredNow, setPoured] = useNow(0, 'poured'), [above, setAbove] = useState(false), [eats, setEats] = useState(false)
   const c = useCut({ round, field: box, w, onGood, onMiss, onFull: () => onTurn(1), to: k => middleOf(placesIn(k.work).jar), near: (k, p) => over(p, k.work, 0) }), { k, later, put, full, ask } = c, { jar, foot, glass } = placesIn(k.work), juice = JUICE[[...want].sort((a, b) => b.n - a.n)[0]!.food] ?? '#ffb04a', from = middleOf(jar), to = { x: glass.x + glass.w * .3, y: glass.y }, button = middleOf(foot), done = poured >= 1, flows = above && mixed && !done
   const pour = (by: number) => { if (pouredNow.current >= 1) return; setPoured(Math.min(1, pouredNow.current + by)); if (pouredNow.current >= 1) { onGood(); onEarn(); later.after(SERVED, () => { setEats(true); onSay(w.dish.thirst) }) } }
   useEvery(TICK, () => pour(TICK / 1000 / POURS), flows && hands); useEffect(() => mixes ? runs('mixer') : undefined, [mixes]); useEffect(() => flows ? runs('pour') : undefined, [flows])

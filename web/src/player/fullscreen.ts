@@ -1,8 +1,10 @@
 /** Fullscreen, everywhere. Apple's phones only allow it for the bare video, so
     our own player covers the screen there instead ("pseudo"). On Android the bar of the browser stays
     in sight then, and on an iPad that of the system with the clock, so there the real one is asked for
-    at every moment at which it is allowed. */
+    at every moment at which it is allowed. An iPad has none for an app on its home screen: there the
+    bar is black for as long as the player covers it (night() in lib/roof.ts). */
 import { computed, signal } from '@preact/signals'
+import { night } from '../lib/roof'
 import { isIOS, isIPhone, isMobile } from './device'
 
 type Old = { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
@@ -34,6 +36,8 @@ export class Fullscreen {
   #turned = false
   /** An iPhone only has it for the bare video, in the player of Apple: never that one. An old iPad has none either. */
   get #never() { return isIPhone || (isIOS && !this.#target?.requestFullscreen) }
+  /** Ends the black behind the clock of an iPad. */
+  #day: (() => void) | null = null
   /** The browser was asked and did not answer yet. */
   #asks = false
 
@@ -86,10 +90,12 @@ export class Fullscreen {
     this.pseudo.value = true
     if (isIOS) this.above.value = stripAbove(this.#lying.matches)
     if (t.showPopover && !t.hasAttribute('popover')) { t.setAttribute('popover', 'manual'); t.showPopover() }
+    this.#day ??= night()
   }
   #uncover() {
     const t = this.#target
     this.pseudo.value = false
+    this.#day?.(); this.#day = null
     if (t?.hasAttribute('popover')) { if (t.matches(':popover-open')) t.hidePopover(); t.removeAttribute('popover') }
   }
   /** `turned`: by turning the phone, which then goes on deciding which way up it is. */

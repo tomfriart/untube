@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = 34
+VERSION = 35
 
 TABLES = '''
 CREATE TABLE people (
@@ -537,6 +537,16 @@ ALTER TABLE people ADD COLUMN cinema INTEGER NOT NULL DEFAULT 0;  -- an admin le
 ALTER TABLE subscriptions ADD COLUMN skip_shorts INTEGER NOT NULL DEFAULT 0;  -- without the Shorts of this channel, also when they are not skipped for everybody
 ''', 34: '''
 ALTER TABLE films ADD COLUMN named INTEGER;  -- the number of themoviedb.org that the names of its files or folder say, as in {tmdb-12}
+''', 35: '''
+ALTER TABLE kids ADD COLUMN games_more INTEGER NOT NULL DEFAULT 0;  -- seconds for games alone that somebody gave, and that are left of them on `day`
+CREATE TABLE game_saves (  -- where a child left a game, so that it goes on there
+    person INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    game TEXT NOT NULL,
+    level INTEGER NOT NULL,
+    state TEXT NOT NULL,  -- JSON, for the device alone
+    at TEXT NOT NULL,
+    PRIMARY KEY (person, game)
+);
 '''}
 
 

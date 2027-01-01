@@ -123,6 +123,7 @@
 
 /* The puzzle that comes to life. */
 .act-source { position: absolute; width: 0; height: 0 }
+.kids .act-pick { position: absolute; overflow: hidden; padding: 0; border: 7px solid #fff; border-radius: 30px; background: #fff; box-shadow: 0 8px 0 rgb(42 15 94 / .28) } .act-pick > * { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 22px }
 .g-carry.piece svg { transition: rotate .3s cubic-bezier(.3, 1.6, .5, 1) } .g-carry.piece[data-turned] svg { rotate: 180deg }
 .act-whole { animation: act-grows .5s cubic-bezier(.3, 1.4, .5, 1) } @keyframes act-grows { from { transform: scale(.6) } }
 .kids .act-touch { position: absolute; z-index: 5; border-radius: 24%; background: none } .kids .act-touch:active:not(:disabled) { transform: none }

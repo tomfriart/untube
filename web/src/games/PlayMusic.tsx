@@ -8,7 +8,7 @@ import type { Game, Playing } from './game'
 import { grid } from './lay'
 import { make, toneOf, TONES, type Music } from './music'
 import { at, Hand, useLater } from './parts'
-import { useClicks, useNow } from './scene'
+import { useClicks, useKept, useNow } from './scene'
 
 /** Which tones sound together, how loud, and of what kind. */
 const KINDS = { voice: [[1, 1, 'triangle'], [2, .18, 'sine']], bells: [[1, .7, 'sine'], [3, .35, 'sine'], [5.400, .12, 'sine']], horn: [[1, .3, 'sawtooth'], [2, .12, 'square']] } as const
@@ -27,15 +27,15 @@ function sound(tone: number, long: number, kind: Kind) {
 const EDGE = 14, OPENS = 900, BOWS = 1700
 function Play({ round: { voices, song, shows, pace, concert }, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Music>) {
   const t = w.stage, clicks = useClicks(), [open, openNow, setOpen] = useNow(false), [beat, beats, setBeat] = useNow(0), [kind, kindNow, setKind] = useNow<Kind>('voice'), [bits, bitsNow, setBits] = useNow<{ x: number; y: number; k: number }[]>([])
-  const [sings, setSings] = useState(-1), [got, setGot] = useState(0), [plays, setPlays] = useState(false), [no, setNo] = useState(-1), later = useLater(), top = Math.min(72, box.h * .16), hold = Math.min(84, box.h * .2, box.w * .18)
+  const [sings, setSings] = useState(-1), [got, setGot] = useKept(0, 'got'), [plays, setPlays] = useState(false), [no, setNo] = useState(-1), later = useLater(), top = Math.min(72, box.h * .16), hold = Math.min(84, box.h * .2, box.w * .18)
   const wide = box.w > box.h, room = { x: EDGE + (wide ? hold + EDGE : 0), y: top + EDGE, w: box.w - 2 * EDGE - (wide ? 2 * (hold + EDGE) : 0), h: box.h - top - 2 * EDGE - (wide ? 0 : hold + EDGE) }, lay = grid(voices, room, .8), ch = Math.min(lay.size * .96, 420), cw = Math.min(ch * .8, 210), dot = Math.min(top * .62, (box.w - 2 * EDGE) / (song.length * 1.35), 54)
-  const sing = (v: number, long: number, tone = toneOf(v, voices)) => { sound(tone, long / 1000, kindNow.current); setSings(v); later.after(long * .72, () => setSings(-1)) }
-  const play = () => { later.stop(); setPlays(true); setGot(0); setSings(-1); onSay(t.listen); song.forEach((v, i) => later.after(500 + i * pace, () => sing(v, pace * .96))); later.after(500 + song.length * pace, () => { setPlays(false); onSay(t.you) }) }
-  useEffect(play, [])
+  const sing = (v: number, long: number, tone = toneOf(v, voices)) => { sound(tone, long / 1000, kindNow.current); setSings(v); later.after(long * .72, () => setSings(-1), true) }
+  const hear = () => { later.stop(); setPlays(true); setSings(-1); onSay(t.listen); song.forEach((v, i) => later.after(500 + i * pace, () => sing(v, pace * .96), true)); later.after(500 + song.length * pace, () => { setPlays(false); onSay(t.you) }, true) }, play = () => { setGot(0); hear() }
+  useEffect(hear, [])
   const tap = (v: number) => {
     if (openNow.current || got === song.length) return
     later.stop(); onSay(t.you); setPlays(false); setNo(-1); sing(v, 480)
-    if (song[got] !== v) { setNo(v); later.after(480, () => setNo(-1)); onMiss(); return }
+    if (song[got] !== v) { setNo(v); later.after(480, () => setNo(-1), true); onMiss(); return }
     setGot(got + 1); onGood()
     if (got + 1 === song.length) { onEarn(); later.after(OPENS, () => { setOpen(true); onSay(t.yours) }) }
   }

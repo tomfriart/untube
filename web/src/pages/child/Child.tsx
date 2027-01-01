@@ -63,7 +63,7 @@ function Rows({ got, reload }: { got: Child; reload: () => Promise<unknown> }) {
   const open = () => act('open', msg`Not opened`, async () => { await finish(); await openFor(child, me.peek() ?? {}, () => crossing(child, document.querySelector('.about-child .fig'))) })
   return (
     <div class="about-child">
-      <Today child={child} more={minutes => { void save({}, post('more', { minutes })) }} reset={() => { void save({}, post('reset')) }} stop={() => { void save({}, post('stop')) }} />
+      <Today child={child} more={minutes => { void save({}, post('more', { minutes })) }} forGames={minutes => { void save({}, post('games/more', { minutes })) }} reset={() => { void save({}, post('reset')) }} stop={() => { void save({}, post('stop')) }} />
       {!!child.wishes.length && <Section title={msg`Waiting for you`} bare><div class="questions"><Some all={child.wishes} first={10}>{w => <OneWish key={w.id} w={w} after={reload} />}</Some></div></Section>}
       <ComingTo who={child} />
       <Waiting child={child} busy={busy('present')} show={() => { void act('present', msg`Not shown`, async () => { take(await post('present')()) }, msg`${name} sees them now`) }} />

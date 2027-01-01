@@ -15,7 +15,7 @@ import { PlayIce } from './PlayIce'
 import { PlayPancakes } from './PlayPancakes'
 import { PlaySkewer } from './PlaySkewer'
 import { PlaySmoothie } from './PlaySmoothie'
-import { Carry } from './scene'
+import { Carry, useKept } from './scene'
 import { useTake } from './take'
 import type { Dish, Treat } from './treats'
 import type { Words } from './words'
@@ -30,7 +30,7 @@ const FLAME = 'q-14-26 6-44 2 14 14 18 6 14-6 26z'
 const CRUST = `M${Array.from({ length: 90 }, (_, i) => { const a = i / 45 * Math.PI, r = 226 + 5 * Math.sin(a * 9) + 3 * Math.sin(a * 4 + 1); return `${(236 + r * Math.cos(a)).toFixed(1)} ${(236 + r * Math.sin(a)).toFixed(1)}` }).join('L')}z`
 
 function Soup({ round, box: field, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Cooking>) {
-  const { want, hands } = round, [eats, setEats] = useState(false), [stirred, setStirred] = useState({ turn: 0, angle: 0 }), last = useRef<number | null>(null), ready = useRef(false)
+  const { want, hands } = round, [eats, setEats] = useState(false), [stirred, setStirred] = useKept({ turn: 0, angle: 0 }, 'stirred'), last = useRef<number | null>(null), ready = useRef(false)
   const place = (k: Kitchen) => { const pan = inside(k.work, PAN.w / PAN.h), scale = pan.w / PAN.w; return { pan, scale, mid: { x: pan.x + PAN.x * scale, y: pan.y + PAN.y * scale } } }
   const c = useCut({ round, field, w, onGood, onMiss, onFull: () => onTurn(1), to: k => place(k).mid, near: (k, { x, y }) => { const { pan, scale, mid } = place(k); return Math.abs(x - mid.x) < 250 * scale && y > pan.y - 80 && y < pan.y + pan.h } }), { k, later, put, full } = c, { pan, scale, mid } = place(k), done = stirred.turn >= 1, left = { x: mid.x - 130 * scale, y: mid.y }, right = { x: mid.x + 130 * scale, y: mid.y }
   const stir = (by: number, angle: number) => { if (ready.current) return; const turn = Math.min(1, stirred.turn + by); setStirred({ turn, angle }); if (turn >= 1) { ready.current = true; onGood(); onEarn(); later.after(1300, () => { setEats(true); onSay(w.cooking.eat) }) } }
@@ -71,7 +71,7 @@ const Half = ({ half }: { half: 0 | 1 }) => <svg class="g-half" viewBox="0 0 100
 
 function Pizza({ round, box: field, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Cooking>) {
   const [eats, setEats] = useState(false)
-  const { want, shelf, alone, hands } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), cut = b.on, halves = want[0]!.half !== undefined, [on, setOn] = useState<Piece[]>([]), [no, shake] = useNo(later), [asks, ask] = useAsk(later), /** The oven begins anew. */ [tries, setTries] = useState(0), /** Which piece on the board. */ [picked, setPicked] = useState<number | null>(null), [baked, setBaked] = useState<'' | 'in' | 'out'>(''), n = useRef(0)
+  const { want, shelf, alone, hands } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), cut = b.on, halves = want[0]!.half !== undefined, [on, setOn] = useKept<Piece[]>([], 'on'), [no, shake] = useNo(later), [asks, ask] = useAsk(later), /** The oven begins anew. */ [tries, setTries] = useState(0), /** Which piece on the board. */ [picked, setPicked] = useState<number | null>(null), [baked, setBaked] = useState<'' | 'in' | 'out'>(''), n = useRef(Math.max(-1, ...on.map(p => p.id)) + 1)
   const plate = inside(k.work, 1), r = plate.w / 2 * .94, mid = { x: plate.x + plate.w / 2, y: plate.y + plate.h / 2 }
   const has = (f: Food, half: number | undefined) => on.filter(p => p.food === f && (!halves || halfOf(p.x) === half)).length, asked = (f: Food, half: number | undefined) => want.find(a => a.food === f && (!halves || a.half === half))?.n ?? 0
   const tooMuch = on.find(p => { const h = halves ? halfOf(p.x) : undefined; return has(p.food, h) > asked(p.food, h) }), short = want.filter(a => has(a.food, a.half) < a.n), /** What lies cut on the board goes first. */ misses = short.find(a => cut?.pieces && a.food === cut.food) ?? short[0], right = !tooMuch && !misses

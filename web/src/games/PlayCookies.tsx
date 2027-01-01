@@ -7,7 +7,7 @@ import type { Playing } from './game'
 import { grid, inside, near, type Point } from './lay'
 import { Meal } from './Meal'
 import { at, Hand, useLater } from './parts'
-import { Carry, useNow } from './scene'
+import { Carry, useKept, useNow } from './scene'
 import { sound, works } from './sounds'
 import { Bag, Cookie, Cutter, Dough, Pin } from './treats-drawn'
 import { counter, type Cookies, type Icing, type Shape } from './treats'
@@ -15,7 +15,7 @@ import { counter, type Cookies, type Icing, type Shape } from './treats'
 const WHO = 7, SERVED = 1200, BAKES = 675, COOLS = 1300
 interface Pressed { shape: Shape; spot: number; icing?: Icing }
 export function PlayCookies({ round, box, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Cookies>) {
-  const { want, cutters, icings, hands } = round, later = useLater(), k = counter(box, false), [rolled, rolledNow, setRolled] = useNow(0), [all, allNow, setAll] = useNow<Pressed[]>([]), [oven, setOven] = useState<'' | 'in' | 'out' | 'cool'>(''), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
+  const { want, cutters, icings, hands } = round, later = useLater(), k = counter(box, false), [rolled, rolledNow, setRolled] = useNow(0, 'rolled'), [all, allNow, setAll] = useNow<Pressed[]>([], 'all'), [oven, setOven] = useKept<'' | 'in' | 'out' | 'cool'>('', 'oven'), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
   const total = want.reduce((sum, b) => sum + b.n, 0), flat = rolled >= 1, cut = all.length === total, cool = oven === 'cool', done = cool && all.every(c => c.icing), sheet = inside(k.work, Math.min(1.5, Math.max(.7, k.work.w / k.work.h))), mid = middleOf(sheet), edge = Math.min(sheet.w, sheet.h) * .08, spots = grid(total, { x: sheet.x + edge, y: sheet.y + edge, w: sheet.w - 2 * edge, h: sheet.h - 2 * edge }), wide = Math.min(spots.size * .92, 170)
   const things = !cool, lies = grid(things ? cutters.length : icings.length, k.side), size = Math.min(lies.size * .9, 130), wrong = () => { if (shake()) onMiss() }, of = (s: Shape) => want.find(b => b.shape === s), count = (s: Shape, from = all) => from.filter(c => c.shape === s).length
   const roll = (by: number) => { if (rolledNow.current >= 1) return; setRolled(Math.min(1, rolledNow.current + by)); works('towel'); if (rolledNow.current >= 1) { onGood(); onTurn(1) } }

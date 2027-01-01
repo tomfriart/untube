@@ -22,6 +22,7 @@ import { music } from './PlayMusic'
 import { next } from './PlayNext'
 import { pairs } from './PlayPairs'
 import { clock, left, openOf } from './play'
+import { flush, leftAt, load, ready } from './saves'
 import { first } from './PlayFirst'
 import { puzzle } from './PlayPuzzle'
 import { racing } from './PlayRacing'
@@ -42,7 +43,7 @@ import { washing } from './PlayWashing'
 import type { Words } from './words'
 import { name, numbers, writing } from './PlayWriting'
 
-const ALL = { puzzle, differences, drawing, dressing, hairdresser, caring, baby, dentist, racing, building, cooking, shop, washing, trash, planets, dinos, shapes, train, pairs, counting, sums, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
+export const ALL = { puzzle, differences, drawing, dressing, hairdresser, caring, baby, dentist, racing, building, cooking, shop, washing, trash, planets, dinos, shapes, train, pairs, counting, sums, tracing, writing, numbers, name, first, next, music, hiding } as unknown as Record<GameId, Game<unknown>>
 
 /** The game of just now: there the row begins. */
 let latest: GameId | undefined
@@ -59,15 +60,18 @@ function Row({ there, w, onPick }: { there: GameId[]; w: Words; onPick: (g: Game
   const arrow = (way: number, name: string) => <button type="button" class="g-round g-arrow" data-way={way} aria-label={name} onClick={() => go(way)}><svg viewBox="0 0 40 40" aria-hidden="true"><path d={way < 0 ? 'M25 8 13 20l12 12' : 'M15 8l12 12-12 12'} fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
   return (
     <div class="g-row">
-      <div class="g-all" ref={row} role="group" aria-label={w.what} onScroll={look}>{there.map(g => <button type="button" key={g} style={{ '--of': colourOf(g) }} onClick={() => { latest = g; onPick(g) }}><Badge of={g} /><span>{w.names[g]}</span></button>)}</div>
+      <div class="g-all" ref={row} role="group" aria-label={w.what} onScroll={look}>{there.map(g => <button type="button" key={g} style={{ '--of': colourOf(g) }} aria-description={leftAt(g) ? w.goesOn : undefined} onClick={() => { latest = g; onPick(g) }}><Badge of={g} />{leftAt(g) && <i class="g-left-here" aria-hidden="true"><Pic name="play" size={20} /></i>}<span>{w.names[g]}</span></button>)}</div>
       {!ends[0] && arrow(-1, w.earlier)}{!ends[1] && arrow(1, w.later)}
     </div>
   )
 }
 
 export function Games({ onBack }: { onBack: () => void }) {
-  const who = me.value!, [at, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at === 'sheet' ? 'drawing' : at === 'free' ? 'building' : at === 'room' ? '' : at, home = () => setAt('')
+  const who = me.value!, [to, setAt] = useState<'' | 'room' | 'sheet' | 'free' | GameId>(''), at = to === 'room' || to === 'free' || ready.value ? to : '', w = wordsOf(), there = GAMES.filter(openOf), seconds = left(), plays = at === 'sheet' ? 'drawing' : at === 'free' ? 'building' : at === 'room' ? '' : at, home = () => setAt('')
   useEffect(() => { for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, true); return () => { for (const e of ['pointerup', 'keydown']) removeEventListener(e, wake, true) } }, [])
+  // What was left on another device goes on here; a tap waits for it, but never long.
+  useEffect(() => { void load(who.id) }, [who.id])
+  useEffect(() => { const gone = () => { if (document.hidden) flush() }; document.addEventListener('visibilitychange', gone); addEventListener('pagehide', flush); return () => { document.removeEventListener('visibilitychange', gone); removeEventListener('pagehide', flush) } }, [])
   useEffect(() => plays ? clock(plays) : undefined, [plays])
   // Nothing to play any more: a grown-up switched them off, or the time is up.
   useEffect(() => { if (!there.length || (!plays && seconds === 0)) onBack() }, [there.length, plays, seconds === 0])

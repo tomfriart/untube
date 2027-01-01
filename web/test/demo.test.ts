@@ -167,12 +167,19 @@ describe('a child', () => {
     expect(send('POST', '/api/children/4/stop').time).toMatchObject({ left: 0, why: 'stopped' })
     expect(send('POST', '/api/children/4/reset').time.left).toBe(3600)
   })
+  test('a level that a grown-up sets lets go of what the child had left in the middle', () => {
+    const left = (level: number) => { send('POST', '/api/door/open', { person: 4 }); send('PUT', '/api/kids/games/puzzle/saved', { level, state: { a: 1 } }); send('PUT', '/api/kids/games/sheet/saved', { level: 1, state: {} }); expect(Object.keys(get('/api/kids/games/saved').saved).sort()).toEqual(['puzzle', 'sheet']); send('POST', '/api/kids/leave', { pin: '0000' }); send('POST', '/api/door/open', { person: 1 }) }
+    const now = () => { send('POST', '/api/door/open', { person: 4 }); const s = Object.keys(get('/api/kids/games/saved').saved); send('POST', '/api/kids/leave', { pin: '0000' }); send('POST', '/api/door/open', { person: 1 }); return s }
+    left(3); expect(send('PUT', '/api/children/4/games/puzzle', { level: 2 }).play.games.puzzle.level).toBe(2); expect(now()).toEqual(['sheet'])
+    left(2); expect(send('PUT', '/api/children/4/games', { level: 5 }).play.games.puzzle.level).toBe(5); expect(now()).toEqual(['sheet'])
+  })
   test('a finished level opens the next, and who looks after it sees how it goes', () => {
     expect(get('/api/kids').games.open).toEqual({ puzzle: 3, counting: 1 })
     expect(get('/api/me').wears).toBeUndefined(); send('PUT', '/api/kids/me', { shape: 'c4', tint: 2, wears: 'crown//ball' }); expect(get('/api/me')).toMatchObject({ name: 'Finn', shape: 'c4', tint: 2, wears: 'crown//ball' })
     send('PUT', '/api/kids/me', { shape: 'c4', tint: 2 }); expect(get('/api/me').wears).toBe('crown//ball'); send('PUT', '/api/kids/me', { shape: 'sun', tint: 6, wears: '//' }); expect(get('/api/me').wears).toBeUndefined()
     expect(send('POST', '/api/kids/games/puzzle', { level: 3 }).games.open.puzzle).toBe(4)
     send('POST', '/api/kids/games/puzzle', { level: 1 }); expect(get('/api/kids').games.open.puzzle).toBe(4)
+    expect(get('/api/kids/games/saved')).toEqual({ saved: {} }); send('PUT', '/api/kids/games/puzzle/saved', { level: 4, state: { a: 1 } }); expect(get('/api/kids/games/saved')).toEqual({ saved: { puzzle: { level: 4, state: { a: 1 } } } }); send('DELETE', '/api/kids/games/puzzle/saved'); expect(get('/api/kids/games/saved')).toEqual({ saved: {} }); send('PUT', '/api/kids/games/sheet/saved', { level: 1, state: {} }); expect(get('/api/kids/games/saved')).toEqual({ saved: { sheet: { level: 1, state: {} } } }); send('DELETE', '/api/kids/games/sheet/saved')
     send('POST', '/api/kids/games/playing', { seconds: 30, game: 'puzzle' }); send('POST', '/api/kids/games/signs', { signs: [['a', 'know', true], ['a', 'know', false]] })
     expect(send('POST', '/api/kids/drawings', { picture: 'data:image/jpeg;base64,AA' }).drawings).toHaveLength(1)
     send('PUT', '/api/kids/videos/v4/star'); expect(get('/api/kids/videos?stars=1').map((v: { id: string }) => v.id)).toEqual(['v4'])

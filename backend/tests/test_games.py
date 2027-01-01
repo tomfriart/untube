@@ -88,6 +88,39 @@ class TimeTests(Play):
         now = at('10:00'); how = lambda: games.how(self.conn, self.finn, now)['finish']  # noqa: E731
         self.assertTrue(how()); self.set(finish=False); self.assertFalse(how()); self.set(finish=True); kids.stop(self.conn, self.finn, now); self.assertFalse(how())
 
+    def test_minutes_for_games_alone(self):
+        """Once the watching is over: games are open again, videos are not, and playing them takes nothing from what one may watch."""
+        for how, all_ in (('together', 60), ('own', 120)):
+            with self.subTest(how):
+                now = at('10:00'); kids.reset(self.conn, self.finn, now); self.set(games_time=how, games_minutes=20); self.watched(all_); self.play(20 if how == 'own' else 0, now); self.assertEqual(self.left(now), 0)
+                kids.more_games(self.conn, self.finn, 15, now); t = kids.time(self.conn, self.finn, now); self.assertEqual((self.left(now), t['left'], t['why'], t['watched']), (15 * MIN, 0, 'minutes', 60 * MIN))
+                self.play(5, now); self.assertEqual(self.left(now), 10 * MIN); kids.more_games(self.conn, self.finn, 15, now); self.assertEqual(self.left(now), 25 * MIN)
+                self.play(25, now); self.assertEqual((self.left(now), kids.time(self.conn, self.finn, now)['watched']), (0, 60 * MIN))
+                self.play(1, now); self.assertEqual(self.left(now), 0)  # a level that is finished after all
+
+    def test_they_come_on_top_of_what_there_is(self):
+        now = at('10:00'); self.watched(20); kids.more_games(self.conn, self.finn, 15, now); self.assertEqual((self.left(now), kids.time(self.conn, self.finn, now)['left']), (55 * MIN, 40 * MIN))
+        self.play(15, now); self.assertEqual((self.left(now), kids.time(self.conn, self.finn, now)['left']), (40 * MIN, 40 * MIN)); self.play(10, now); self.assertEqual((self.left(now), kids.time(self.conn, self.finn, now)['left']), (30 * MIN, 30 * MIN))
+        kids.more(self.conn, self.finn, 15, now); self.assertEqual(kids.time(self.conn, self.finn, now)['left'], 45 * MIN)
+
+    def test_minutes_for_games_past_the_hour_and_after_a_stop(self):
+        late = at('19:30')
+        for how in ('together', 'own', 'free'):
+            with self.subTest(how):
+                kids.reset(self.conn, self.finn, late); self.set(games_time=how); self.assertEqual(self.left(late), 0); kids.more_games(self.conn, self.finn, 15, late)
+                self.assertEqual((self.left(late), kids.time(self.conn, self.finn, late)['why']), (15 * MIN, 'hours')); self.play(5, late); self.assertEqual(self.left(late), 10 * MIN)
+                kids.stop(self.conn, self.finn, late); self.assertEqual(self.left(late), 0); kids.more_games(self.conn, self.finn, 15, late); self.assertEqual((self.left(late), kids.stopped(self.conn, self.finn, late)), (15 * MIN, True))
+
+    def test_without_an_end_they_wait_for_the_hour(self):
+        self.set(games_time='free'); kids.more_games(self.conn, self.finn, 15, at('18:50')); self.assertEqual(self.left(at('18:50')), 25 * MIN); self.play(10, at('18:55')); self.assertEqual(self.left(at('19:00')), 15 * MIN)
+        self.set(opens='', closes=''); self.assertIsNone(self.left(at('19:00')))
+
+    def test_minutes_for_games_end_with_the_day(self):
+        now = at('10:00'); self.watched(60); kids.more_games(self.conn, self.finn, 15, now); self.assertEqual(self.left(at('10:00', SATURDAY)), 90 * MIN)
+        kids.reset(self.conn, self.finn, now); self.assertEqual(self.left(now), 60 * MIN)
+        for wrong in (-5, 7.5, '15', True, 24 * 60 + 1): self.assertRaises(ValueError, kids.more_games, self.conn, self.finn, wrong, now)
+        kids.more_games(self.conn, self.finn, 15, now); self.assertEqual(self.left(at('10:00', SATURDAY)), 90 * MIN); kids.more(self.conn, self.finn, 10, at('10:00', SATURDAY)); self.assertEqual(self.left(at('10:00', SATURDAY)), 100 * MIN)
+
     def test_a_report_counts_for_a_minute_at_most(self):
         now = at('10:00')
         for n in (500, -20, 7.9): kids.played_a_game(self.conn, self.finn, n, now)
@@ -113,8 +146,13 @@ class LevelTests(Play):
         games.change(self.conn, self.finn, 'pairs', level=60); done(60); self.assertEqual(self.open()['pairs'], 61); done(60); done(61); self.assertEqual(self.open()['pairs'], 61)
 
     def test_a_grown_up_chooses(self):
-        self.set(games_grow=False); games.change(self.conn, self.finn, 'music', level=12); games.finished(self.conn, self.finn, 'music', 12, at('10:00')); self.assertEqual(self.open()['music'], 12)
-        self.set(games_grow=True); games.finished(self.conn, self.finn, 'music', 12, at('10:00')); self.assertEqual(self.open()['music'], 13)
+        """From which level it goes on; from there it grows as well."""
+        self.set(games_grow=False); games.change(self.conn, self.finn, 'music', level=12); games.finished(self.conn, self.finn, 'music', 3, at('10:00')); self.assertEqual(self.open()['music'], 12)
+        games.finished(self.conn, self.finn, 'music', 12, at('10:00')); self.assertEqual(self.open()['music'], 13)
+
+    def test_all_from_the_same_level(self):
+        games.change(self.conn, self.finn, 'music', level=20, on=False); games.begin_all_at(self.conn, self.finn, 7); self.assertEqual(games.all_of(self.conn, self.finn), {g: {'level': 7, 'on': g != 'music'} for g in games.GAMES})
+        for wrong in (0, 61, '7', None, True): self.assertRaises(ValueError, games.begin_all_at, self.conn, self.finn, wrong)
 
     def test_one_that_is_off_is_not_there_and_keeps_its_level(self):
         games.change(self.conn, self.finn, 'music', level=7); games.change(self.conn, self.finn, 'music', on=False)
@@ -209,9 +247,40 @@ class AddressTests(Home):
         return b.client.get(at, base_url=b.at)
 
     def test_what_the_tablet_hears(self):
-        self.assertEqual(self.t.get('/kids')[1]['games'], {'aloud': True, 'sounds': True, 'puzzle': [], 'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}, 'grow': True})
+        self.assertEqual(self.t.get('/kids')[1]['games'], {'aloud': True, 'sounds': True, 'puzzle': [], 'left': 60 * MIN, 'finish': True, 'open': {g: 1 for g in games.GAMES}})
         got = self.t.post('/kids/games/playing', {'seconds': 60})[1]; self.assertEqual((got['games']['left'], got['time']['left']), (59 * MIN, 59 * MIN))
         self.assertEqual(self.t.post('/kids/games/train', {'level': 1})[1]['games']['open']['train'], 2); self.assertEqual(self.now()['open']['train'], 2)
+
+    def test_a_grown_up_gives_minutes_for_games(self):
+        r, at_ = self.r, f'/children/{self.finn}'; kids.stop(self.conn, self.finn, kids.now()); self.assertEqual(self.now()['left'], 0)
+        got = r.post(at_ + '/games/more', {'minutes': 15}); self.assertEqual((got[0], got[1]['play']['left'], got[1]['play']['more'], got[1]['time']['left']), (200, 15 * MIN, 15 * MIN, 0))
+        self.assertEqual((self.now()['left'], self.t.get('/kids')[1]['games']['left']), (15 * MIN, 15 * MIN))
+        self.assertEqual([r.post(at_ + '/games/more', b)[0] for b in ({}, {'minutes': 'x'}, {'minutes': -1})], [400, 400, 400])
+        self.assertEqual([self.browser('Noor').post(at_ + '/games/more', {'minutes': 15}), self.t.post(at_ + '/games/more', {'minutes': 15})], [NOT_FOUND, NOT_FOR_KIDS])
+
+    def test_a_game_goes_on_where_it_was(self):
+        t, at_, state = self.t, '/kids/games/puzzle/saved', {'turn': 7, 'kept': {'placed': ['0', '3']}}
+        self.assertEqual(t.get('/kids/games/saved'), (200, {'saved': {}})); self.assertEqual(t.put(at_, {'level': 5, 'state': state}), (200, {'ok': True})); self.assertEqual(t.get('/kids/games/saved')[1], {'saved': {'puzzle': {'level': 5, 'state': state}}})
+        t.put(at_, {'level': 6, 'state': {}}); t.put('/kids/games/train/saved', {'level': 2, 'state': {'a': None}}); self.assertEqual(t.get('/kids/games/saved')[1], {'saved': {'puzzle': {'level': 6, 'state': {}}, 'train': {'level': 2, 'state': {'a': None}}}})
+        self.assertEqual(t.delete(at_), (200, {'ok': True})); self.assertEqual(t.delete(at_), (200, {'ok': True})); self.assertEqual(list(t.get('/kids/games/saved')[1]['saved']), ['train'])
+        self.assertEqual(self.tablet('Noor', child=self.lou).get('/kids/games/saved')[1], {'saved': {}})
+
+    def test_a_level_of_a_grown_up_begins_anew(self):
+        t, r, at_ = self.t, self.r, f'/children/{self.finn}/games'; kept = lambda: list(t.get('/kids/games/saved')[1]['saved'])
+        for g in ('puzzle', 'sheet', 'train', 'pairs'):
+            self.assertEqual(t.put(f'/kids/games/{g}/saved', {'level': 1, 'state': {'a': 1}}), (200, {'ok': True}))
+        r.put(f'{at_}/train', {'on': False}); self.assertEqual(kept(), ['pairs', 'puzzle', 'sheet', 'train'])
+        r.put(f'{at_}/train', {'level': 3}); self.assertEqual(kept(), ['pairs', 'puzzle', 'sheet'])
+        r.put(at_, {'level': 9}); self.assertEqual(kept(), ['sheet'])  # a drawing on an empty sheet has no level
+        self.assertEqual(t.delete('/kids/games/sheet/saved'), (200, {'ok': True})); self.assertEqual(kept(), [])
+
+    def test_what_is_no_saved_game(self):
+        long = {'x': 'y' * games.SAVED_MOST}
+        for path, body, code in (('chess', {'level': 1, 'state': {}}, 404), ('puzzle', {'level': 0, 'state': {}}, 400), ('puzzle', {'level': games.LEVELS + 1, 'state': {}}, 400), ('puzzle', {'level': '1', 'state': {}}, 400), ('puzzle', {'level': 1}, 400), ('puzzle', {'level': 1, 'state': []}, 400), ('puzzle', {'level': 1, 'state': long}, 400)):
+            self.assertEqual(self.t.put(f'/kids/games/{path}/saved', body)[0], code, body if code != 400 else '')
+        self.assertEqual((self.t.delete('/kids/games/chess/saved')[0], self.r.get('/kids/games/saved')[0], self.r.put('/kids/games/puzzle/saved', {'level': 1, 'state': {}})[0]), (404, 404, 404))
+        self.t.put('/kids/games/puzzle/saved', {'level': 1, 'state': {}}); self.r.put(f'/children/{self.finn}', {'games': False}); self.assertEqual(self.t.get('/kids/games/saved')[0], 404)
+        kids.grown(self.conn, self.finn); self.assertEqual(self.conn.execute('SELECT COUNT(*) FROM game_saves').fetchone()[0], 0)
 
     def test_what_makes_no_sense(self):
         self.assertEqual([self.t.post(f'/kids/games/{a}', b)[0] for a, b in (('chess', {'level': 1}), ('train', {}), ('train', {'level': '1'}), ('playing', {'seconds': 'x'}), ('playing', {'seconds': True}), ('playing', {}))], [404, 400, 400, 400, 400, 200])
@@ -292,10 +361,10 @@ class OlderTests(unittest.TestCase):
             self.assertEqual(games.how(conn, 5, datetime(2026, 12, 24, 10))['open'], {g: 1 for g in games.GAMES}); self.assertEqual({k: v for k, v in kids.of(conn, 5).items() if k.startswith('games')}, {'games': True, 'games_time': 'together', 'games_minutes': 30, 'games_grow': True, 'games_aloud': True, 'games_sounds': True}); conn.close()
 
     def test_the_move_to_this_form_of_the_library(self):
-        for version in (24, 25, 26, 27, 28, 29, 30, 31, 32, 33):
+        for version in (24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34):
             conn = kit.older(version)
             with schema.step(conn): schema.add(conn, version)
-            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs', 'puzzle_pictures')], [0, 0, 0]); conn.close()
+            self.assertEqual(conn.execute('PRAGMA user_version').fetchone()[0], schema.VERSION); self.assertEqual([conn.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0] for t in ('game_days', 'game_signs', 'puzzle_pictures', 'game_saves')], [0, 0, 0, 0]); self.assertIn('games_more', [r[1] for r in conn.execute('PRAGMA table_info(kids)')]); conn.close()
 
 
 if __name__ == '__main__':

@@ -17,18 +17,18 @@ const box_ = ({ x, y, w, h }: Area) => ({ left: `${x}px`, top: `${y}px`, width: 
 const nameOf = (w: Words, what: Ware) => (OWN as readonly string[]).includes(what) ? w.shop.ware[what as typeof OWN[number]] : what in w.thing ? w.thing[what as keyof Words['thing']] : w.food[what as keyof Words['food']]
 
 function Play(p: Playing<Shop>) {
-  const { round, w, onEarn, onSay, onDone } = p, later = useLater(), [till, , setTill] = useNow(false)
+  const { round, w, onEarn, onSay, onDone } = p, later = useLater(), [till, , setTill] = useNow(false, 'till')
   const full = () => { if (!round.pay) onEarn(); later.after(LOOKS, () => { setTill(true); onSay(w.shop.beam) }) }
   return till ? <Till {...p} onDone={onDone} /> : <Shelves {...p} onFull={full} />
 }
 
 function Shelves({ round, box, w, hint, idle, onGood, onMiss, onSay, onFull }: Playing<Shop> & { onFull: () => void }) {
-  const t = w.shop, later = useLater(), lay = layShop(box, round), { list, shelf, turns } = round, [taken, takenNow, setTaken] = useNow<Ware[]>([]), [no, , setNo] = useNow(-1), [over, , setOver] = useNow(false)
+  const t = w.shop, later = useLater(), lay = layShop(box, round), { list, shelf, turns } = round, [taken, takenNow, setTaken] = useNow<Ware[]>([], 'taken'), [no, , setNo] = useNow(-1), [over, , setOver] = useNow(false, 'over')
   const got = (what: Ware) => takenNow.current.filter(x => x === what).length, all = worth(list.map(x => x.n)), ready = taken.length === all
   const take = (i: number) => {
     const what = shelf[i]!, wish = list.find(x => x.what === what); if (takenNow.current.length === all) return
     if (turns) setOver(true)
-    if (!wish || got(what) >= wish.n) { setNo(-1); requestAnimationFrame(() => setNo(i)); later.after(500, () => setNo(-1)); onSay(wish ? t.enough : t.not); onMiss(); return }
+    if (!wish || got(what) >= wish.n) { setNo(-1); requestAnimationFrame(() => setNo(i)); later.after(500, () => setNo(-1), true); onSay(wish ? t.enough : t.not); onMiss(); return }
     setTaken([...takenNow.current, what]); sound('plop'); onSay(''); onGood()
     if (takenNow.current.length === all) { setOver(false); onFull() }
   }
@@ -54,7 +54,7 @@ function Shelves({ round, box, w, hint, idle, onGood, onMiss, onSay, onFull }: P
 
 function Till({ round, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay, onEarn }: Playing<Shop>) {
   const t = w.shop, later = useLater(), { pay } = round, things = round.list.flatMap(({ what, n, price }) => Array.from({ length: n }, () => ({ what, price }))), lay = layTill(box, things.length, pay?.coins.length ?? 1)
-  const [over, overNow, setOver] = useNow<number[]>([]), [paying, , setPaying] = useNow(false), [laid, laidNow, setLaid] = useNow<Coin[]>([]), [misses, missesNow, setMisses] = useNow(0), [paid, paidNow, setPaid] = useNow(false), [no, , setNo] = useNow(false), told = useNow(false)
+  const [over, overNow, setOver] = useNow<number[]>([], 'scanned'), [paying, , setPaying] = useNow(false, 'paying'), [laid, laidNow, setLaid] = useNow<Coin[]>([], 'laid'), [misses, missesNow, setMisses] = useNow(0, 'misses'), [paid, paidNow, setPaid] = useNow(false), [no, , setNo] = useNow(false), told = useNow(false, 'told')
   const asks = pay?.adds ? t.together : t.pay
   const thanks = () => { setPaid(true); onSay(t.thanks); later.after(THANKS, () => onDone()) }
   const scan = (i: number) => {
@@ -76,7 +76,7 @@ function Till({ round, box, w, hint, idle, onGood, onMiss, onSign, onDone, onSay
     // The number that is shown was counted, once for each time one plays.
     if (!told[1].current && !pay!.adds) { told[2](true); if (!hint) onSign(`${pay!.total}`, 'know', good) }
     if (good) { right(); return }
-    setNo(true); later.after(500, () => setNo(false)); setMisses(missesNow.current + 1); onSay(sum < pay!.total ? t.little : t.much); onMiss()
+    setNo(true); later.after(500, () => setNo(false), true); setMisses(missesNow.current + 1); onSay(sum < pay!.total ? t.little : t.much); onMiss()
   }
   const prices = over.map(i => things[i]!.price), last = things[over.at(-1)!], left = pay ? pay.total - worth(laid) : 0, slots = pay && pay.coins.length === 1 && (pay.slots || misses >= HELPS) ? pay.total : 0, wants = pay?.coins.filter(c => c <= left).at(-1), next = things.findIndex((_, i) => !over.includes(i))
   const inBag = (k: number): Point => ({ x: lay.bag.x + lay.bag.w * (.3 + .2 * (k % 3)), y: lay.bag.y + lay.bag.h * .42 }), front = Math.min(lay.bag.h, lay.bag.w * 1.15), bag = { ...lay.bag, y: lay.bag.y + (lay.bag.h - front) / 2, h: front }

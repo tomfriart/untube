@@ -66,6 +66,9 @@
 .g-all button:first-child { margin-left: auto }
 .g-all button:last-child { margin-right: auto }
 .g-all .game-badge { width: calc(var(--t) * .72) }
+/* Left in the middle: a tap goes on there. */
+.g-left-here { position: absolute; right: calc(var(--t) * .06); top: calc(var(--t) * .06); display: grid; place-items: center; width: calc(var(--t) * .24); aspect-ratio: 1; border-radius: 50%; background: #0e2350; color: #fff; border: calc(var(--t) * .02) solid #fff }
+.g-left-here svg { width: 62%; height: auto }
 .g-all button > span:last-child { font-size: calc(var(--t) * .115); font-weight: 850; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap }
 .kids .g-arrow { position: absolute; top: calc(50% - var(--round) / 2 - 6px); left: max(10px, env(safe-area-inset-left)); box-shadow: 0 5px 0 rgb(14 35 80 / .25) }
 .kids .g-arrow[data-way="1"] { left: auto; right: max(10px, env(safe-area-inset-right)) }

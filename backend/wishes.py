@@ -18,7 +18,7 @@ DAYS = 30  # so long a subject waits, and an answer stays
 MORE, CHOICES = 15, (15, 30, 60)  # minutes
 SUBJECTS = ('trains', 'sea', 'space', 'boats', 'bikes', 'plants', 'music', 'cooking', 'surprise')
 LETTERS, AT_ONCE = 80, 5  # of own words, and how many questions like that may wait
-ANSWERS = {'time': ('no', 'more', 'end'), 'subject': ('no', 'sent'), 'words': ('no', 'sent')}
+ANSWERS = {'time': ('no', 'more', 'games', 'end'), 'subject': ('no', 'sent'), 'words': ('no', 'sent')}
 LATE = 'late'  # nobody answered
 
 _KINDS = "('time', 'subject', 'words', 'new')"
@@ -106,7 +106,8 @@ def waiting(conn, person, now, child=None):
         shown = _shown(conn, r)
         if r['kind'] == 'time':
             t = kids.time(conn, r['person'], now)
-            shown.update(watched=t['watched'], most=t['most'], closes=kids.of(conn, r['person'])['closes'])
+            s = kids.of(conn, r['person'])
+            shown.update(watched=t['watched'], most=t['most'], closes=s['closes'], games=s['games'] and kids.to_play(conn, r['person'], now) is not None)
         found.append(shown)
     new = conn.execute(f'SELECT l.person, l.since, v.id, v.title, v.channel_name, v.duration, v.file_path, v.adult FROM {_NEW} AND (:child IS NULL OR l.person = :child) ORDER BY l.since, l.rowid', {'person': person, 'child': child})
     return found + [{'id': v['id'], 'kind': 'new', 'who': people.card(conn, v['person']), 'made': v['since'], 'title': v['title'], 'channel': v['channel_name'], 'duration': v['duration'],
@@ -139,13 +140,15 @@ def answer(conn, request, person, what, now, minutes=MORE):
         if not row or not kids.looks_after(conn, person, row['person']):
             raise LookupError(request)
         left = json.loads(row['facts']).get('left')
-        if what not in ANSWERS[row['kind']] or what == 'end' and not left or what == 'more' and (type(minutes) is not int or minutes not in CHOICES):
+        if what not in ANSWERS[row['kind']] or what == 'end' and not left or what in ('more', 'games') and (type(minutes) is not int or minutes not in CHOICES):
             raise ValueError('There is no such answer.')
         if row['answer'] or row['kind'] == 'time' and row['subject'] != _day(now):
             return 'late'
-        _close(conn, 'id = ?', (request,), what, person, minutes if what == 'more' else None)
+        _close(conn, 'id = ?', (request,), what, person, minutes if what in ('more', 'games') else None)
         if what == 'more':
             kids.more(conn, row['person'], minutes, now)
+        elif what == 'games':
+            kids.more_games(conn, row['person'], minutes, now)
         elif what == 'end':
             kids.more(conn, row['person'], left + 2, now)  # standing still for a moment is no end
         return 'done'

@@ -28,15 +28,15 @@ const Butterfly = ({ row }: { row: Tile[] }) => { const wing = [0, 1, 2, 3].map(
   </svg>) }
 
 function Play({ round: { row, gaps, choices }, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Next>) {
-  const t = w.worm, later = useLater(), clicks = useClicks(), [filled, now, setFilled] = useNow<number[]>([]), [on, onNow, setOn] = useNow(gaps[0]!), [no, , setNo] = useNow(-1), [shows, , setShows] = useNow(-1), [phase, phaseNow, setPhase] = useNow<'feed' | 'goes' | 'cocoon' | 'flies'>('feed'), [knocks, knocksNow, setKnocks] = useNow(0), waves = useRef(0)
+  const t = w.worm, later = useLater(), clicks = useClicks(), [filled, now, setFilled] = useNow<number[]>([], 'filled'), [on, onNow, setOn] = useNow(gaps[0]!, 'on'), [no, , setNo] = useNow(-1), [shows, , setShows] = useNow(-1), [phase, phaseNow, setPhase] = useNow<'feed' | 'goes' | 'cocoon' | 'flies'>('feed'), [knocks, knocksNow, setKnocks] = useNow(0), waves = useRef(0)
   const [body, low] = stacked(box, .6), lay = crawl(row.length + 1, { ...body, y: body.y + body.h * .08, h: body.h * .86 }, row.length > 6 ? LARGE : LEAST), size = Math.min(lay.size, 150), picks = grid(choices.length, low), pick = Math.min(picks.size * .92, 150), wide = size * .98, pace = Math.min(260, WAVE / row.length), whole = pace * row.length
   const place = (i: number) => { const p = lay.at(i + 1); return { x: p.x, y: p.y + (lay.rows > 1 ? 0 : Math.sin(i * .9) * Math.min(size * .24, body.h * .12)) } }, open = gaps.filter(g => !filled.includes(g)), head = lay.at(0), need = row[on]!, sun = Math.min(box.w, box.h) * .13, clear = [head, ...row.map((_, i) => place(i))].every(p => p.y - size * .56 > box.h * .05 + sun || p.x + size * .56 < box.w * .88 - sun)
   // Piece by piece it shows its pattern; a new time takes the place of the one before.
-  const wave = (from: number) => { const mine = ++waves.current; for (let i = 0; i <= row.length; i++) later.after(from + i * pace, () => { if (waves.current === mine) setShows(i < row.length ? i : -1) }) }
+  const wave = (from: number) => { const mine = ++waves.current; for (let i = 0; i <= row.length; i++) later.after(from + i * pace, () => { if (waves.current === mine) setShows(i < row.length ? i : -1) }, true) }
   useEffect(() => { onSay(t.hungry); wave(700) }, [])
   const feed = (b: Tile, g: number) => {
     if (phaseNow.current !== 'feed' || now.current.includes(g)) return
-    if (!same(b, row[g]!)) { setNo(g); later.after(500, () => setNo(-1)); onMiss(); onSay(t.look); wave(650); return }
+    if (!same(b, row[g]!)) { setNo(g); later.after(500, () => setNo(-1), true); onMiss(); onSay(t.look); wave(650); return }
     const left = gaps.filter(x => x !== g && !now.current.includes(x))
     setFilled([...now.current, g]); onGood(); onSay(t.yummy)
     if (left.length) { setOn(left.find(x => x > g) ?? left[0]!); return }

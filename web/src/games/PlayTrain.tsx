@@ -6,7 +6,7 @@ import { useBoard } from './board'
 import type { Game, Playing } from './game'
 import { grid, stacked } from './lay'
 import { at, Hand, useLater } from './parts'
-import { Friend, hold, Sun, useClicks, useNow } from './scene'
+import { Friend, hold, Sun, useClicks, useGoesOn, useNow } from './scene'
 import { Shape, Thing } from './Thing'
 import type { ThingName } from './things'
 import { make, type Cargo, type Train, type Wagon } from './train'
@@ -24,13 +24,13 @@ const nameOf = ({ thing, form, colour, size }: Cargo | Wagon['sign'], by: Train[
 const Wheel = ({ x, r = 9 }: { x: number; r?: number }) => <g class="act-wheel"><circle cx={x} cy={100 - r} r={r} fill="#0e2350" /><path d={`M${x} ${100 - r * 1.75}v${r * 1.5}M${x - r * .75} ${100 - r}h${r * 1.5}`} stroke="#c9d3f2" stroke-width={r * .3} /></g>
 
 function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Train>) {
-  const { by, wagons, cargo } = round, later = useLater(), clicks = useClicks(), t = w.ride, [board, tray] = stacked(box, .52), [phase, phaseNow, setPhase] = useNow<'comes' | 'load' | 'whistle' | 'ride' | 'gone'>('comes'), [pulled, , setPulled] = useNow(0), [toots, , setToots] = useNow(0), [bump, bumps, setBump] = useNow<Record<string, number>>({})
+  const { by, wagons, cargo } = round, goesOn = useGoesOn(), later = useLater(), clicks = useClicks(), t = w.ride, [board, tray] = stacked(box, .52), [phase, phaseNow, setPhase] = useNow<'comes' | 'load' | 'whistle' | 'ride' | 'gone'>(goesOn ? 'load' : 'comes'), [pulled, , setPulled] = useNow(0), [toots, , setToots] = useNow(0), [bump, bumps, setBump] = useNow<Record<string, number>>({})
   // The engine has a place as the wagons do, and is the last of the row.
   const parts = wagons.length + 1, row = grid(parts, board, WIDE, box.w / parts / WIDE > 100 ? 1 : parts), cw = row.size * WIDE * .98, ch = row.size * .98, lies = grid(cargo.length, tray), unit = Math.min(lies.size * .94, 124), most = Math.max(...wagons.map(g => cargo.filter(c => c.wagon === g.id).length))
   const middle = (i: number) => row.at(i), inWagon = (i: number) => { const m = middle(i); return grid(most, { x: m.x - cw * .43, y: m.y - ch * .5, w: cw * .86, h: ch * .5 }) }
   const wagonAt = (id: string) => wagons.findIndex(g => g.id === id), homeOf = (c: Cargo) => lies.at(cargo.indexOf(c))
   const bumped = (g: string) => setBump({ ...bumps.current, [g]: (bumps.current[g] ?? 0) + 1 })
-  useEffect(() => { onSay(t.comes); later.after(COMES, () => { setPhase('load'); onSay('') }) }, [])
+  useEffect(() => { if (goesOn) return; onSay(t.comes); later.after(COMES, () => { setPhase('load'); onSay('') }) }, [])
   const toot = () => {
     setToots(toots + 1); sound('train'); onGood()
     if (phaseNow.current !== 'whistle') return

@@ -4,11 +4,12 @@ import type { Game, Playing } from './game'
 import { grid, type Area, type Box, type Point } from './lay'
 import { says } from './chatter'
 import { at, Hand, useLater } from './parts'
+import { useHad, useKeep, useNow } from './scene'
 import { runs, works, type Sound } from './sounds'
 import { Thing } from './Thing'
 import type { ThingName } from './things'
 import { Bit, Chest, Star, Washer } from './Tools'
-import { DIRTS, ENDS, enough, make, points, scrub, seen, TAKES, timesOf, WATER, WIDE, WITH, type Dirt, type Layer, type Points, type Tool, type Washing } from './washing'
+import { DIRTS, ENDS, enough, make, pack, points, scrub, seen, TAKES, timesOf, unpack, WATER, WIDE, WITH, type Dirt, type Layer, type Left, type Tool, type Washing } from './washing'
 
 const G = 10, SHINE = 1100, PLAYS = 2400, FADE = 260, HOP = 650
 /** So far a finger goes without anything coming off before the right thing calls. */
@@ -27,15 +28,16 @@ const KEY = 7
 const HEARD = { brush: 'comb', sponge: 'foam', cloth: 'towel', towel: 'towel', shower: 'shower' } as const satisfies Record<Tool, Sound>
 
 function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: Playing<Washing>) {
-  const { toys, tools, helps } = round, [n, setN] = useState(0), toy = toys[n]!, later = useLater()
+  const { toys, tools, helps } = round, [n, , setN] = useNow(0, 'n'), toy = toys[n]!, later = useLater()
   const room = places(box), size = Math.min(room.toy.w * .82, room.toy.h * .84), x0 = room.toy.x + (room.toy.w - size) / 2, top = room.toy.y + (room.toy.h - size) * .4, y0 = top + size * (.94 - (ENDS[toy.name] ?? 92) / 100)
   const lay = grid(tools.length, room.tools, 1), big = Math.min(lay.size * .88, 132)
   // The box stands on the floor, or on a plank on a high screen.
   const wide = room.high ? Math.min(room.shelf.w * .42, room.shelf.h * 1.5) : Math.min(room.shelf.w * .96, 260), chest = { x: room.high ? room.shelf.x + room.shelf.w - wide / 2 - G : room.shelf.x + room.shelf.w / 2, y: room.high ? room.shelf.y + room.shelf.h - 12 - wide * .275 : Math.min(room.shelf.y + room.shelf.h - wide * .275, top + size * .98 - wide * .275) }, small = wide * (toys.length === 1 ? .56 : .46)
   const kinds = DIRTS.filter(d => toy.dirt[d]), wants = (gone: readonly Layer[]): Layer[] => { const dirt = kinds.filter(d => !gone.includes(d)); return dirt.length ? dirt : !gone.includes('foam') ? ['foam'] : tools.includes('towel') && !gone.includes('drops') ? ['drops'] : [] }
-  const [gone, setGone] = useState<Layer[]>([]), [tool, setTool] = useState<Tool>(), [calls, setCalls] = useState(false), [shines, setShines] = useState<'' | 'here' | 'there'>(''), [held, setHeld] = useState(false), [plays, setPlays] = useState('')
-  const canvas = useRef<Partial<Record<Layer, HTMLCanvasElement | null>>>({}), left = useRef<Partial<Record<Layer, { left: Points; of: number }>>>({}), mask = useRef<Awaited<ReturnType<typeof shapeOf>>>({ on: () => true, mask: null }), thing = useRef<HTMLSpanElement>(null), sprite = useRef<HTMLSpanElement>(null), field = useRef<HTMLDivElement>(null)
+  const keep = useKeep(), had = useHad<Record<Layer, number[]>>('left'), [gone, , setGone] = useNow<Layer[]>([], 'gone'), [tool, , setTool] = useNow<Tool | undefined>(undefined, 'tool'), [calls, setCalls] = useState(false), [shines, setShines] = useState<'' | 'here' | 'there'>(''), [held, setHeld] = useState(false), [plays, setPlays] = useState('')
+  const canvas = useRef<Partial<Record<Layer, HTMLCanvasElement | null>>>({}), left = useRef<Partial<Record<Layer, Left>>>(Object.fromEntries(Object.entries(had ?? {}).map(([l, was]) => [l, unpack(was)]))), mask = useRef<Awaited<ReturnType<typeof shapeOf>>>({ on: () => true, mask: null }), thing = useRef<HTMLSpanElement>(null), sprite = useRef<HTMLSpanElement>(null), field = useRef<HTMLDivElement>(null)
   const hold = useRef<{ id: number; last: Point | null; vain: number; /** Something came off since it was taken. */ did: boolean } | null>(null), now = useRef({ gone, tool }); now.current = { gone, tool }
+  const write = () => { const all = { ...left.current }; keep?.set('left', () => Object.fromEntries(Object.entries(all).map(([l, x]) => [l, pack(x)]))) }
   const wanted = wants(gone), px = Math.round((100 + 2 * EDGE) / 100 * size * Math.min(2, globalThis.devicePixelRatio || 1))
 
   // The dirt on it, once the toy is there; and again as it was when the screen turns.
@@ -49,7 +51,7 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
         const pen = penOf(canvas.current[d]), spots = toy.dirt[d]!; if (begin) { const all = points(spots, toy.hidden && d === 'mud' ? () => true : shape.on); left.current[d] = { left: all, of: all.length } }
         empty(canvas.current[d]); if (pen && !now.current.gone.includes(d)) { spots.forEach((s, i) => { penOf(canvas.current[d]); DRAW[d](pen, s, i) }); if (!(toy.hidden && d === 'mud')) clip(canvas.current[d], shape.mask) }
         // What was washed off already stays off.
-        const was = left.current[d]!; if (!begin && pen && was.left.length < was.of) points(spots, shape.on).filter(p => !was.left.some(q => q.x === p.x && q.y === p.y)).forEach(p => wipe(canvas.current[d], p, p, 4))
+        const was = left.current[d]!; if (!begin && pen && was.left.length < was.of) { const off = points(spots, shape.on).filter(p => !was.left.some(q => q.x === p.x && q.y === p.y)); off.forEach(p => wipe(canvas.current[d], p, p, 4)); if (SOAP.includes(WITH[d]) && !now.current.gone.includes('foam')) { const pen = penOf(canvas.current.foam); if (pen) off.forEach((p, i) => { if (i % 2) bubble(pen, p.x + (i * 7 % 5) - 2, p.y + (i * 11 % 5) - 2, 2.4 + i * 13 % 3) }) } }
         if (!begin && pen) was.left.forEach(p => { if (p.worn) thin(canvas.current[d], p, seen(p.worn, round.reach * (WIDE[WITH[d]] ?? 1), timesOf(round, WITH[d]))) })
       }
       if (now.current.gone.length >= kinds.length) wet(now.current.gone)
@@ -64,18 +66,18 @@ function Play({ round, box, w, hint, onGood, onMiss, onDone, onTurn, onEarn }: P
     if (next === 'drops') { const those = all.filter((_, i) => i * 29 % 9 === 0); left.current.drops ??= { left: those, of: those.length }; const pen = penOf(canvas.current.drops); if (pen) left.current.drops.left.forEach((p, i) => drop(pen, p.x, p.y, 2.2 + i * 7 % 3 * .5)) }
   }
   const off = (l: Layer) => {
-    const all = [...now.current.gone, l], next = wants(all); now.current.gone = all; setGone(all); setCalls(helps && next.length > 0); onGood(); later.after(FADE, () => empty(canvas.current[l]))
+    const all = [...now.current.gone, l], next = wants(all); now.current.gone = all; setGone(all); setCalls(helps && next.length > 0); onGood(); later.after(FADE, () => empty(canvas.current[l]), true)
     // What one holds stays in the hand: the next thing is taken by oneself.
     if (next.length) { if (next[0] === 'foam' || next[0] === 'drops') { wet(all); onTurn(n * 3 + (next[0] === 'foam' ? 1 : 2)) } return }
     hold.current = null; setHeld(false); setShines('here')
     if (n === toys.length - 1) onEarn()
     later.after(SHINE, () => { setPlays(DOES[toy.name] ?? 'hops'); says(toy.name) })
-    later.after(SHINE + PLAYS, () => { setPlays(''); if (n === toys.length - 1) { setShines('there'); later.after(HOP, () => onDone()); return } setShines('there'); later.after(HOP, () => { left.current = {}; now.current.gone = []; LAYERS.forEach(k => empty(canvas.current[k])); setGone([]); setCalls(helps); setShines(''); setN(n + 1); onTurn((n + 1) * 3) }) })
+    later.after(SHINE + PLAYS, () => { setPlays(''); if (n === toys.length - 1) { setShines('there'); later.after(HOP, () => onDone()); return } setShines('there'); later.after(HOP, () => { left.current = {}; write(); now.current.gone = []; LAYERS.forEach(k => empty(canvas.current[k])); setGone([]); setCalls(helps); setShines(''); setN(n + 1); onTurn((n + 1) * 3) }) })
   }
   const rub = (from: Point, to: Point, whole = false) => {
     const { tool: t, gone: g } = now.current; if (!t) return false
     const l = TAKES[t], there = wants(g).includes(l) ? left.current[l] : undefined, reach = round.reach * (WIDE[t] ?? 1), times = whole ? 1 : timesOf(round, t), was = there ? Math.ceil(there.left.length / there.of * PARTS) : 0, did = there && scrub(there.left, from, to, reach, times)
-    if (there && did) { there.left = did.left; if (times === 1) wipe(canvas.current[l], from, to, reach); else { did.thinner.forEach(p => thin(canvas.current[l], p, p.to / p.from)); did.gone.forEach(p => wipe(canvas.current[l], p, p, 4.6)) } }
+    if (there && did) { there.left = did.left; if (did.busy) write(); if (times === 1) wipe(canvas.current[l], from, to, reach); else { did.thinner.forEach(p => thin(canvas.current[l], p, p.to / p.from)); did.gone.forEach(p => wipe(canvas.current[l], p, p, 4.6)) } }
     const some = did ? did.gone.length : 0
     if (some && SOAP.includes(t)) { const pen = penOf(canvas.current.foam); if (pen) for (let i = 0; i < Math.min(2, some); i++) { const p = did!.gone[Math.floor(Math.random() * some)]!, x = p.x + (Math.random() - .5) * 8, y = p.y + (Math.random() - .5) * 8; if (mask.current.on(x, y)) bubble(pen, x, y, 2.4 + Math.random() * 3.2) } }
     if (did && did.busy) works(HEARD[t])

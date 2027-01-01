@@ -203,6 +203,29 @@ def letters_and_numbers():
     return jsonify({'ok': True})
 
 
+@addresses.get('/api/kids/games/saved')
+@level('child')
+def saved_games():
+    """Where it left its games."""
+    return jsonify({'saved': games.saved(g.db, _plays())})
+
+
+@addresses.put('/api/kids/games/<game>/saved')
+@level('child')
+def save_a_game(game):
+    """`level`, and `state`: whatever the device needs to go on there."""
+    child, sent = _plays(), _sent()
+    games.save(g.db, child, game, sent.get('level'), sent.get('state'))
+    return jsonify({'ok': True})
+
+
+@addresses.delete('/api/kids/games/<game>/saved')
+@level('child')
+def forget_a_game(game):
+    games.forget(g.db, _plays(), game)
+    return jsonify({'ok': True})
+
+
 @addresses.post('/api/kids/games/<game>')
 @level('child')
 def finished_a_level(game):
@@ -328,7 +351,7 @@ def _all_about(child):
     return {**people.card(g.db, child), **kids.of(g.db, child), 'time': kids.time(g.db, child, now), 'space': library.room(g.db, child),
                     'guardians': [{**people.card(g.db, p), 'called': called.get(p, '')} for p in kids.guardians(g.db, child)], 'could': [people.card(g.db, p) for p in _could(child)],
                     'channels': _channels(child), 'own': shelves.all_of(g.db, child), 'wishes': wishes.waiting(g.db, g.person, now, child), 'singles': len(_singles(child)), 'present': presents.waiting(g.db, child), 'films': {'given': len(filmkids.given(g.db, child))} if people.sees_films(g.db, g.person) and films.there() else None,
-                    'play': {'played': kids.in_games(g.db, child, now), 'left': kids.to_play(g.db, child, now), 'games': games.all_of(g.db, child), 'drawings': len(games.drawings(g.db, child))}}
+                    'play': {'played': kids.in_games(g.db, child, now), 'left': kids.to_play(g.db, child, now), 'more': kids.for_games(g.db, child, now), 'games': games.all_of(g.db, child), 'drawings': len(games.drawings(g.db, child))}}
 
 
 def _could(child):
@@ -778,6 +801,26 @@ def change_a_game(child, game):
     return _about(child)
 
 
+@addresses.put('/api/children/<int:child>/games')
+@level('member')
+def change_all_games(child):
+    """`level`: from which one all of them go on."""
+    _mine(child)
+    games.begin_all_at(g.db, child, _sent().get('level'))
+    return _about(child)
+
+
+@addresses.post('/api/children/<int:child>/games/more')
+@level('member')
+def more_for_games(child):
+    """Minutes for games alone, whatever the rest of the day says."""
+    _mine(child)
+    minutes = _sent().get('minutes')
+    kids.more_games(g.db, child, minutes, kids.now())
+    wishes.settled(g.db, child, g.person, 'games', minutes)
+    return _about(child)
+
+
 @addresses.get('/api/children/<int:child>/games/how')
 @level('member')
 def how_the_games_go(child):
@@ -836,7 +879,7 @@ def questions():
 def answer(wish):
     """More time, or no. Something to see is answered by sending it."""
     sent = _sent(); what = sent.get('answer')
-    if what not in ('more', 'end', 'no'):
+    if what not in ('more', 'games', 'end', 'no'):
         raise ValueError('There is no such answer.')
     return jsonify({'done': wishes.answer(g.db, wish, g.person, what, kids.now(), sent.get('minutes', wishes.MORE)) == 'done'})
 

@@ -18,7 +18,7 @@ export interface Kid {
   channels: { id: string; name: string; thumbnail: string; how: string; keep_last_n?: number; max_storage_gb?: number; skip_shorts?: boolean }[]; called: Record<string, string>
   /** Seconds of each day. */ watched: Record<string, number>; played: Record<string, number>
   day: string; extra: number; until: string; stopped: boolean; before: [number, number]; last: { video: string; at: string; rest: number }
-  games: Record<string, { level: number; on: boolean }>; days: Record<string, Record<string, [number, number]>>; signs: Sign[]; drawings: { id: number; made: string; picture: string }[]; shelves: Shelf[]
+  games: Record<string, { level: number; on: boolean }>; days: Record<string, Record<string, [number, number]>>; signs: Sign[]; drawings: { id: number; made: string; picture: string }[]; shelves: Shelf[]; /** Seconds for games alone, of `day`. */ more?: number; /** Where it left its games. */ saves?: Record<string, { level: number; state: object }>
   films: Record<string, { star: number; at: string }>; /** The videos of which a grown-up chose the picture for the puzzle. */ puzzle?: string[]
 }
 export interface State {

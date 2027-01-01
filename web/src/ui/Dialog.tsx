@@ -1,5 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact'
 import { useId, useLayoutEffect, useRef } from 'preact/hooks'
+import { over } from '../lib/roof'
 import { Icon, type IconSource } from './Icon'
 
 interface Props {
@@ -20,7 +21,7 @@ interface Props {
 export function useModal(ref: RefObject<HTMLDialogElement | null>) {
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null, d = ref.current!
-    if (d.showModal) d.showModal(); else d.setAttribute('open', '')
+    if (d.showModal) over(() => d.showModal()); else d.setAttribute('open', '')
     d.querySelector<HTMLElement>('[data-first]')?.focus()
     return () => { if (d.open && d.close) d.close(); if (before?.isConnected) before.focus() }
   }, [])

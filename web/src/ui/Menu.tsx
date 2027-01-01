@@ -1,5 +1,6 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { over } from '../lib/roof'
 import { Icon, type IconSource } from './Icon'
 
 export interface MenuItem {
@@ -32,7 +33,7 @@ export function Menu({ label, items, head, trigger, onClose, pick }: Props) {
   useLayoutEffect(() => {
     const m = menu.current, o = opener()
     if (!open || !m || !o) return
-    if (POPOVER && !m.matches(':popover-open')) m.showPopover()
+    if (POPOVER && !m.matches(':popover-open')) over(() => m.showPopover())
     const b = o.getBoundingClientRect()
     if (pick) m.style.minWidth = `${b.width}px`
     const { offsetWidth: w, offsetHeight: h } = m, up = b.bottom + h + 8 > innerHeight && b.top > h + 8

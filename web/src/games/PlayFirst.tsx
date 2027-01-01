@@ -6,6 +6,7 @@ import type { Game, Playing } from './game'
 import { grid, inside, sides, type Area } from './lay'
 import { itemsOf, type Item } from './letters'
 import { at, Hand, useLater } from './parts'
+import { useNow } from './keep'
 import { Monsters } from './PlayMonster'
 import { Written } from './pens'
 import { Thing } from './Thing'
@@ -17,17 +18,17 @@ const word = (text: string): Item[] => itemsOf([...text].map(sign => ({ sign, ma
 
 const Play = (p: Playing<First>) => p.round.feast ? <Monsters {...p} feast={p.round.feast} /> : <Riddle {...p} />
 function Riddle({ round: { what, asks }, box, w, hint, onGood, onMiss, onSign, onDone, onTurn }: Playing<First>) {
-  const [turn, setTurn] = useState(0), [filled, setFilled] = useState(0), [right, setRight] = useState(false), [said, setSaid] = useState<ThingName[]>([]), [no, setNo] = useState(''), [used, setUsed] = useState<number[]>([]), later = useLater(), rests = useRef(false), told = useRef('')
+  const [turn, , setTurn] = useNow(0, 'turn'), [filled, , setFilled] = useNow(0, 'filled'), [right, setRight] = useState(false), [said, , setSaid] = useNow<ThingName[]>([], 'said'), [no, setNo] = useState(''), [used, , setUsed] = useNow<number[]>([], 'used'), later = useLater(), rests = useRef(false), [, told, setTold] = useNow('', 'told')
   const ask: Ask = asks[turn]!, { thing, pictures, letter, gaps = [], choices = [] } = ask, [board, tray] = sides({ w: box.w, h: box.h - TOP }, box.w > box.h ? .4 : pictures ? .34 : .46).map(a => ({ ...a, y: a.y + TOP })) as [Area, Area]
-  const tell = (sign: string, good: boolean) => { const which = `${turn}.${filled}`; if (told.current !== which && !hint) onSign(sign, 'know', good); told.current = which }
-  const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo('')); onMiss() }
+  const tell = (sign: string, good: boolean) => { const which = `${turn}.${filled}`; if (told.current !== which && !hint) onSign(sign, 'know', good); setTold(which) }
+  const wrong = (id: string) => { setNo(''); requestAnimationFrame(() => setNo(id)); later.after(500, () => setNo(''), true); onMiss() }
   const whole = () => {
     rests.current = true; setRight(true); onGood()
     const last = turn === asks.length - 1, since = Date.now()
-    let gone = false
-    const on = () => { if (gone) return; gone = true; if (last) { onDone(); return } rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]); onTurn(turn + 1) }, look = () => later.after(Math.max(0, (last ? LOOK * .5 : LOOK) - (Date.now() - since)), on)
+    let gone = false, off = () => { /* nothing waits */ }
+    const on = () => { if (gone) return; gone = true; off(); if (last) { onDone(); return } rests.current = false; setTurn(turn + 1); setFilled(0); setRight(false); setSaid([]); setUsed([]); onTurn(turn + 1) }, look = () => later.after(Math.max(0, (last ? LOOK * .5 : LOOK) - (Date.now() - since)), on)
     if (!letter) { look(); return }
-    later.after(MOST, on); void say(w.isFor(letter, thing)).then(look)
+    off = later.after(MOST, on); void say(w.isFor(letter, thing)).then(look)
   }
   const tapPicture = (p: ThingName) => { if (rests.current) return; if (letter) tell(letter, p === thing); if (p === thing) { whole(); return } setSaid([...said, p]); wrong(p) }
   const tapLetter = (i: number) => {

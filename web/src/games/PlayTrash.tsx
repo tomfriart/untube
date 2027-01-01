@@ -2,7 +2,7 @@
 import type { Game, Playing } from './game'
 import type { Point } from './lay'
 import { Hand, useLater } from './parts'
-import { Carry, useFrames, useNow } from './scene'
+import { Carry, useFrames, useHad, useKeep, useNow } from './scene'
 import { sound } from './sounds'
 import { Thing } from './Thing'
 import { BEGINS, BIN_OF, hurry, layTrash, make, type Bin, type Trash } from './trash'
@@ -13,13 +13,15 @@ import { BinPicture, Scrap, type BinMood } from './Waste'
 const SAYS = 900, HAPPY = 1900
 
 function Play({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Trash>) {
-  const t = w.trash, later = useLater(), lay = layTrash(box, round), [gone, goneNow, setGone] = useNow<Record<number, Bin>>({}), [apart, apartNow, setApart] = useNow<number[]>([]), [picked, pickedNow, setPicked] = useNow(-1), [held, , setHeld] = useNow(false), [mood, moodNow, setMood] = useNow<Partial<Record<Bin, BinMood>>>({}), [nudge, , setNudge] = useNow(-1), [run, runNow, setRun] = useNow(lay.size * BEGINS), [full, , setFull] = useNow(false)
+  const t = w.trash, later = useLater(), keep = useKeep(), went = useHad<number>('run') ?? BEGINS, lay = layTrash(box, round), [gone, goneNow, setGone] = useNow<Record<number, Bin>>({}, 'gone'), [apart, apartNow, setApart] = useNow<number[]>([], 'apart'), [picked, pickedNow, setPicked] = useNow(-1), [held, , setHeld] = useNow(false), [mood, moodNow, setMood] = useNow<Partial<Record<Bin, BinMood>>>({}), [nudge, , setNudge] = useNow(-1), [run, runNow, setRun] = useNow(lay.size * went), [full, , setFull] = useNow(false)
+  // Of a belt, how far it is, in things.
+  if (round.belt) keep?.also('run', () => runNow.current / lay.size)
   /** Whatever is held or picked keeps still, and so does the belt. */
   const moves = round.belt && !held && picked < 0 && !full
   const inSight = round.pieces.filter((_, i) => { const x = lay.at(i, run).x; return !gone[i] && x > lay.size * .5 && x < box.w - lay.size * .5 }).length
   useFrames(dt => setRun(runNow.current + dt * lay.size * round.speed * hurry(inSight)), moves)
   const at = (i: number) => lay.at(i, run), seen = (p: Point) => p.x > -lay.size * .55 && p.x < box.w + lay.size * .55, wholeOf = (i: number) => round.wholes.findIndex((h, k) => h.pieces.includes(i) && !apartNow.current.includes(k))
-  const feels = (b: Bin, m: BinMood) => { setMood({ ...moodNow.current, [b]: m }); later.after(SAYS, () => { if (moodNow.current[b] === m) setMood({ ...moodNow.current, [b]: 'calm' }) }) }
+  const feels = (b: Bin, m: BinMood) => { setMood({ ...moodNow.current, [b]: m }); later.after(SAYS, () => { if (moodNow.current[b] === m) setMood({ ...moodNow.current, [b]: 'calm' }) }, true) }
   const put = (i: number, b: Bin) => {
     setPicked(-1); if (goneNow.current[i]) return
     if (BIN_OF[round.pieces[i]!.what] !== b) { feels(b, 'no'); onSay(t.only[b]); onMiss(); return }

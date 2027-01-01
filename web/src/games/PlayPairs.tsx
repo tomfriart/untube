@@ -1,10 +1,10 @@
 /** Pairs: little doors, and who is found comes out to dance. */
-import { useEffect, useRef } from 'preact/hooks'
+import { useEffect } from 'preact/hooks'
 import type { Game, Playing } from './game'
 import { grid, stacked } from './lay'
 import { make, type Card, type Face, type Pairs } from './pairs'
 import { at, Hand, Hills, useLater } from './parts'
-import { Friend, useNow } from './scene'
+import { Friend, useGoesOn, useNow } from './scene'
 import { Shape, Thing } from './Thing'
 import type { Words } from './words'
 
@@ -23,12 +23,12 @@ export function lay(box: { w: number; h: number }, n: number) {
   return { doors, high: Math.min(doors.size * .9, 250), dance: grid(n / 2, { ...meadow, x: meadow.x + meadow.w * .04, w: meadow.w * .92 }, 1.7, 1), meadow }
 }
 function Play({ round: { cards, together, peek, swaps }, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Playing<Pairs>) {
-  const later = useLater(), n = cards.length, t = w.pairs, what = together ? t.together : t.same, { doors, high: h, dance, meadow } = lay(box, n), wide = h * WIDE, small = Math.min(dance.size * .82, meadow.h * .82, 120)
+  const later = useLater(), goesOn = useGoesOn(), looks = goesOn ? 0 : peek, n = cards.length, t = w.pairs, what = together ? t.together : t.same, { doors, high: h, dance, meadow } = lay(box, n), wide = h * WIDE, small = Math.min(dance.size * .82, meadow.h * .82, 120)
   // Each card stands behind the door with its own number, until two change places.
-  const [place, places, setPlace] = useNow(() => cards.map((_, i) => i)), [open, opens, setOpen] = useNow<string[]>(peek ? cards.map(c => c.id) : []), [out, outs, setOut] = useNow<number[]>([]), [busy, busyNow, setBusy] = useNow(peek > 0), [no, , setNo] = useNow(false), seen = useRef(new Set<string>())
+  const [place, places, setPlace] = useNow(() => cards.map((_, i) => i), 'place'), [open, opens, setOpen] = useNow<string[]>(looks ? cards.map(c => c.id) : [], 'open'), [out, outs, setOut] = useNow<number[]>([], 'out'), [busy, busyNow, setBusy] = useNow(looks > 0), [no, , setNo] = useNow(false), [, known, setKnown] = useNow<readonly string[]>([], 'known'), seen = (id: string) => known.current.includes(id)
   const spots = cards.map((_, i) => doors.at(i)), left = Math.min(...spots.map(p => p.x)) - wide * .66, right = Math.max(...spots.map(p => p.x)) + wide * .66, top = Math.min(...spots.map(p => p.y)) - h * .5 - Math.min(44, box.h * .1), wall = { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${Math.max(...spots.map(p => p.y)) + h * .54 - top}px` }
   useEffect(() => {
-    if (!peek) return
+    if (!looks) return
     onSay(t.look); cards.forEach((c, i) => later.after(peek + i * 160, () => setOpen(opens.current.filter(o => o !== c.id)))); later.after(peek + n * 160 + 200, () => { setBusy(false); onSay(what) })
   }, [])
   const swap = () => {
@@ -39,15 +39,15 @@ function Play({ round: { cards, together, peek, swaps }, box, w, hint, onGood, o
   }
   const tap = (c: Card) => {
     if (busyNow.current || opens.current.includes(c.id) || outs.current.includes(c.pair)) return
-    const now = [...opens.current, c.id], knew = cards.some(x => x.pair === c.pair && x.id !== c.id && seen.current.has(x.id)); setOpen(now); seen.current.add(c.id)
+    const now = [...opens.current, c.id], knew = cards.some(x => x.pair === c.pair && x.id !== c.id && seen(x.id)); setOpen(now); if (!seen(c.id)) setKnown([...known.current, c.id])
     if (now.length < 2) return
     const other = cards.find(x => x.id === now[0])!; setBusy(true)
     // It is only a miss when one could have known.
-    if (other.pair !== c.pair) { if (knew || cards.some(x => x.pair === other.pair && x.id !== other.id && seen.current.has(x.id))) onMiss(); later.after(LOOK - 500, () => setNo(true)); later.after(LOOK, () => { setNo(false); setOpen([]); setBusy(false) }); return }
+    if (other.pair !== c.pair) { if (knew || cards.some(x => x.pair === other.pair && x.id !== other.id && seen(x.id))) onMiss(); later.after(LOOK - 500, () => setNo(true)); later.after(LOOK, () => { setNo(false); setOpen([]); setBusy(false) }); return }
     onGood()
     later.after(COMES, () => { setOut([...outs.current, c.pair]); setOpen([]); setBusy(false); if (outs.current.length === n / 2) { onEarn(); later.after(DANCE, () => onDone()) } else if (swaps) later.after(700, swap) })
   }
-  const shut = cards.filter(c => !out.includes(c.pair)), next = open.length === 1 ? shut.find(c => c.id !== open[0] && c.pair === cards.find(x => x.id === open[0])!.pair) : shut.find(c => seen.current.has(c.id)) ?? shut[0], spot = (c: Card) => spots[place[cards.indexOf(c)]!]!
+  const shut = cards.filter(c => !out.includes(c.pair)), next = open.length === 1 ? shut.find(c => c.id !== open[0] && c.pair === cards.find(x => x.id === open[0])!.pair) : shut.find(c => seen(c.id)) ?? shut[0], spot = (c: Card) => spots[place[cards.indexOf(c)]!]!
   return (
     <>
       <Hills />

@@ -1,10 +1,10 @@
 /** Soup and smoothie: what is asked is taken from the shelf, cut on the board, and its pieces go into something. */
 import type { ComponentChildren } from 'preact'
-import { useState } from 'preact/hooks'
 import { Board, nextCut, pieceAt, useBoard, type Lying } from './Board'
 import { kitchen, type Cooking, type Food, type Kitchen } from './cooking'
 import { boxed, Counted, middleOf, Order, over, Peek, useAsk, useHides, useNo } from './dish'
 import { Slice, Tick, Whole } from './Food'
+import { useKept } from './keep'
 import type { Box, Point } from './lay'
 import { at, Hand, useLater } from './parts'
 import { useTake } from './take'
@@ -18,7 +18,7 @@ export function Shelf({ k, foods, off, w, from }: { k: Kitchen; foods: Food[]; o
 
 interface Setup { round: Cooking; field: Box; w: Words; /** Where the pieces go. */ to: (k: Kitchen) => Point; /** Whether this is close enough to it. */ near: (k: Kitchen, p: Point) => boolean; onGood: () => void; onMiss: () => void; onFull: () => void }
 export function useCut({ round, field, w, to, near, onGood, onMiss, onFull }: Setup) {
-  const { want, shelf, shows, hides, hands } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), { on } = b, [put, setPut] = useState<Food[]>([]), [no, shake] = useNo(later), [open, look] = useHides(hides, later), [asks, ask] = useAsk(later)
+  const { want, shelf, shows, hides, hands } = round, later = useLater(), k = kitchen(field, round), b = useBoard(round, later), { on } = b, [put, setPut] = useKept<Food[]>([], 'put'), [no, shake] = useNo(later), [open, look] = useHides(hides, later), [asks, ask] = useAsk(later)
   const has = (f: Food) => put.filter(x => x === f).length, misses = want.find(a => has(a.food) < a.n), full = !misses, board = middleOf(k.board)
   const lay = (f: Food) => {
     if (full) return

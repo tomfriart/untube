@@ -1,53 +1,96 @@
 import { signal } from '@preact/signals'
 import { ios, ipad } from './screen'
+import { unread } from './unclosed'
 
 /* iOS lays a blur over the top of an app on the home screen, unless it finds something fixed along that edge with a colour of its own (styles/shell.css).
    That is .roof, which index.html lays down before anything else. An iPhone looks again whenever something fixed comes or goes. An iPad looks only until the
    first touch after the page has loaded; from then on it remembers the element it found and its colour, and once that element is gone the blur is back until the
    page loads again (Page::canSampleTopFixedContainerEdge and updateFixedContainerEdges in WebKit). So there is one strip, which is never replaced, hidden or
-   covered: only its colour changes. The one exception is bare(), after which the page has to be loaded anew. */
+   covered: only its colour changes. The one exception is bare(), after which the page has to be loaded anew.
+   As an app on the home screen an iPad does go on looking, as its page is never done loading (lib/unclosed.ts). There the strip keeps that colour all the same, and is black only for as long as a video covers the app: night(). */
 const strip = ios ? document.querySelector<HTMLElement>('.roof') : null, root = document.documentElement
 /** The colour of the page over its own top, for as long as an iPhone is being turned (styles/shell.css, lib/turn.ts). */
 const veil = strip && !ipad ? document.createElement('div') : null
 if (veil) { veil.className = 'veil'; strip!.after(veil) }
-const screens: { of: string }[] = []
+const screens: { of: string; behind: boolean }[] = []
 let knock: HTMLElement | undefined
 
 /** The colour that an iPad keeps from the first touch on, and empty until then. `kept`: as the screen of then named it. */
 export const stays = signal('')
 let kept = '', worn = ''
-const look = () => `${root.dataset.theme} ${root.dataset.skin}`
+const theme = () => `${root.dataset.theme} ${root.dataset.skin}`
 /** An iPad has one colour along the top, whatever comes on screen later. So there a page that lies over another one is a sheet below that colour, and names none of its own. */
 export const sheets = !!strip && ipad
 /** Whether a screen of this colour goes with what is along the top. */
 export const fits = (of: string) => !stays.value || kept === of
 
 const BLACK = 'rgb(0, 0, 0)'
+/** How many want black along the top. */
+let nights = 0
+/** Something fixed that comes and goes, so that iOS looks again. */
+const look = () => { knock?.remove(); knock = document.createElement('i'); knock.className = 'knock'; root.append(knock) }
+function behind() {
+  const top = screens.at(-1), of = top?.of
+  // What lies behind the page shows beside it while an iPhone is being turned. An iPad takes it for the bar whenever it does not count the strip, as under a player that covers the app: there it is that of the theme, but for a child.
+  root.style.background = nights ? BLACK : !of || (ipad && !top!.behind) ? '' : strip!.isConnected ? stays.peek() || of : BLACK
+}
 function paint() {
   if (!strip) return
-  const of = screens.at(-1)?.of
-  // What lies behind the page shows beside it while the device is being turned.
-  root.style.background = !of ? '' : strip.isConnected ? stays.peek() || of : BLACK
+  behind()
   if (stays.peek()) return
+  const of = screens.at(-1)?.of
   for (const s of [strip, veil]) if (of) s?.style.setProperty('--roof', of); else s?.style.removeProperty('--roof')
-  // Something fixed that comes and goes, so that iOS looks again.
-  knock?.remove(); knock = document.createElement('i'); knock.className = 'knock'; root.append(knock)
+  look()
 }
 
-/** The colour along the top while a screen is there. The one that came last has its way. */
-export function cover(of: string) {
-  const s = { of }; screens.push(s); paint()
+/** The colour along the top while a screen is there. The one that came last has its way. `behind`: on an iPad it also lies behind the page. */
+export function cover(of: string, behind = false) {
+  const s = { of, behind }; screens.push(s); paint()
   return { turn(to: string) { s.of = to; paint() }, leave() { screens.splice(screens.indexOf(s), 1); paint() } }
 }
 
-if (strip && ipad) for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => { if (stays.peek()) return; worn = look(); kept = strip.style.getPropertyValue('--roof').trim(); strip.style.backgroundColor = stays.value = getComputedStyle(strip).backgroundColor }, { capture: true, once: true })
+/** The colour of the strip, also while it is black. */
+function own() {
+  if (!nights) return getComputedStyle(strip!).backgroundColor
+  const was = strip!.style.backgroundColor; strip!.style.backgroundColor = ''; const is = getComputedStyle(strip!).backgroundColor; strip!.style.backgroundColor = was
+  return is
+}
 
-/** For a screen that is black along the top, on an iPad that keeps another colour. Without the strip its blur lies there, and of black that is black. Only a new page has the strip back. Returns whether it is black for good. */
-export function bare(): boolean { if (strip?.isConnected && stays.peek() && stays.peek() !== BLACK) { strip.remove(); paint() } return spent() }
+if (strip && ipad) for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => { if (stays.peek()) return; worn = theme(); kept = strip.style.getPropertyValue('--roof').trim(); stays.value = own(); if (!nights) strip.style.backgroundColor = stays.peek() }, { capture: true, once: true })
+
+/** Opens something over everything: `show`. Now and then an iPad may look at its top again (after each script that Safari itself runs), which no page is told of. What lies over the strip then is taken for it, and
+    with the next touch that is what has to stay: a window or menu, and once it closes the blur lies over the app until the page is loaded anew. So there the strip is put back above whatever opens. An iPhone looks again by itself, and takes the colour of the window. */
+export function over(show: () => void) {
+  show()
+  if (sheets) lift()
+}
+/** The strip above all that is open. */
+function lift() {
+  if (!strip!.isConnected || !strip!.showPopover) return
+  if (strip!.matches(':popover-open')) strip!.hidePopover(); else strip!.setAttribute('popover', 'manual')
+  strip!.showPopover()
+}
+
+/** Black along the top of an iPad, for as long as a video covers the app: what it gives back ends that. It has to be the strip that is black, above the player: of what fills the screen iPadOS does not take the colour (`isViewportSized` in LocalFrameView::fixedContainerEdges).
+    Only where it goes on looking; elsewhere nothing changes. */
+export function night(): () => void {
+  if (!sheets || !unread()) return () => {}
+  let on = true; nights++; shade()
+  return () => { if (on) { on = false; nights--; shade() } }
+}
+function shade() {
+  strip!.style.backgroundColor = nights ? BLACK : stays.peek()
+  if (nights) lift()
+  behind(); look()
+}
+
+/** For a screen that is black along the top, on an iPad that keeps another colour. Without the strip its blur lies there, and of black that is black. Only a new page has the strip back. Returns whether it is black for good.
+    One that goes on looking needs none of that: there it is night() that makes it black. */
+export function bare(): boolean { if (sheets && unread()) return true; if (strip?.isConnected && stays.peek() && stays.peek() !== BLACK) { strip.remove(); paint() } return spent() }
 /** Whether the blur of an iPad lies over the top of the page, as there is nothing any more that keeps it away. */
 export const blurs = () => !!strip && ipad && !strip.isConnected
 /** Whether an iPad can only show the colour of another screen again once the page is loaded anew. */
-export const spent = () => !!strip && ipad && (!strip.isConnected || stays.peek() === BLACK)
+export const spent = () => sheets && !unread() && (!strip!.isConnected || stays.peek() === BLACK)
 
 /** The colour of the page along its top edge, while that is not one of the theme: for the strip of iPhones and iPads. */
 export const roof = signal('')
@@ -57,7 +100,7 @@ export const roof = signal('')
 export function outworn(): boolean {
   const of = screens.at(-1)?.of
   if (!strip || !stays.peek() || of === undefined || of !== roof.peek()) return false
-  if (worn !== look()) return true
+  if (worn !== theme()) return true
   if (of) return false
   const was = strip.style.backgroundColor; strip.style.backgroundColor = ''; const now = getComputedStyle(strip).backgroundColor; strip.style.backgroundColor = was
   return now !== stays.peek()

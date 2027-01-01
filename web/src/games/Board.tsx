@@ -4,6 +4,7 @@ import { useRef, useState } from 'preact/hooks'
 import { cutAt, groups, LIES, partsFor, type Cooking, type Food, type Kitchen } from './cooking'
 import { Knife, Whole } from './Food'
 import type { Point } from './lay'
+import { useNow } from './keep'
 import { at, type useLater } from './parts'
 import { sound } from './sounds'
 import type { Words } from './words'
@@ -19,7 +20,7 @@ const SOON = 500, MOVES = 7
 
 /** What lies on the board. `nudge` goes up when something has to be done with it first. */
 export function useBoard(round: Cooking, later: ReturnType<typeof useLater>) {
-  const [on, setOn] = useState<Lying | null>(null), [nudge, setNudge] = useState(0), now = useRef<Lying | null>(null), show = (next: Lying | null) => { now.current = next; setOn(next) }
+  const [on, now, show] = useNow<Lying | null>(null, 'lies'), [nudge, setNudge] = useState(0)
   return {
     on, nudge, clear: () => show(null), wait: () => setNudge(n => n + 1),
     lay: (food: Food, missing: number) => show({ food, parts: partsFor(round, missing), cuts: [], pieces: null }),

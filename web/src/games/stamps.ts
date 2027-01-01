@@ -1,3 +1,5 @@
+import { chance } from './chance'
+
 /** Stamps, a sponge and a roller, straight on the sheet: what is drawn there has to be in the picture that hangs up. */
 type Pen = CanvasRenderingContext2D
 const DARK = '#1b2236', round = (p: Pen, x: number, y: number, r: number) => { p.beginPath(); p.arc(x, y, r, 0, 2 * Math.PI); p.fill() }
@@ -17,5 +19,5 @@ export function friends(p: Pen, k: number, x: number, y: number, size: number, c
   for (const s of [-1, 1]) { p.fillStyle = '#fff'; round(p, s * .27, -.12, .2); p.fillStyle = DARK; round(p, s * .27 + .03, -.1, .1) }
   p.strokeStyle = DARK; p.lineWidth = .09; p.lineCap = 'round'; p.beginPath(); p.arc(0, .16, .26, .25, Math.PI - .25); p.stroke(); p.restore()
 }
-/** A dab of a wet sponge: many small spots, more in the middle. */
-export function sponge(p: Pen, x: number, y: number, colour: string) { p.save(); p.fillStyle = colour; p.globalAlpha = .5; for (let i = 0; i < 26; i++) { const a = Math.random() * 2 * Math.PI, r = Math.random() * 74; round(p, x + r * Math.cos(a), y + r * Math.sin(a), 4 + Math.random() * 11) } p.restore() }
+/** A dab of a wet sponge: many small spots, more in the middle; in the same place always the same ones. */
+export function sponge(p: Pen, x: number, y: number, colour: string) { const c = chance(x * 1009 + y); p.save(); p.fillStyle = colour; p.globalAlpha = .5; for (let i = 0; i < 26; i++) { const a = c() * 2 * Math.PI, r = c() * 74; round(p, x + r * Math.cos(a), y + r * Math.sin(a), 4 + c() * 11) } p.restore() }

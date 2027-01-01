@@ -1,8 +1,9 @@
 /** Tracing: where the bee has been the flowers open, and its honey pot fills. */
-import { useMemo, useRef, useState } from 'preact/hooks'
+import { useMemo, useRef } from 'preact/hooks'
 import type { Game, Playing } from './game'
 import { inside, near, type Box, type Point } from './lay'
 import { Hand, useLater } from './parts'
+import { useNow } from './keep'
 import { make, type Sheet, type Tracing } from './tracing'
 
 /** So many points further a finger may be; more would jump over a bend. */
@@ -33,10 +34,9 @@ const Bloom = ({ hue }: { hue: string }) => <svg viewBox="-50 -50 100 100" aria-
 const Pot = ({ full }: { full: number }) => <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 26h68q12 34 0 70H16q-12-36 0-70z" fill="#fff" /><clipPath id="pot"><path d="M20 30h60q10 32 0 62H20q-10-30 0-62z" /></clipPath><g clip-path="url(#pot)"><path class="act-honey" d="M0 30h100v70H0z" fill="#ffb31a" style={{ transform: `translateY(${62 * (1 - full)}px)` }} /></g><path d="M10 18h80" stroke="#c97a35" stroke-width="14" stroke-linecap="round" /></svg>
 
 function Play({ round: { sheets, wide }, box, w, hint, onGood, onMiss, onDone, onSay, onEarn }: Playing<Tracing>) {
-  const [on, setOn] = useState({ sheet: 0, road: 0, far: 0 }), now = useRef(on), held = useRef<number | null>(null), svg = useRef<SVGSVGElement>(null), later = useLater(), rests = useRef(false), lost = useRef(false)
+  const [on, now, set] = useNow({ sheet: 0, road: 0, far: 0 }, 'on'), held = useRef<number | null>(null), svg = useRef<SVGSVGElement>(null), later = useLater(), rests = useRef(false), lost = useRef(false)
   const sheet = sheets[on.sheet]!, words = sheets.length > 1 && !!sheet.sign
   const { roads, thick, top, pot, flowers } = useMemo(() => layRoads(sheet, box, words, wide), [sheet, box.w, box.h]), reach = thick / 2 + 24, road = roads[on.road]!, at = road[on.far]!, end = roads.at(-1)!.at(-1)!, bee = Math.max(56, Math.min(112, thick * 1.3))
-  const set = (next: typeof on) => { now.current = next; setOn(next) }
   const reached = (far: number) => {
     const { sheet: s, road: r } = now.current
     if (rests.current || far <= now.current.far) return

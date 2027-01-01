@@ -7,7 +7,7 @@ import { make, placesOf, type Hiding, type Kind } from './hiding'
 import type { Point } from './lay'
 import { at, Hand, useLater } from './parts'
 import { sound } from './sounds'
-import { Friend, hold, Meadow, Sun, useClicks, useEvery, useNow } from './scene'
+import { Friend, hold, Meadow, Sun, useClicks, useEvery, useGoesOn, useNow } from './scene'
 import { Thing } from './Thing'
 
 interface Drawn { /** How wide a friend is in it, of 200, and how far from its foot. */ size: number; low: number; /** So far it comes up when found, of its own height. */ rise: number; back?: ComponentChildren; front: ComponentChildren }
@@ -46,11 +46,11 @@ function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, 
   // Not one that looks like the child itself.
   const looks = COLOURS.map((_, i) => i).filter(i => COLOURS[i]![0] !== look.colour), top = Math.min(104, Math.max(62, box.h * .15)), slot = Math.min(top * .72, box.w / (many + 1.5))
   const place = placesOf(box, spots).map((p, i) => ({ ...p, ...DRAWN[spots[i]!.kind] , S: p.size, wide: DRAWN[spots[i]!.kind].size }))
-  const [all, now, setAll] = useNow<One[]>(() => friends.map(f => ({ look: looks[f.look % looks.length]!, spot: f.spot, where: 'line' })))
-  const [open, opens, setOpen] = useNow<Record<number, number>>({}), [seen, seenNow, setSeen] = useNow<number[]>([]), [sign, , setSign] = useNow(-1), [no, , setNo] = useNow(-1), [phase, phaseNow, setPhase] = useNow<'line' | 'count' | 'seek' | 'end'>('line'), [count, countNow, setCount] = useNow(0), [lit, , setLit] = useNow<Point>({ x: box.w / 2, y: box.h * .6 })
+  const goesOn = useGoesOn(), [all, now, setAll] = useNow<One[]>(() => friends.map(f => ({ look: looks[f.look % looks.length]!, spot: f.spot, where: 'line' })), 'all')
+  const [open, opens, setOpen] = useNow<Record<number, number>>({}), [seen, seenNow, setSeen] = useNow<number[]>([], 'seen'), [sign, , setSign] = useNow(-1), [no, , setNo] = useNow(-1), [phase, phaseNow, setPhase] = useNow<'line' | 'count' | 'seek' | 'end'>('line', 'phase'), [count, countNow, setCount] = useNow(0, 'count'), [lit, , setLit] = useNow<Point>({ x: box.w / 2, y: box.h * .6 })
   const line = (i: number): Point => ({ x: box.w / 2 + (i - (many - 1) / 2) * Math.min(box.w / (many + .6), unit * .95), y: box.h * (wide ? .56 : .5) }), home = (i: number): Point => ({ x: box.w / 2 + (i - (many - 1) / 2) * slot * 1.24, y: top * .52 })
   const change = (who: number, to: Partial<One>) => setAll(now.current.map(f => f.look === who ? { ...f, ...to } : f)), openTo = (i: number, o: number) => setOpen({ ...opens.current, [i]: o }), asked = all.find(f => f.where !== 'home'), where = order ? t.first : night ? t.torch : t.where
-  useEffect(() => { onPaint(PAINT[scene]); onSay(t.off); later.after(FIRST, () => { setPhase('count'); onSay(closed ? t.closed : t.watch) }) }, [])
+  useEffect(() => { if (goesOn) return; onPaint(PAINT[scene]); onSay(t.off); later.after(FIRST, () => { setPhase('count'); onSay(closed ? t.closed : t.watch) }) }, [])
 
   const run = (who: number, spot: number) => { change(who, { where: 'runs', spot }); openTo(spot, .85); later.after(RUN, () => { change(who, { where: 'in' }); openTo(spot, 0) }) }
   const tell = () => {
@@ -61,7 +61,7 @@ function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, 
     if (c === upTo) later.after(closed ? 1100 : 1300, () => { setPhase('seek'); if (night) onPaint(NIGHT); onSay(where) })
   }
   // Now and then somebody can not keep still: it rustles, and one sees two eyes.
-  useEvery(signs, () => { const those = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]), f = those[Math.floor(Math.random() * those.length)]; if (!f) return; setSign(f.spot); sound('hehe', { loud: .8, pan: (place[f.spot]!.x / box.w * 2 - 1) * .7 }); later.after(900, () => setSign(-1)) }, phase === 'seek')
+  useEvery(signs, () => { const those = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]), f = those[Math.floor(Math.random() * those.length)]; if (!f) return; setSign(f.spot); sound('hehe', { loud: .8, pan: (place[f.spot]!.x / box.w * 2 - 1) * .7 }); later.after(900, () => setSign(-1), true) }, phase === 'seek')
   const sneak = () => {
     const f = now.current.filter(f => f.where === 'in' && !opens.current[f.spot]).at(-1), free = spots.map((_, i) => i).filter(i => !now.current.some(q => q.spot === i && q.where !== 'home') && !opens.current[i]), to = free[Math.floor(Math.random() * free.length)]
     if (!f || to === undefined) return
@@ -71,8 +71,8 @@ function Play({ round, box, look, w, hint, idle, onGood, onMiss, onDone, onSay, 
     if (phaseNow.current !== 'seek' || opens.current[i] === 1) return
     openTo(i, 1); setSign(-1); setSeen([...new Set([...seenNow.current, i])])
     const f = now.current.find(q => q.where === 'in' && q.spot === i)
-    if (!f) { onMiss(); later.after(closed ? 1500 : 2600, () => openTo(i, 0)); return }
-    if (order && f.look !== now.current.find(q => q.where !== 'home')?.look) { onMiss(); setNo(i); onSay(t.notMe); later.after(1500, () => { setNo(-1); openTo(i, 0); onSay(where) }); return }
+    if (!f) { onMiss(); later.after(closed ? 1500 : 2600, () => openTo(i, 0), true); return }
+    if (order && f.look !== now.current.find(q => q.where !== 'home')?.look) { onMiss(); setNo(i); onSay(t.notMe); later.after(1500, () => { setNo(-1); openTo(i, 0); onSay(where) }, true); return }
     onGood()
     later.after(FOUND, () => {
       change(f.look, { where: 'home' }); later.after(350, () => openTo(i, 0)); const left = now.current.filter(q => q.where !== 'home').length

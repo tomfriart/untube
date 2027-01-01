@@ -13,8 +13,8 @@ import { PickList } from '../../video/PickList'
 import { Row, Section } from '../settings/Row'
 
 interface Picture { id: string; title: string; thumbnail: string; chosen: boolean }
-/** With more than this one looks for them by name; and so many are shown before one asks for more. */
-const FEW = 12, FIRST = 60
+/** So many at a time: they are large, so that one sees what is on them. With more than that one can also look for them by name. */
+const FEW = 12
 
 export function PuzzlePictures({ name, at }: { name: string; at: string }) {
   const got = useGet<{ pictures: Picture[] }>(at), [open, setOpen] = useState(false), { act, busy } = useAct(), all = got.data.value?.pictures ?? [], chosen = all.filter(p => p.chosen)
@@ -30,13 +30,12 @@ export function PuzzlePictures({ name, at }: { name: string; at: string }) {
 }
 
 function Choosing({ name, all, busy, onDone, onClose }: { name: string; all: Picture[]; busy: boolean; onDone: (videos: string[]) => void; onClose: () => void }) {
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(all.filter(p => p.chosen).map(p => p.id))), [text, setText] = useState(''), [more, setMore] = useState(false)
-  const flip = (id: string) => setPicked(was => { const now = new Set(was); if (!now.delete(id)) now.add(id); return now }), words = text.trim().toLowerCase(), found = all.filter(p => p.title.toLowerCase().includes(words)), shown = more ? found : found.slice(0, FIRST)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(all.filter(p => p.chosen).map(p => p.id))), [text, setText] = useState(''), [most, setMost] = useState(FEW), [there] = useState(() => [...all.filter(p => p.chosen), ...all.filter(p => !p.chosen)])
+  const flip = (id: string) => setPicked(was => { const now = new Set(was); if (!now.delete(id)) now.add(id); return now }), words = text.trim().toLowerCase(), found = there.filter(p => p.title.toLowerCase().includes(words)), shown = found.slice(0, most)
   return (
     <Dialog open broad title={msg`Pictures in the puzzle`} onClose={onClose}>
-      {all.length > FEW && <Search label={msg`Search the videos of ${name}`} value={text} onChange={setText} />}
-      {shown.length ? <PickList pictures label={msg`Pictures in the puzzle`} videos={shown} picked={picked} flip={flip} /> : <p class="mut">{msg`Nothing found`}</p>}
-      {found.length > shown.length && <Button onClick={() => setMore(true)}>{msg`Show all ${found.length}`}</Button>}
+      {all.length > FEW && <Search label={msg`Search the videos of ${name}`} value={text} onChange={text => { setText(text); setMost(FEW) }} />}
+      {shown.length ? <PickList pictures label={msg`Pictures in the puzzle`} videos={shown} picked={picked} flip={flip} end={found.length > shown.length && <Button onClick={() => setMost(most + FEW)}>{msg`Show more`}</Button>} /> : <p class="mut">{msg`Nothing found`}</p>}
       <div class="dlg-acts"><Button kind="text" onClick={onClose}>{msg`Cancel`}</Button><Button kind="fill" disabled={busy} onClick={() => onDone(all.filter(p => picked.has(p.id)).map(p => p.id))}>{picked.size ? msg`Use ${count(picked.size, msg`picture`, msg`pictures`)}` : msg`Use none`}</Button></div>
     </Dialog>
   )

@@ -16,7 +16,7 @@ import { counter, twice, type Pancakes } from './treats'
 
 const WHO = 2, SERVED = 1200, /** Seconds until there is enough in the pan. */ POURS = 1.2, TICK = 60
 export function PlayPancakes({ round, box, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<Pancakes>) {
-  const { stack, want, shelf, hands } = round, later = useLater(), k = counter(box, false), [pan, plate] = twice(k.work), [laid, laidNow, setLaid] = useNow(0), [tops, topsNow, setTops] = useNow<Food[]>([]), [batter, batterNow, setBatter] = useNow(0), [above, setAbove] = useState(false), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
+  const { stack, want, shelf, hands } = round, later = useLater(), k = counter(box, false), [pan, plate] = twice(k.work), [laid, laidNow, setLaid] = useNow(0, 'laid'), [tops, topsNow, setTops] = useNow<Food[]>([], 'tops'), [batter, batterNow, setBatter] = useNow(0, 'batter'), [above, setAbove] = useState(false), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
   const p = panIn(pan), on = middleOf(plate), full = laid === stack, has = (f: Food) => tops.filter(t => t === f).length, misses = want.find(a => has(a.food) < a.n), lies = grid(full ? shelf.length : 1, k.side), size = Math.min(lies.size * .92, full ? 130 : 190), dish = inside(plate, 160 / cakesHigh(stack))
   const f = useFry<'cake'>(() => { setLaid(laidNow.current + 1); sound('plop'); onGood(); if (laidNow.current === stack) onTurn(1) }), flows = above && !f.fry && !full
   const pour = (by: number) => { if (f.busy() || laidNow.current >= stack) return; setBatter(Math.min(1, batterNow.current + by)); if (batterNow.current >= 1) { setBatter(0); f.lay('cake') } }

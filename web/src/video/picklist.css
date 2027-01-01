@@ -11,14 +11,16 @@
 .picklist .t2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600 }
 .picklist .what .mut { display: block; font-size: .8125rem }
 .picklist .still .choice { opacity: .7 }
-/* When it is about the pictures: beside each other, with the box in the corner. */
-.picklist.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; max-height: 52dvh; padding: 3px }
+/* When it is about the pictures: each as a whole and large, one below the other on a phone, with the box in the corner. */
+.dlg:has(.picklist.pictures) { width: min(980px, calc(100vw - 32px)) }
+.picklist.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; max-height: 64dvh; padding: 3px }
 .picklist.pictures li { display: block; padding: 0; border-radius: 14px; overflow: hidden }
 .picklist.pictures li:has(:checked) { box-shadow: 0 0 0 3px var(--p) }
 .picklist.pictures .choice { position: relative; flex-direction: column; align-items: stretch; gap: 0; padding: 0 }
 .picklist.pictures input { position: absolute; top: 8px; left: 8px; z-index: 1 }
-.picklist.pictures .pic { width: 100%; aspect-ratio: 4/3; border-radius: 0 }
-.picklist.pictures .what { padding: 8px 10px 10px; font-size: .8125rem }
+.picklist.pictures .pic { width: 100%; border-radius: 0 }
+.picklist.pictures .what { padding: 8px 12px 10px }
+.picklist.pictures .further { grid-column: 1/-1; display: grid; place-items: center; padding: 8px 0; background: none }
 /* Shorts: upright, in a row that moves sideways. */
 .picklist.upright { flex-direction: row; --one: 152px; gap: 12px; margin: -4px -28px -4px -4px; padding: 4px 28px 4px 4px; scroll-padding: 0 28px 0 4px }
 .picklist.upright li { position: relative; flex: 0 0 var(--one); flex-wrap: wrap; align-content: flex-start; justify-content: flex-end; gap: 0; padding: 0 0 4px; border-radius: 16px; overflow: hidden }

@@ -7,10 +7,10 @@ import { bubble, EDGE, empty, penOf, thin, wipe } from './dirt'
 import type { Playing } from './game'
 import type { Area, Point } from './lay'
 import { at, Hand, useLater } from './parts'
-import { useNow } from './scene'
+import { useHad, useKeep, useNow } from './scene'
 import { runs, sound, works, type Sound } from './sounds'
 import { Star } from './Tools'
-import { enough, points, scrub, seen, type Points } from './washing'
+import { enough, pack, points, scrub, seen, unpack, type Left, type Points } from './washing'
 
 export interface Tool { id: string; label: string; art: ComponentChildren; /** It is put down, not worked with. */ put?: boolean; /** The part of it that does the work, in a box of 100. */ tip?: [number, number]; /** How large it is in the hand, for one of 100 to work on. */ size?: number; rains?: boolean; /** What one hears: while it works, or … */ sound?: Sound; /** … `held`: as long as it is in the hand; `each`: every time it did something; `done`: when a place is ready. */ heard?: 'held' | 'each' | 'done' }
 /** How it stands, for who draws it: `at`: how far this place of a job is, from 0 to 1. */
@@ -23,26 +23,30 @@ interface Props {
 const FADE = 260, IN_VAIN = 190, TICK = 90, PARTS = 4, KEY = 7
 
 export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools, label, table, helps, first = '', aside, under, over, back, onStage, onWrong, onBegin, onAll }: Props) {
-  const later = useLater(), [stage, stageNow, setStage] = useNow(0), [gone, goneNow, setGone] = useNow<string[]>([]), [worn, wornNow, setWorn] = useNow<Record<string, number[]>>({}), [tool, toolNow, setTool] = useNow(first), [held, heldNow, setHeld] = useNow(false), [calls, , setCalls] = useNow(false), [all, allNow, setAll] = useNow(false), [busy, busyNow, setBusy] = useNow('')
+  const later = useLater(), keep = useKeep(), had = useHad<Record<string, number[]>>('left'), [stage, stageNow, setStage] = useNow(0, 'stage'), [gone, goneNow, setGone] = useNow<string[]>([], 'gone'), [worn, wornNow, setWorn] = useNow<Record<string, number[]>>({}, 'worn'), [tool, toolNow, setTool] = useNow(first, 'tool'), [held, heldNow, setHeld] = useNow(false), [calls, , setCalls] = useNow(false), [all, allNow, setAll] = useNow(false), [busy, busyNow, setBusy] = useNow('')
   const stand: Stand = { stage, gone, at: (id, i) => gone.includes(id) ? 1 : worn[id]?.[i] ?? 0, busy, all }, kit = tools(stand), lay = layBench(box, kit.length, !!aside), { size, big } = lay, px = Math.round((100 + 2 * EDGE) / 100 * size * Math.min(2, globalThis.devicePixelRatio || 1))
-  const rubs = stages.flat().filter((j): j is Rub => j.how === 'rub'), canvas = useRef<Record<string, HTMLCanvasElement | null>>({}), left = useRef<Record<string, { left: Points; of: number }>>({}), field = useRef<HTMLDivElement>(null), sprite = useRef<HTMLSpanElement>(null)
+  const rubs = stages.flat().filter((j): j is Rub => j.how === 'rub'), canvas = useRef<Record<string, HTMLCanvasElement | null>>({}), left = useRef<Record<string, Left>>(Object.fromEntries(Object.entries(had ?? {}).map(([id, l]) => [id, unpack(l)]))), field = useRef<HTMLDivElement>(null), sprite = useRef<HTMLSpanElement>(null)
   const hold = useRef<{ id: number; last: Point | null; vain: number; did: boolean; /** Where it is in now. */ inside: Set<string>; /** Where the finger is on the screen. */ now: Point; began?: boolean } | null>(null), kits = useRef(kit); kits.current = kit
   const opened = () => allNow.current ? [] : stages[stageNow.current]!.filter(j => !goneNow.current.includes(j.id)), done = (j: Job, i: number) => (wornNow.current[j.id]?.[i] ?? 0) >= 1
   /** What this one could do now. */
   const wants = (j: Job, t: string) => j.how === 'rub' ? j.tool === t : j.spots.some((_, i) => !done(j, i) && toolFor(j, i) === t)
 
   const lies = (j: Rub) => left.current[j.id] ??= (all => ({ left: all, of: all.length }))(points('all', j.on))
+  /** So much is left of it now; what was not touched yet needs no writing down. */
+  const wear = (j: Rub, now: Points) => { left.current = { ...left.current, [j.id]: { left: now, of: lies(j).of } }; const all = left.current, off = goneNow.current; keep?.set('left', () => Object.fromEntries(Object.entries(all).filter(([id, l]) => !off.includes(id) && (l.left.length < l.of || l.left.some(p => p.worn))).map(([id, l]) => [id, pack(l)]))) }
+  /** What comes of it where it was rubbed. */
+  const foam = (j: Rub, at: Points) => { const pen = j.makes && penOf(canvas.current[j.makes]); if (pen) at.forEach(p => { const x = p.x + (Math.random() - .5) * 7, y = p.y + (Math.random() - .5) * 7; if (j.on(x, y)) bubble(pen, x, y, 2 + Math.random() * 2.6, j.tint) }) }
   const paint = (j: Rub) => {
     const was = lies(j), el = canvas.current[j.id]; empty(el); const pen = penOf(el); if (!pen) return
     const every = points('all', j.on); j.draw(pen, every)
-    if (was.left.length < was.of) { const still = new Set(was.left.map(p => `${p.x} ${p.y}`)); every.filter(p => !still.has(`${p.x} ${p.y}`)).forEach(p => wipe(el, p, p, 4)) }
+    if (was.left.length < was.of) { const still = new Set(was.left.map(p => `${p.x} ${p.y}`)); const off = every.filter(p => !still.has(`${p.x} ${p.y}`)); off.forEach(p => wipe(el, p, p, 4)); foam(j, off.filter((_, i) => i % 2)) }
     was.left.forEach(p => { if (p.worn) thin(el, p, seen(p.worn, j.reach, j.times)) })
   }
   // As it was, also when the screen turns.
   useEffect(() => { rubs.forEach(j => { if (!goneNow.current.includes(j.id) && (j.shows || stages.findIndex(s => s.includes(j)) <= stageNow.current)) paint(j) }) }, [px])
 
   const finish = (j: Job) => {
-    setGone([...goneNow.current, j.id]); onGood(); if (j.how === 'rub') later.after(FADE, () => empty(canvas.current[j.id]))
+    setGone([...goneNow.current, j.id]); onGood(); if (j.how === 'rub') later.after(FADE, () => empty(canvas.current[j.id]), true)
     if (opened().length) return
     // What one holds stays in the hand: the next thing is taken by oneself.
     if (stageNow.current === stages.length - 1) { setAll(true); hold.current = null; setHeld(false); setBusy(''); onAll(); return }
@@ -65,11 +69,11 @@ export function Bench({ play: { box, hint, idle, onGood, onMiss }, stages, tools
     for (const j of opened()) {
       if (j.how === 'rub') {
         if (j.tool !== t) continue
-        const there = lies(j), el = canvas.current[j.id], was = Math.ceil(there.left.length / there.of * PARTS), times = key ? 1 : j.times, r = scrub(there.left, from, to, j.reach, times); there.left = r.left; did ||= r.busy; if (key) start()
+        const { left: there, of } = lies(j), el = canvas.current[j.id], was = Math.ceil(there.length / of * PARTS), times = key ? 1 : j.times, r = scrub(there, from, to, j.reach, times); if (r.busy) wear(j, r.left); did ||= r.busy; if (key) start()
         if (times === 1) wipe(el, from, to, key ? 4 : j.reach); else { r.thinner.forEach(p => thin(el, p, p.to / p.from)); r.gone.forEach(p => wipe(el, p, p, 4.6)) }
         if (!r.gone.length) continue
-        const pen = j.makes && penOf(canvas.current[j.makes]); if (pen) r.gone.slice(0, 2).forEach(p => { const x = p.x + (Math.random() - .5) * 7, y = p.y + (Math.random() - .5) * 7; if (j.on(x, y)) bubble(pen, x, y, 2 + Math.random() * 2.6, j.tint) })
-        if (enough(there.left, there.of)) finish(j); else if (Math.ceil(there.left.length / there.of * PARTS) < was) onGood()
+        foam(j, r.gone.slice(0, 2))
+        if (enough(r.left, of)) finish(j); else if (Math.ceil(r.left.length / of * PARTS) < was) onGood()
       } else if (j.how === 'touch') for (const [i, s] of j.spots.entries()) {
         if (done(j, i) || toolFor(j, i) !== t || goneNow.current.includes(j.id)) continue
         const id = `${j.id} ${i}`, near = away(s, from, to) <= s.r + j.reach, in_ = hold.current?.inside, needs = s.needs ?? j.needs

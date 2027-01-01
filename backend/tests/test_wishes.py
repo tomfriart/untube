@@ -65,6 +65,12 @@ class TimeTests(Wishes):
         self.assertEqual((self.how(at('10:06')), self.kinds(self.noor)), ('', []))
         self.watched(75); self.assertEqual(self.how(at('10:30')), 'may')  # what was given is over too
 
+    def test_minutes_for_games_alone(self):
+        """The videos stay closed, and it may ask again."""
+        i = self.asks(); self.assertRaises(ValueError, wishes.answer, self.conn, i, self.robin, 'games', at('10:05'), 7); self.assertEqual(wishes.answer(self.conn, i, self.robin, 'games', at('10:05'), 15), 'done')
+        self.assertEqual((self.left(at('10:05'))[0], kids.to_play(self.conn, self.finn, at('10:05'))), (0, 15 * 60)); self.assertEqual((self.how(at('10:06')), self.kinds(self.noor)), ('may', []))
+        said = wishes.answered(self.conn, self.robin)[0]; self.assertEqual((said['answer'], said['minutes']), ('games', 15))
+
     def test_two_at_the_same_moment(self):
         i, said, go = self.asks(), [], threading.Barrier(2); self.conn.commit()
         def one(person):

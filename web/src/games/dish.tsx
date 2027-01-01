@@ -30,11 +30,11 @@ export const Counted = ({ a, w, children, tick }: { a: Ask; w: Words; children: 
 export const Peek = ({ w, onLook }: { w: Words; onLook: () => void }) => <button type="button" class="g-peek" aria-label={w.cooking.look} onClick={onLook}><svg viewBox="0 0 110 80" aria-hidden="true"><path d="M5 40Q55-14 105 40 55 94 5 40z" fill="#fff" stroke="#0e2350" stroke-width="7" stroke-linejoin="round" /><circle cx="55" cy="40" r="17" fill="#0e2350" /></svg></button>
 const AGAIN = 3000, SHAKES = 450, SHOWS = 2200
 /** Whether the recipe can be seen: it turns over after so many milliseconds, 0 is never. */
-export function useHides(ms: number, later: Later) { const [open, setOpen] = useState(true); useEffect(() => { if (ms) later.after(ms, () => setOpen(false)) }, []); return [open, () => { setOpen(true); later.after(AGAIN, () => setOpen(false)) }] as const }
+export function useHides(ms: number, later: Later) { const [open, setOpen] = useState(true); useEffect(() => { if (ms) later.after(ms, () => setOpen(false), true) }, []); return [open, () => { setOpen(true); later.after(AGAIN, () => setOpen(false), true) }] as const }
 /** The card shakes its head. Gives whether it began now. */
-export function useNo(later: Later) { const [no, setNo] = useState(false), now = useRef(false); return [no, () => { if (now.current) return false; now.current = true; setNo(true); later.after(SHAKES, () => { now.current = false; setNo(false) }); return true }] as const }
+export function useNo(later: Later) { const [no, setNo] = useState(false), now = useRef(false); return [no, () => { if (now.current) return false; now.current = true; setNo(true); later.after(SHAKES, () => { now.current = false; setNo(false) }, true); return true }] as const }
 /** For a finger that taps where a tap does nothing: the hand shows for a moment how it goes. */
-export function useAsk(later: Later) { const [asks, setAsks] = useState<{ from: Point; to?: Point } | null>(null), n = useRef(0); return [asks, (from: Point, to?: Point) => { const mine = ++n.current; setAsks({ from, ...(to && { to }) }); later.after(SHOWS, () => { if (n.current === mine) setAsks(null) }) }] as const }
+export function useAsk(later: Later) { const [asks, setAsks] = useState<{ from: Point; to?: Point } | null>(null), n = useRef(0); return [asks, (from: Point, to?: Point) => { const mine = ++n.current; setAsks({ from, ...(to && { to }) }); later.after(SHOWS, () => { if (n.current === mine) setAsks(null) }, true) }] as const }
 
 /** Less is a finger that does not hold still. */
 const MOVES = 7

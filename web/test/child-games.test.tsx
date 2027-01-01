@@ -29,6 +29,15 @@ describe('the games on the page of a child', () => {
   it('and nothing without games, or when none was played', async () => { await openFinn({ child: { ...GAMES, play: { ...GAMES.play, played: 0 } } }); await screen.findByText('left today, 20 of 60 watched'); expect(screen.queryByText(/^Games:/)).toBeNull() })
 })
 
+describe('minutes for games alone', () => {
+  const over = { ...GAMES, time: time(0, { watched: 3600 }), play: { ...GAMES.play, left: 0, more: 0 } }, add = '15 minutes more for games'
+  it('once the watching is over: the games open again, the videos do not', async () => {
+    const s = await openFinn({ child: over, answers: { 'POST /api/children/4/games/more': c => (s.now.child = { ...s.now.child, play: { ...s.now.child.play, left: 900, more: (c.body as { minutes: number }).minutes * 60 } } as never) } })
+    await screen.findByText('No time left today'); expect(screen.queryByText(/^Only for games:/)).toBeNull(); await press(add); await screen.findByText('Only for games: 15 minutes'); screen.getByText('No time left today'); expect(s.sent('POST', '/api/children/4/games/more').map(c => c.body)).toEqual([{ minutes: 15 }]); expect(s.sent('POST', '/api/children/4/more')).toHaveLength(0)
+  })
+  it.each([['no games', { games: false }], ['no limit', { games_time: 'free', play: { ...GAMES.play, left: null } }], ['all games off', { play: { ...over.play, games: Object.fromEntries(IDS.map(g => [g, { level: 1, on: false }])) } }]])('nothing to give with %s', async (_, more) => { await openFinn({ child: { ...over, ...more } }); await screen.findByRole('button', { name: '15 minutes more' }); expect(screen.queryByRole('button', { name: add })).toBeNull() })
+})
+
 const HOW = { days: 28, games: { pairs: { seconds: 5400, levels: 12, last: '2026-12-27' }, train: { seconds: 600, levels: 2, last: '2026-12-20' }, music: { seconds: 20, levels: 0, last: '2026-12-26' }, first: { seconds: 0, levels: 0, last: '2026-11-02' } },
   signs: [{ sign: '12', skill: 'know', recent: '01', times: 2, at: '2026-12-26' }, { sign: '7', skill: 'write', recent: '111', times: 3, at: '2026-12-26' }, { sign: 'b', skill: 'know', recent: '0111', times: 9, at: '2026-12-27' }, { sign: 'b', skill: 'write', recent: '1100', times: 4, at: '2026-12-27' }] }
 describe('how it goes', () => {
@@ -63,9 +72,13 @@ describe('the page about the games', () => {
     await choose('Own minutes'); await screen.findByText(/the videos keep theirs/); await press('Minutes for games: more'); await choose('No limit'); await screen.findByText(/Also when the watching time is over/)
     await waitFor(() => expect(s.saves()).toEqual([{ games_time: 'own' }, { games_minutes: 25 }, { games_time: 'free' }]))
   })
-  it('level: grows by itself, or who looks after it chooses', async () => {
-    const s = await open(); screen.getByText(/A finished level opens the next/); await choose('I choose'); await waitFor(() => expect(s.saves()).toEqual([{ games_grow: false }])); await press('Level of Shapes: more', 'Level of Shapes: more')
+  it('level: grows by itself, or from the level that somebody says', async () => {
+    const s = await open(); screen.getByText(/A finished level opens the next/); await choose('From level'); await waitFor(() => expect(s.saves()).toEqual([{ games_grow: false }])); screen.getByText('Say below from which level each game goes on. A finished level opens the next, and easier ones can always be played again.'); await press('Level of Shapes: more', 'Level of Shapes: more')
     await waitFor(() => expect(s.sent('PUT', '/api/children/4/games/shapes').map(c => c.body)).toEqual([{ level: place('shapes') + 1 }, { level: place('shapes') + 2 }])); await press('Level of Puzzle: less'); expect(s.sent('PUT', '/api/children/4/games/puzzle')).toHaveLength(0)
+  })
+  it('all games from one level, after a question', async () => {
+    const s = await open({ games_grow: false }, { 'PUT /api/children/4/games': c => { const now = s.now.child as unknown as typeof GAMES, { level } = c.body as { level: number }; return (s.now.child = { ...now, play: { ...now.play, games: Object.fromEntries(IDS.map(g => [g, { ...now.play.games[g]!, level }])) } } as never) } }); await press('Choose for all games'); const d = await dialog('All games from level'); d.getByText(/also where Finn is further now/); await userEvent.click(d.getByRole('button', { name: 'Level: more' })); await userEvent.click(d.getByRole('button', { name: 'Use for all games' }))
+    await waitFor(() => expect(s.sent('PUT', '/api/children/4/games').map(c => c.body)).toEqual([{ level: 2 }])); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); expect(screen.getByRole('spinbutton', { name: 'Level of Puzzle' })).toHaveAttribute('aria-valuenow', '2')
   })
   describe('the pictures in the puzzle', () => {
     let more: string[] = []
@@ -84,6 +97,12 @@ describe('the page about the games', () => {
       await userEvent.type(d.getByRole('textbox', { name: 'Search the videos of Finn' }), 'seal'); await waitFor(() => expect(d.getAllByRole('checkbox')).toHaveLength(1)); await userEvent.click(d.getByRole('checkbox')); await userEvent.click(d.getByRole('button', { name: 'Use 2 pictures' }))
       await waitFor(() => expect(s.sent('PUT', '/api/children/4/puzzle').at(-1)!.body).toEqual({ videos: ['v1', 'v2'] })); await waitFor(() => expect(pictured(at)).toEqual(['Moon bus', 'Seal song']))
       await userEvent.click(at.getByRole('button', { name: 'Choose' })); const again = await dialog('Pictures in the puzzle'); for (const c of again.getAllByRole('checkbox', { checked: true })) await userEvent.click(c); await userEvent.click(again.getByRole('button', { name: 'Use none' })); await at.findByText('Drawings and videos by turns')
+    })
+    it('a few at a time, and what was chosen before stands first', async () => {
+      more = Array.from({ length: 24 }, (_, i) => `Snail ${i}`)
+      await puzzle('v20'); const at = await region(); await userEvent.click(await at.findByRole('button', { name: 'Choose' })); const d = await dialog('Pictures in the puzzle'), all = () => d.getAllByRole('checkbox').map(c => (c as HTMLInputElement).labels![0]!.textContent!.trim())
+      expect(all()).toHaveLength(12); expect(all().slice(0, 3)).toEqual(['Snail 17', 'Kelp train', 'Moon bus']); await userEvent.click(d.getByRole('button', { name: 'Show more' })); expect(all()).toHaveLength(24); await userEvent.click(d.getByRole('button', { name: 'Show more' })); expect(all()).toHaveLength(27); expect(d.queryByRole('button', { name: 'Show more' })).toBeNull()
+      await userEvent.click(d.getAllByRole('checkbox')[1]!); expect(all().slice(0, 2)).toEqual(['Snail 17', 'Kelp train']) // nothing moves under the finger
     })
     it('refused: the choice stays open, and says why', async () => {
       const s = await open({}, { 'GET /api/children/4/puzzle': () => ({ pictures: videos() }), 'PUT /api/children/4/puzzle': () => new Error('Not found') }), at = await region(); await userEvent.click(await at.findByRole('button', { name: 'Choose' })); const d = await dialog('Pictures in the puzzle'); await userEvent.click(d.getAllByRole('checkbox')[0]!); await userEvent.click(d.getByRole('button', { name: 'Use 1 picture' }))

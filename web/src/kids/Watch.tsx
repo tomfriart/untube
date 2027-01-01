@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Me } from '../data/me'
 import { LARGE, sized } from '../lib/images'
-import { bare, blurs, fits, stays } from '../lib/roof'
+import { bare, blurs, fits, night, stays } from '../lib/roof'
 import { upright } from '../lib/screen'
+import { unread } from '../lib/unclosed'
 import { tells } from '../player/session'
 import { Roof } from '../shell/Roof'
 import { Figure } from './Figure'
@@ -23,6 +24,7 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
   const playing = !!reel?.playing.value, lies = !upright.value, [above, setAbove] = useState(false), dark = lies || !fits(skyNow())
   // What an iPad has black along the top stays so until the video is left, also when it is turned.
   useLayoutEffect(() => { if (dark) setAbove(bare()) }, [dark, stays.value])
+  useLayoutEffect(() => above ? night() : undefined, [above])
   useEffect(() => {
     setQuiet(false)
     if (!playing) return undefined
@@ -39,7 +41,7 @@ export function Watch({ film, who }: { film: Film; who: Me }) {
   return (
     // A tap on the picture never pauses: little hands touch it all the time.
     <div class={`viewing ${quiet ? 'quiet' : ''} ${above ? 'bare' : ''}`} data-under={above && blurs() || undefined} onPointerDownCapture={() => { if (!quiet) touch(n => n + 1) }}>
-      {(lies || above) && <Roof of="#000" />}<Land />
+      {(lies || above) && !unread() && <Roof behind of="#000" />}<Land />
       <h1 class="sr">{film.title}</h1>
       <div class="screen">
         <video ref={el} playsInline disableRemotePlayback preload="auto" poster={sized(film.picture, LARGE)} onClick={() => touch(n => n + 1)} onContextMenu={e => e.preventDefault()} />

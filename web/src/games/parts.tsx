@@ -1,6 +1,7 @@
 /** Small things that several games use. */
 import type { ComponentChildren } from 'preact'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { Keep } from './keep'
 import type { Box, Point } from './lay'
 
 /** How large the place of the game is. Without a screen, as in a test, that of a tablet. */
@@ -17,11 +18,20 @@ export function useBox(): [(el: HTMLElement | null) => void, Box] {
   }, [])
   return [ref, box]
 }
-/** Things that happen a little later, unless the game is gone by then. */
+/** Things that happen a little later, unless the game is gone by then. Until they did, a game is not kept as it is; `aside`: for what is only to look at, and may be missing when a child comes back. */
 export function useLater() {
-  const all = useRef(new Set<ReturnType<typeof setTimeout>>()), gone = useRef(false)
-  useEffect(() => () => { gone.current = true; all.current.forEach(clearTimeout) }, [])
-  return useRef({ after: (ms: number, f: () => void) => { if (gone.current) return; const t = setTimeout(() => { all.current.delete(t); f() }, ms); all.current.add(t) }, stop: () => { all.current.forEach(clearTimeout); all.current.clear() } }).current
+  const keep = useContext(Keep), all = useRef(new Map<ReturnType<typeof setTimeout>, boolean>()), gone = useRef(false)
+  const own = useRef({
+    /** Gives back how to let it go. */
+    after: (ms: number, f: () => void, aside = false) => {
+      if (gone.current) return () => { /* nothing waits */ }
+      const t = setTimeout(() => { all.current.delete(t); f(); if (!aside) keep?.waits(-1) }, ms); all.current.set(t, aside); if (!aside) keep?.waits(1)
+      return () => { if (!all.current.delete(t)) return; clearTimeout(t); if (!aside) keep?.waits(-1) }
+    },
+    stop: () => { let n = 0; all.current.forEach((aside, t) => { clearTimeout(t); if (!aside) n++ }); all.current.clear(); if (n) keep?.waits(-n) },
+  }).current
+  useEffect(() => () => { gone.current = true; own.stop() }, [])
+  return own
 }
 /** The middle of something that is `size` large, as a style. */
 export const at = ({ x, y }: Point, w: number, h = w) => ({ left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px` })

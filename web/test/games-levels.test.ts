@@ -14,7 +14,7 @@ import { make as next, same } from '../src/games/next'
 import { make as makePairs, type Card } from '../src/games/pairs'
 import { lay as layDoors } from '../src/games/PlayPairs'
 import { layRoads } from '../src/games/PlayTracing'
-import { make as puzzle } from '../src/games/puzzle'
+import { make as puzzle, shows } from '../src/games/puzzle'
 import { fits, make as makeShapes } from '../src/games/shapes'
 import { make as trash } from '../src/games/trash'
 import { make as dinos } from '../src/games/dinos'
@@ -67,11 +67,19 @@ describe('puzzle', () => {
   const rounds = all(puzzle), n = rounds.map(r => r.cols * r.rows)
   it('from 4 pieces to 48', () => { expect([n[0], n[3], n[59]]).toEqual([4, 6, 48]); grows(n) })
   it('the picture below gets fainter while the pieces stay as many', () => { for (let i = 1; i < 60; i++) if (n[i] === n[i - 1]) expect(rounds[i]!.faint).toBeLessThan(rounds[i - 1]!.faint) })
-  it('with pictures that a grown-up chose: one of those every time, another one at the next level', () => {
-    const chosen = ['/x', '/y', '/z'], got = LEVELS.map(l => puzzle(l, chance(l), { ...ABOUT, chosen }).picture); expect(new Set(got)).toEqual(new Set(chosen)); got.slice(1).forEach((p, i) => expect(p, `level ${i + 2}`).not.toBe(got[i]))
-    expect(LEVELS.map(l => puzzle(l, chance(l), { ...ABOUT, chosen: ['/x'] }).picture)).toEqual(LEVELS.map(() => '/x')); expect(puzzle(1, chance(1), { ...ABOUT, chosen: [] }).picture).toBe('')
+  const ids = (r: ReturnType<typeof puzzle>) => r.choices.map(c => c.picture || c.scene)
+  it('the child chooses out of four: drawings and pictures of its own videos, all different', () => {
+    rounds.forEach((r, i) => { expect(new Set(ids(r)).size, `level ${i + 1}`).toBe(4); expect(r.choices.filter(c => ABOUT.pictures.includes(c.picture)).length).toBe(2); expect(new Set(r.choices.map(c => c.scene)).size).toBe(4) })
+    for (const pictures of [[], ['/a']]) { const r = puzzle(5, chance(5), { ...ABOUT, pictures }); expect(new Set(ids(r)).size).toBe(4); expect(r.choices.filter(c => c.picture)).toHaveLength(pictures.length) }
   })
-  it('in turns a drawing, another one each time, and the picture of one of its own videos', () => { rounds.forEach((r, i) => expect(ABOUT.pictures.includes(r.picture), `level ${i + 1}`).toBe(i % 2 === 1)); const drawn = rounds.filter(r => !r.picture).map(r => r.scene); for (let i = 1; i < drawn.length; i++) expect(drawn[i]).not.toBe(drawn[i - 1]); expect(new Set(drawn).size).toBe(4); expect(puzzle(2, chance(1), { ...ABOUT, pictures: [] }).picture).toBe('') })
+  it('with pictures that a grown-up chose: only those, at most four; a single one is not a choice', () => {
+    const chosen = ['/x', '/y', '/z', '/u', '/v', '/w']; for (const l of LEVELS) { const got = ids(puzzle(l, chance(l), { ...ABOUT, chosen })); expect(new Set(got).size).toBe(4); expect(got.every(p => chosen.includes(p))).toBe(true) }
+    expect(ids(puzzle(3, chance(3), { ...ABOUT, chosen: ['/x', '/y'] })).sort()).toEqual(['/x', '/y']); expect(ids(puzzle(3, chance(3), { ...ABOUT, chosen: ['/x'] }))).toEqual(['/x'])
+  })
+  it('another time others: what was not on offer for the longest time', () => {
+    const chosen = ['/x', '/y', '/z', '/u', '/v', '/w', '/s', '/t'], one = puzzle(1, chance(1), { ...ABOUT, chosen }), two = puzzle(1, chance(2), { ...ABOUT, chosen, lately: shows!(one) }); expect(new Set([...ids(one), ...ids(two)]).size).toBe(8)
+    const pictures = ['/a', '/b', '/c', '/d'], a = puzzle(1, chance(1), { ...ABOUT, pictures }), b = puzzle(1, chance(2), { ...ABOUT, pictures, lately: shows!(a) }); expect(new Set([...ids(a), ...ids(b)]).size).toBe(8)
+  })
   it('from level 41 some pieces lie upside down, and more of them later', () => { expect(rounds.slice(0, 40).every(r => !r.turned.length)).toBe(true); const t = rounds.slice(40).map(r => r.turned.length); expect(t[0]).toBeGreaterThan(1); grows(t); for (const r of rounds.slice(40)) { expect(new Set(r.turned).size).toBe(r.turned.length); expect(Math.max(...r.turned)).toBeLessThan(r.cols * r.rows); expect(r.turned.length).toBeLessThan(r.cols * r.rows / 2 + 1) } })
 })
 

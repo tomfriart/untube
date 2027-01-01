@@ -5,6 +5,7 @@ import { Bump, Car, Flag, Horn, OneWheel, PAINTS, Puddle, Star, WHEELS } from '.
 import type { Form } from './forms'
 import type { Game, Playing } from './game'
 import { Hand, useLater } from './parts'
+import { useKept } from './keep'
 import { begin, go, honk, LEAD, lies, make, road, type Land, type Racing, type Row, type Sign } from './racing'
 import { Shape, Thing } from './Thing'
 import { sound } from './sounds'
@@ -32,7 +33,7 @@ const Asked = ({ row, asks, w }: { row: Row; asks: Racing['asks']; w: Words }) =
 
 function Play({ round, box, look, w, hint, onGood, onMiss, onDone, onPaint }: Playing<Racing>) {
   const { rows, asks, need } = round, o = road(box), later = useLater(), each = lies(round, o), nose = o.from + o.car / 2
-  const [light, setLight] = useState(0), [paint, setPaint] = useState(mine), [wheels, setWheels] = useState(round_), [jumps, setJumps] = useState(false), [toots, setToots] = useState(0), [lane, setLane] = useState(1), [now, setNow] = useState(begin), [got, setGot] = useState<readonly number[]>([]), [wet, setWet] = useState(false), [gone, setGone] = useState(false)
+  const [light, setLight] = useState(0), [paint, setPaint] = useKept(mine, 'paint'), [wheels, setWheels] = useKept(round_, 'wheels'), [jumps, setJumps] = useState(false), [toots, setToots] = useState(0), [lane, setLane] = useKept(1, 'lane'), [now, setNow] = useKept(begin, 'trip'), [got, setGot] = useKept<readonly number[]>([], 'got'), [wet, setWet] = useState(false), [gone, setGone] = useState(false)
   const trip = useRef(now), steer = useRef(lane), course = useRef<HTMLDivElement>(null), dash = useRef<HTMLDivElement>(null), verge = useRef<HTMLDivElement>(null), hills = useRef<HTMLDivElement>(null), size = useRef({ each, up: o.up, far: FAR }), presses = useRef(false), tell = useRef({ onGood, onMiss, onDone }), runs = light === 3
   const looks = LOOKS[round.land]; useEffect(() => onPaint(looks.sky), [])
   const grown = o.side < 90 ? 1 : Math.min(1, o.side / 234) // the trees stay below the bar
@@ -50,8 +51,8 @@ function Play({ round, box, look, w, hint, onGood, onMiss, onDone, onPaint }: Pl
     const step = (time: number) => {
       const [t, what] = go(trip.current, before ? (time - before) / 1000 : 0, steer.current, round), { next: row, away } = trip.current; before = time; trip.current = t; paintRoad()
       if (what === 'star' || what === 'gate') { setGot(all => [...all.slice(-4), row]); tell.current.onGood() }
-      if (what === 'puddle') { setWet(true); later.after(800, () => setWet(false)) }
-      if (what === 'bump') { setJumps(true); later.after(650, () => setJumps(false)) }
+      if (what === 'puddle') { setWet(true); later.after(800, () => setWet(false), true) }
+      if (what === 'bump') { setJumps(true); later.after(650, () => setJumps(false), true) }
       if (what === 'shut') tell.current.onMiss()
       if (what || t.next !== row || t.away !== away) setNow(t)
       if (what === 'finish') { setGone(true); later.after(AWAY, () => tell.current.onDone()) } else frame = requestAnimationFrame(step)
@@ -60,8 +61,8 @@ function Play({ round, box, look, w, hint, onGood, onMiss, onDone, onPaint }: Pl
     frame = requestAnimationFrame(step); addEventListener('keydown', keys)
     return () => { cancelAnimationFrame(frame); removeEventListener('keydown', keys) }
   }, [runs])
-  const start = () => { if (light) return; mine = paint; round_ = wheels; setLight(1); later.after(LIGHT, () => setLight(2)); later.after(LIGHT * 2, () => setLight(3)) }
-  const toot = () => { const t = honk(trip.current, round); setToots(n => n + 1); sound('toot'); if (t !== trip.current) { trip.current = t; setNow(t); tell.current.onGood(); later.after(350, () => sound('duck')) } }
+  const start = () => { if (light) return; mine = paint; round_ = wheels; setLight(1); later.after(LIGHT, () => setLight(2), true); later.after(LIGHT * 2, () => setLight(3), true) }
+  const toot = () => { const t = honk(trip.current, round); setToots(n => n + 1); sound('toot'); if (t !== trip.current) { trip.current = t; setNow(t); tell.current.onGood(); later.after(350, () => sound('duck'), true) } }
   const under = (e: PointerEvent) => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); drive(Math.floor(((o.up ? e.clientX - b.left : e.clientY - b.top) - o.side) / o.lane)) }
 
   const seen = Math.ceil(round.ahead / round.gap) + 2, end = now.end, ahead = Array.from({ length: seen + 1 }, (_, i) => now.next - 1 + i).filter(i => i >= 0 && (end === null || i + LEAD < end)), next = rows[now.next % rows.length]!, asked = asks && ahead.filter(i => i >= now.next).map(i => rows[i % rows.length]!).find(r => r.gates), long = 3 * o.lane, mid = (l: number) => o.side + (l + .5) * o.lane

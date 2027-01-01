@@ -411,11 +411,13 @@ where they signed in. Leaving it asks for a grown-up's PIN or password.
   counting, adding up, tracing, writing letters, the numbers up to 100
   and one's own name, first letters, patterns, music, and hide and seek. The child does it with
   its own hands, and something happens in the end: the rocket flies to the moon, the soup gets
-  eaten, the letters come to life. Every other puzzle is a picture of one of its own videos,
-  or you choose which videos. A level with the dinosaurs or the planets ends with a short film about
+  eaten, the letters come to life. For a puzzle the child picks one of four pictures, drawn ones and
+  some of its own videos, or you choose which videos. A game that is left in the middle goes on
+  there later, also on another device. A level with the dinosaurs or the planets ends with a short film about
   one of them, with real pictures, read aloud.
-  On the child's page you choose which ones there are, whether playing counts as watching time, and whether the levels grow by
-  themselves. It also shows how it goes: how long each game was played in the last four weeks, and
+  On the child's page you choose which ones there are, whether playing counts as watching time, and from
+  which level each game goes on. When the watching time is over you can give minutes for games alone.
+  It also shows how it goes: how long each game was played in the last four weeks, and
   which letters and numbers go well, are being practised or are still hard. A human voice names the letters and numbers, and the planet or dinosaur a child got right, in English or Dutch; you and the child
   can both turn it off. It is recorded beforehand and comes with the app, made with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) from the voices "rdh" (CC0) and "cori"
@@ -710,7 +712,7 @@ there without a link. UnTube tells you when such a sign-in stops your link.
   screen from the start. A switch under Settings → Appearance turns that off for one device. Over plain
   HTTP a phone only opens it in the browser.
 - On an iPad a video in full screen hides the clock too, in Safari. Apple does not give that to an app on the home
-  screen, nor to an iPhone held upright.
+  screen, nor to an iPhone held upright. On an iPad that app turns the bar with the clock black instead.
 
 ## Reliability Features
 

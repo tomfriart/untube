@@ -21,7 +21,7 @@ function Stick({ foods, of, area, asks, label }: { foods: readonly Food[]; of: n
   return <span class="ck-stick" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' })} style={boxed(box)}><i class="ck-wood" data-lies={lies ? '' : undefined} />{foods.map((f, i) => <span key={i} data-fruit={f} class="ck-spot ck-new" style={at(y(i), size * .94)}><Slice name={f} /></span>)}{asks && foods.length < of && <b class="ck-spot" style={{ ...at(y(foods.length), size * .9), fontSize: `${size * .62}px` }}>?</b>}</span>
 }
 export function PlaySkewer({ round, box, w, hint, idle, onGood, onMiss, onDone, onSay, onEarn }: Playing<Skewer>) {
-  const { want, shown, shelf, hands } = round, later = useLater(), k = counter(box, true), [put, putNow, setPut] = useNow(0), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
+  const { want, shown, shelf, hands } = round, later = useLater(), k = counter(box, true), [put, putNow, setPut] = useNow(0, 'put'), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later)
   const n = want.length, full = put === n, lies = grid(shelf.length, k.side), size = Math.min(lies.size * .9, 140), to = middleOf(k.work), card: Area = { x: 10, y: 10, w: k.card.w - 20, h: k.card.h - 20 }
   const slide = (f: Food) => {
     if (putNow.current >= n) return

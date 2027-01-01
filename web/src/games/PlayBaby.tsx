@@ -44,7 +44,7 @@ function Play(p: Playing<Nursing>) {
       {round.babies.map((look, i) => { const thought = wants(s, i); return <g key={look}>{has(s, i).filter(x => !WEARS.includes(x)).map((x, n) => <Lies key={x} of={x} many={many} i={i} n={n} />)}{thought && <Cloud many={many} i={i}>{thingOf(thought)}</Cloud>}</g> })}
       {!s.all && (j => j.how !== 'rub' && (j.how === 'put' || j.by === 'hold') && j.spots.map((x, i) => s.at(j.id, i) < 1 && <i key={i} {...(j.how === 'put' ? { 'data-spot': `${x.x} ${x.y} ${x.tool}` } : { 'data-hold': `${x.x} ${x.y} ${j.tool}` })} />))(now(s))}
     </>}
-    onBegin={() => onSay('')} onStage={n => { const was = nurseOf(stages[n - 1]![0]!.id); onSay(''); onTurn(n); if (was === 'burp') sound('burp'); if (was === 'wish' || was === 'burp') { setJoy(true); later.after(JOY, () => setJoy(false)) } }}
+    onBegin={() => onSay('')} onStage={n => { const was = nurseOf(stages[n - 1]![0]!.id); onSay(''); onTurn(n); if (was === 'burp') sound('burp'); if (was === 'wish' || was === 'burp') { setJoy(true); later.after(JOY, () => setJoy(false), true) } }}
     onWrong={(_, job) => { const c = job && nurseOf(job); onSay(c === 'nappy' ? t.shirt : c === 'dress' ? t.teddy : c === 'wish' ? t.look : '') }} onAll={() => { if (nurseOf(stages.at(-1)![0]!.id) === 'burp') sound('burp'); onEarn(); onSay(round.bed ? t.night : t.happy); later.after(round.bed ? SLEEPS : LOOKS, () => onDone()) }} />
 }
 const taskOf = (r: Nursing, turn: number) => { const c = nurseOf((stagesOf(r)[turn] ?? stagesOf(r)[0]!)[0]!.id); return r.cries ? 'cry' as const : r.babies.length > 1 && (c === 'milk' || c === 'burp' || c === 'wish') ? `${c}s` as const : c }

@@ -53,6 +53,11 @@ function spots(d: Dirt, level: number, c: Chance): Spot[] {
 export const STEP = 5
 /** `worn`: how far a tool has gone over it. */
 export type Points = { x: number; y: number; worn?: number }[]
+/** What is left of a layer, and how much it was; written down, a point is one number for its place and one for how far it is worn. */
+export interface Left { left: Points; of: number }
+const ROW = 100 / STEP
+export const pack = ({ left, of }: Left): number[] => [of, ...left.flatMap(p => [Math.floor(p.y / STEP) * ROW + Math.floor(p.x / STEP), Math.round((p.worn ?? 0) * 10) / 10])]
+export const unpack = ([of = 0, ...all]: number[]): Left => ({ of, left: Array.from({ length: all.length / 2 }, (_, i) => { const n = all[2 * i]!, worn = all[2 * i + 1]!; return { x: (n % ROW + .5) * STEP, y: (Math.floor(n / ROW) + .5) * STEP, ...(worn && { worn }) } }) })
 const inside = (spots: Spot[], x: number, y: number) => spots.some(s => Math.hypot(s.x - x, s.y - y) <= s.r)
 /** `on`: whether there is something of the toy there. */
 export function points(spots: Spot[] | 'all', on: (x: number, y: number) => boolean): Points {

@@ -36,7 +36,7 @@ function Patch({ id, at, wide, high, times, label, onGone, rubs, fingered }: Hea
       return { x: wide / 2 + (u * round * cols / 2 + ((i * 7) % 5 - 2) * .07 + (b % 2 ? .16 : -.16)) * w, y: high / 2 + (v * round * rows / 2 + ((i * 11) % 5 - 2) * .06) * h }
     }) }
   }, [])
-  const [left, leftNow, setLeft] = useNow<readonly number[]>(() => grains.map(() => times)), under = useRef(new Set<number>()), gone = useRef(false)
+  const [left, leftNow, setLeft] = useNow<readonly number[]>(() => grains.map(() => times), `sand.${id}`, was => was.length === grains.length), under = useRef(new Set<number>()), gone = useRef(false)
   /** What it comes over gets one time less: only by going over it again it goes further. All that lies between two points counts: a quick finger jumps. */
   const rub = (q: Point, from: Point, wideness: number) => {
     if (gone.current) return

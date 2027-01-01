@@ -13,6 +13,9 @@
    runs on up to the clock. Never hide it and lay nothing over it: lib/roof.ts tells why. */
 .roof, .veil { --strip: var(--roof, var(--sf)) }
 .roof { position: fixed; inset: 0 0 auto; z-index: 2147483647; height: max(12px, env(safe-area-inset-top)); background-color: var(--strip); -webkit-background-clip: text; background-clip: text; pointer-events: none }
+/* An iPad has it above every window (over() in lib/roof.ts). The rest undoes the browser's look of a popover. */
+.roof[popover] { display: block; width: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: visible; color: inherit }
+.roof::backdrop { display: none }
 /* An icon from before version 1.5.3 lets the page run on behind the clock. There it is painted. */
 .roof::before { content: ''; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top); background-color: inherit }
 /* Around the pane. On its side an iPhone has nothing behind the clock: there the strip keeps the colour that it needs again once it is turned back. */

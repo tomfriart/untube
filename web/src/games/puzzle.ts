@@ -1,5 +1,6 @@
 import { count, type Chance } from './chance'
 import type { About } from './game'
+import { longAgo } from './lately'
 import { SCENES, type SceneName } from './Living'
 
 /** Pieces beside each other and below each other; with more of them they are too small for a finger on a phone. */
@@ -8,12 +9,24 @@ const SIZES = [[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [5, 3], [4, 4], [6, 3], [
 const FAINT = [.42, .2, 0]
 export const WIDE = 4 / 3
 
-export interface Puzzle { cols: number; rows: number; faint: number; /** Of a video; '' is a drawing. */ picture: string; scene: SceneName; /** In which order they lie there. */ order: number[]; /** Which of them lie upside down. */ turned: number[] }
+/** `picture`: of a video; '' is the drawing, which is also there for a picture that does not come. */
+export interface Choice { picture: string; scene: SceneName }
+/** So many pictures a child chooses from. */
+const FOUR = 4
+export interface Puzzle { cols: number; rows: number; faint: number; /** One of these it will be; a single one is not a choice. */ choices: Choice[]; /** In which order they lie there. */ order: number[]; /** Which of them lie upside down. */ turned: number[] }
 /** From here on some do. */
 const TURNED = 41
-export function make(level: number, c: Chance, { pictures, chosen = [] }: About): Puzzle {
+/** What was not on offer for the longest time; what a grown-up chose goes before all else. */
+function choose(c: Chance, { pictures, chosen = [], lately = [] }: About): Choice[] {
+  const drawn = longAgo(c.mix(SCENES), lately, FOUR), some = (from: readonly string[], n: number) => longAgo(c.mix([...new Set(from)]), lately, n)
+  if (chosen.length) return some(chosen, FOUR).map((picture, i) => ({ picture, scene: drawn[i]! }))
+  const films = some(pictures, FOUR / 2); return c.mix(drawn.map((scene, i) => ({ picture: films[FOUR - 1 - i] ?? '', scene })))
+}
+/** What was on offer, for `lately`. */
+export const shows = (r: Puzzle) => r.choices.map(c => c.picture || c.scene)
+export function make(level: number, c: Chance, about: About): Puzzle {
   const [cols, rows] = SIZES[Math.floor((level - 1) / FAINT.length)]!, all = Array.from({ length: cols * rows }, (_, i) => i)
-  return { cols, rows, faint: FAINT[(level - 1) % FAINT.length]!, picture: chosen.length ? chosen[(level - 1) % chosen.length]! : level % 2 === 0 && pictures.length ? c.pick(pictures) : '', scene: SCENES[Math.floor((level - 1) / 2) % SCENES.length]!, order: c.mix(all), turned: level < TURNED ? [] : c.some(all, count(level - TURNED + 1, 3, 30)) }
+  return { cols, rows, faint: FAINT[(level - 1) % FAINT.length]!, choices: choose(c, about), order: c.mix(all), turned: level < TURNED ? [] : c.some(all, count(level - TURNED + 1, 3, 30)) }
 }
 
 type At = readonly [number, number]

@@ -14,7 +14,7 @@ import { counter, type Flavour, type IceCream, type Strew } from './treats'
 
 const WHO = 6, SERVED = 1200, TAPPED = 1 / 3
 export function PlayIce({ round, box, w, hint, idle, onGood, onMiss, onDone, onTurn, onSay, onEarn }: Playing<IceCream>) {
-  const { scoops, tubs, strew, jars, hands } = round, later = useLater(), k = counter(box, true), [put, putNow, setPut] = useNow(0), [dug, dugNow, setDug] = useNow<{ f: Flavour; part: number } | null>(null), [strewn, strewnNow, setStrewn] = useNow(0), [pours, setPours] = useState<Strew | null>(null), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later), [open, look] = useHides(round.hides, later), last = useRef<Point | null>(null)
+  const { scoops, tubs, strew, jars, hands } = round, later = useLater(), k = counter(box, true), [put, putNow, setPut] = useNow(0, 'put'), [dug, dugNow, setDug] = useNow<{ f: Flavour; part: number } | null>(null, 'dug'), [strewn, strewnNow, setStrewn] = useNow(0, 'strewn'), [pours, setPours] = useState<Strew | null>(null), [eats, setEats] = useState(false), [no, shake] = useNo(later), [asks, ask] = useAsk(later), [open, look] = useHides(round.hides, later), last = useRef<Point | null>(null)
   const n = scoops.length, full = put === n, done = strewn >= 1, cone = inside(k.work, 100 / highOf(n)), mid = middleOf(k.work), lies = grid(full ? jars.length : tubs.length, k.side), size = Math.min(lies.size * .94, 170), wrong = () => { if (shake()) onMiss() }
   const land = (f: Flavour) => {
     if (putNow.current >= n) return
