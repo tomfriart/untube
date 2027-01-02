@@ -380,6 +380,18 @@ class ServerTests(Listed):
             self.make_due('a')
         self.assertEqual([(r['video_id'], r['channel_id'], r['reason']) for r in self.ask('GET', '/skipped/details').get_json()], [('a', 'UCa', 'disk I/O error')])
 
+    def test_a_half_of_an_earlier_try_is_not_the_video(self):
+        """It was cut short, and this time YouTube gave other formats: then yt-dlp leaves that half where it is. It has no sound."""
+        folder = backend.DOWNLOADS_DIR / 'Channel A'
+        for n, half in enumerate(('f137', 'f399-drc', 'temp', 'f140')):
+            vid = f'half{n}'; left = []
+
+            def during(v, half=half, left=left):
+                where = next(d for d in [*folder.rglob('*'), folder] if d.is_dir() and not any(x.is_dir() for x in d.iterdir())); left.append(where / f'A first [{v}].{half}.mp4'); left[0].write_bytes(b'half')
+            with self.subTest(half):
+                kit.youtube(self, during=during); self.add(vid); backend._download(downloads.take(self.conn))
+                self.assertTrue(left[0].exists()); self.assertTrue(library.facts(self.conn, vid)['file_path'].endswith(f'[{vid}].mp4'), library.facts(self.conn, vid)['file_path'])
+
     def test_nothing_starts_while_a_backup_is_put_back(self):
         self.add('a')
         with mock.patch.object(backend, '_validate_backup_db', side_effect=lambda _: self.assertIsNone(backend._next_download()) or 'no good'), mock.patch.object(backend.Path, 'exists', return_value=True):

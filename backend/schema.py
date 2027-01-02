@@ -10,6 +10,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 VERSION = 35
+# The last UnTube on GitHub with each form of the library, for who has to go back to it. A new form gets a line here, with the version it comes with.
+MADE_BY = {7: '2.3.0', 8: '3.0.0', 9: '3.1.0', 10: '3.1.0', 11: '3.1.0', 12: '3.2.0', 14: '3.3.0', 16: '3.5.0', 19: '3.10.0', 24: '4.0.2', 26: '4.1.2', 27: '4.2.0', 28: '4.3.2', 29: '4.5.1', 31: '4.6.1', 33: '4.8.0', 34: '4.9.0', 35: '4.10.5'}
+
+
+def made_by(version):
+    """The UnTube that opens a library of this form. Some forms were never published."""
+    known = MADE_BY.get(version, '' if version > 7 else '2.2.0')
+    return f'UnTube {known}' if known else 'the UnTube you had before'
+
 
 TABLES = '''
 CREATE TABLE people (

@@ -139,6 +139,14 @@ class StartTests(unittest.TestCase):
                 self.assertEqual(str(e.exception), f'The library could not be moved to version {schema.VERSION}: playlists: 2, was 3. Nothing was changed. '
                                                    f'Start UnTube {before} again; your library is as it was.')
 
+    def test_every_form_has_an_untube_to_go_back_to(self):
+        """Somebody comes from any version that was published. When the form changes, a line comes to this list."""
+        self.assertIn(schema.VERSION, schema.MADE_BY)
+        for version, before in ((34, 'UnTube 4.9.0'), (33, 'UnTube 4.8.0'), (28, 'UnTube 4.3.2'), (16, 'UnTube 3.5.0'), (12, 'UnTube 3.2.0'), (6, 'UnTube 2.2.0'), (0, 'UnTube 2.2.0'), (20, 'the UnTube you had before')):
+            with self.subTest(version), mock.patch.object(schema, 'version', return_value=version), mock.patch.object(move7, 'run', side_effect=move7.MoveFailed('x')), self.assertRaises(SystemExit) as e:
+                backend.init_db()
+            self.assertIn(f'Start {before} again;', str(e.exception))
+
 
 if __name__ == '__main__':
     unittest.main()

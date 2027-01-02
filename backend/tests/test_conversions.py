@@ -166,6 +166,11 @@ class ConversionTests(unittest.TestCase):
             self.ask(0); self.made[0].fail(); time.sleep(.3)
         said = ' '.join(r.getMessage() for r in log.records); self.assertNotIn(str(self.source), said); self.assertIn('the video', said)
 
+    def test_one_that_takes_hours_is_stopped_and_did_not_break_off(self):
+        with self.assertLogs('app', 'INFO') as log, mock.patch.object(c, 'LONGEST', 60):
+            self.ask(0); self.made[0].make(0, 1); c.running['x_480_1']['started'] -= 80; os.utime(self.root / 'x_480_1'); c.clean(self.root); time.sleep(.2)
+        self.assertEqual([(r.levelname, re.sub(r' in .*', '', r.getMessage())) for r in log.records if 'planted' not in r.getMessage()], [('INFO', 'HLS [x_480]: starts at 0:00, by the processor'), ('INFO', 'HLS [x_480]: stopped, 8 s of video')]); self.assertEqual(c.running, {})
+
     def test_who_leaves_is_no_error(self):
         with self.assertNoLogs('app', 'ERROR'):
             answer = self.ask(0); c.stop('x', 480, 1); self.assertEqual(answer(), 404)

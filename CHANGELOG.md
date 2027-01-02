@@ -1,5 +1,20 @@
 # Changelog
 
+## [4.10.5] - 2027-01-02
+### Changed
+- A subtitle file without any subtitles in it is refused with a clear message, instead of being kept
+- When YouTube cannot be reached, adding a channel for a child says so, instead of saying that there is no such channel
+
+### Fixed
+- A subtitle file of your own works in every usual kind of writing, such as older Windows files and UTF-16, and with times without hours. Films show such lines now as well
+- A new playlist made from a video gets that video at once, also on a slow connection
+- Restarting UnTube from its page, or restoring a backup, left a running conversion going on by itself
+- What is left of an interrupted download is no longer taken for the video
+- A conversion that was stopped after four hours is no longer written down as an error
+- When two checks for new videos failed one after the other, the channels of the first one lost their early retry
+- Checking a paused channel by hand was dropped when a check of everything was waiting too
+- The message about a failed update of the library named the wrong version to go back to
+
 ## [4.10.4] - 2027-01-02
 ### Added
 - A small live log of converting, in the section Converting: what converts each video, how fast it goes, and in red what went wrong and why

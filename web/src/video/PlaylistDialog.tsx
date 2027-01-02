@@ -14,11 +14,11 @@ export function PlaylistDialog() {
   return v && <Choose key={v.id} v={v} />
 }
 function Choose({ v }: { v: ToList }) {
-  const [within, setWithin] = useState<string[] | null>(null), [name, setName] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false)
+  const [within, setWithin] = useState<string[]>([]), [known, setKnown] = useState(false), [name, setName] = useState(''), [text, setText] = useState(''), [busy, setBusy] = useState(false)
   const close = () => { choosing.value = null }
-  useEffect(() => { api<Playlist[]>(`/api/playlists/for-video/${encodeURIComponent(v.id)}`).then(p => setWithin(p.map(x => x.id)), () => setWithin([])) }, [])
-  const flip = async (p: { id: string }) => {
-    const on = !within!.includes(p.id), mark = (yes: boolean) => setWithin(w => yes ? [...w!, p.id] : w!.filter(id => id !== p.id))
+  useEffect(() => { api<Playlist[]>(`/api/playlists/for-video/${encodeURIComponent(v.id)}`).then(p => setWithin(w => [...w, ...p.map(x => x.id)]), () => {}).then(() => setKnown(true)) }, [])
+  const put = async (p: { id: string }, on: boolean) => {
+    const mark = (yes: boolean) => setWithin(w => yes ? [...w, p.id] : w.filter(id => id !== p.id))
     mark(on)
     if (!await (on ? putInPlaylist : takeFromPlaylist)(p, ...v.parts ?? [v.id])) mark(!on)
   }
@@ -27,14 +27,14 @@ function Choose({ v }: { v: ToList }) {
     if (!name.trim() || busy) return
     setBusy(true)
     const p = await createPlaylist(name.trim(), text.trim())
-    if (p) { setName(''); setText(''); await flip(p) }
+    if (p) { setName(''); setText(''); await put(p, true) }
     setBusy(false)
   }
   return (
     <Dialog open title={msg`Add to playlist`} onClose={close}>
       <p class="mut">{v.title}</p>
       {playlists.value.length > 0 && <ul class="picks">{playlists.value.map(p => (
-        <li key={p.id}><label class="pick"><input type="checkbox" disabled={!within} checked={!!within?.includes(p.id)} onChange={() => { void flip(p) }} /><Icon name="queue_music" size={20} /><span class="t1">{p.name || p.id}</span></label></li>
+        <li key={p.id}><label class="pick"><input type="checkbox" disabled={!known} checked={within.includes(p.id)} onChange={() => { void put(p, !within.includes(p.id)) }} /><Icon name="queue_music" size={20} /><span class="t1">{p.name || p.id}</span></label></li>
       ))}</ul>}
       <form class="stack" onSubmit={create}>
         <label class="stack"><span class="lbl">{msg`New playlist`}</span><input class="field" value={name} placeholder={msg`Name`} maxLength={200} onInput={e => setName(e.currentTarget.value)} /></label>

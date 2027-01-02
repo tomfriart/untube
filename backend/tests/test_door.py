@@ -357,6 +357,15 @@ class SignInTests(DoorCase):
 
 
 class RestoreTests(DoorCase):
+    def test_what_converts_ends_with_untube(self):
+        """An ffmpeg that writes files goes on without UnTube. The films first: a player that still asks for a piece of a video would begin a new one."""
+        self.family(); robin, done = Browser(), []; robin.sign_in('Robin', ROBIN); name = backend._backup_db('manual').name
+        with mock.patch.object(backend.os, '_exit', lambda code: done.append('end')), mock.patch.object(backend.time, 'sleep'), mock.patch.object(backend.conversions, 'stop_all', lambda: done.append('videos')), \
+             mock.patch.object(backend.filmstream, 'stop_all', lambda: done.append('films')), mock.patch.object(backend.threading, 'Thread', lambda target, args=(), **_: mock.Mock(start=lambda: target(*args))):
+            self.assertEqual(robin.post('/app/restart', {})[0], 200); self.assertEqual(done, ['films', 'videos', 'end']); done.clear()
+            self.assertEqual(robin.post('/backups/restore', {'name': name})[0], 200); self.assertEqual(done, ['films', 'videos', 'end'])
+        backend._hold_downloads.clear()
+
     def restore(self, browser, name=None, **more):
         with mock.patch.object(backend.os, '_exit'), mock.patch.object(backend.time, 'sleep'):
             r = browser.post('/backups/restore', {'name': name, **more})

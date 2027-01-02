@@ -7,6 +7,7 @@ import access
 import children
 import downloads
 import following
+import helpers
 import library
 import people
 import schema
@@ -141,6 +142,11 @@ class AloneTests(Picked):
         self.assertEqual([self.r.post(self.at, s)[0] for s in ({}, {'url': ''}, {'url': 5})], [400] * 3); access.server.channel = lambda url: None
         self.assertEqual(self.r.post(self.at, {'url': '@nobody'}), (400, {'error': 'There is no such channel on YouTube.'}))
 
+    def test_when_youtube_can_not_be_reached(self):
+        """That says nothing about the channel."""
+        access.server.channel = mock.Mock(side_effect=helpers.NoAnswer)
+        self.assertEqual(self.r.post(self.at, {'url': '@tidepool'}), (502, {'error': 'YouTube does not answer. Try again in a moment.'}))
+
     def test_who_asks_an_admin_first(self):
         with mock.patch.object(children, 'asks', lambda: True):
             self.assertEqual(self.r.post(self.at, {'url': '@tidepool'}), (409, {'error': 'New videos ask an admin first.'})); self.way()
@@ -149,9 +155,23 @@ class AloneTests(Picked):
 
 class LinkTests(unittest.TestCase):
     def test_what_somebody_types(self):
-        with mock.patch.object(kit.backend, 'get_channel_info', side_effect=lambda url: {'id': 'UCz', 'name': url, 'more': 1}) as asked:
+        with mock.patch.object(kit.backend, 'get_channel_info', side_effect=lambda url, **_: {'id': 'UCz', 'name': url, 'more': 1}) as asked:
             self.assertEqual([kit.backend._channel_of(t)['name'] for t in ('@tide', 'youtube.com/@tide', 'https://www.youtube.com/channel/UCz')], ['https://www.youtube.com/@tide', 'https://youtube.com/@tide', 'https://www.youtube.com/channel/UCz'])
             self.assertNotIn('more', kit.backend._channel_of('@tide')); asked.reset_mock(); self.assertEqual([kit.backend._channel_of(t) for t in ('https://elsewhere.example/@tide', 'https://[x')], [None, None]); asked.assert_not_called()
+
+    def test_there_is_none_or_youtube_says_nothing(self):
+        said, backend = [], kit.backend; kit.empty_library(self)
+        def page(url, download): said.append(url.rpartition('/')[2]); raise backend.yt_dlp.utils.DownloadError(f'ERROR: [youtube:tab] @x: {wrong}')  # noqa: E704
+        with mock.patch.object(backend.yt_dlp, 'YoutubeDL') as tube, mock.patch.object(backend.time, 'sleep'):
+            tube.return_value.__enter__.return_value.extract_info = page
+            for wrong in ('Unable to download API page: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)', 'YouTube said: This channel does not exist.', 'This channel does not have a streams tab'):
+                with self.subTest(wrong): said.clear(); self.assertIsNone(backend._channel_of('@x')); self.assertEqual(said, ['videos', 'shorts', 'streams'])
+            for wrong in ("Unable to download API page: HTTPSConnection(host='www.youtube.com', port=443): Failed to resolve", 'HTTP Error 429: Too Many Requests', 'The read operation timed out'):
+                with self.subTest(wrong), self.assertRaises(helpers.NoAnswer): backend._channel_of('@x')
+                with self.subTest(wrong): self.assertIsNone(backend.get_channel_info('https://www.youtube.com/@x'))
+            for link in ('https://youtu.be/aaaaaaaaaaa',):
+                with self.assertRaises(helpers.NoAnswer): backend._channel_of(link)
+                wrong = 'Private video. Sign in if you have been given access to this video'; self.assertIsNone(backend._channel_of(link))
 
 
 class SingleTests(Picked):

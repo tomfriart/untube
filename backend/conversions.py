@@ -79,7 +79,7 @@ def clean(root):
             if running[k]['proc'].poll() is not None:
                 del running[k]  # finished: its pieces stay
             elif now - running[k]['started'] > LONGEST:
-                _kill(running.pop(k)['proc'])
+                _halt(running.pop(k))
         active = {v['dir'] for v in running.values()}
     for d in root.iterdir() if root.exists() else ():
         try:

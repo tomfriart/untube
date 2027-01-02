@@ -19,6 +19,7 @@ import admin
 import door
 import feed
 import filmcare
+import filmfile
 import filmlist
 import films
 import filmstream
@@ -57,7 +58,7 @@ import watching
 import wishes
 from access import level
 from helpers import (
-    channels_in, is_permanent_error, normalize_channel_url, plain_error, retry_delay,
+    HALF, NoAnswer, channels_in, is_not_there, is_permanent_error, normalize_channel_url, plain_error, retry_delay,
     safe_filename, safe_folder, subtitle_glob_pattern, subtitle_lang,
     effective_max_duration, duration_limit_raised,
 )
@@ -191,7 +192,7 @@ _shutting_down = threading.Event()
 
 # ─── SQLite layer ────────────────────────────────────────────────────
 
-APP_VERSION = '4.10.4'
+APP_VERSION = '4.10.5'
 START_TIME = time.time()
 
 _local = threading.local()
@@ -397,8 +398,7 @@ def init_db():
             for backup in (DATA_DIR / 'backups').glob('*-before-v*.sqlite'):
                 _fix_ownership(backup)
     except move7.MoveFailed as e:
-        made_by = {12: '3.2.0', 11: '3.1.0', 10: '3.1.0', 9: '3.1.0', 8: '3.0.0', 7: '2.3.0'}.get(version, '2.2.0')
-        raise SystemExit(f'The library could not be moved to version {schema.VERSION}: {e}. Nothing was changed. Start UnTube {made_by} again; your library is as it was.')
+        raise SystemExit(f'The library could not be moved to version {schema.VERSION}: {e}. Nothing was changed. Start {schema.made_by(version)} again; your library is as it was.')
 
     downloads.recover(_get_conn())
     _tidy()
@@ -776,7 +776,9 @@ def base_opts():
     return opts
 
 
-def get_channel_info(url):
+def get_channel_info(url, tell=False):
+    """What YouTube says of a channel, or None. `tell`: NoAnswer when YouTube could not be asked, so that None means there is no such channel."""
+    wrong = None
     try:
         original = (url or '').strip()
         norm = normalize_channel_url(original)
@@ -795,12 +797,21 @@ def get_channel_info(url):
             url = norm
 
         def _fetch():
-            with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'playlist_items': '1',
-                                   'ignoreerrors': True}) as ydl:
+            nonlocal wrong
+            with yt_dlp.YoutubeDL({**base_opts(), 'extract_flat': True, 'playlist_items': '1'}) as ydl:
                 # A channel with only Shorts has no page with videos, and one that is only live neither of them.
-                return next((info for page in ('videos', 'shorts', 'streams') if (info := ydl.extract_info(f"{url.rstrip('/')}/{page}", download=False))), None)
+                for page in ('videos', 'shorts', 'streams'):
+                    try:
+                        if info := ydl.extract_info(f"{url.rstrip('/')}/{page}", download=False):
+                            return info
+                    except yt_dlp.utils.DownloadError as e:
+                        if not is_not_there(e):
+                            wrong = e
+            return None
         info = _retry(_fetch, label=f'get_channel_info({url})')
         if not info:
+            if tell and wrong:
+                raise NoAnswer
             return None
         resolved = info.get('channel_url') or info.get('uploader_url') or info.get('webpage_url') or url
         resolved = normalize_channel_url(resolved) or url
@@ -811,8 +822,13 @@ def get_channel_info(url):
             'thumbnail': info.get('thumbnails', [{}])[-1].get('url', '') if info.get('thumbnails') else '',
             'subscriber_count': info.get('channel_follower_count'),
         }
+    except NoAnswer:
+        raise
     except Exception as e:
-        logger.error(f"Channel info error: {e}"); return None
+        logger.error(f"Channel info error: {e}")
+        if tell and not is_not_there(e):
+            raise NoAnswer from None
+        return None
 
 
 def fetch_video_stub(vid, url=None):
@@ -1245,34 +1261,6 @@ def process_subtitle_jobs():
         subtitle_running.release()
 
 
-def _srt_to_vtt(text):
-    """Small SRT → WebVTT converter for uploaded subtitle files."""
-    import re
-    text = str(text or '').replace('\r\n', '\n').replace('\r', '\n')
-    lines = text.split('\n')
-    out = ['WEBVTT', '']
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
-        if not line:
-            i += 1
-            continue
-        if line.isdigit():
-            i += 1
-            continue
-        if '-->' in line:
-            line = re.sub(r'(\d{1,2}:\d{2}:\d{2}),(\d{3})', r'\1.\2', line)
-            out.append(line)
-            i += 1
-            while i < len(lines) and lines[i].strip():
-                out.append(lines[i].rstrip())
-                i += 1
-            out.append('')
-        else:
-            i += 1
-    return '\n'.join(out).rstrip() + '\n'
-
-
 def _probe_media(path):
     """Return basic media facts, or None when the file is not playable."""
     try:
@@ -1501,7 +1489,7 @@ def _download_one(job, channel):
     ch_base = DOWNLOADS_DIR / safe_ch
     for root, dirs, files in os.walk(str(ch_base)):
         for f in files:
-            if vid in f and f.endswith('.mp4') and not f.endswith('.part'):
+            if vid in f and f.endswith('.mp4') and not HALF.search(f):
                 full = Path(root) / f
                 fp = str(full.relative_to(DOWNLOADS_DIR))
                 break
@@ -1656,7 +1644,7 @@ CHANNEL_CHECK_RETRY_ATTEMPTS = 2
 
 
 def _schedule_channel_retry(channel_ids, attempt):
-    """Retry transient channel-check failures without waiting for the full interval."""
+    """Retry transient channel-check failures without waiting for the full interval. Those of an earlier check that still wait come along, at the moment that was meant for them."""
     if _shutting_down.is_set() or not scheduler.running:
         return
     ids = sorted({str(cid) for cid in channel_ids if cid})
@@ -1665,6 +1653,9 @@ def _schedule_channel_retry(channel_ids, attempt):
     delay = CHANNEL_CHECK_RETRY_MINUTES * attempt
     run_at = datetime.now(timezone.utc) + timedelta(minutes=delay)
     try:
+        if waits := scheduler.get_job('chk-retry'):
+            ids, attempt, run_at = sorted({*ids, *waits.args[1]}), min(attempt, waits.args[2]), min(run_at, waits.next_run_time)
+            delay = max(1, round((run_at - datetime.now(timezone.utc)).total_seconds() / 60))
         scheduler.add_job(
             check_for_new_videos, 'date', run_date=run_at,
             args=[None, ids, attempt], id='chk-retry',
@@ -1692,11 +1683,14 @@ def _run_pending_checks():
         return
 
     def _run():
+        rest = pending
         if (None, None, None) in pending:
             check_for_new_videos()
-        else:
-            for cid, person, of in pending:
-                check_for_new_videos(cid, person=person, of=of)
+            # That leaves out what somebody paused. Who asked for it by hand still gets it.
+            done = {(ch['id'], f['person']) for ch in following.to_check(_get_conn()) for f in ch['followers']}
+            rest = [p for p in pending if p[0] and p[:2] not in done]
+        for cid, person, of in rest:
+            check_for_new_videos(cid, person=person, of=of)
     threading.Thread(target=_run, daemon=True).start()
 
 
@@ -1996,8 +1990,8 @@ def _channel_link(text):
 
 
 def _channel_of(text):
-    """The channel somebody means, as YouTube has it. None: there is none."""
-    info = get_channel_info(link) if (link := _channel_link(text)) else None
+    """The channel somebody means, as YouTube has it. None: there is none. NoAnswer: nobody knows."""
+    info = get_channel_info(link, tell=True) if (link := _channel_link(text)) else None
     return info and {k: info.get(k) for k in ('id', 'name', 'url', 'thumbnail', 'subscriber_count')}
 
 
@@ -2226,12 +2220,15 @@ def r_subtitle_upload(vid):
     raw = upload.read(2 * 1024 * 1024 + 1)
     if len(raw) > 2 * 1024 * 1024:
         return jsonify({'error': 'Subtitle file is too large (max 2 MB)'}), 413
-    text = raw.decode('utf-8-sig', 'replace').strip()
+    text = filmfile.read(raw).strip()
     if not text:
         return jsonify({'error': 'Subtitle file is empty'}), 400
     name = (upload.filename or '').lower()
     if name.endswith('.srt'):
-        text = _srt_to_vtt(text)
+        said = filmfile.lines(raw)
+        if not said:
+            return jsonify({'error': 'There are no subtitles in this file'}), 400
+        text = filmfile.vtt(said)
     elif name.endswith('.vtt'):
         if not text.lstrip().startswith('WEBVTT'):
             text = 'WEBVTT\n\n' + text
@@ -3226,10 +3223,7 @@ def _put_back(source, safety):
         return jsonify({'error': f'Restore failed: {e}',
                         'safety_backup': safety.name}), 500
 
-    def _restart():
-        time.sleep(1.5)
-        os._exit(0)
-    threading.Thread(target=_restart, daemon=True).start()
+    threading.Thread(target=_end, args=(1.5,), daemon=True).start()
     return jsonify({'ok': True, 'restarting': True,
                     'safety_backup': safety.name})
 
@@ -4961,12 +4955,7 @@ def r_app_restart():
         return jsonify({'error': f'{active} download(s) in progress; try again when idle'}), 409
     logger.info('Restart requested from the web UI; supervisor will bring the app back up')
     log_activity(None, 'info', 'system', 'Restart requested from the web UI')
-
-    def _do_restart():
-        time.sleep(1.5)
-        os._exit(0)
-
-    threading.Thread(target=_do_restart, daemon=True).start()
+    threading.Thread(target=_end, args=(1.5,), daemon=True).start()
     return jsonify({'ok': True})
 
 
@@ -5132,7 +5121,7 @@ def _scan_downloads():
 
         # Almost every file is already in the library. Recognise it by its
         # path or by the "[VID_ID]" in its name before running ffprobe on it.
-        if re.search(r'(^[\w-]{11}|\])\.(temp|f[\w-]+)$', mp4.stem):
+        if HALF.search(mp4.name):
             continue  # one half of a download that was cut short; yt-dlp goes on with it
         m = re.search(r'\[([A-Za-z0-9_-]+)\]$', mp4.stem)
         name_vid = m.group(1) if m else ''
@@ -5253,6 +5242,17 @@ def _auto_cleanup_parts():
             logger.info(f"Removed {purged} quarantined file(s) older than {days} days")
 
 
+def _end(after=0):
+    """Ends UnTube, `after` so many seconds, and with it what still converts: an ffmpeg that writes files goes on by itself. The films first, as a player that still asks for a piece of a video begins a new one."""
+    time.sleep(after)
+    for what in (filmstream, conversions):
+        try:
+            what.stop_all()
+        except Exception as e:
+            logger.warning(f'What converts could not be stopped: {e}')
+    os._exit(0)
+
+
 def _handle_shutdown(signum, frame):
     if _shutting_down.is_set():
         os._exit(0)
@@ -5270,12 +5270,7 @@ def _handle_shutdown(signum, frame):
     except Exception:
         pass
     workers.stop(8)
-    try:
-        conversions.stop_all()
-        filmstream.stop_all()
-    except Exception:
-        pass
-    os._exit(0)
+    _end()
 
 
 if __name__ == '__main__':

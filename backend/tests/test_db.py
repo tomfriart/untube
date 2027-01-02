@@ -176,6 +176,26 @@ class DatabaseTests(unittest.TestCase):
         path.unlink(missing_ok=True)
         (backend.DOWNLOADS_DIR / v['subtitle_path']).unlink(missing_ok=True)
 
+    def test_subtitles_of_every_kind_by_hand(self):
+        rel, client = 'Test/Kinds [kinds123456].mp4', backend.app.test_client()
+        path = backend.DOWNLOADS_DIR / rel; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b'0'); made = path.with_name('Kinds [kinds123456].nl.vtt')
+        self.addCleanup(path.unlink, missing_ok=True); self.addCleanup(made.unlink, missing_ok=True)
+        kit.video(backend._get_conn(), 'kinds123456', channel_id='test-channel', channel_name='Test Channel', file_path=rel); self.addCleanup(kit.forget, 'kinds123456')
+
+        def send(data, name='x.srt'):
+            made.unlink(missing_ok=True)
+            r = client.post('/api/videos/kinds123456/subtitles', headers={'X-API-Key': 'testkey'}, data={'file': (io.BytesIO(data), name), 'lang': 'nl'}, content_type='multipart/form-data')
+            return r.status_code, made.read_text(encoding='utf-8') if made.exists() else r.get_json()['error']
+        said = '1\n00:00:01,000 --> 00:00:02,500\nCafé, één\n'; good = (200, 'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nCafé, één\n')
+        for how in ('utf-8', 'utf-8-sig', 'cp1252', 'utf-16'):
+            with self.subTest(how):
+                self.assertEqual(send(said.encode(how)), good); self.assertEqual(send(good[1].encode(how), 'x.vtt'), (200, good[1].strip()))
+        for times in ('00:01,000 --> 00:02,500', '0:00:01,0 --> 0:00:02,5', '00:00:01.000 --> 00:00:02.500'):
+            with self.subTest(times): self.assertEqual(send(said.replace('00:00:01,000 --> 00:00:02,500', times).encode()), good)
+        self.assertEqual(send(b'00:01.000 --> 00:02.500 line:0\nhello', 'x.vtt'), (200, 'WEBVTT\n\n00:01.000 --> 00:02.500 line:0\nhello'))
+        for nothing in (b'only words', said.encode('utf-16-le')[2:]): self.assertEqual(send(nothing), (400, 'There are no subtitles in this file'))
+        self.assertEqual(send(b' \n'), (400, 'Subtitle file is empty'))
+
     def test_subtitle_tracks_list_and_serve(self):
         rel = 'Tracks/Track test [trk12345].mp4'
         path = backend.DOWNLOADS_DIR / rel
@@ -495,6 +515,7 @@ class DatabaseTests(unittest.TestCase):
     def test_schedule_channel_retry_adds_job(self):
         fake_scheduler = mock.Mock()
         fake_scheduler.running = True
+        fake_scheduler.get_job.return_value = None
         with mock.patch.object(backend, 'scheduler', fake_scheduler), \
              mock.patch.object(backend, 'log_activity'):
             backend._shutting_down.clear()
@@ -503,6 +524,18 @@ class DatabaseTests(unittest.TestCase):
         kwargs = fake_scheduler.add_job.call_args.kwargs
         self.assertEqual(kwargs['args'], [None, ['a-channel', 'b-channel'], 1])
         self.assertEqual(kwargs['id'], 'chk-retry')
+
+    def test_a_second_retry_takes_the_first_along(self):
+        """Two checks with channels that failed: both lists have their turn, at the moment of the first."""
+        from apscheduler.schedulers.background import BackgroundScheduler
+        real = BackgroundScheduler(); real.start(paused=True); self.addCleanup(real.shutdown, wait=False)
+        with mock.patch.object(backend, 'scheduler', real), mock.patch.object(backend, 'log_activity'):
+            backend._shutting_down.clear()
+            backend._schedule_channel_retry(['a', 'b'], 1); first = real.get_job('chk-retry').next_run_time
+            backend._schedule_channel_retry(['c', 'b'], 2); [job] = real.get_jobs()
+            self.assertEqual((list(job.args), job.next_run_time), ([None, ['a', 'b', 'c'], 1], first))
+            real.remove_all_jobs(); backend._schedule_channel_retry(['z'], 2); backend._schedule_channel_retry(['y'], 1); [job] = real.get_jobs()
+            self.assertEqual(list(job.args), [None, ['y', 'z'], 1]); self.assertLess(job.next_run_time - backend.datetime.now(backend.timezone.utc), backend.timedelta(minutes=16))
 
     def test_subtitle_seed_for_existing_videos(self):
         conn = backend._get_conn()
@@ -701,6 +734,22 @@ class DatabaseTests(unittest.TestCase):
             backend._run_pending_checks()
         T.assert_called_once()
         self.assertEqual(backend._pending_checks, set())
+
+    def _after_a_check(self, *waits, looked_at=()):
+        asked = []
+        for w in waits: backend._queue_pending_check(*w)
+        with mock.patch.object(backend, 'check_for_new_videos', lambda cid=None, **how: asked.append((cid, how.get('person'), how.get('of')))), \
+             mock.patch.object(backend.threading, 'Thread', lambda target, **_: mock.Mock(start=target)), \
+             mock.patch.object(backend.following, 'to_check', return_value=[{'id': cid, 'followers': [{'person': p} for p in who]} for cid, who in looked_at]):
+            backend._run_pending_checks()
+        return asked
+
+    def test_a_check_of_everything_leaves_out_what_is_paused(self):
+        """Who asks for a paused channel by hand gets that too, and what was looked at already is not looked at twice."""
+        everything, paused, by_another = (None, None, None), ('UCpaused', 1, None), ('UCa', 2, None)
+        self.assertEqual(self._after_a_check(everything, paused, by_another, ('UCa', 1, None), (None, None, 1), looked_at=[('UCa', [1])])[0], everything)
+        self.assertEqual(set(self._after_a_check(everything, paused, by_another, ('UCa', 1, None), (None, None, 1), looked_at=[('UCa', [1])])[1:]), {paused, by_another})
+        self.assertEqual(self._after_a_check(paused), [paused])
 
 
     # ── fixes pass 2026-12-09 ───────────────────────────────────────────

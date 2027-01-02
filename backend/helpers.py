@@ -18,6 +18,10 @@ def safe_filename(title, max_chars=80):
     return safe[:max_chars] if safe else 'video'
 
 
+# One half of a download that was cut short, or the video without its last step: yt-dlp goes on with it, or leaves it where it is.
+HALF = re.compile(r'(^[\w-]{11}|\])\.(temp|f[\w-]+)\.mp4$')
+
+
 # ── Error classification ─────────────────────────────────────────────
 
 # Errors that will not resolve themselves by retrying. Keep these specific:
@@ -45,6 +49,15 @@ PERMANENT_ERROR_MARKERS = (
 def is_permanent_error(err):
     msg = str(err or '').lower()
     return any(marker in msg for marker in PERMANENT_ERROR_MARKERS)
+
+
+class NoAnswer(Exception):
+    """YouTube could not be reached, or did not want to answer. That says nothing about what it was asked for."""
+
+
+def is_not_there(err):
+    """Whether YouTube says that there is no such page, or no such channel."""
+    return bool(re.search(r'HTTP Error 404|does not exist|does not have a|has been terminated', str(err))) or is_permanent_error(err)
 
 
 def plain_error(err):

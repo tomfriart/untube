@@ -223,24 +223,28 @@ def beside(path):
     return sorted(found, key=lambda s: (s['kind'] == 'forced', s['lang'], s['kind'] != '', s['name']))
 
 
-MOMENT = r'(\d{1,2}):(\d{2}):(\d{2})(?:[,.](\d{1,3}))?'
+MOMENT = r'(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[,.](\d{1,3}))?'
 TIMES = re.compile(rf'^\s*{MOMENT}\s*-->\s*{MOMENT}.*$')
 
 
-def lines(data):
-    """What an .srt says, in whatever character set: [(from, to, text)], in seconds."""
-    for how in ('utf-16',) if data[:2] in (b'\xff\xfe', b'\xfe\xff') else ('utf-8-sig', 'cp1252', 'latin-1'):
+def read(data):
+    """The text in a file with subtitles, in whatever character set."""
+    for how in ('utf-16',) if data[:2] in (b'\xff\xfe', b'\xfe\xff') else ('utf-8-sig', 'cp1252'):
         try:
-            text = data.decode(how)
-            break
+            return data.decode(how)
         except UnicodeDecodeError:
-            text = data.decode('latin-1')
-    out, rows = [], text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+            continue
+    return data.decode('latin-1')
+
+
+def lines(data):
+    """What an .srt says: [(from, to, text)], in seconds."""
+    out, rows = [], read(data).replace('\r\n', '\n').replace('\r', '\n').split('\n')
     for n, line in enumerate(rows):
         m = TIMES.match(line)
         if not m:
             continue
-        begin, end = (int(h) * 3600 + int(i) * 60 + int(s) + int((ms or '').ljust(3, '0')) / 1000 for h, i, s, ms in (m.groups()[:4], m.groups()[4:]))
+        begin, end = (int(h or 0) * 3600 + int(i) * 60 + int(s) + int((ms or '').ljust(3, '0')) / 1000 for h, i, s, ms in (m.groups()[:4], m.groups()[4:]))
         said = []
         for below in rows[n + 1:]:
             if not below.strip():

@@ -147,6 +147,17 @@ describe('playlist dialog', () => {
     act.addTo(first()); await userEvent.type(await screen.findByLabelText('New playlist'), 'Moons'); await userEvent.type(screen.getByLabelText('Description'), 'Small ones'); await userEvent.click(screen.getByRole('button', { name: 'Create and add' }))
     await waitFor(() => expect(screen.getByLabelText('Moons')).toBeChecked()); expect(s.sent('POST', '/api/playlists')[0]!.body).toEqual({ name: 'Moons', description: 'Small ones' }); expect(s.sent('POST', '/api/playlists/p3/videos')).toHaveLength(1)
   })
+  it('creates one before it is known where the video is already', async () => {
+    let tell!: (lists: { id: string }[]) => void
+    const s = await start([video('a')], { 'GET /api/playlists/for-video/a': () => new Promise(r => { tell = r }), 'POST /api/playlists': () => ({ id: 'p3', name: 'Moons' }) })
+    act.addTo(first()); await userEvent.type(await screen.findByLabelText('New playlist'), 'Moons{Enter}')
+    await waitFor(() => expect(s.sent('POST', '/api/playlists/p3/videos')[0]?.body).toEqual({ video_ids: ['a'] }))
+    await waitFor(() => expect(screen.getByLabelText('New playlist')).toHaveValue('')); expect(screen.getByLabelText('Moons')).toBeChecked()
+    expect(screen.getByLabelText('Boats')).toBeDisabled(); tell([{ id: 'p2' }])
+    await waitFor(() => expect(screen.getByLabelText('Boats')).toBeChecked()); expect(screen.getByLabelText('Boats')).toBeEnabled(); expect(screen.getByLabelText('Moons')).toBeChecked(); expect(screen.getByLabelText('Trains')).not.toBeChecked()
+    await userEvent.click(screen.getByLabelText('Moons')); await waitFor(() => expect(s.sent('DELETE', '/api/playlists/p3/videos/a')).toHaveLength(1)); expect(screen.getByLabelText('Moons')).not.toBeChecked()
+    await userEvent.type(screen.getByLabelText('New playlist'), 'Ships'); expect(screen.getByRole('button', { name: 'Create and add' })).toBeEnabled()
+  })
   it('puts the tick back when it could not be saved', async () => {
     await start([video('a')], { 'GET /api/playlists/for-video/a': () => [], 'POST /api/playlists/p1/videos': refuse })
     act.addTo(first()); const box = await screen.findByLabelText('Trains'); await waitFor(() => expect(box).toBeEnabled()); await userEvent.click(box)

@@ -21,6 +21,7 @@ import filmrows
 import films
 import following
 import games
+import helpers
 import kids
 import library
 import messages
@@ -468,6 +469,7 @@ def leave_pin(child):
 
 
 ASKS_FIRST = 'New videos ask an admin first.'
+NO_ANSWER = 'YouTube does not answer. Try again in a moment.'
 OWN = ('notify', 'in_feed', 'playback_speed', 'download_mode')  # wishes for a channel that a child does not take over
 OPTIONS = ('keep_last_n', 'max_storage_gb', 'skip_shorts')  # what is set for a channel of a child
 
@@ -517,7 +519,10 @@ def give_one_of_its_own(child):
         raise ValueError('Which channel?')
     if asks():
         return no(409, ASKS_FIRST)
-    found = server.channel(url.strip()[:300])
+    try:
+        found = server.channel(url.strip()[:300])
+    except helpers.NoAnswer:
+        return no(502, NO_ANSWER)
     if not found:
         return no(400, 'There is no such channel on YouTube.')
     with schema.step(g.db):
@@ -543,7 +548,7 @@ def browse(child, cid):
     most, start = request.args.get('max', 100, type=int), request.args.get('from', 0, type=int)
     found = server.browse(ch, ' '.join(request.args.get('q', '').split())[:100], max(1, min(200, most)), max(0, start), 'shorts' in request.args)
     if found is None:
-        return no(502, 'YouTube does not answer. Try again in a moment.')
+        return no(502, NO_ANSWER)
     has = {r['video']: r for r in g.db.execute(f"SELECT video, state, channel FROM library WHERE person = ? AND state IN {_HAS[:-1]}, 'wanted')", (child,))}
 
     def status(vid):

@@ -2879,6 +2879,7 @@ export const SERVER: Words = {
   'Video not found': 'Video niet gevonden',
   'No subtitle file provided': 'Er is geen bestand met ondertitels meegestuurd',
   'Subtitle file is too large (max 2 MB)': 'Het bestand met ondertitels is te groot (hoogstens 2 MB)',
+  'There are no subtitles in this file': 'In dit bestand staan geen ondertitels',
   'Subtitle file is empty': 'Het bestand met ondertitels is leeg',
   'Upload a .srt or .vtt file': 'Upload een .srt- of .vtt-bestand',
   'Video file is missing': 'Het videobestand ontbreekt',
