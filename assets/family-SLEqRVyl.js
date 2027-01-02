@@ -1,0 +1,1 @@
+import{t as e}from"./words-D7WxcKnT.js";var t=[`dad`,`mom`,`brother`,`sister`,`grandpa`,`grandma`,`uncle`,`aunt`],n=[`brother`,`sister`,`uncle`,`aunt`],r=e=>t.includes(e);function i(t,i,a){let o=Object.hasOwn(i,t)?i[t]:``;if(!r(o))return o||t;let s=Object.values(i).filter(e=>e===o).length>1;return n.includes(o)||s?`${e[a].family[o]} ${t}`:e[a].family[o]}export{r as n,i as t};

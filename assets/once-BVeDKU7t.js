@@ -1,0 +1,1 @@
+import{_ as e,g as t}from"./signals.module-DwNmbvWG.js";import{n}from"./api-DyRjvdhC.js";function r(r){let[i,a]=t({}),[o,s]=t(0);return e(()=>{if(a({}),r===null)return;let e=new AbortController;return n(r,{signal:e.signal}).then(t=>{e.signal.aborted||a({got:t})},t=>{e.signal.aborted||a({error:t.message})}),()=>e.abort()},[r,o]),{...i,again:()=>s(e=>e+1)}}export{r as t};

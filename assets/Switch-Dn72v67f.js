@@ -1,0 +1,1 @@
+import{t as e}from"./Icon-RL5YknTJ.js";import{t}from"./jsxRuntime-7Dn6079z.js";function n({label:n,checked:r,disabled:i,onChange:a}){return t(`button`,{type:`button`,class:`tg`,role:`switch`,"aria-label":n,"aria-checked":r,disabled:i,onClick:()=>a(!r),children:t(`i`,{children:t(e,{name:`check`,size:18})})})}export{n as t};

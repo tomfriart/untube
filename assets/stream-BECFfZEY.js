@@ -1,0 +1,1 @@
+var e=(e,t,{from:n,wanted:r,ready:i})=>(r()&&(e.addEventListener(`loadedmetadata`,()=>{r()&&(n&&!e.currentTime&&(e.currentTime=n),i())},{once:!0}),e.src=t,e.load()),Promise.resolve());export{e as t};

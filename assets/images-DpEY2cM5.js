@@ -1,0 +1,1 @@
+function e(e){return e?/^(\/(?!\/)|blob:)/.test(e)?e:`/api/thumb?url=${encodeURIComponent(e)}`:``}var t=()=>{`caches`in globalThis&&caches.delete(`untube-pictures-1`).catch(()=>{})},n=1080,r=(e,t)=>/^\/[^?]+\/(thumb|picture)$/.test(e)?`${e}?w=${t}`:/^\/api\/thumb\?(?!.*&w=)/.test(e)?`${e}&w=${t}`:e;export{r as i,t as n,e as r,n as t};

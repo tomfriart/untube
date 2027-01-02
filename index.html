@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-skin="expressive" data-accent="blue">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>UnTube, the demo</title>
+  <meta name="description" content="Try UnTube in your browser: the real app with a made-up library, without a server.">
+  <link rel="preload" as="fetch" crossorigin href="./data.json">
+  <meta name="theme-color" content="#18191e">
+  <meta name="apple-mobile-web-app-title" content="UnTube">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon-BlwmqJ0c.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon-T9aJ90JC.png">
+  <style>@keyframes curtain-gone{to{visibility:hidden}}</style>
+  <script id="boot">
+    // Sets the saved colours before the first paint. theme.ts takes over later.
+    (function () {
+      var root = document.documentElement, s = null, sky = null
+      try {
+        s = JSON.parse(localStorage.getItem('untube_theme'))
+        var look = localStorage.getItem('untube_door') && JSON.parse(localStorage.getItem('untube_door_look'))
+        if (look) s = { theme: look.theme, skin: look.skin, accent: look.accent, dot: look.accent, tint: s && s.tint }
+      } catch (e) {}
+      s = s && typeof s === 'object' ? s : {}
+      var dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+      root.dataset.theme = dark ? 'dark' : 'light'
+      var skin = s.skin === 'glass' || s.skin === 'dot' ? s.skin : 'expressive', accent = skin === 'dot' ? s.dot || 'none' : s.accent
+      root.dataset.skin = skin
+      root.dataset.accent = /^[a-z]{3,6}$/.test(accent) ? accent : 'blue'
+      if (skin === 'glass' && typeof s.tint === 'number') root.style.setProperty('--tint', s.tint)
+      if (skin === 'dot' && s.mono === true) root.dataset.mono = ''
+      var own = accent === 'custom' && s.vars && s.vars[dark ? 'dark' : 'light']
+      if (own && typeof own === 'object') for (var k in own) if (/^#[0-9a-f]{6}$/.test(own[k])) root.style.setProperty('--' + k, own[k])
+      // A child sees its sky at once (kids/Kids.tsx).
+      try {
+        var who = !/^\/together\//.test(location.pathname) && !localStorage.getItem('untube_door') && JSON.parse(localStorage.getItem('untube_me'))
+        if (who && who.role === 'child') sky = JSON.parse(localStorage.getItem('untube_sky'))
+      } catch (e) {}
+      if (/^#[0-9a-f]{6}$/.test(sky)) root.style.background = sky; else sky = null
+      // iPhones and iPads lay a blur over the top of an app, unless they find this strip there (lib/roof.ts). An iPad looks only until the first touch, so it is there before anything else, and stays.
+      if (window.CSS && CSS.supports('-webkit-touch-callout', 'none')) {
+        var strip = root.appendChild(document.createElement('div')); strip.className = 'roof'
+        if (sky) strip.style.setProperty('--roof', sky)
+      }
+    })()
+    // The page one came in through, before the first paint. shell/curtain.ts opens it; without that it goes by itself.
+    window.drawCurtain = function (c) {
+      var box = document.createElement('div'), fill = 'position:absolute;inset:0;background:'
+      var add = function (to, tag, css, src) { var e = document.createElement(tag); e.style.cssText = css; if (src) { e.alt = ''; e.src = src } return to.appendChild(e) }
+      box.id = 'curtain'; box.of = c; box.setAttribute('aria-hidden', 'true')
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483646;overflow:hidden;animation:curtain-gone 0s 6s forwards'
+      var whole = typeof c.face === 'string', page
+      if (whole) { page = add(box, 'div', fill + c.back); add(box, 'div', c.face) }
+      else { add(box, 'div', fill + c.tint); page = add(box, 'div', fill + c.back + ';clip-path:' + c.hole) }
+      c.things.forEach(function (t) { add(t.under ? page : box, 'img', 'position:absolute;left:0;top:0;max-width:none;width:' + t.w + 'px;height:' + t.w + 'px;transform:translate(' + t.x + 'px,' + t.y + 'px) rotate(' + t.turn + 'deg)', t.src) })
+      return document.documentElement.appendChild(box)
+    }
+    try {
+      var kept = JSON.parse(sessionStorage.getItem('untube_curtain'))
+      sessionStorage.removeItem('untube_curtain')
+      if (kept && kept.things) window.drawCurtain(kept)
+    } catch (e) {}
+  </script>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/google-sans-flex-latin-DGWA0YGz.woff2">
+  <script type="module" crossorigin src="./assets/index-Bv_npThc.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
+</head>
+<body>
+  <div id="app"></div>
+  <noscript>UnTube needs JavaScript.</noscript>
+</body>
+</html>

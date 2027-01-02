@@ -1,0 +1,1 @@
+import{_ as e,g as t}from"./signals.module-DwNmbvWG.js";import{t as n}from"./jsxRuntime-7Dn6079z.js";function r({from:r,or:i,...a}){let[o,s]=t();return e(()=>{r().then(e=>s(()=>e),()=>s(()=>i))},[]),o?n(o,{...a}):null}export{r as t};

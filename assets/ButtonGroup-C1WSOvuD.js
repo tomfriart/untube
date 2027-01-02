@@ -1,0 +1,1 @@
+import{t as e}from"./radio-CZlO62Q6.js";import{t}from"./jsxRuntime-7Dn6079z.js";function n({label:n,value:r,options:i,onChange:a}){let o=e(i.map(e=>e[0]),r,a);return t(`div`,{class:`grp`,role:`radiogroup`,"aria-label":n,children:i.map(([e,n],r)=>t(`button`,{...o(e,r),children:n},e))})}export{n as t};

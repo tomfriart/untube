@@ -1,0 +1,1 @@
+import{S as e}from"./signals.module-DwNmbvWG.js";import{t}from"./jsxRuntime-7Dn6079z.js";function n(n){return class extends e{shouldComponentUpdate(e){let t=this.props,n=e;return Object.keys(n).length!==Object.keys(t).length||Object.keys(n).some(e=>n[e]!==t[e])}render(){return t(n,{...this.props})}}}export{n as t};

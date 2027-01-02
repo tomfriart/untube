@@ -1,0 +1,1 @@
+async function e(e,t){try{return await navigator.clipboard.writeText(e),!0}catch{}let n=document.createElement(`textarea`),r=document.activeElement;Object.assign(n,{value:e,readOnly:!0,className:`sr`}),n.style.fontSize=`16px`,t.append(n),n.focus(),n.setSelectionRange(0,e.length);try{return document.execCommand(`copy`)}catch{return!1}finally{n.remove(),r?.focus()}}export{e as t};

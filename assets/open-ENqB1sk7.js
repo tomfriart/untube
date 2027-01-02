@@ -1,0 +1,1 @@
+import{c as e}from"./signals.module-DwNmbvWG.js";import{o as t}from"./now-C1LIkq4F.js";var n=e(null),r=e=>/^[\w-]{11}$/.test(e);function i(e){n.value=e,t({page:`youtube`,id:e.id})}export{r as n,i as r,n as t};

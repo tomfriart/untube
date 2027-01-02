@@ -1,0 +1,1 @@
+import{t as e}from"./Icon-RL5YknTJ.js";import{t}from"./jsxRuntime-7Dn6079z.js";var n=({icon:n,title:r,children:i})=>t(`div`,{class:`told`,children:[t(e,{name:n}),t(`p`,{children:[t(`strong`,{children:r}),t(`span`,{class:`mut`,children:i})]})]});export{n as t};

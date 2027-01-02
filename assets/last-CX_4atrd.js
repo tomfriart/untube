@@ -1,0 +1,1 @@
+import{f as e}from"./signals.module-DwNmbvWG.js";function t(t){let n=e(t);return t!==void 0&&(n.current=t),n.current}export{t};

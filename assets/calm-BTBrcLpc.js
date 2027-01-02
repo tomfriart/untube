@@ -1,0 +1,1 @@
+import{c as e}from"./signals.module-DwNmbvWG.js";import{i as t,n}from"./storage-icI2K7WN.js";var r=`untube_calm`,i=e(n(r,!1,e=>typeof e==`boolean`));function a(e){i.value=e,t(r,e)}export{a as n,i as t};

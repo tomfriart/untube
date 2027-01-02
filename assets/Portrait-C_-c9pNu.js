@@ -1,0 +1,1 @@
+import{t as e}from"./Face-HvRWvMtY.js";import{t}from"./Figure-CLmT5wzL.js";import{c as n}from"./looks-DkEFIQzn.js";import{t as r}from"./jsxRuntime-7Dn6079z.js";var i=({who:i,size:a})=>i.role===`child`?r(`span`,{class:`as-face`,style:{width:`${a}px`,"--figure":`${Math.round(a*.9)}px`},children:r(t,{look:n(i),glad:!0})}):r(e,{who:i,size:a});export{i as t};
